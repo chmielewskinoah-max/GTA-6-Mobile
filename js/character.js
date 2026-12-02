@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 // Hauptcharakter "Lucas" – Farben hier anpassen, um das Outfit zu ändern.
 export const DEFAULT_LOOK = {
@@ -27,7 +28,7 @@ export const DEFAULT_LOOK = {
 export function createCharacter(look = DEFAULT_LOOK) {
   const mats = {};
   const mat = (key, opts = {}) => {
-    if (!mats[key]) mats[key] = new THREE.MeshStandardMaterial({ color: look[key], roughness: 0.8, ...opts });
+    if (!mats[key]) mats[key] = new THREE.MeshStandardMaterial({ color: look[key], roughness: key === 'skin' ? 0.6 : 0.85, ...opts });
     return mats[key];
   };
 
@@ -40,7 +41,8 @@ export function createCharacter(look = DEFAULT_LOOK) {
     parent.add(m);
     return m;
   };
-  const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+  // abgerundete Kanten wirken deutlich weniger klotzig
+  const box = (w, h, d) => new RoundedBoxGeometry(w, h, d, 2, Math.min(w, h, d) * 0.32);
   const capsule = (r, len) => new THREE.CapsuleGeometry(r, len, 4, 10);
 
   const root = new THREE.Group();

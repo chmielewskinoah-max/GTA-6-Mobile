@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Sky } from 'three/addons/objects/Sky.js';
 import { buildWorld } from './world.js';
 import { Player } from './player.js';
 import { Controls } from './controls.js';
@@ -12,27 +13,64 @@ renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 0.6;
 
 const scene = new THREE.Scene();
-const skyColor = new THREE.Color(0xa8d4f5);
-scene.background = skyColor;
-scene.fog = new THREE.Fog(skyColor, 90, 280);
+const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 1200);
 
-const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 400);
+// ---------- Himmel & Sonne ----------
+const SUN_ELEVATION = 38;   // Grad über dem Horizont
+const SUN_AZIMUTH = 215;
+const sunDir = new THREE.Vector3().setFromSphericalCoords(
+  1, THREE.MathUtils.degToRad(90 - SUN_ELEVATION), THREE.MathUtils.degToRad(SUN_AZIMUTH)
+);
+
+function makeSky() {
+  const sky = new Sky();
+  const u = sky.material.uniforms;
+  u.turbidity.value = 5;
+  u.rayleigh.value = 1.4;
+  u.mieCoefficient.value = 0.004;
+  u.mieDirectionalG.value = 0.82;
+  u.sunPosition.value.copy(sunDir);
+  return sky;
+}
+const sky = makeSky();
+sky.scale.setScalar(1000);
+scene.add(sky);
+
+// Umgebungslicht + Spiegelungen aus dem Himmel berechnen (Image Based Lighting)
+{
+  const envScene = new THREE.Scene();
+  const envSky = makeSky();
+  envSky.scale.setScalar(100);
+  envScene.add(envSky);
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(90, 24), new THREE.MeshBasicMaterial({ color: 0x5a5852 }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -2;
+  envScene.add(ground);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(envScene, 0.02).texture;
+  // nur dezentes Umgebungslicht, sonst wirkt alles flach und die Schatten verschwinden
+  scene.environmentIntensity = 0.45;
+  pmrem.dispose();
+}
+
+// Dunst in Horizontfarbe
+scene.fog = new THREE.FogExp2(0xbfd0de, 0.0032);
 
 // ---------- Licht ----------
-scene.add(new THREE.HemisphereLight(0xe3f1ff, 0x6b5a45, 1.3));
+scene.add(new THREE.HemisphereLight(0xd6e6ff, 0x5c5446, 0.25));
 
-const sun = new THREE.DirectionalLight(0xfff1dc, 2.6);
-const SUN_OFFSET = new THREE.Vector3(35, 60, 22);
+const sun = new THREE.DirectionalLight(0xfff0d8, 5.5);
+const SUN_OFFSET = sunDir.clone().multiplyScalar(90);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 const sc = sun.shadow.camera;
-sc.left = -40; sc.right = 40; sc.top = 40; sc.bottom = -40;
-sc.near = 1; sc.far = 180;
-sun.shadow.bias = -0.0004;
-sun.shadow.normalBias = 0.03;
+sc.left = -45; sc.right = 45; sc.top = 45; sc.bottom = -45;
+sc.near = 1; sc.far = 250;
+sun.shadow.bias = -0.0003;
+sun.shadow.normalBias = 0.04;
 scene.add(sun, sun.target);
 
 // ---------- Spielobjekte ----------
@@ -51,7 +89,7 @@ function onResize() {
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   // im Hochformat etwas weiteres Sichtfeld
-  camera.fov = w < h ? 80 : 65;
+  camera.fov = w < h ? 78 : 62;
   camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', onResize);
@@ -96,6 +134,7 @@ function frame() {
   const pz = Math.round(player.position.z / texel) * texel;
   sun.target.position.set(px, 0, pz);
   sun.position.set(px + SUN_OFFSET.x, SUN_OFFSET.y, pz + SUN_OFFSET.z);
+  sky.position.copy(camera.position);
 
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
@@ -103,4 +142,4 @@ function frame() {
 requestAnimationFrame(frame);
 
 // für Debugging / Tests
-window.__game = { player, tpCam, world, controls };
+window.__game = { player, tpCam, world, controls, renderer };

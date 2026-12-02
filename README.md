@@ -7,7 +7,10 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 
 - Hauptcharakter Lucas: Feldjacke, graues Shirt, dunkle Jeans, Boots, Rucksack; Knie- und Ellbogengelenke
 - Lauf-, Renn-, Idle- und Sprunganimation
-- Flache Stadt: Straßenraster, Gehwege, Zebrastreifen, Gebäude, Parks, Bäume, Laternen
+- Physikalischer Himmel mit Umgebungslicht (IBL), Spiegelungen in Glasfassaden, Dunst
+- Prozedurale Texturen: Asphalt, Gehwegplatten, Rasen, Kiesdächer, 4 Fassadentypen (Putz, Backstein, Glas, Beton)
+- Stadt mit Ladenzeilen, Markisen, Dachaufbauten, Türmen auf Sockelbauten, Palmen und Laubbäumen
+- Gebäude werden pro Material zu wenigen Meshes zusammengeführt (~100 Draw-Calls)
 - Kollision mit Gebäuden, Bäumen und Laternen; Kamera clippt nicht in Wände
 - Schatten, Nebel, Startbildschirm, Vollbild + Querformat (wo vom Browser unterstützt)
 
@@ -39,6 +42,7 @@ index.html          Einstieg, HUD-Elemente, Import-Map für Three.js
 css/style.css       HUD, Joystick, Buttons, Startbildschirm
 js/main.js          Renderer, Licht, Game Loop
 js/world.js         Stadtgenerierung, Bodenhöhe, Kollision, Kamera-Raycast
+js/textures.js      Prozedurale Canvas-Texturen (Fassaden, Boden, Palmen)
 js/character.js     Charaktermodell + Outfit-Farben (DEFAULT_LOOK)
 js/player.js        Bewegung, Physik, Animation
 js/camera.js        Third-Person-Kamera
