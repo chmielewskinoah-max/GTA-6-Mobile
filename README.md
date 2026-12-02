@@ -5,7 +5,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 
 ## Aktueller Stand
 
-- Eigener Hauptcharakter mit Cap, Bart, Weste und Sneakern; Knie- und Ellbogengelenke
+- Hauptcharakter Lucas: Feldjacke, graues Shirt, dunkle Jeans, Boots, Rucksack; Knie- und Ellbogengelenke
 - Lauf-, Renn-, Idle- und Sprunganimation
 - Flache Stadt: Straßenraster, Gehwege, Zebrastreifen, Gebäude, Parks, Bäume, Laternen
 - Kollision mit Gebäuden, Bäumen und Laternen; Kamera clippt nicht in Wände
