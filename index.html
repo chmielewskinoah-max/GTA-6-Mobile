@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0d0f14">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.webmanifest">
+  <title>Open City</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <!-- Fängt Touches für Joystick (links) und Kamera (rechts) ab -->
+  <div id="touch-layer"></div>
+
+  <!-- Virtueller Joystick -->
+  <div id="joy-base"><div id="joy-knob"></div></div>
+
+  <!-- Aktionsbuttons -->
+  <button id="btn-jump" class="btn" aria-label="Springen">
+    <svg viewBox="0 0 24 24" width="30" height="30"><path d="M12 4l7 8h-4v8H9v-8H5z" fill="currentColor"/></svg>
+  </button>
+  <button id="btn-sprint" class="btn btn-small" aria-label="Sprinten">
+    <svg viewBox="0 0 24 24" width="24" height="24"><path d="M13 2L4 14h6l-1 8 9-12h-6z" fill="currentColor"/></svg>
+  </button>
+
+  <div id="hint">Links ziehen: laufen &middot; Rechts wischen: umsehen</div>
+
+  <div id="overlay">
+    <div class="title">OPEN CITY</div>
+    <div class="sub">Tippen zum Starten</div>
+  </div>
+
+  <div id="safe-probe"></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

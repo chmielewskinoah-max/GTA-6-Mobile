@@ -1,0 +1,174 @@
+// Touch-Steuerung: schwebender Joystick links, Kamera-Wischen rechts.
+// Funktioniert auch mit Maus + Tastatur (WASD, Shift, Leertaste) zum Testen am PC.
+
+const JOY_RADIUS = 60;      // maximale Auslenkung des Knopfs in px
+const DEAD_ZONE = 0.08;
+const LOOK_SENS = 0.0055;   // Radiant pro px
+
+export class Controls {
+  constructor() {
+    this.layer = document.getElementById('touch-layer');
+    this.base = document.getElementById('joy-base');
+    this.knob = document.getElementById('joy-knob');
+    this.jumpBtn = document.getElementById('btn-jump');
+    this.sprintBtn = document.getElementById('btn-sprint');
+
+    this.move = { x: 0, y: 0 };
+    this.look = { x: 0, y: 0 };
+    this.jumpQueued = false;
+    this.sprintToggle = false;
+    this.keys = new Set();
+
+    this.joyId = null;
+    this.joyCenter = { x: 0, y: 0 };
+    this.lookId = null;
+    this.lastLook = { x: 0, y: 0 };
+
+    this.updateRestPosition();
+    this.placeBase(this.rest.x, this.rest.y);
+
+    this.layer.addEventListener('pointerdown', (e) => this.onDown(e));
+    this.layer.addEventListener('pointermove', (e) => this.onMove(e));
+    this.layer.addEventListener('pointerup', (e) => this.onUp(e));
+    this.layer.addEventListener('pointercancel', (e) => this.onUp(e));
+    this.layer.addEventListener('lostpointercapture', (e) => this.onUp(e));
+
+    this.bindButton(this.jumpBtn, () => { this.jumpQueued = true; });
+    this.bindButton(this.sprintBtn, () => {
+      this.sprintToggle = !this.sprintToggle;
+      this.sprintBtn.classList.toggle('on', this.sprintToggle);
+    });
+
+    window.addEventListener('keydown', (e) => {
+      this.keys.add(e.code);
+      if (e.code === 'Space') { this.jumpQueued = true; e.preventDefault(); }
+    });
+    window.addEventListener('keyup', (e) => this.keys.delete(e.code));
+    window.addEventListener('blur', () => this.keys.clear());
+    window.addEventListener('contextmenu', (e) => e.preventDefault());
+    window.addEventListener('resize', () => {
+      this.updateRestPosition();
+      if (this.joyId === null) this.placeBase(this.rest.x, this.rest.y);
+    });
+  }
+
+  bindButton(btn, onPress) {
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      btn.classList.add('pressed');
+      onPress();
+    });
+    const release = () => btn.classList.remove('pressed');
+    btn.addEventListener('pointerup', release);
+    btn.addEventListener('pointercancel', release);
+    btn.addEventListener('pointerleave', release);
+  }
+
+  updateRestPosition() {
+    const probe = getComputedStyle(document.getElementById('safe-probe'));
+    const safeLeft = parseFloat(probe.paddingLeft) || 0;
+    const safeBottom = parseFloat(probe.paddingBottom) || 0;
+    this.rest = { x: 105 + safeLeft, y: window.innerHeight - 100 - safeBottom };
+  }
+
+  placeBase(x, y) {
+    this.joyCenter.x = x;
+    this.joyCenter.y = y;
+    this.base.style.transform = `translate(${x}px, ${y}px)`;
+  }
+
+  placeKnob(dx, dy) {
+    this.knob.style.transform = `translate(${dx}px, ${dy}px)`;
+  }
+
+  onDown(e) {
+    e.preventDefault();
+    const isJoySide = e.clientX < window.innerWidth * 0.45;
+
+    if (isJoySide && this.joyId === null) {
+      this.joyId = e.pointerId;
+      this.layer.setPointerCapture(e.pointerId);
+      this.placeBase(e.clientX, e.clientY);
+      this.placeKnob(0, 0);
+      this.base.classList.add('active');
+    } else if (!isJoySide && this.lookId === null) {
+      this.lookId = e.pointerId;
+      this.layer.setPointerCapture(e.pointerId);
+      this.lastLook.x = e.clientX;
+      this.lastLook.y = e.clientY;
+    }
+  }
+
+  onMove(e) {
+    if (e.pointerId === this.joyId) {
+      let dx = e.clientX - this.joyCenter.x;
+      let dy = e.clientY - this.joyCenter.y;
+      const len = Math.hypot(dx, dy);
+      if (len > JOY_RADIUS) {
+        dx *= JOY_RADIUS / len;
+        dy *= JOY_RADIUS / len;
+      }
+      this.placeKnob(dx, dy);
+      let mx = dx / JOY_RADIUS;
+      let my = dy / JOY_RADIUS;
+      const mag = Math.hypot(mx, my);
+      if (mag < DEAD_ZONE) { mx = 0; my = 0; }
+      this.move.x = mx;
+      this.move.y = my;
+    } else if (e.pointerId === this.lookId) {
+      this.look.x += e.clientX - this.lastLook.x;
+      this.look.y += e.clientY - this.lastLook.y;
+      this.lastLook.x = e.clientX;
+      this.lastLook.y = e.clientY;
+    }
+  }
+
+  onUp(e) {
+    if (e.pointerId === this.joyId) {
+      this.joyId = null;
+      this.move.x = 0;
+      this.move.y = 0;
+      this.placeKnob(0, 0);
+      this.placeBase(this.rest.x, this.rest.y);
+      this.base.classList.remove('active');
+    } else if (e.pointerId === this.lookId) {
+      this.lookId = null;
+    }
+  }
+
+  /** Liefert den Eingabezustand für diesen Frame und setzt einmalige Eingaben zurück. */
+  read() {
+    let mx = this.move.x;
+    let my = this.move.y;
+
+    const k = this.keys;
+    const kx = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
+    const ky = (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0) - (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0);
+    if (kx || ky) {
+      const len = Math.hypot(kx, ky);
+      mx = kx / len;
+      my = ky / len;
+    }
+
+    const moving = Math.hypot(mx, my) > 0;
+    // Sprint-Toggle geht aus, sobald man stehen bleibt
+    if (!moving && this.sprintToggle && this.joyId === null) {
+      this.sprintToggle = false;
+      this.sprintBtn.classList.remove('on');
+    }
+
+    const input = {
+      moveX: mx,
+      moveY: my,
+      lookX: this.look.x * LOOK_SENS,
+      lookY: this.look.y * LOOK_SENS,
+      jump: this.jumpQueued,
+      sprint: this.sprintToggle || k.has('ShiftLeft') || k.has('ShiftRight'),
+    };
+    this.look.x = 0;
+    this.look.y = 0;
+    this.jumpQueued = false;
+    return input;
+  }
+}

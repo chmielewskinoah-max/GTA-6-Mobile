@@ -1,1 +1,44 @@
-# GTA-6-Mobile
+# Open City – Mobile Open-World-Game
+
+Ein Open-World-Spiel für den Handy-Browser, gebaut mit [Three.js](https://threejs.org/).
+Kein Build-Schritt nötig – reine HTML/JS-Dateien.
+
+## Aktueller Stand
+
+- Third-Person-Charakter mit Lauf-, Renn-, Idle- und Sprunganimation
+- Flache Stadt: Straßenraster, Gehwege, Zebrastreifen, Gebäude, Parks, Bäume, Laternen
+- Kollision mit Gebäuden, Bäumen und Laternen; Kamera clippt nicht in Wände
+- Schatten, Nebel, Startbildschirm, Vollbild + Querformat (wo vom Browser unterstützt)
+
+## Steuerung
+
+| Handy | PC |
+|---|---|
+| Linke Bildschirmhälfte: Joystick (erscheint dort, wo du hintippst) | WASD / Pfeiltasten |
+| Joystick voll auslenken: rennen | – |
+| Rechte Bildschirmhälfte wischen: umsehen | Maus ziehen (rechte Hälfte) |
+| ⚡-Button: Sprint an/aus | Shift halten |
+| ⬆-Button: springen | Leertaste |
+
+## Starten
+
+Die Dateien müssen über einen Webserver ausgeliefert werden (ES-Module funktionieren nicht über `file://`):
+
+```bash
+python3 -m http.server 8000
+```
+
+Dann `http://localhost:8000` öffnen. Zum Testen auf dem Handy im selben WLAN
+`http://<IP-deines-PCs>:8000` aufrufen – oder das Repo über GitHub Pages veröffentlichen.
+
+## Projektstruktur
+
+```
+index.html          Einstieg, HUD-Elemente, Import-Map für Three.js
+css/style.css       HUD, Joystick, Buttons, Startbildschirm
+js/main.js          Renderer, Licht, Game Loop
+js/world.js         Stadtgenerierung, Bodenhöhe, Kollision, Kamera-Raycast
+js/player.js        Charaktermodell, Bewegung, Physik, Animation
+js/camera.js        Third-Person-Kamera
+js/controls.js      Touch-Joystick, Umsehen, Buttons, Tastatur
+```
