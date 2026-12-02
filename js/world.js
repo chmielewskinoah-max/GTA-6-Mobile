@@ -87,21 +87,23 @@ export function buildWorld(scene, renderer) {
     new THREE.MeshStandardMaterial({ color: 0x6f9a4a, roughness: 1 })
   );
   grass.rotation.x = -Math.PI / 2;
-  grass.position.y = -0.02;
+  grass.position.y = -0.05;
   grass.receiveShadow = true;
   scene.add(grass);
 
   const asphalt = new THREE.Mesh(
     new THREE.PlaneGeometry(CITY_HALF * 2 + ROAD, CITY_HALF * 2 + ROAD),
-    new THREE.MeshStandardMaterial({ color: 0x3b3e44, roughness: 0.95 })
+    // polygonOffset verhindert Z-Fighting mit dem Gras darunter bei flachem Blickwinkel
+    new THREE.MeshStandardMaterial({ color: 0x3b3e44, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })
   );
   asphalt.rotation.x = -Math.PI / 2;
   asphalt.receiveShadow = true;
   scene.add(asphalt);
 
   // ---------- Straßenmarkierungen ----------
-  const markMat = new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.8 });
-  const dashMat = new THREE.MeshStandardMaterial({ color: 0xf5c542, roughness: 0.8 });
+  const markOpts = { roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 };
+  const markMat = new THREE.MeshStandardMaterial({ color: 0xf2f2f2, ...markOpts });
+  const dashMat = new THREE.MeshStandardMaterial({ color: 0xf5c542, ...markOpts });
   const stripeGeo = new THREE.PlaneGeometry(1, 1);
   stripeGeo.rotateX(-Math.PI / 2);
 

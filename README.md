@@ -5,7 +5,8 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 
 ## Aktueller Stand
 
-- Third-Person-Charakter mit Lauf-, Renn-, Idle- und Sprunganimation
+- Eigener Hauptcharakter mit Cap, Bart, Weste und Sneakern; Knie- und Ellbogengelenke
+- Lauf-, Renn-, Idle- und Sprunganimation
 - Flache Stadt: Straßenraster, Gehwege, Zebrastreifen, Gebäude, Parks, Bäume, Laternen
 - Kollision mit Gebäuden, Bäumen und Laternen; Kamera clippt nicht in Wände
 - Schatten, Nebel, Startbildschirm, Vollbild + Querformat (wo vom Browser unterstützt)
@@ -38,7 +39,8 @@ index.html          Einstieg, HUD-Elemente, Import-Map für Three.js
 css/style.css       HUD, Joystick, Buttons, Startbildschirm
 js/main.js          Renderer, Licht, Game Loop
 js/world.js         Stadtgenerierung, Bodenhöhe, Kollision, Kamera-Raycast
-js/player.js        Charaktermodell, Bewegung, Physik, Animation
+js/character.js     Charaktermodell + Outfit-Farben (DEFAULT_LOOK)
+js/player.js        Bewegung, Physik, Animation
 js/camera.js        Third-Person-Kamera
 js/controls.js      Touch-Joystick, Umsehen, Buttons, Tastatur
 ```
