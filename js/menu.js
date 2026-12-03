@@ -45,7 +45,11 @@ export class Menu {
       input.max = def.max;
       input.step = def.step;
       input.value = this.settings.get(def.id);
-      const show = (v) => { value.textContent = def.format ? def.format(v) : v; };
+      const show = (v) => {
+        value.textContent = def.format ? def.format(v) : v;
+        // gelbe Füllung der Leiste bis zum Regler
+        input.style.setProperty('--p', `${((v - def.min) / (def.max - def.min)) * 100}%`);
+      };
       show(Number(input.value));
       // Regler folgt auch Änderungen, die nicht aus dem Menü kommen
       this.settings.watch(def.id, (v) => { input.value = v; show(v); });

@@ -1,7 +1,7 @@
 // Touch-Steuerung: schwebender Joystick links, Kamera-Wischen rechts.
 // Funktioniert auch mit Maus + Tastatur (WASD, Shift, Leertaste) zum Testen am PC.
 
-const JOY_RADIUS = 60;      // maximale Auslenkung des Knopfs in px
+const JOY_RADIUS = 60;      // maximale Auslenkung des Knopfs in px (bei Größe 100 %)
 const DEAD_ZONE = 0.08;
 const LOOK_SENS = 0.0055;   // Radiant pro px
 
@@ -18,6 +18,8 @@ export class Controls {
     this.jumpQueued = false;
     this.sprintToggle = false;
     this.keys = new Set();
+    this.scale = 1;
+    this.joyRadius = JOY_RADIUS;
 
     this.joyId = null;
     this.joyCenter = { x: 0, y: 0 };
@@ -69,7 +71,16 @@ export class Controls {
     const probe = getComputedStyle(document.getElementById('safe-probe'));
     const safeLeft = parseFloat(probe.paddingLeft) || 0;
     const safeBottom = parseFloat(probe.paddingBottom) || 0;
-    this.rest = { x: 105 + safeLeft, y: window.innerHeight - 100 - safeBottom };
+    this.rest = { x: 105 * this.scale + safeLeft, y: window.innerHeight - 100 * this.scale - safeBottom };
+  }
+
+  /** Größe von Joystick und Buttons (1 = Standard). */
+  setScale(s) {
+    this.scale = s;
+    this.joyRadius = JOY_RADIUS * s;
+    document.documentElement.style.setProperty('--ui', s);
+    this.updateRestPosition();
+    if (this.joyId === null) this.placeBase(this.rest.x, this.rest.y);
   }
 
   placeBase(x, y) {
@@ -105,13 +116,14 @@ export class Controls {
       let dx = e.clientX - this.joyCenter.x;
       let dy = e.clientY - this.joyCenter.y;
       const len = Math.hypot(dx, dy);
-      if (len > JOY_RADIUS) {
-        dx *= JOY_RADIUS / len;
-        dy *= JOY_RADIUS / len;
+      const R = this.joyRadius;
+      if (len > R) {
+        dx *= R / len;
+        dy *= R / len;
       }
       this.placeKnob(dx, dy);
-      let mx = dx / JOY_RADIUS;
-      let my = dy / JOY_RADIUS;
+      let mx = dx / R;
+      let my = dy / R;
       const mag = Math.hypot(mx, my);
       if (mag < DEAD_ZONE) { mx = 0; my = 0; }
       this.move.x = mx;

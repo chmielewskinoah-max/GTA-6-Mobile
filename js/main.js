@@ -5,6 +5,7 @@ import { Player } from './player.js';
 import { Controls } from './controls.js';
 import { ThirdPersonCamera } from './camera.js';
 import { NpcManager } from './npcs.js';
+import { Traffic } from './traffic.js';
 import { Settings } from './settings.js';
 import { Menu } from './menu.js';
 
@@ -85,10 +86,13 @@ scene.add(player.object);
 const controls = new Controls();
 const tpCam = new ThirdPersonCamera(camera, world);
 const npcs = new NpcManager(scene, world);
+const traffic = new Traffic(scene, world);
 
 // ---------- Einstellungen & Pause ----------
 const settings = new Settings();
 settings.watch('npcDensity', (v) => npcs.setDensity(v / 100));
+settings.watch('trafficDensity', (v) => traffic.setDensity(v / 100));
+settings.watch('uiScale', (v) => controls.setScale(v / 100));
 
 let paused = false;
 const menu = new Menu(settings, {
@@ -159,6 +163,7 @@ function frame() {
   const mz = rz * input.moveX - fz * input.moveY;
 
   player.update(dt, mx, mz, input.sprint, input.jump, world);
+  traffic.update(dt, player, npcs, camera);
   tpCam.update(dt, player.position);
   npcs.update(dt, player, camera);
 
@@ -174,4 +179,4 @@ function frame() {
 requestAnimationFrame(frame);
 
 // für Debugging / Tests
-window.__game = { player, tpCam, world, controls, renderer, npcs, menu, settings };
+window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, menu, settings };

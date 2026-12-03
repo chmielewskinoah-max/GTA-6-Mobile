@@ -13,6 +13,28 @@ export const SETTINGS = [
     default: 50,
     format: (v) => (v === 0 ? 'Aus' : `${v} %`),
   },
+  {
+    id: 'trafficDensity',
+    label: 'Verkehr',
+    hint: 'Fahrende Autos. Ganz links: aus. Parkende Autos bleiben stehen.',
+    type: 'range',
+    min: 0,
+    max: 100,
+    step: 5,
+    default: 50,
+    format: (v) => (v === 0 ? 'Aus' : `${v} %`),
+  },
+  {
+    id: 'uiScale',
+    label: 'Größe der Steuerung',
+    hint: 'Joystick und Buttons größer oder kleiner machen.',
+    type: 'range',
+    min: 60,
+    max: 160,
+    step: 5,
+    default: 100,
+    format: (v) => `${v} %`,
+  },
 ];
 
 const STORAGE_KEY = 'opencity.settings.v1';
