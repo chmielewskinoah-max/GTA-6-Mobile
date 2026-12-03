@@ -203,6 +203,28 @@ html, body {
   box-shadow: 0 2px 8px rgba(0,0,0,.45);
 }
 
+/* Version + Neu laden */
+.menu-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255,255,255,.1);
+  font-size: 12px;
+  opacity: .7;
+}
+.menu-link {
+  padding: 10px 14px;
+  border: 1px solid rgba(255,255,255,.3);
+  border-radius: 10px;
+  background: transparent;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  touch-action: manipulation;
+}
+
 /* ---------- Hinweis & Startbildschirm ---------- */
 #hint {
   position: fixed;
