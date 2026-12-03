@@ -6,7 +6,7 @@ import * as TX from './textures.js';
 
 export const BLOCK = 50;      // Abstand der Straßenmitten
 export const ROAD = 12;       // Straßenbreite
-const HALF_BLOCKS = 4;        // 8 x 8 Blöcke
+export const HALF_BLOCKS = 4; // 8 x 8 Blöcke
 const CITY_HALF = HALF_BLOCKS * BLOCK;
 const CURB = 0.15;            // Höhe der Gehwege
 const SIDEWALK = 3;
@@ -147,19 +147,26 @@ export function buildWorld(scene, renderer) {
 
   // ---------- Boden ----------
   const grassTex = TX.grassTexture(renderer);
+  const roadSize = CITY_HALF * 2 + ROAD;
+  // Wiese rund um die Stadt – mit Loch, damit unter dem Asphalt nichts durchflimmern kann
   const grassFar = grassTex.clone();
-  grassFar.repeat.set(400, 400);
+  grassFar.repeat.set(1 / 4, 1 / 4); // ShapeGeometry-UVs sind in Metern
+  const outer = new THREE.Shape();
+  outer.moveTo(-800, -800).lineTo(800, -800).lineTo(800, 800).lineTo(-800, 800).lineTo(-800, -800);
+  const h = roadSize / 2 - 0.3;
+  const hole = new THREE.Path();
+  hole.moveTo(-h, -h).lineTo(-h, h).lineTo(h, h).lineTo(h, -h).lineTo(-h, -h);
+  outer.holes.push(hole);
   const grass = new THREE.Mesh(
-    new THREE.PlaneGeometry(1600, 1600),
+    new THREE.ShapeGeometry(outer),
     new THREE.MeshStandardMaterial({ map: grassFar, roughness: 1 })
   );
   grass.rotation.x = -Math.PI / 2;
-  grass.position.y = -0.05;
+  grass.position.y = -0.02;
   grass.receiveShadow = true;
   scene.add(grass);
 
   const asphaltTex = TX.asphaltTexture(renderer);
-  const roadSize = CITY_HALF * 2 + ROAD;
   asphaltTex.repeat.set(roadSize / 8, roadSize / 8);
   const asphalt = new THREE.Mesh(
     new THREE.PlaneGeometry(roadSize, roadSize),

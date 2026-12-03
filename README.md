@@ -11,6 +11,9 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 - Prozedurale Texturen: Asphalt, Gehwegplatten, Rasen, Kiesdächer, 4 Fassadentypen (Putz, Backstein, Glas, Beton)
 - Stadt mit Ladenzeilen, Markisen, Dachaufbauten, Türmen auf Sockelbauten, Palmen und Laubbäumen
 - Gebäude werden pro Material zu wenigen Meshes zusammengeführt (~100 Draw-Calls)
+- Passanten (Männer und Frauen, zufällige Outfits) laufen auf Gehwegen und queren an Zebrastreifen
+- Pause-/Optionsmenü (Button oben rechts, Esc/P am PC) mit Regler für die Fußgänger-Dichte
+- Figuren sind SkinnedMeshes: ein Draw-Call pro Figur
 - Kollision mit Gebäuden, Bäumen und Laternen; Kamera clippt nicht in Wände
 - Schatten, Nebel, Startbildschirm, Vollbild + Querformat (wo vom Browser unterstützt)
 
@@ -43,8 +46,11 @@ css/style.css       HUD, Joystick, Buttons, Startbildschirm
 js/main.js          Renderer, Licht, Game Loop
 js/world.js         Stadtgenerierung, Bodenhöhe, Kollision, Kamera-Raycast
 js/textures.js      Prozedurale Canvas-Texturen (Fassaden, Boden, Palmen)
-js/character.js     Charaktermodell + Outfit-Farben (DEFAULT_LOOK)
+js/character.js     Figuren-Baukasten (Lucas + Zufalls-Outfits), Skinning, Animation
 js/player.js        Bewegung, Physik, Animation
 js/camera.js        Third-Person-Kamera
 js/controls.js      Touch-Joystick, Umsehen, Buttons, Tastatur
+js/npcs.js          Passanten: Spawnen, Laufwege, Dichte
+js/settings.js      Einstellungen (neue Optionen hier eintragen)
+js/menu.js          Pause-/Optionsmenü
 ```

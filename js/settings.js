@@ -1,0 +1,53 @@
+// Einstellungen: hier neue Optionen eintragen – das Menü baut die Regler automatisch.
+// Werte werden im Browser gespeichert (localStorage), falls verfügbar.
+
+export const SETTINGS = [
+  {
+    id: 'npcDensity',
+    label: 'Fußgänger',
+    hint: 'Ganz links: aus. Weniger Fußgänger = mehr FPS.',
+    type: 'range',
+    min: 0,
+    max: 100,
+    step: 5,
+    default: 50,
+    format: (v) => (v === 0 ? 'Aus' : `${v} %`),
+  },
+];
+
+const STORAGE_KEY = 'opencity.settings.v1';
+
+export class Settings {
+  constructor() {
+    this.values = Object.fromEntries(SETTINGS.map((s) => [s.id, s.default]));
+    this.listeners = {};
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+      for (const s of SETTINGS) {
+        if (typeof saved[s.id] === typeof s.default) this.values[s.id] = saved[s.id];
+      }
+    } catch {
+      // privater Modus o. Ä. – Standardwerte verwenden
+    }
+  }
+
+  get(id) {
+    return this.values[id];
+  }
+
+  set(id, value) {
+    this.values[id] = value;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.values));
+    } catch {
+      // Speichern nicht möglich – Wert gilt trotzdem für diese Sitzung
+    }
+    (this.listeners[id] || []).forEach((fn) => fn(value));
+  }
+
+  /** Ruft fn sofort mit dem aktuellen Wert und bei jeder Änderung auf. */
+  watch(id, fn) {
+    (this.listeners[id] ||= []).push(fn);
+    fn(this.values[id]);
+  }
+}

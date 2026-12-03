@@ -137,6 +137,19 @@ export class Controls {
     }
   }
 
+  /** Alle laufenden Eingaben loslassen (z. B. beim Öffnen des Menüs). */
+  reset() {
+    this.joyId = null;
+    this.lookId = null;
+    this.move.x = this.move.y = 0;
+    this.look.x = this.look.y = 0;
+    this.jumpQueued = false;
+    this.keys.clear();
+    this.placeKnob(0, 0);
+    this.placeBase(this.rest.x, this.rest.y);
+    this.base.classList.remove('active');
+  }
+
   /** Liefert den Eingabezustand für diesen Frame und setzt einmalige Eingaben zurück. */
   read() {
     let mx = this.move.x;

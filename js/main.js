@@ -4,6 +4,9 @@ import { buildWorld } from './world.js';
 import { Player } from './player.js';
 import { Controls } from './controls.js';
 import { ThirdPersonCamera } from './camera.js';
+import { NpcManager } from './npcs.js';
+import { Settings } from './settings.js';
+import { Menu } from './menu.js';
 
 // ---------- Renderer & Szene ----------
 const canvas = document.getElementById('game');
@@ -81,6 +84,32 @@ scene.add(player.object);
 
 const controls = new Controls();
 const tpCam = new ThirdPersonCamera(camera, world);
+const npcs = new NpcManager(scene, world);
+
+// ---------- Einstellungen & Pause ----------
+const settings = new Settings();
+settings.watch('npcDensity', (v) => npcs.setDensity(v / 100));
+
+let paused = false;
+const menu = new Menu(settings, {
+  onOpen() {
+    paused = true;
+    controls.reset();
+    document.getElementById('hint').classList.add('hidden');
+  },
+  onClose() {
+    paused = false;
+    clock.getDelta(); // Pausenzeit nicht als Zeitsprung werten
+  },
+});
+// App im Hintergrund -> automatisch pausieren
+document.addEventListener('visibilitychange', () => {
+  const started = document.getElementById('overlay').classList.contains('hidden');
+  if (document.hidden && started) menu.open();
+});
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Escape' || e.code === 'KeyP') (menu.isOpen ? menu.close() : menu.open());
+});
 
 // ---------- Resize ----------
 function onResize() {
@@ -116,7 +145,10 @@ const clock = new THREE.Clock();
 const texel = (sc.right - sc.left) / sun.shadow.mapSize.x;
 
 function frame() {
+  requestAnimationFrame(frame);
   const dt = Math.min(clock.getDelta(), 0.05);
+  // pausiert: nichts berechnen und nichts zeichnen (das letzte Bild bleibt stehen)
+  if (paused) return;
   const input = controls.read();
 
   tpCam.rotate(input.lookX, input.lookY);
@@ -128,6 +160,7 @@ function frame() {
 
   player.update(dt, mx, mz, input.sprint, input.jump, world);
   tpCam.update(dt, player.position);
+  npcs.update(dt, player, camera);
 
   // Schattenkamera folgt dem Spieler (auf Texel gerastert gegen Flimmern)
   const px = Math.round(player.position.x / texel) * texel;
@@ -137,9 +170,8 @@ function frame() {
   sky.position.copy(camera.position);
 
   renderer.render(scene, camera);
-  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
 // für Debugging / Tests
-window.__game = { player, tpCam, world, controls, renderer };
+window.__game = { player, tpCam, world, controls, renderer, npcs, menu, settings };

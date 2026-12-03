@@ -36,6 +36,20 @@
     <svg viewBox="0 0 24 24" width="24" height="24"><path d="M13 2L4 14h6l-1 8 9-12h-6z" fill="currentColor"/></svg>
   </button>
 
+  <!-- Pause / Optionen -->
+  <button id="btn-menu" class="btn btn-menu" aria-label="Pause und Optionen">
+    <svg viewBox="0 0 24 24" width="20" height="20"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg>
+  </button>
+
+  <div id="menu" class="hidden" role="dialog" aria-label="Pause">
+    <div class="menu-panel">
+      <div class="menu-title">Pause</div>
+      <button id="btn-resume" class="menu-btn">Weiter</button>
+      <div class="menu-section">Einstellungen</div>
+      <div id="settings-list"></div>
+    </div>
+  </div>
+
   <div id="hint">Links ziehen: laufen &middot; Rechts wischen: umsehen</div>
 
   <div id="overlay">
