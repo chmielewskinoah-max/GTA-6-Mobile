@@ -20,7 +20,7 @@ const BRAKE = 9;
 // Fahrphysik für vom Spieler gesteuerte / rollende Autos
 const MAX_FWD = 30;        // ~108 km/h
 const MAX_STEER = 0.62;    // größter Radeinschlag (rad) bei langsamer Fahrt
-const GRIP = 15;           // maximale Querbeschleunigung (m/s²) – begrenzt das Einlenken bei Tempo
+const GRIP = 24;           // maximale Querbeschleunigung (m/s²) – begrenzt das Einlenken bei Tempo
 const MAX_REV = 8;
 const SKIN_TONES = ['#f2cdb0', '#e5b48f', '#d09a72', '#b57d56', '#8d5b3c', '#634029'];
 const SHIRTS = ['#c0392b', '#2c6fbb', '#f2f2f0', '#222326', '#e3b23c', '#5b8c5a', '#8e44ad', '#16a085', '#7f8c8d', '#1f3a5f'];

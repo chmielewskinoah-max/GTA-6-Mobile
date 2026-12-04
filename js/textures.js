@@ -447,7 +447,7 @@ export function glowTexture() {
 /**
  * Scheinwerferkegel von oben: zwei Lichtkeulen (linker und rechter Scheinwerfer),
  * die direkt am Auto beginnen, sich auffächern und nach vorne weich verlaufen.
- * Unten im Bild = am Auto, oben = weit vorne.
+ * Oben im Canvas (Zeile 0) = am Auto, unten = weit vorne.
  */
 export function beamTexture() {
   const W = 256;
@@ -457,11 +457,11 @@ export function beamTexture() {
   let max = 0;
   const vals = new Float32Array(W * H);
   for (let y = 0; y < H; y++) {
-    const d = 1 - y / (H - 1);            // 0 = am Auto, 1 = ganz vorne
-    const spread = 0.035 + 0.3 * d;        // Breite einer Keule
+    const d = y / (H - 1);                // 0 = am Auto, 1 = ganz vorne
+    const spread = 0.06 + 0.3 * d;         // Breite einer Keule
     const sep = 0.14 * (1 - d * 0.7);      // Abstand der Keulen zur Mitte
     // Helligkeit: kurz hinter der Stoßstange am hellsten, dann ~1/Entfernung
-    const fall = Math.min(1, d / 0.04) * Math.pow(1 - d, 1.4) / (0.35 + d * 2.2);
+    const fall = Math.pow(Math.min(1, d / 0.1), 1.5) * Math.pow(1 - d, 1.4) / (0.4 + d * 2.0);
     for (let x = 0; x < W; x++) {
       const u = x / (W - 1) - 0.5;
       const a = (u - sep) / spread;

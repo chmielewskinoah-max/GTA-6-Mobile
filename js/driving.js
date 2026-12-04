@@ -329,18 +329,22 @@ export class CarController {
   updateDrive(dt, input) {
     const c = this.car;
     // Pedale: Gas / Bremse (steht das Auto, fährt Bremse rückwärts)
-    const throttle = (input.gas ? 1 : 0) - (input.brake ? 1 : 0);
+    let throttle = (input.gas ? 1 : 0) - (input.brake ? 1 : 0);
+    if (input.throttleAxis !== null && !throttle) throttle = input.throttleAxis;
     // Lenkpfeile sind digital – daraus wird eine stufenlose Lenkung:
     // Antippen = sofort ein kleiner Einschlag (feine Korrektur),
     // Halten = Einschlag wächst gleichmäßig weiter, bei Tempo langsamer.
     // Loslassen = Lenkung kehrt zügig zur Mitte zurück.
     const speedFrac = Math.min(1, Math.abs(c.speed) / 25);
-    if (input.steer) {
+    if (input.steerAxis !== null && !input.steer) {
+      // Schieberegler: Lenkung folgt dem Finger direkt (leicht geglättet)
+      this.steerAxis += (input.steerAxis - this.steerAxis) * Math.min(1, dt * 14);
+    } else if (input.steer) {
       if (Math.sign(this.steerAxis) !== input.steer) {
         // Richtungswechsel: nicht erst durch die Mitte „kriechen“
         this.steerAxis = input.steer * 0.22;
       }
-      const rampTime = 0.3 + 0.45 * speedFrac; // Sekunden bis Volleinschlag
+      const rampTime = 0.28 + 0.27 * speedFrac; // Sekunden bis Volleinschlag
       this.steerAxis = THREE.MathUtils.clamp(this.steerAxis + (input.steer * dt) / rampTime, -1, 1);
     } else {
       const back = dt / 0.12;

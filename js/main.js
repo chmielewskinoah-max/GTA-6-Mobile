@@ -56,6 +56,7 @@ const settings = new Settings();
 settings.watch('npcDensity', (v) => npcs.setDensity(v / 100));
 settings.watch('trafficDensity', (v) => traffic.setDensity(v / 100));
 settings.watch('uiScale', (v) => controls.setScale(v / 100));
+settings.watch('driveControls', (v) => document.body.classList.toggle('drive-sliders', v === 'sliders'));
 settings.watch('dayCycle', (v) => { dayNight.running = v; });
 settings.watch('timeOfDay', (v) => dayNight.setHour(TIMES[v] ?? TIMES.evening));
 // Menü markiert die Tageszeit, in der man sich gerade befindet, und zeigt die Uhrzeit
@@ -67,7 +68,7 @@ todDef.current = () => {
 todDef.status = () => dayNight.clock;
 
 // Versionsanzeige im Menü – bei jedem Update hochzählen, damit man sieht, ob es angekommen ist
-const VERSION = '0.9 · Scheinwerfer & Fahrphysik';
+const VERSION = '0.9.1 · Schieberegler-Steuerung';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 // Als PWA gibt es keinen Neu-laden-Knopf vom Browser
 document.getElementById('btn-reload').addEventListener('click', () => location.reload());

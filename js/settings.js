@@ -45,6 +45,17 @@ export const SETTINGS = [
     default: 'evening',
   },
   {
+    id: 'driveControls',
+    label: 'Fahrzeug-Steuerung',
+    hint: 'Tasten: Gas-/Bremspedal und Lenkpfeile. Schieberegler: links hoch = Gas, runter = Bremse; rechts zur Seite schieben = lenken.',
+    type: 'choice',
+    options: [
+      { value: 'buttons', label: 'Tasten' },
+      { value: 'sliders', label: 'Schieberegler' },
+    ],
+    default: 'buttons',
+  },
+  {
     id: 'uiScale',
     label: 'Größe der Steuerung',
     hint: 'Joystick und Buttons größer oder kleiner machen.',

@@ -40,6 +40,11 @@ export class Controls {
     this.hold = { gas: false, brake: false, left: false, right: false };
     for (const key of Object.keys(this.hold)) this.bindHold(document.getElementById(`btn-${key}`), key);
 
+    // Alternative Fahrsteuerung: zwei Schieberegler (links Gas/Bremse vertikal, rechts Lenkung horizontal)
+    this.sliders = { throttle: null, steer: null };
+    this.bindSlider(document.getElementById('slider-throttle'), 'throttle', true);
+    this.bindSlider(document.getElementById('slider-steer'), 'steer', false);
+
     this.bindButton(this.jumpBtn, () => { this.jumpQueued = true; });
     this.bindButton(this.sprintBtn, () => {
       this.sprintToggle = !this.sprintToggle;
@@ -91,6 +96,45 @@ export class Controls {
     }
     btn.addEventListener('contextmenu', (e) => e.preventDefault());
     (this.holdResets ||= []).push(() => { pointers.clear(); sync(); });
+  }
+
+  /**
+   * Schieberegler: Der Finger setzt irgendwo auf, von dort aus wird geschoben.
+   * Loslassen = Regler springt in die Mitte zurück (kein Gas, Lenkung gerade).
+   */
+  bindSlider(track, key, vertical) {
+    const thumb = track.querySelector('.slider-thumb');
+    let id = null;
+    let start = 0;
+    const set = (v) => {
+      this.sliders[key] = id === null ? null : v;
+      const half = (vertical ? track.clientHeight : track.clientWidth) / 2 - (vertical ? thumb.clientHeight : thumb.clientWidth) / 2;
+      thumb.style.transform = vertical ? `translateY(${-v * half}px)` : `translateX(${v * half}px)`;
+      track.classList.toggle('active', id !== null);
+      track.classList.toggle('up', v > 0.05);
+      track.classList.toggle('down', v < -0.05);
+    };
+    const value = (e) => {
+      const half = (vertical ? track.clientHeight : track.clientWidth) / 2 * 0.8;
+      let v = vertical ? (start - e.clientY) / half : (e.clientX - start) / half;
+      v = Math.max(-1, Math.min(1, v));
+      if (Math.abs(v) < 0.06) return 0;
+      return v;
+    };
+    track.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (id !== null) return;
+      id = e.pointerId;
+      track.setPointerCapture?.(e.pointerId);
+      start = vertical ? e.clientY : e.clientX;
+      set(0);
+    });
+    track.addEventListener('pointermove', (e) => { if (e.pointerId === id) set(value(e)); });
+    const end = (e) => { if (e.pointerId === id) { id = null; set(0); } };
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) track.addEventListener(ev, end);
+    track.addEventListener('contextmenu', (e) => e.preventDefault());
+    (this.holdResets ||= []).push(() => { id = null; set(0); });
   }
 
   /** Im Auto: Joystick aus, die linke Bildschirmhälfte dreht dann ebenfalls die Kamera. */
@@ -233,6 +277,8 @@ export class Controls {
       gas: this.hold.gas || k.has('KeyW') || k.has('ArrowUp'),
       brake: this.hold.brake || k.has('KeyS') || k.has('ArrowDown'),
       steer: (this.hold.right || k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (this.hold.left || k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0),
+      throttleAxis: this.sliders.throttle,  // null = Regler nicht berührt
+      steerAxis: this.sliders.steer === null ? null : Math.sign(this.sliders.steer) * Math.abs(this.sliders.steer) ** 1.35,
       sprint: this.sprintToggle || k.has('ShiftLeft') || k.has('ShiftRight'),
     };
     this.look.x = 0;
