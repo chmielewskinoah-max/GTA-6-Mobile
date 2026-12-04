@@ -4,7 +4,7 @@
 const JOY_RADIUS = 60;      // maximale Auslenkung des Knopfs in px (bei Größe 100 %)
 const DEAD_ZONE = 0.08;
 const LOOK_SENS = 0.0055;   // Radiant pro px
-const HB_PX = 34;           // so weit (px) den Finger auf der Lenkung hochziehen = Handbremse
+const HB_PX = 62;           // so weit (px) den Finger auf der Lenkung hochziehen = Handbremse
 
 export class Controls {
   constructor() {
@@ -55,7 +55,7 @@ export class Controls {
     const steerTrack = document.getElementById('slider-steer');
     this.bindHandbrake(steerTrack, (up, on) => {
       steerTrack.classList.toggle('hb', on);
-      steerTrack.setLift(Math.min(up, 30 * this.scale));
+      steerTrack.setLift(on ? 26 * this.scale : 0); // Daumen springt erst hoch, wenn sie greift
     });
 
     this.bindButton(this.jumpBtn, () => { this.jumpQueued = true; });
@@ -166,7 +166,7 @@ export class Controls {
       if (!starts.has(e.pointerId)) return;
       const up = starts.get(e.pointerId) - e.clientY;
       // Schwelle mit Hysterese, damit es beim Lenken nicht flackert
-      const on = this.hbPointers.has(e.pointerId) ? up > HB_PX * 0.6 * this.scale : up > HB_PX * this.scale;
+      const on = this.hbPointers.has(e.pointerId) ? up > HB_PX * 0.65 * this.scale : up > HB_PX * this.scale;
       setOn(e.pointerId, on);
       onChange(Math.max(0, up), on);
     });

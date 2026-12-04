@@ -54,6 +54,14 @@ export class ThirdPersonCamera {
    * @param extraDist zusätzlicher Abstand (z. B. bei hoher Geschwindigkeit)
    */
   update(dt, focus, followYaw = null, extraDist = 0) {
+    if (!Number.isFinite(focus.x + focus.y + focus.z)) return; // ungültiger Fokus: Bild lieber stehen lassen
+    if (!Number.isFinite(this.yaw + this.pitch)) { this.yaw = 0; this.pitch = 0.28; }
+    if (!Number.isFinite(this.target.x + this.target.y + this.target.z + this.currentDist)) {
+      this.initialized = false;
+      this.currentDist = this.distance;
+    }
+    if (followYaw !== null && !Number.isFinite(followYaw)) followYaw = null;
+    if (!Number.isFinite(extraDist)) extraDist = 0;
     this.idle += dt;
     if (followYaw !== null && this.idle > 1.2) {
       let d = followYaw + Math.PI - this.yaw;

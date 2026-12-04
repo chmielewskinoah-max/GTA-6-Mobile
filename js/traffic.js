@@ -605,6 +605,15 @@ export class Traffic {
    */
   physics(c, dt, throttle, steerIn, coast = false, handbrake = false) {
     const t = this.types[c.type];
+    // Absicherung: ungültige Werte (NaN) würden das Auto – und die Kamera – ins Nichts schicken
+    if (!Number.isFinite(c.steer)) c.steer = 0;
+    if (!Number.isFinite(c.yawRate)) c.yawRate = 0;
+    if (!Number.isFinite(c.slip)) c.slip = 0;
+    if (!Number.isFinite(c.drift)) c.drift = 0;
+    if (!Number.isFinite(c.speed)) c.speed = 0;
+    if (!Number.isFinite(steerIn)) steerIn = 0;
+    if (!Number.isFinite(throttle)) throttle = 0;
+    const safe = { x: c.x, z: c.z, heading: c.heading };
     let sp = c.speed;
     let slip = c.slip || 0;
     let drift = c.drift || 0;
@@ -678,6 +687,10 @@ export class Traffic {
     c.y = (c.y || 0) + (g - (c.y || 0)) * Math.min(1, dt * 12);
     const impact = this.collideCar(c);
     if (impact > 0) { c.slip *= 0.4; c.yawRate *= 0.5; }
+    if (!Number.isFinite(c.x + c.z + c.heading + c.y)) {
+      Object.assign(c, safe, { y: this.world.groundHeightAt(safe.x, safe.z), speed: 0, slip: 0, yawRate: 0, drift: 0, steer: 0 });
+      return 0;
+    }
     return impact;
   }
 
@@ -854,8 +867,10 @@ export class Traffic {
     // Lenkeinschlag der Vorderräder aus der Kursänderung
     let dh = car.heading - prevHeading;
     dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+    if (dt <= 0) return; // erstes Bild (dt = 0): sonst 0/0 = NaN im Lenkwinkel
     const steer = car.speed > 0.5 ? THREE.MathUtils.clamp((dh / dt) * 2.8 / car.speed, -0.6, 0.6) : car.steer;
     car.steer += (steer - car.steer) * Math.min(1, dt * 8);
+    if (!Number.isFinite(car.steer)) car.steer = 0;
   }
 
   /** Schiebt den Spieler aus allen Autos heraus (gedrehte Rechtecke). */
