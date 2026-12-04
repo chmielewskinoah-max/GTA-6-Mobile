@@ -52,8 +52,9 @@ export class ThirdPersonCamera {
    * @param followYaw optional: Richtung, in die das Auto fährt – die Kamera schwenkt
    *                  automatisch dahinter, wenn man eine Weile nicht wischt
    * @param extraDist zusätzlicher Abstand (z. B. bei hoher Geschwindigkeit)
+   * @param followStrength 0..1: wie kräftig die Kamera einschwenkt (0 = gar nicht)
    */
-  update(dt, focus, followYaw = null, extraDist = 0) {
+  update(dt, focus, followYaw = null, extraDist = 0, followStrength = 1) {
     if (!Number.isFinite(focus.x + focus.y + focus.z)) return; // ungültiger Fokus: Bild lieber stehen lassen
     if (!Number.isFinite(this.yaw + this.pitch)) { this.yaw = 0; this.pitch = 0.28; }
     if (!Number.isFinite(this.target.x + this.target.y + this.target.z + this.currentDist)) {
@@ -63,11 +64,11 @@ export class ThirdPersonCamera {
     if (followYaw !== null && !Number.isFinite(followYaw)) followYaw = null;
     if (!Number.isFinite(extraDist)) extraDist = 0;
     this.idle += dt;
-    if (followYaw !== null && this.idle > 1.2) {
+    if (followYaw !== null && followStrength > 0 && this.idle > 1.2) {
       let d = followYaw + Math.PI - this.yaw;
       d = Math.atan2(Math.sin(d), Math.cos(d));
-      this.yaw += d * (1 - Math.exp(-dt * 3.5));
-      this.pitch += (0.26 - this.pitch) * (1 - Math.exp(-dt * 1.5));
+      this.yaw += d * (1 - Math.exp(-dt * 3.5 * followStrength));
+      this.pitch += (0.26 - this.pitch) * (1 - Math.exp(-dt * 1.5 * followStrength));
     }
 
     const desiredX = focus.x;

@@ -83,10 +83,11 @@ function buildType(name, d) {
   // Fahrgastzelle (Glas) + Dach + Säulen
   glass.push(at(taper(cab.wb, cab.wt, cab.lb, cab.lt, cab.h, cab.shift), 0, top + cab.h / 2 - 0.01, cab.z));
   paint.push(at(taper(cab.wt + 0.04, cab.wt - 0.04, cab.lt + 0.06, cab.lt - 0.06, 0.06, 0), 0, top + cab.h + 0.015, cab.z + cab.shift));
-  paint.push(at(box((cab.wb + cab.wt) / 2 + 0.02, cab.h, 0.12), 0, top + cab.h / 2, cab.z + cab.shift / 2));
   for (const s of [1, -1]) {
     const yb = top - 0.01;
     const yt = top + cab.h;
+    // B-Säule (Mitte, nur an den Seiten – innen bleibt die Kabine frei)
+    paint.push(beam(new THREE.Vector3(s * (cab.wb / 2 - 0.03), yb, cab.z + cab.shift / 2 - 0.1), new THREE.Vector3(s * (cab.wt / 2 - 0.03), yt, cab.z + cab.shift / 2 - 0.1), 0.1));
     // A-Säule (vorne) und C-Säule (hinten)
     paint.push(beam(new THREE.Vector3(s * cab.wb / 2, yb, cab.z + cab.lb / 2), new THREE.Vector3(s * cab.wt / 2, yt, cab.z + cab.shift + cab.lt / 2), 0.08));
     paint.push(beam(new THREE.Vector3(s * cab.wb / 2, yb, cab.z - cab.lb / 2), new THREE.Vector3(s * cab.wt / 2, yt, cab.z + cab.shift - cab.lt / 2), 0.1));
@@ -111,6 +112,37 @@ function buildType(name, d) {
     trim.push(tint(at(box(W - 0.16, 0.02, bedL - 0.1), 0, top + 0.005, bz), '#1c1c1e'));
     for (const s of [1, -1]) paint.push(at(box(0.07, 0.34, bedL), s * (W / 2 - 0.035), top + 0.17, bz));
     paint.push(at(box(W, 0.34, 0.07), 0, top + 0.17, -L / 2 + 0.035));
+  }
+
+  // Innenraum: dunkler Boden auf Höhe der Gürtellinie, Armaturenbrett, Sitze mit Kopfstützen.
+  // So sieht man durch die Scheiben eine Kabine statt der Lackoberseite, aus der der Fahrer ragt.
+  {
+    const seatX = W / 2 - 0.52;
+    const seatZ = cab.z + cab.lb * 0.12;
+    const IN = '#262321';
+    const SEAT = '#2f2b28';
+    trim.push(tint(at(box(cab.wb - 0.1, 0.012, cab.lb - 0.12), 0, top + 0.008, cab.z), IN));
+    // Armaturenbrett: vorne bis an die Frontscheibe, hinten nicht ins Lenkrad
+    const zf = (y) => cab.z + cab.lb / 2 + (cab.shift - (cab.lb - cab.lt) / 2) * (y / cab.h);
+    const dashFront = zf(0.17) - 0.04;
+    const wheelZ = seatZ + 0.42 * DRIVER_SCALE;
+    const dashBack = Math.max(dashFront - 0.45, wheelZ + 0.1);
+    if (dashFront - dashBack > 0.08) {
+      trim.push(tint(at(box(cab.wb - 0.16, 0.17, dashFront - dashBack), 0, top + 0.085, (dashFront + dashBack) / 2), '#1b1b1d'));
+    }
+    const seatRow = (z, w, xs) => {
+      for (const x of xs) {
+        // Lehne (leicht nach hinten geneigt) + Kopfstütze
+        trim.push(tint(at(rbox(w, 0.44, 0.11, 0.04), x, top + 0.16, z - 0.2, -0.14), SEAT));
+        trim.push(tint(at(rbox(Math.min(w, 0.26), 0.15, 0.09, 0.03), x, top + 0.42, z - 0.24, -0.14), SEAT));
+      }
+    };
+    seatRow(seatZ, 0.5, [seatX, -seatX]);
+    // Rückbank (nicht beim Pick-up, dessen Kabine nur eine Reihe hat)
+    if (!d.bed) {
+      const rz = cab.z - cab.lb * 0.2;
+      trim.push(tint(at(rbox(cab.wb - 0.26, 0.4, 0.11, 0.04), 0, top + 0.14, rz - 0.22, -0.16), SEAT));
+    }
   }
 
   // Stoßstangen, Grill, Kennzeichen

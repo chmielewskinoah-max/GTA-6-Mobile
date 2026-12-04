@@ -68,7 +68,7 @@ todDef.current = () => {
 todDef.status = () => dayNight.clock;
 
 // Versionsanzeige im Menü – bei jedem Update hochzählen, damit man sieht, ob es angekommen ist
-const VERSION = '0.9.3 · Schwarzbild-Fix';
+const VERSION = '0.9.4 · Innenraum & Kamera';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 // Als PWA gibt es keinen Neu-laden-Knopf vom Browser
 document.getElementById('btn-reload').addEventListener('click', () => location.reload());
@@ -128,6 +128,8 @@ const clock = new THREE.Clock();
 const clockEl = document.getElementById('clock');
 let lastClock = '';
 
+let camFollow = 0; // 0..1, wie stark die Kamera im Auto mitschwenkt
+
 function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(clock.getDelta(), 0.05);
@@ -151,9 +153,20 @@ function frame() {
 
   if (carCtl.driving) {
     const car = carCtl.car;
-    // im Drift schaut die Kamera halb in Fahrtrichtung statt stur auf die Motorhaube
-    const slipAngle = car.speed > 2 ? Math.atan2(car.slip || 0, car.speed) * 0.5 : 0;
-    tpCam.update(dt, player.position, car.speed > -1 ? car.heading + slipAngle : null, Math.min(3, Math.abs(car.speed) * 0.12));
+    // Kamera schwenkt nur beim Fahren hinter das Auto – und setzt dabei langsam ein.
+    // Im Stand kann man sich frei umsehen. Rückwärts schwenkt sie nach vorne (Blick in Fahrtrichtung).
+    let followYaw = null;
+    let want = 0;
+    if (car.speed > 1) {
+      // im Drift schaut die Kamera halb in Fahrtrichtung statt stur auf die Motorhaube
+      followYaw = car.heading + Math.atan2(car.slip || 0, car.speed) * 0.5;
+      want = Math.min(1, (car.speed - 1) / 6);
+    } else if (car.speed < -1) {
+      followYaw = car.heading + Math.PI;
+      want = Math.min(1, (-car.speed - 1) / 3);
+    }
+    camFollow = want === 0 ? 0 : camFollow + (want - camFollow) * Math.min(1, dt * 0.8);
+    tpCam.update(dt, player.position, followYaw, Math.min(3, Math.abs(car.speed) * 0.12), camFollow);
   } else {
     tpCam.update(dt, player.position);
     // Kamera direkt am Kopf (enge Ecke): Figur ausblenden statt hineinzuschauen

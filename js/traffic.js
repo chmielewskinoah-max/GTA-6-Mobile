@@ -626,12 +626,18 @@ export class Traffic {
       sp -= Math.sign(sp) * Math.min(Math.abs(sp), HB_DECEL * dt);
     } else if (throttle > 0.05) {
       if (sp < -0.3) sp += 18 * throttle * dt;
-      else sp += (11 * (1 - sp / MAX_FWD) + 1.6) * throttle * dt;
+      else {
+        // wenig Gas = niedrige Endgeschwindigkeit (halbes Gas ≈ halbe Höchstgeschwindigkeit)
+        const limit = MAX_FWD * throttle;
+        if (sp < limit) sp += (11 * (1 - sp / MAX_FWD) + 1.6) * throttle * Math.min(1, (limit - sp) / 1.5 + 0.15) * dt;
+        else sp -= Math.min(sp - limit, (1.4 + sp * 0.04) * dt); // Motorbremse bis aufs Limit
+      }
     } else if (throttle < -0.05) {
       if (sp > 0.3) sp += 18 * throttle * dt;
-      else sp += 6 * throttle * dt;
+      else sp = Math.max(sp + 6 * throttle * dt, Math.min(sp, -MAX_REV * -throttle));
     } else {
-      sp -= Math.sign(sp) * Math.min(Math.abs(sp), (1.6 + Math.abs(sp) * 0.04) * dt);
+      // kein Gas: zügig ausrollen
+      sp -= Math.sign(sp) * Math.min(Math.abs(sp), (3.2 + Math.abs(sp) * 0.06) * dt);
     }
     sp = THREE.MathUtils.clamp(sp, -MAX_REV, MAX_FWD);
 
