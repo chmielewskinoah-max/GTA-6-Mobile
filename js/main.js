@@ -6,6 +6,7 @@ import { Controls } from './controls.js';
 import { ThirdPersonCamera } from './camera.js';
 import { NpcManager } from './npcs.js';
 import { Traffic } from './traffic.js';
+import { CarController } from './driving.js';
 import { Settings } from './settings.js';
 import { Menu } from './menu.js';
 
@@ -87,6 +88,7 @@ const controls = new Controls();
 const tpCam = new ThirdPersonCamera(camera, world);
 const npcs = new NpcManager(scene, world);
 const traffic = new Traffic(scene, world);
+const carCtl = new CarController({ scene, world, player, traffic, npcs, tpCam });
 
 // ---------- Einstellungen & Pause ----------
 const settings = new Settings();
@@ -95,7 +97,7 @@ settings.watch('trafficDensity', (v) => traffic.setDensity(v / 100));
 settings.watch('uiScale', (v) => controls.setScale(v / 100));
 
 // Versionsanzeige im Menü – bei jedem Update hochzählen, damit man sieht, ob es angekommen ist
-const VERSION = '0.6 · Autos & Verkehr';
+const VERSION = '0.7 · Autos knacken & fahren';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 // Als PWA gibt es keinen Neu-laden-Knopf vom Browser
 document.getElementById('btn-reload').addEventListener('click', () => location.reload());
@@ -163,15 +165,27 @@ function frame() {
 
   tpCam.rotate(input.lookX, input.lookY);
 
-  // Joystick ist relativ zur Kamera: oben = von der Kamera weg
-  const { fx, fz, rx, rz } = tpCam.basis();
-  const mx = rx * input.moveX - fx * input.moveY;
-  const mz = rz * input.moveX - fz * input.moveY;
+  if (carCtl.state === 'foot') {
+    // Joystick ist relativ zur Kamera: oben = von der Kamera weg
+    const { fx, fz, rx, rz } = tpCam.basis();
+    const mx = rx * input.moveX - fx * input.moveY;
+    const mz = rz * input.moveX - fz * input.moveY;
+    player.update(dt, mx, mz, input.sprint, input.jump, world);
+  }
+  // Einbrechen / Einsteigen / Fahren (im Auto steuert der Joystick das Auto)
+  carCtl.update(dt, input);
+  const busy = carCtl.state !== 'foot';
+  traffic.update(dt, player, npcs, camera, busy);
 
-  player.update(dt, mx, mz, input.sprint, input.jump, world);
-  traffic.update(dt, player, npcs, camera);
-  tpCam.update(dt, player.position);
-  npcs.update(dt, player, camera);
+  if (carCtl.driving) {
+    const car = carCtl.car;
+    tpCam.update(dt, player.position, car.speed > -1 ? car.heading : null, Math.min(3, Math.abs(car.speed) * 0.12));
+  } else {
+    tpCam.update(dt, player.position);
+    // Kamera direkt am Kopf (enge Ecke): Figur ausblenden statt hineinzuschauen
+    if (carCtl.state === 'foot') player.object.visible = !tpCam.tooClose;
+  }
+  npcs.update(dt, player, camera, busy);
 
   // Schattenkamera folgt dem Spieler (auf Texel gerastert gegen Flimmern)
   const px = Math.round(player.position.x / texel) * texel;
@@ -185,4 +199,4 @@ function frame() {
 requestAnimationFrame(frame);
 
 // für Debugging / Tests
-window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, menu, settings };
+window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, menu, settings };

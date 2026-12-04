@@ -474,7 +474,10 @@ export function buildWorld(scene, renderer) {
     leafColor.setHSL(0.24 + rand() * 0.07, 0.42 + rand() * 0.15, 0.24 + rand() * 0.08);
     crowns.setColorAt(i, leafColor);
     const r = 0.3 * s;
-    colliders.push({ minX: x - r, maxX: x + r, minZ: z - r, maxZ: z + r, maxY: 3, cam: false });
+    colliders.push({ minX: x - r, maxX: x + r, minZ: z - r, maxZ: z + r, maxY: 3, cam: false, camPush: true });
+    // Krone: nur die Kamera wird herausgeschoben
+    const cr = 1.2 * s;
+    colliders.push({ minX: x - cr, maxX: x + cr, minZ: z - cr, maxZ: z + cr, minY: 2.4 * s, maxY: 4.6 * s, cam: false, camPush: true, solid: false });
   });
 
   // Palmen
@@ -486,13 +489,25 @@ export function buildWorld(scene, renderer) {
   palmSpots.forEach(([x, z, s = 0.8 + rand() * 0.45], i) => {
     dummy.position.set(x, CURB, z);
     dummy.rotation.y = rand() * Math.PI * 2;
+    // gebogener Stamm: in Abschnitten als Kamera-Hindernis (nur Wegschieben, kein Ranzoomen)
+    const cy = Math.cos(dummy.rotation.y);
+    const sy = Math.sin(dummy.rotation.y);
+    for (let k = 1; k <= 5; k++) {
+      const t = k / 5;
+      const bx = 0.9 * t * t * s;
+      const by = (2 * (1 - t) * t * 3.85 + t * t * 7) * s;
+      const px = x + bx * cy;
+      const pz = z - bx * sy;
+      const hr = 0.3 * s;
+      colliders.push({ minX: px - hr, maxX: px + hr, minZ: pz - hr, maxZ: pz + hr, minY: by - 1.0 * s, maxY: by + 0.4, cam: false, camPush: true, solid: false });
+    }
     dummy.scale.setScalar(s);
     dummy.updateMatrix();
     palmTrunks.setMatrixAt(i, dummy.matrix);
     palmFronds.setMatrixAt(i, dummy.matrix);
     leafColor.setHSL(0, 0, 0.85 + rand() * 0.3);
     palmFronds.setColorAt(i, leafColor);
-    colliders.push({ minX: x - 0.3, maxX: x + 0.3, minZ: z - 0.3, maxZ: z + 0.3, maxY: 6, cam: false });
+    colliders.push({ minX: x - 0.3, maxX: x + 0.3, minZ: z - 0.3, maxZ: z + 0.3, maxY: 1.5, cam: false, camPush: true });
   });
   dummy.rotation.set(0, 0, 0);
   dummy.scale.set(1, 1, 1);
@@ -520,7 +535,7 @@ export function buildWorld(scene, renderer) {
     dummy.rotation.y = Math.atan2(dx, dz);
     dummy.updateMatrix();
     poles.setMatrixAt(i, dummy.matrix);
-    colliders.push({ minX: x - 0.15, maxX: x + 0.15, minZ: z - 0.15, maxZ: z + 0.15, maxY: 6, cam: false });
+    colliders.push({ minX: x - 0.15, maxX: x + 0.15, minZ: z - 0.15, maxZ: z + 0.15, maxY: 6, cam: false, camPush: true });
   });
   dummy.rotation.set(0, 0, 0);
   poles.castShadow = true;
@@ -536,34 +551,69 @@ export function buildWorld(scene, renderer) {
     return inX && inZ ? CURB : 0;
   }
 
-  /** Schiebt einen Kreis (Spieler) aus allen Hindernissen heraus. */
+  // Raster für schnelle Nachbarschaftsabfragen (Spieler, Passanten, Autos)
+  const CELL = 10;
+  const MARGIN = 3; // größter Abfrage-Radius
+  const grid = new Map();
+  const key = (i, j) => i * 100003 + j;
+  for (const c of colliders) {
+    if (c.minY === undefined) c.minY = 0;
+    for (let i = Math.floor((c.minX - MARGIN) / CELL); i <= Math.floor((c.maxX + MARGIN) / CELL); i++) {
+      for (let j = Math.floor((c.minZ - MARGIN) / CELL); j <= Math.floor((c.maxZ + MARGIN) / CELL); j++) {
+        const k = key(i, j);
+        if (!grid.has(k)) grid.set(k, []);
+        grid.get(k).push(c);
+      }
+    }
+  }
+  const EMPTY = [];
+  const nearby = (x, z) => grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) || EMPTY;
+
+  function pushOutOfBox(c, pos, radius) {
+    if (pos.x < c.minX - radius || pos.x > c.maxX + radius || pos.z < c.minZ - radius || pos.z > c.maxZ + radius) return false;
+    const nx = Math.max(c.minX, Math.min(pos.x, c.maxX));
+    const nz = Math.max(c.minZ, Math.min(pos.z, c.maxZ));
+    const dx = pos.x - nx;
+    const dz = pos.z - nz;
+    const d2 = dx * dx + dz * dz;
+    if (d2 > 1e-9) {
+      if (d2 >= radius * radius) return false;
+      const d = Math.sqrt(d2);
+      pos.x = nx + (dx / d) * radius;
+      pos.z = nz + (dz / d) * radius;
+      return true;
+    }
+    const pushes = [
+      [c.minX - radius - pos.x, 0],
+      [c.maxX + radius - pos.x, 0],
+      [0, c.minZ - radius - pos.z],
+      [0, c.maxZ + radius - pos.z],
+    ];
+    pushes.sort((a, b) => Math.abs(a[0] + a[1]) - Math.abs(b[0] + b[1]));
+    pos.x += pushes[0][0];
+    pos.z += pushes[0][1];
+    return true;
+  }
+
+  /** Schiebt einen Kreis (Spieler, Passant, Auto-Teil) aus allen festen Hindernissen heraus. */
   function resolveCollisions(pos, radius) {
+    let hit = false;
     for (let iter = 0; iter < 2; iter++) {
-      for (const c of colliders) {
-        if (pos.y >= c.maxY - 0.05) continue;
-        if (pos.x < c.minX - radius || pos.x > c.maxX + radius || pos.z < c.minZ - radius || pos.z > c.maxZ + radius) continue;
-        const nx = Math.max(c.minX, Math.min(pos.x, c.maxX));
-        const nz = Math.max(c.minZ, Math.min(pos.z, c.maxZ));
-        const dx = pos.x - nx;
-        const dz = pos.z - nz;
-        const d2 = dx * dx + dz * dz;
-        if (d2 > 1e-9) {
-          if (d2 < radius * radius) {
-            const d = Math.sqrt(d2);
-            pos.x = nx + (dx / d) * radius;
-            pos.z = nz + (dz / d) * radius;
-          }
-        } else {
-          const pushes = [
-            [c.minX - radius - pos.x, 0],
-            [c.maxX + radius - pos.x, 0],
-            [0, c.minZ - radius - pos.z],
-            [0, c.maxZ + radius - pos.z],
-          ];
-          pushes.sort((a, b) => Math.abs(a[0] + a[1]) - Math.abs(b[0] + b[1]));
-          pos.x += pushes[0][0];
-          pos.z += pushes[0][1];
-        }
+      for (const c of nearby(pos.x, pos.z)) {
+        if (c.solid === false || pos.y >= c.maxY - 0.05) continue;
+        if (pushOutOfBox(c, pos, radius)) hit = true;
+      }
+    }
+    return hit;
+  }
+
+  /** Hält die Kamera (als kleine Kugel) aus Gebäuden, Stämmen und Baumkronen heraus. */
+  function pushCamera(pos, radius) {
+    for (let iter = 0; iter < 2; iter++) {
+      for (const c of nearby(pos.x, pos.z)) {
+        if (!(c.cam || c.camPush)) continue;
+        if (pos.y > c.maxY + radius || pos.y < c.minY - radius) continue;
+        pushOutOfBox(c, pos, radius);
       }
     }
   }
@@ -577,7 +627,7 @@ export function buildWorld(scene, renderer) {
       let tmax = maxDist;
       const axes = [
         [origin.x, dir.x, c.minX, c.maxX],
-        [origin.y, dir.y, 0, c.maxY],
+        [origin.y, dir.y, c.minY, c.maxY],
         [origin.z, dir.z, c.minZ, c.maxZ],
       ];
       let hit = true;
@@ -602,6 +652,7 @@ export function buildWorld(scene, renderer) {
     colliders,
     groundHeightAt,
     resolveCollisions,
+    pushCamera,
     raycast,
     spawn: new THREE.Vector3(0, 0, 8),
   };

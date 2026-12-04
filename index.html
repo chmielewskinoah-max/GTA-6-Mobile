@@ -36,6 +36,12 @@
     <svg viewBox="0 0 24 24" width="24" height="24"><path d="M13 2L4 14h6l-1 8 9-12h-6z" fill="currentColor"/></svg>
   </button>
 
+  <!-- Kontext-Aktion (Scheibe einschlagen, Rausziehen, Einsteigen, Aussteigen) -->
+  <button id="btn-action" class="btn-action hidden"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11v6a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H8v1a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1zm2.2 0h9.6l-1-3.2a1 1 0 0 0-1-.8H9.2a1 1 0 0 0-1 .8zM7.5 14a1 1 0 1 0 0-2 1 1 0 0 0 0 2zm9 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2z" fill="currentColor"/></svg><span></span></button>
+
+  <!-- Tacho -->
+  <div id="speedo" class="hidden"><b>0</b><span>km/h</span></div>
+
   <!-- Pause / Optionen -->
   <button id="btn-menu" class="btn btn-menu" aria-label="Pause und Optionen">
     <svg viewBox="0 0 24 24" width="20" height="20"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg>
@@ -54,7 +60,7 @@
     </div>
   </div>
 
-  <div id="hint">Links ziehen: laufen &middot; Rechts wischen: umsehen</div>
+  <div id="hint">Links ziehen: laufen &middot; Rechts wischen: umsehen &middot; Neben ein Auto stellen: einsteigen</div>
 
   <div id="overlay">
     <div class="title">OPEN CITY</div>

@@ -94,6 +94,54 @@ html, body {
   bottom: calc(30px * var(--ui) + env(safe-area-inset-bottom));
 }
 
+/* Kontext-Aktion über dem Sprung-Button */
+.btn-action {
+  position: fixed;
+  right: calc(20px * var(--ui) + env(safe-area-inset-right));
+  bottom: calc(132px * var(--ui) + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: calc(52px * var(--ui));
+  padding: 0 calc(18px * var(--ui));
+  border: 2px solid #ffc400;
+  border-radius: 999px;
+  background: rgba(20, 24, 32, .72);
+  color: #fff;
+  font: 800 calc(16px * var(--ui)) system-ui, -apple-system, sans-serif;
+  letter-spacing: .02em;
+  touch-action: none;
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  animation: action-pop .18s ease-out;
+}
+.btn-action svg { width: calc(20px * var(--ui)); height: calc(20px * var(--ui)); color: #ffc400; }
+.btn-action.pressed { background: rgba(255, 196, 0, .55); }
+.btn-action.hidden { display: none; }
+@keyframes action-pop { from { transform: scale(.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* Im Auto: Springen/Sprinten ausblenden, Aktion rutscht nach unten */
+body.in-car #btn-jump, body.in-car #btn-sprint { display: none; }
+body.in-car .btn-action { bottom: calc(40px * var(--ui) + env(safe-area-inset-bottom)); }
+
+#speedo {
+  position: fixed;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 6px 16px;
+  border-radius: 12px;
+  background: rgba(10, 12, 18, .5);
+  color: #fff;
+  pointer-events: none;
+}
+#speedo b { font: italic 900 32px system-ui, -apple-system, sans-serif; font-variant-numeric: tabular-nums; min-width: 2ch; text-align: right; }
+#speedo span { font-size: 13px; font-weight: 700; opacity: .7; }
+#speedo.hidden { display: none; }
+
 /* ---------- Pause-Button & Menü ---------- */
 .btn-menu {
   width: calc(46px * var(--ui));

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { BLOCK, HALF_BLOCKS } from './world.js';
-import { buildCarTypes, carMaterials, PAINTS } from './cars.js';
+import { buildCarTypes, carMaterials, driverGeometries, PAINTS } from './cars.js';
 import { mulberry32 } from './textures.js';
 
 // Parkende Autos am Straßenrand + fließender Verkehr (Rechtsverkehr).
@@ -15,6 +15,12 @@ const SPAWN_MAX = 120;
 const DESPAWN = 150;
 const ACCEL = 3.5;
 const BRAKE = 9;
+
+// Fahrphysik für vom Spieler gesteuerte / rollende Autos
+const MAX_FWD = 27;        // ~97 km/h
+const MAX_REV = 8;
+const SKIN_TONES = ['#f2cdb0', '#e5b48f', '#d09a72', '#b57d56', '#8d5b3c', '#634029'];
+const SHIRTS = ['#c0392b', '#2c6fbb', '#f2f2f0', '#222326', '#e3b23c', '#5b8c5a', '#8e44ad', '#16a085', '#7f8c8d', '#1f3a5f'];
 
 const _m = new THREE.Matrix4();
 const _w = new THREE.Matrix4();
@@ -36,6 +42,7 @@ function nextNode(s, dir) {
 export class Traffic {
   constructor(scene, world) {
     this.world = world;
+    this.scene = scene;
     this.rand = mulberry32(777);
     const rand = this.rand;
     this.types = buildCarTypes();
@@ -69,7 +76,7 @@ export class Traffic {
               } else {
                 z = line + side * PARK; x = s; heading = side > 0 ? Math.PI / 2 : -Math.PI / 2;
               }
-              this.parked.push({ type, x, z, heading, color: color(), parked: true, speed: 0, spin: 0, steer: 0 });
+              this.parked.push({ type, x, y: 0, z, heading, color: color(), parked: true, locked: true, ai: false, driver: false, speed: 0, spin: 0, steer: 0 });
             }
           }
         }
@@ -79,8 +86,14 @@ export class Traffic {
     // ---------- Verkehrs-Pool ----------
     this.cars = [];
     for (let i = 0; i < MAX_TRAFFIC; i++) {
-      this.cars.push({ type: pickType(), color: color(), active: false, parked: false, x: 0, z: 0, heading: 0, speed: 0, spin: 0, steer: 0 });
+      this.cars.push({
+        type: pickType(), color: color(), active: false, parked: false, ai: false, driver: false,
+        x: 0, y: 0, z: 0, heading: 0, speed: 0, spin: 0, steer: 0, poolIndex: i,
+      });
     }
+    // Autos, die sich bewegen können (Verkehr + vom Spieler bewegte Parker)
+    this.dynamic = [...this.cars];
+    this.playerCar = null;
 
     // ---------- Instanced Meshes (pro Typ: Lack, Glas, Anbauteile) ----------
     const all = [...this.parked, ...this.cars];
@@ -109,6 +122,27 @@ export class Traffic {
     this.wheels.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     scene.add(this.wheels);
 
+    // Fahrer (Oberkörper + Kopf) – ein Platz pro Verkehrsauto + einer für das Spielerauto
+    const dg = driverGeometries();
+    const dmat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
+    this.driverTorso = new THREE.InstancedMesh(dg.torso, dmat, MAX_TRAFFIC + 1);
+    this.driverHead = new THREE.InstancedMesh(dg.head, dmat, MAX_TRAFFIC + 1);
+    const tmpC = new THREE.Color();
+    for (let i = 0; i <= MAX_TRAFFIC; i++) {
+      const own = i === MAX_TRAFFIC;
+      this.driverTorso.setColorAt(i, tmpC.set(own ? '#7a7d55' : SHIRTS[(rand() * SHIRTS.length) | 0]));
+      this.driverHead.setColorAt(i, tmpC.set(own ? '#c08a62' : SKIN_TONES[(rand() * SKIN_TONES.length) | 0]));
+      this.driverTorso.setMatrixAt(i, HIDDEN);
+      this.driverHead.setMatrixAt(i, HIDDEN);
+    }
+    for (const m of [this.driverTorso, this.driverHead]) {
+      m.frustumCulled = false;
+      m.castShadow = true;
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      scene.add(m);
+      this.meshes.push(m);
+    }
+
     for (const c of all) {
       this.types[c.type].paint.setColorAt(c.slot, c.color);
       this.writeMatrices(c);
@@ -123,7 +157,12 @@ export class Traffic {
   }
 
   get activeCount() {
-    return this.cars.filter((c) => c.active).length;
+    return this.cars.filter((c) => c.active && c.ai).length;
+  }
+
+  /** Sichtbar in der Welt (parkend oder im Verkehr). */
+  static present(c) {
+    return c.parked || c.active;
   }
 
   // ---------- Matrizen ----------
@@ -135,9 +174,10 @@ export class Traffic {
       t.glass.setMatrixAt(c.slot, HIDDEN);
       t.trim.setMatrixAt(c.slot, HIDDEN);
       for (let i = 0; i < 4; i++) this.wheels.setMatrixAt(c.wheelSlot + i, HIDDEN);
+      if (c.poolIndex !== undefined) this.writeDriver(c.poolIndex, null);
       return;
     }
-    _m.compose(_p.set(c.x, 0, c.z), _q.setFromAxisAngle(UP, c.heading), _s.set(1, 1, 1));
+    _m.compose(_p.set(c.x, c.y || 0, c.z), _q.setFromAxisAngle(UP, c.heading), _s.set(1, 1, 1));
     t.paint.setMatrixAt(c.slot, _m);
     t.glass.setMatrixAt(c.slot, _m);
     t.trim.setMatrixAt(c.slot, _m);
@@ -148,6 +188,21 @@ export class Traffic {
       _w.premultiply(_m);
       this.wheels.setMatrixAt(c.wheelSlot + i, _w);
     });
+    // Fahrer
+    const slot = c.player ? MAX_TRAFFIC : c.poolIndex;
+    if (slot !== undefined) {
+      if (c.driver || c.player) {
+        _w.makeTranslation(t.seat.x, t.seat.y - 0.12, t.seat.z).premultiply(_m);
+        this.writeDriver(slot, _w);
+      } else if (c.poolIndex !== undefined) {
+        this.writeDriver(c.poolIndex, null);
+      }
+    }
+  }
+
+  writeDriver(slot, matrix) {
+    this.driverTorso.setMatrixAt(slot, matrix || HIDDEN);
+    this.driverHead.setMatrixAt(slot, matrix || HIDDEN);
   }
 
   flush() {
@@ -159,7 +214,7 @@ export class Traffic {
 
   laneFree(axis, line, dir, s, minGap) {
     for (const o of this.cars) {
-      if (!o.active || o.mode !== 'lane' || o.axis !== axis || o.line !== line || o.dir !== dir) continue;
+      if (!o.active || !o.ai || o.mode !== 'lane' || o.axis !== axis || o.line !== line || o.dir !== dir) continue;
       if (Math.abs(o.s - s) < minGap) return false;
     }
     return true;
@@ -183,7 +238,8 @@ export class Traffic {
       if (!this.laneFree(axis, line, dir, s, 16)) continue;
       if (requireHidden && this.frustum.containsPoint(_p.set(x, 1, z)) && tries < 15) continue;
       Object.assign(car, {
-        active: true, mode: 'lane', axis, line, dir, s, x, z,
+        active: true, ai: true, driver: true, locked: false, broken: false, player: false, y: 0,
+        mode: 'lane', axis, line, dir, s, x, z, steer: 0,
         heading: headingOf(axis, dir),
         node: nextNode(s, dir),
         plan: null,
@@ -198,6 +254,7 @@ export class Traffic {
   deactivate(car) {
     this.release(car);
     car.active = false;
+    car.ai = false;
     this.writeMatrices(car);
   }
 
@@ -251,7 +308,7 @@ export class Traffic {
     const stopAt = car.node - car.dir * APPROACH;
     const nx = plan.next;
     for (const o of this.cars) {
-      if (o === car || !o.active || o.mode !== 'lane') continue;
+      if (o === car || !o.active || !o.ai || o.mode !== 'lane') continue;
       // jemand steht vor mir an derselben Haltelinie
       if (o.axis === car.axis && o.line === car.line && o.dir === car.dir) {
         const ahead = (o.s - car.s) * car.dir;
@@ -268,7 +325,7 @@ export class Traffic {
 
   // ---------- Update ----------
 
-  update(dt, player, npcs, camera) {
+  update(dt, player, npcs, camera, driving = false) {
     this.projScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.projScreen);
     const pp = player.position;
@@ -284,33 +341,218 @@ export class Traffic {
       }
     }
     if (active > this.target) {
-      const sorted = this.cars.filter((c) => c.active).sort((a, b) => Math.hypot(b.x - pp.x, b.z - pp.z) - Math.hypot(a.x - pp.x, a.z - pp.z));
+      const sorted = this.cars.filter((c) => c.active && c.ai).sort((a, b) => Math.hypot(b.x - pp.x, b.z - pp.z) - Math.hypot(a.x - pp.x, a.z - pp.z));
       for (let i = 0; i < active - this.target; i++) this.deactivate(sorted[i]);
     }
 
-    const people = [pp];
+    const people = driving ? [] : [pp];
     for (const n of npcs.npcs) people.push(n.obj.position);
 
-    for (const car of this.cars) {
-      if (!car.active) continue;
-      if (Math.hypot(car.x - pp.x, car.z - pp.z) > DESPAWN) {
+    for (const car of this.dynamic) {
+      if (!Traffic.present(car)) continue;
+      if (car.player) { this.writeMatrices(car); continue; } // fährt der Spieler selbst
+      if (!car.parked && Math.hypot(car.x - pp.x, car.z - pp.z) > DESPAWN) {
         this.release(car);
-        if (!this.trySpawn(car, pp, true)) this.deactivate(car);
+        if (!car.ai || !this.trySpawn(car, pp, true)) this.deactivate(car);
         continue;
       }
-      this.drive(car, dt, people);
-      car.stuck = car.speed < 0.05 ? (car.stuck || 0) + dt : 0;
-      if (car.stuck > 25 && !this.frustum.containsPoint(_p.set(car.x, 1, car.z))) {
-        // Sicherheitsnetz gegen Dauerstau: unsichtbar woanders neu einsetzen
-        this.release(car);
-        car.stuck = 0;
-        if (!this.trySpawn(car, pp, true)) { this.deactivate(car); continue; }
+      if (car.ai) {
+        this.drive(car, dt, people);
+        car.stuck = car.speed < 0.05 ? (car.stuck || 0) + dt : 0;
+        if (car.stuck > 25 && !this.frustum.containsPoint(_p.set(car.x, 1, car.z))) {
+          // Sicherheitsnetz gegen Dauerstau: unsichtbar woanders neu einsetzen
+          this.release(car);
+          car.stuck = 0;
+          if (!this.trySpawn(car, pp, true)) { this.deactivate(car); continue; }
+        }
+      } else if (Math.abs(car.speed) > 0.01) {
+        // verlassenes Auto rollt aus
+        this.physics(car, dt, 0, 0, true);
       }
       this.writeMatrices(car);
     }
 
-    this.collidePlayer(pp);
+    if (!driving) this.collidePlayer(pp);
     this.flush();
+  }
+
+  // ---------- Übernahme durch den Spieler ----------
+
+  /** Weltposition eines Punktes im Auto-Koordinatensystem (x links, z vorne). */
+  toWorld(c, lx, lz, out = { x: 0, z: 0 }) {
+    const sn = Math.sin(c.heading);
+    const cs = Math.cos(c.heading);
+    out.x = c.x + lx * cs + lz * sn;
+    out.z = c.z - lx * sn + lz * cs;
+    return out;
+  }
+
+  doorPoint(c, out) {
+    const t = this.types[c.type];
+    return this.toWorld(c, t.door.x, t.door.z, out);
+  }
+
+  /** Nächstes Auto, an dessen Fahrertür der Spieler steht (oder null). */
+  carAtDoor(pos, maxDist = 1.7) {
+    let best = null;
+    let bestD = maxDist;
+    const p = { x: 0, z: 0 };
+    const check = (c) => {
+      if (!Traffic.present(c) || c.player) return;
+      if (Math.abs(c.x - pos.x) > 6 || Math.abs(c.z - pos.z) > 6) return;
+      if (Math.abs(c.speed) > 3) return;
+      this.doorPoint(c, p);
+      const d = Math.hypot(p.x - pos.x, p.z - pos.z);
+      if (d < bestD) { bestD = d; best = c; }
+    };
+    for (const c of this.parked) check(c);
+    for (const c of this.cars) check(c);
+    return best;
+  }
+
+  /** KI abschalten: das Auto gehört ab jetzt dem Spieler (oder steht verlassen herum). */
+  takeOver(c) {
+    this.release(c);
+    c.ai = false;
+    c.mode = 'free';
+    c.plan = null;
+    c.speed = 0;
+    if (c.parked && !this.dynamic.includes(c)) this.dynamic.push(c);
+  }
+
+  setPlayerCar(c) {
+    if (this.playerCar && this.playerCar !== c) {
+      this.playerCar.player = false;
+      this.writeDriver(MAX_TRAFFIC, null);
+    }
+    this.playerCar = c;
+    if (c) {
+      c.player = true;
+      c.driver = false;
+      c.locked = false;
+    }
+  }
+
+  leavePlayerCar() {
+    const c = this.playerCar;
+    if (!c) return;
+    c.player = false;
+    this.playerCar = null;
+    this.writeDriver(MAX_TRAFFIC, null);
+    this.writeMatrices(c);
+  }
+
+  // ---------- Fahrphysik (Spielerauto und rollende Autos) ----------
+
+  /**
+   * @param throttle  -1..1 (Gas / Bremse+Rückwärts)
+   * @param steerIn   -1..1 (links / rechts)
+   * @param coast     true = niemand am Steuer: stark abbremsen
+   * @returns Aufprallstärke (0 = keine Kollision)
+   */
+  physics(c, dt, throttle, steerIn, coast = false) {
+    const t = this.types[c.type];
+    let sp = c.speed;
+    if (coast) {
+      sp -= Math.sign(sp) * Math.min(Math.abs(sp), 6 * dt);
+    } else if (throttle > 0.05) {
+      if (sp < -0.3) sp += 18 * throttle * dt;
+      else sp += (9 * (1 - sp / MAX_FWD) + 1.2) * throttle * dt;
+    } else if (throttle < -0.05) {
+      if (sp > 0.3) sp += 18 * throttle * dt;
+      else sp += 6 * throttle * dt;
+    } else {
+      sp -= Math.sign(sp) * Math.min(Math.abs(sp), (1.6 + Math.abs(sp) * 0.04) * dt);
+    }
+    sp = THREE.MathUtils.clamp(sp, -MAX_REV, MAX_FWD);
+
+    // Lenkung: bei hoher Geschwindigkeit weniger Einschlag
+    const maxSteer = 0.6 / (1 + Math.abs(sp) * 0.05);
+    c.steer += (-steerIn * maxSteer - c.steer) * Math.min(1, dt * 7);
+    c.heading += (sp / t.base) * Math.tan(c.steer) * dt;
+    c.x += Math.sin(c.heading) * sp * dt;
+    c.z += Math.cos(c.heading) * sp * dt;
+    c.spin += (sp * dt) / t.wheelR;
+    c.speed = sp;
+    // Bordstein hoch / runter
+    const g = this.world.groundHeightAt(c.x, c.z);
+    c.y = (c.y || 0) + (g - (c.y || 0)) * Math.min(1, dt * 12);
+    return this.collideCar(c);
+  }
+
+  /** Auto (als drei Kreise) aus Gebäuden, Palmen und anderen Autos schieben. */
+  collideCar(c) {
+    const t = this.types[c.type];
+    const r = t.width * 0.48;
+    const fx = Math.sin(c.heading);
+    const fz = Math.cos(c.heading);
+    let dxSum = 0;
+    let dzSum = 0;
+    for (const off of [t.length / 2 - r, 0, -(t.length / 2 - r)]) {
+      _p.set(c.x + fx * off, (c.y || 0) + 0.5, c.z + fz * off);
+      const ox = _p.x;
+      const oz = _p.z;
+      this.world.resolveCollisions(_p, r);
+      const others = (o) => {
+        if (o === c || !Traffic.present(o)) return;
+        if (Math.abs(o.x - _p.x) > 7 || Math.abs(o.z - _p.z) > 7) return;
+        this.pushOut(o, _p, r);
+      };
+      for (const o of this.parked) others(o);
+      for (const o of this.cars) others(o);
+      const dx = _p.x - ox;
+      const dz = _p.z - oz;
+      if (dx || dz) {
+        c.x += dx;
+        c.z += dz;
+        dxSum += dx;
+        dzSum += dz;
+      }
+    }
+    const len = Math.hypot(dxSum, dzSum);
+    if (len < 1e-4) return 0;
+    // wie frontal war der Aufprall?
+    const dirSign = Math.sign(c.speed) || 1;
+    const into = -(dxSum * fx + dzSum * fz) * dirSign / len;
+    const impact = Math.abs(c.speed) * Math.max(0, into);
+    if (into > 0.5) c.speed = -c.speed * 0.15;   // abprallen
+    else c.speed *= 0.97;                         // entlangschrammen
+    return impact;
+  }
+
+  /** Schiebt einen Kreis aus dem gedrehten Rechteck eines Autos. Gibt true bei Kontakt zurück. */
+  pushOut(c, pos, R) {
+    const t = this.types[c.type];
+    const dx = pos.x - c.x;
+    const dz = pos.z - c.z;
+    const reach = t.length / 2 + R;
+    if (dx * dx + dz * dz > reach * reach) return false;
+    const sn = Math.sin(c.heading);
+    const cs = Math.cos(c.heading);
+    const lx = dx * cs - dz * sn;
+    const lz = dx * sn + dz * cs;
+    const hw = t.width / 2;
+    const hl = t.length / 2;
+    const nx = THREE.MathUtils.clamp(lx, -hw, hw);
+    const nz = THREE.MathUtils.clamp(lz, -hl, hl);
+    const ox = lx - nx;
+    const oz = lz - nz;
+    const d = Math.hypot(ox, oz);
+    let px;
+    let pz;
+    if (d > 1e-6) {
+      if (d >= R) return false;
+      px = nx + (ox / d) * R;
+      pz = nz + (oz / d) * R;
+    } else {
+      // im Auto: zur nächsten Seite hinaus
+      const ex = hw + R - Math.abs(lx);
+      const ez = hl + R - Math.abs(lz);
+      if (ex < ez) { px = Math.sign(lx || 1) * (hw + R); pz = lz; } else { px = lx; pz = Math.sign(lz || 1) * (hl + R); }
+    }
+    pos.x = c.x + px * cs + pz * sn;
+    pos.z = c.z - px * sn + pz * cs;
+    return true;
   }
 
   drive(car, dt, people) {
@@ -338,8 +580,8 @@ export class Traffic {
     const fx = Math.sin(car.heading);
     const fz = Math.cos(car.heading);
     const look = type.length / 2 + 5 + car.speed * 1.4;
-    for (const o of this.cars) {
-      if (o === car || !o.active) continue;
+    for (const o of this.dynamic) {
+      if (o === car || !Traffic.present(o)) continue;
       const dx = o.x - car.x;
       const dz = o.z - car.z;
       const fwd = dx * fx + dz * fz;
@@ -414,38 +656,7 @@ export class Traffic {
 
   /** Schiebt den Spieler aus allen Autos heraus (gedrehte Rechtecke). */
   collidePlayer(pos) {
-    const R = 0.35;
-    const test = (c) => {
-      const t = this.types[c.type];
-      const dx = pos.x - c.x;
-      const dz = pos.z - c.z;
-      if (dx * dx + dz * dz > 16) return;
-      const sn = Math.sin(c.heading);
-      const cs = Math.cos(c.heading);
-      const lx = dx * cs - dz * sn;
-      const lz = dx * sn + dz * cs;
-      const hw = t.width / 2;
-      const hl = t.length / 2;
-      const nx = THREE.MathUtils.clamp(lx, -hw, hw);
-      const nz = THREE.MathUtils.clamp(lz, -hl, hl);
-      let ox = lx - nx;
-      let oz = lz - nz;
-      const d = Math.hypot(ox, oz);
-      let px, pz;
-      if (d > 1e-6) {
-        if (d >= R) return;
-        px = nx + (ox / d) * R;
-        pz = nz + (oz / d) * R;
-      } else {
-        // im Auto: zur nächsten Seite hinaus
-        const ex = hw + R - Math.abs(lx);
-        const ez = hl + R - Math.abs(lz);
-        if (ex < ez) { px = Math.sign(lx || 1) * (hw + R); pz = lz; } else { px = lx; pz = Math.sign(lz || 1) * (hl + R); }
-      }
-      pos.x = c.x + px * cs + pz * sn;
-      pos.z = c.z - px * sn + pz * cs;
-    };
-    for (const c of this.parked) test(c);
-    for (const c of this.cars) if (c.active) test(c);
+    for (const c of this.parked) if (Math.abs(c.x - pos.x) < 6 && Math.abs(c.z - pos.z) < 6) this.pushOut(c, pos, 0.35);
+    for (const c of this.cars) if (c.active && Math.abs(c.x - pos.x) < 6 && Math.abs(c.z - pos.z) < 6) this.pushOut(c, pos, 0.35);
   }
 }

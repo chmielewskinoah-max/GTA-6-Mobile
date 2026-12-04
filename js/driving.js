@@ -1,0 +1,382 @@
+import * as THREE from 'three';
+
+// Auto übernehmen und fahren:
+//  - parkendes, abgeschlossenes Auto: Scheibe einschlagen -> einsteigen
+//  - Auto mit Fahrer (steht oder fährt langsam): Fahrer rausziehen -> einsteigen
+//  - offenes, leeres Auto: direkt einsteigen
+// Im Auto: Joystick hoch = Gas, runter = Bremse/Rückwärts, links/rechts = lenken.
+
+const WALK_TO_DOOR = 0.35;
+const SMASH_TIME = 1.05;
+const SMASH_HIT = 0.72;
+const PULL_TIME = 1.35;
+const PULL_YANK = 0.85;
+const ENTER_TIME = 0.5;
+const EXIT_TIME = 0.35;
+
+const SHARD_COUNT = 48;
+
+/** Glassplitter, die beim Einschlagen der Scheibe herausfliegen. */
+class Shards {
+  constructor(scene, world) {
+    this.world = world;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0.06, 0.01, 0.02, 0.02, 0.0, 0.07], 3));
+    g.computeVertexNormals();
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0xcfe3ee, roughness: 0.08, metalness: 0.4, transparent: true, opacity: 0.85, side: THREE.DoubleSide,
+    });
+    this.mesh = new THREE.InstancedMesh(g, mat, SHARD_COUNT);
+    this.mesh.frustumCulled = false;
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.parts = [];
+    const hidden = new THREE.Matrix4().makeScale(0, 0, 0);
+    for (let i = 0; i < SHARD_COUNT; i++) {
+      this.parts.push({ life: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), r: new THREE.Euler(), w: new THREE.Vector3(), rest: false, s: 1 });
+      this.mesh.setMatrixAt(i, hidden);
+    }
+    this.next = 0;
+    this.hidden = hidden;
+    this.m = new THREE.Matrix4();
+    this.q = new THREE.Quaternion();
+    this.sv = new THREE.Vector3();
+    scene.add(this.mesh);
+  }
+
+  /** @param out Richtung aus dem Fenster heraus (Einheitsvektor in xz) */
+  burst(x, y, z, outX, outZ, n = 26) {
+    for (let k = 0; k < n; k++) {
+      const s = this.parts[this.next];
+      this.next = (this.next + 1) % SHARD_COUNT;
+      s.life = 20;
+      s.rest = false;
+      s.s = 0.6 + Math.random() * 1.2;
+      s.p.set(x + (Math.random() - 0.5) * 0.5, y + (Math.random() - 0.5) * 0.3, z + (Math.random() - 0.5) * 0.5);
+      // teils nach außen, teils ins Auto – vor allem nach unten
+      const out = Math.random() < 0.55 ? 1 : -0.6;
+      const sp = 1 + Math.random() * 2.2;
+      s.v.set(outX * sp * out + (Math.random() - 0.5) * 1.5, Math.random() * 1.6, outZ * sp * out + (Math.random() - 0.5) * 1.5);
+      s.r.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+      s.w.set((Math.random() - 0.5) * 20, (Math.random() - 0.5) * 20, (Math.random() - 0.5) * 20);
+    }
+  }
+
+  update(dt) {
+    let dirty = false;
+    this.parts.forEach((s, i) => {
+      if (s.life <= 0) return;
+      s.life -= dt;
+      dirty = true;
+      if (s.life <= 0) { this.mesh.setMatrixAt(i, this.hidden); return; }
+      if (!s.rest) {
+        s.v.y -= 9.8 * dt;
+        s.p.addScaledVector(s.v, dt);
+        s.r.x += s.w.x * dt;
+        s.r.y += s.w.y * dt;
+        s.r.z += s.w.z * dt;
+        const g = this.world.groundHeightAt(s.p.x, s.p.z) + 0.01;
+        if (s.p.y <= g) {
+          s.p.y = g;
+          s.rest = true;
+          s.r.x = -Math.PI / 2 + (Math.random() - 0.5) * 0.2; // flach liegen
+          s.r.z = 0;
+        }
+      }
+      this.q.setFromEuler(s.r);
+      this.m.compose(s.p, this.q, this.sv.setScalar(s.s));
+      this.mesh.setMatrixAt(i, this.m);
+    });
+    if (dirty) this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+
+export class CarController {
+  constructor({ scene, world, player, traffic, npcs, tpCam }) {
+    this.world = world;
+    this.player = player;
+    this.traffic = traffic;
+    this.npcs = npcs;
+    this.tpCam = tpCam;
+    this.shards = new Shards(scene, world);
+
+    this.state = 'foot';     // foot | action | drive
+    this.action = null;      // { kind, car, t, ... }
+    this.car = null;         // gefahrenes Auto
+    this.candidate = null;   // Auto an der Tür, für den Button
+    this.pressed = false;
+
+    this.btn = document.getElementById('btn-action');
+    this.btnLabel = this.btn.querySelector('span');
+    this.speedo = document.getElementById('speedo');
+    this.btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.pressed = true;
+      this.btn.classList.add('pressed');
+    });
+    const release = () => this.btn.classList.remove('pressed');
+    this.btn.addEventListener('pointerup', release);
+    this.btn.addEventListener('pointercancel', release);
+    this.btn.addEventListener('pointerleave', release);
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'KeyE' || e.code === 'KeyF') this.pressed = true;
+    });
+    this.label = '';
+    this.tmp = { x: 0, z: 0 };
+  }
+
+  get driving() {
+    return this.state === 'drive';
+  }
+
+  /** Punkt, dem die Kamera folgt. */
+  get focus() {
+    return this.player.position;
+  }
+
+  // ---------- UI ----------
+
+  setButton(label) {
+    if (label === this.label) return;
+    this.label = label;
+    if (label) {
+      this.btnLabel.textContent = label;
+      this.btn.classList.remove('hidden');
+    } else {
+      this.btn.classList.add('hidden');
+    }
+  }
+
+  // ---------- Haupt-Update ----------
+
+  /**
+   * Läuft nach player.update (zu Fuß) bzw. statt dessen (Aktion, Fahren).
+   */
+  update(dt, input) {
+    const pressed = this.pressed;
+    this.pressed = false;
+
+    if (this.state === 'foot') {
+      const car = this.traffic.carAtDoor(this.player.position);
+      this.candidate = car;
+      let label = '';
+      if (car && this.player.onGround) {
+        if (car.driver) label = 'Rausziehen';
+        else if (car.locked) label = 'Scheibe einschlagen';
+        else label = 'Einsteigen';
+      }
+      this.setButton(label);
+      if (pressed && label) this.startAction(car);
+    } else if (this.state === 'action') {
+      this.setButton('');
+      this.updateAction(dt);
+    } else if (this.state === 'drive') {
+      this.setButton('Aussteigen');
+      this.updateDrive(dt, input);
+      if (pressed) this.startExit();
+    }
+    this.shards.update(dt);
+  }
+
+  // ---------- Einbrechen / Rausziehen / Einsteigen ----------
+
+  startAction(car) {
+    const kind = car.driver ? 'pull' : car.locked ? 'smash' : 'enter';
+    this.traffic.takeOver(car); // Auto bleibt stehen, KI aus
+    const door = this.traffic.doorPoint(car, { x: 0, z: 0 });
+    this.action = {
+      kind,
+      car,
+      t: 0,
+      fromX: this.player.position.x,
+      fromZ: this.player.position.z,
+      door,
+      // zur Tür schauen (Auto liegt in lokaler -X-Richtung der Tür)
+      face: Math.atan2(-Math.cos(car.heading), Math.sin(car.heading)),
+      done: false,
+    };
+    this.state = 'action';
+    this.player.velocity.set(0, 0, 0);
+  }
+
+  updateAction(dt) {
+    const a = this.action;
+    const p = this.player;
+    const rig = p.rig;
+    a.t += dt;
+
+    // zur Tür gehen und hindrehen
+    if (a.kind !== 'exit') {
+      const k = Math.min(1, a.t / WALK_TO_DOOR);
+      const e = k * k * (3 - 2 * k);
+      p.position.x = a.fromX + (a.door.x - a.fromX) * e;
+      p.position.z = a.fromZ + (a.door.z - a.fromZ) * e;
+      p.position.y = this.world.groundHeightAt(p.position.x, p.position.z);
+      let d = a.face - p.heading;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      p.heading += d * Math.min(1, dt * 14);
+      p.object.rotation.y = p.heading;
+    }
+    p.animate(dt, a.t < WALK_TO_DOOR ? 3 : 0);
+
+    if (a.kind === 'smash') {
+      const t = a.t - WALK_TO_DOOR;
+      if (t > 0) {
+        // Ausholen, dann mit dem Ellbogen/Faust gegen die Scheibe
+        const wind = Math.min(1, t / (SMASH_HIT - WALK_TO_DOOR));
+        const strike = t > SMASH_HIT - WALK_TO_DOOR ? Math.min(1, (t - (SMASH_HIT - WALK_TO_DOOR)) / 0.1) : 0;
+        rig.armR.shoulder.rotation.x = -0.4 - wind * 0.5 - strike * 0.9;
+        rig.armR.shoulder.rotation.z = -0.25 - wind * 0.3 + strike * 0.3;
+        rig.armR.elbow.rotation.x = -2.1 + strike * 1.8;
+        rig.upper.rotation.y = wind * 0.45 - strike * 0.8;
+      }
+      if (!a.done && a.t >= SMASH_HIT) {
+        a.done = true;
+        this.smashWindow(a.car);
+      }
+      if (a.t >= SMASH_TIME) this.beginEnter(a.car);
+    } else if (a.kind === 'pull') {
+      const t = a.t - WALK_TO_DOOR;
+      if (t > 0) {
+        const reach = Math.min(1, t / 0.3);
+        const yank = a.t > PULL_YANK ? Math.min(1, (a.t - PULL_YANK) / 0.2) : 0;
+        for (const arm of [rig.armL, rig.armR]) {
+          arm.shoulder.rotation.x = -1.35 * reach + yank * 0.9;
+          arm.elbow.rotation.x = -0.35 - yank * 1.1;
+        }
+        rig.upper.rotation.x = 0.15 * reach - yank * 0.35;
+      }
+      if (!a.done && a.t >= PULL_YANK) {
+        a.done = true;
+        this.pullDriver(a.car);
+      }
+      if (a.t >= PULL_TIME) this.beginEnter(a.car);
+    } else if (a.kind === 'enter') {
+      if (a.t >= WALK_TO_DOOR) this.beginEnter(a.car);
+    } else if (a.kind === 'climb') {
+      // in den Sitz rutschen
+      const k = Math.min(1, a.t / ENTER_TIME);
+      const t = this.traffic.types[a.car.type];
+      const seat = this.traffic.toWorld(a.car, t.seat.x, t.seat.z, this.tmp);
+      p.position.x = a.door.x + (seat.x - a.door.x) * k;
+      p.position.z = a.door.z + (seat.z - a.door.z) * k;
+      rig.legL.thigh.rotation.x = -1.2 * k;
+      rig.legR.thigh.rotation.x = -1.2 * k;
+      rig.legL.knee.rotation.x = 1.3 * k;
+      rig.legR.knee.rotation.x = 1.3 * k;
+      if (k >= 1) this.startDrive(a.car);
+    } else if (a.kind === 'exit') {
+      const k = Math.min(1, a.t / EXIT_TIME);
+      p.object.visible = true;
+      p.position.x = a.seat.x + (a.door.x - a.seat.x) * k;
+      p.position.z = a.seat.z + (a.door.z - a.seat.z) * k;
+      p.position.y = this.world.groundHeightAt(p.position.x, p.position.z);
+      if (k >= 1) {
+        this.world.resolveCollisions(p.position, 0.35);
+        this.traffic.collidePlayer(p.position);
+        this.state = 'foot';
+        this.action = null;
+      }
+    }
+  }
+
+  beginEnter(car) {
+    const a = this.action;
+    a.kind = 'climb';
+    a.t = 0;
+    a.door = { x: this.player.position.x, z: this.player.position.z };
+    car.locked = false;
+  }
+
+  smashWindow(car) {
+    const t = this.traffic.types[car.type];
+    const w = this.traffic.toWorld(car, t.windowPos.x, t.windowPos.z, { x: 0, z: 0 });
+    // Fensterseite zeigt in lokale +X-Richtung
+    const outX = Math.cos(car.heading);
+    const outZ = -Math.sin(car.heading);
+    this.shards.burst(w.x, (car.y || 0) + t.windowPos.y, w.z, outX, outZ);
+    car.locked = false;
+    car.broken = true;
+  }
+
+  pullDriver(car) {
+    car.driver = false;
+    this.traffic.writeMatrices(car);
+    // Fahrer landet neben dem Spieler auf dem Boden
+    const t = this.traffic.types[car.type];
+    const out = this.traffic.toWorld(car, t.door.x + 0.9, t.door.z - 0.6, { x: 0, z: 0 });
+    const npc = this.npcs.spawnAt(out.x, out.z, car.heading);
+    this.npcs.knock(npc, this.player.position.x, this.player.position.z, 4);
+  }
+
+  // ---------- Fahren ----------
+
+  startDrive(car) {
+    this.state = 'drive';
+    this.action = null;
+    this.car = car;
+    this.traffic.setPlayerCar(car);
+    this.player.object.visible = false;
+    this.tpCam.setMode('car');
+    document.body.classList.add('in-car');
+    this.speedo.classList.remove('hidden');
+  }
+
+  updateDrive(dt, input) {
+    const c = this.car;
+    // Joystick: hoch = Gas, runter = Bremse / rückwärts, seitlich = lenken
+    const throttle = THREE.MathUtils.clamp(-input.moveY, -1, 1);
+    const steer = THREE.MathUtils.clamp(input.moveX, -1, 1);
+    this.traffic.physics(c, dt, throttle, steer);
+
+    // Spielerposition = Auto (für Spawnen von Passanten/Verkehr, Schattenkamera usw.)
+    const p = this.player;
+    p.position.set(c.x, c.y || 0, c.z);
+    p.heading = c.heading;
+
+    // Passanten im Weg: umstoßen oder zur Seite schubsen
+    const sp = Math.abs(c.speed);
+    for (const npc of this.npcs.npcs) {
+      const pos = npc.obj.position;
+      if (Math.abs(pos.x - c.x) > 5 || Math.abs(pos.z - c.z) > 5) continue;
+      if (npc.state === 'down' || npc.getUp) { this.traffic.pushOut(c, pos, 0.32); continue; }
+      if (this.traffic.pushOut(c, pos, 0.32)) {
+        if (sp > 2.5) this.npcs.knock(npc, c.x, c.z, sp);
+        else this.npcs.scare(npc, c.x, c.z);
+      } else if (sp > 6) {
+        // knapp davor: zur Seite springen
+        const fx = Math.sin(c.heading);
+        const fz = Math.cos(c.heading);
+        const dx = pos.x - c.x;
+        const dz = pos.z - c.z;
+        const fwd = dx * fx + dz * fz;
+        if (fwd > 0 && fwd < 3 + sp * 0.5 && Math.abs(dx * fz - dz * fx) < 1.6) this.npcs.scare(npc, c.x, c.z);
+      }
+    }
+
+    const kmh = Math.round(sp * 3.6);
+    if (kmh !== this.lastKmh) {
+      this.lastKmh = kmh;
+      this.speedo.firstChild.textContent = kmh;
+    }
+  }
+
+  startExit() {
+    const c = this.car;
+    const t = this.traffic.types[c.type];
+    const seat = this.traffic.toWorld(c, t.seat.x, t.seat.z, { x: 0, z: 0 });
+    const door = this.traffic.doorPoint(c, { x: 0, z: 0 });
+    this.traffic.leavePlayerCar();
+    this.car = null;
+    this.tpCam.setMode('foot');
+    document.body.classList.remove('in-car');
+    this.speedo.classList.add('hidden');
+    const p = this.player;
+    p.heading = Math.atan2(Math.cos(c.heading), -Math.sin(c.heading)); // von der Tür weg
+    p.object.rotation.y = p.heading;
+    p.velocity.set(0, 0, 0);
+    p.onGround = true;
+    this.state = 'action';
+    this.action = { kind: 'exit', car: c, t: 0, seat, door };
+  }
+}

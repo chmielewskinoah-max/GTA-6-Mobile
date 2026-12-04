@@ -126,7 +126,12 @@ function buildType(name, d) {
     name,
     length: L,
     width: W,
+    // Fahrersitz (links, Blick nach +Z) und Tür zum Ein-/Aussteigen
+    seat: { x: W / 2 - 0.52, y: top, z: cab.z + cab.lb * 0.12 },
+    door: { x: W / 2 + 0.75, z: cab.z + cab.lb * 0.12 },
+    windowPos: { x: W / 2, y: top + cab.h * 0.45, z: cab.z + cab.lb * 0.2 },
     wheelR: d.r,
+    base: d.base,
     wheels,
     paintGeo: mergeGeometries(paint),
     glassGeo: mergeGeometries(glass),
@@ -142,6 +147,29 @@ function wheelGeometry() {
   return mergeGeometries([tire, rim, hub]);
 }
 
+/**
+ * Fahrer als Oberkörper (sitzend, Hände am Lenkrad). Ursprung = Sitzfläche.
+ * Weiß = wird per Instanzfarbe eingefärbt (Oberteil), feste Farben für Haut/Haare
+ * stecken in einer zweiten Geometrie (Kopf), die per Hautfarbe eingefärbt wird.
+ */
+export function driverGeometries() {
+  const torso = mergeGeometries([
+    tint(at(rbox(0.42, 0.5, 0.24, 0.07), 0, 0.27, 0), '#ffffff'),
+    tint(at(rbox(0.1, 0.36, 0.1, 0.04), 0.21, 0.36, 0.16, -1.1, 0, 0), '#ffffff'),
+    tint(at(rbox(0.1, 0.36, 0.1, 0.04), -0.21, 0.36, 0.16, -1.1, 0, 0), '#ffffff'),
+  ]);
+  const head = mergeGeometries([
+    tint(at(rbox(0.2, 0.24, 0.22, 0.06), 0, 0.66, 0), '#ffffff'),
+    tint(at(rbox(0.1, 0.1, 0.1, 0.03), 0, 0.53, 0), '#ffffff'),
+    // Haare (dunkel, Hautfarbe wirkt kaum)
+    tint(at(rbox(0.22, 0.08, 0.24, 0.04), 0, 0.79, -0.01), '#2a2a2a'),
+    tint(at(box(0.22, 0.16, 0.05), 0, 0.71, -0.11), '#2a2a2a'),
+    // Lenkrad
+    tint(at(new THREE.TorusGeometry(0.16, 0.025, 6, 16), 0, 0.42, 0.42, -0.5, 0, 0), '#1a1a1a'),
+  ]);
+  return { torso, head };
+}
+
 export function buildCarTypes() {
   return Object.entries(DEFS).map(([name, d]) => buildType(name, d));
 }
@@ -149,7 +177,8 @@ export function buildCarTypes() {
 export function carMaterials() {
   return {
     paint: new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.3, metalness: 0.45, clearcoat: 1, clearcoatRoughness: 0.08 }),
-    glass: new THREE.MeshStandardMaterial({ color: 0x1b232b, roughness: 0.05, metalness: 0.9 }),
+    // leicht durchsichtig, damit man Fahrer im Auto erkennt
+    glass: new THREE.MeshStandardMaterial({ color: 0x1b232b, roughness: 0.05, metalness: 0.85, transparent: true, opacity: 0.72, depthWrite: false }),
     trim: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.2 }),
     wheel: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.3 }),
     wheelGeo: wheelGeometry(),

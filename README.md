@@ -13,6 +13,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 - Gebäude werden pro Material zu wenigen Meshes zusammengeführt (~100 Draw-Calls)
 - Passanten (Männer und Frauen, zufällige Outfits) laufen auf Gehwegen und queren an Zebrastreifen
 - Pause-/Optionsmenü (Button oben rechts, Esc/P am PC) mit Reglern für Fußgänger, Verkehr und Größe der Steuerung
+- Autos knacken & fahren: an der Fahrertür eines parkenden Autos die Scheibe einschlagen, Fahrer aus Autos ziehen, einsteigen und mit dem Joystick fahren (hoch = Gas, runter = Bremse/Rückwärts)
 - Autos: parkende Wagen am Straßenrand und fließender Verkehr (Rechtsverkehr, Abbiegen an Kreuzungen, Bremsen vor Hindernissen)
 - Figuren sind SkinnedMeshes: ein Draw-Call pro Figur
 - Kollision mit Gebäuden, Bäumen und Laternen; Kamera clippt nicht in Wände
@@ -53,7 +54,8 @@ js/camera.js        Third-Person-Kamera
 js/controls.js      Touch-Joystick, Umsehen, Buttons, Tastatur
 js/npcs.js          Passanten: Spawnen, Laufwege, Dichte
 js/cars.js          Automodelle (Limousine, Kleinwagen, SUV, Pickup)
-js/traffic.js       Parkende Autos + Verkehr, Kreuzungslogik
+js/traffic.js       Parkende Autos + Verkehr, Kreuzungslogik, Fahrphysik
+js/driving.js       Einbrechen, Rausziehen, Ein-/Aussteigen, Fahren, Glassplitter
 js/settings.js      Einstellungen (neue Optionen hier eintragen)
 js/menu.js          Pause-/Optionsmenü
 ```

@@ -80,6 +80,7 @@ export class NpcManager {
     if (!spot) return null;
     const template = this.templates[(this.rand() * this.templates.length) | 0];
     const rig = instantiate(template);
+    rig.root.rotation.order = 'YXZ'; // erst drehen, dann (beim Hinfallen) kippen
     const dir = this.rand() < 0.5 ? 1 : -1;
     const npc = {
       rig,
@@ -115,8 +116,74 @@ export class NpcManager {
     npc.e = spot.e;
     npc.corner = npc.dir === 1 ? (spot.side + 1) % 4 : spot.side;
     npc.state = 'walk';
+    npc.getUp = false;
+    npc.obj.rotation.x = 0;
     this.setTargetToCorner(npc);
     npc.obj.position.set(spot.x, this.world.groundHeightAt(spot.x, spot.z), spot.z);
+  }
+
+  /** Passant von einer beliebigen Stelle aus zurück auf den nächsten Gehweg-Rundweg schicken. */
+  rejoin(npc) {
+    const pos = npc.obj.position;
+    npc.bi = THREE.MathUtils.clamp(Math.floor(pos.x / BLOCK), -HALF_BLOCKS, HALF_BLOCKS - 1);
+    npc.bj = THREE.MathUtils.clamp(Math.floor(pos.z / BLOCK), -HALF_BLOCKS, HALF_BLOCKS - 1);
+    npc.e = RING;
+    let best = 0;
+    let bestD = Infinity;
+    CORNERS.forEach(([sx, sz], i) => {
+      const d = Math.hypot((npc.bi + 0.5) * BLOCK + sx * RING - pos.x, (npc.bj + 0.5) * BLOCK + sz * RING - pos.z);
+      if (d < bestD) { bestD = d; best = i; }
+    });
+    npc.corner = best;
+    npc.state = 'walk';
+    this.setTargetToCorner(npc);
+  }
+
+  /** Neuer Passant an einer bestimmten Stelle (z. B. aus dem Auto gezogener Fahrer). */
+  spawnAt(x, z, heading) {
+    const template = this.templates[(this.rand() * this.templates.length) | 0];
+    const rig = instantiate(template);
+    rig.root.rotation.order = 'YXZ';
+    const npc = {
+      rig, obj: rig.root, bi: 0, bj: 0, e: RING, dir: 1, corner: 0, state: 'walk',
+      timer: 0, tx: x, tz: z, speed: 1.05 + this.rand() * 0.55, curSpeed: 0, heading,
+    };
+    npc.obj.position.set(x, this.world.groundHeightAt(x, z), z);
+    npc.obj.rotation.y = heading;
+    this.scene.add(npc.obj);
+    this.npcs.push(npc);
+    return npc;
+  }
+
+  /** Umgestoßen (Auto, rausgezogen): fällt nach hinten weg vom Punkt from, steht auf und flieht. */
+  knock(npc, fromX, fromZ, strength = 3) {
+    if (npc.state === 'down') return;
+    const pos = npc.obj.position;
+    let ax = pos.x - fromX;
+    let az = pos.z - fromZ;
+    const l = Math.hypot(ax, az) || 1;
+    ax /= l;
+    az /= l;
+    npc.heading = Math.atan2(-ax, -az); // schaut zum Auslöser, fällt also rückwärts davon weg
+    npc.state = 'down';
+    npc.timer = 1.6 + Math.min(strength, 10) * 0.12;
+    npc.timer0 = npc.timer;
+    const v = Math.min(strength * 0.5, 6);
+    npc.vx = ax * v;
+    npc.vz = az * v;
+    npc.fromX = fromX;
+    npc.fromZ = fromZ;
+    npc.curSpeed = 0;
+  }
+
+  /** Erschreckt: rennt eine Weile von from weg. */
+  scare(npc, fromX, fromZ) {
+    if (npc.state === 'down' || npc.state === 'flee') return;
+    npc.state = 'flee';
+    npc.timer = 3 + this.rand() * 2;
+    npc.fromX = fromX;
+    npc.fromZ = fromZ;
+    npc.rig.lookYaw = 0;
   }
 
   remove(npc) {
@@ -161,7 +228,7 @@ export class NpcManager {
 
   // ---------- Update ----------
 
-  update(dt, player, camera) {
+  update(dt, player, camera, driving = false) {
     this.projScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.projScreen);
     const pp = player.position;
@@ -192,7 +259,19 @@ export class NpcManager {
       }
 
       let wantSpeed = 0;
-      if (npc.state === 'idle') {
+      if (npc.state === 'down' || npc.getUp) {
+        this.updateDown(npc, dt, dist);
+        continue;
+      }
+      if (npc.state === 'flee') {
+        npc.timer -= dt;
+        const desired = Math.atan2(pos.x - npc.fromX, pos.z - npc.fromZ);
+        let diff = desired - npc.heading;
+        diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+        npc.heading += diff * (1 - Math.exp(-5 * dt));
+        wantSpeed = 4.4;
+        if (npc.timer <= 0) this.rejoin(npc);
+      } else if (npc.state === 'idle') {
         npc.timer -= dt;
         npc.rig.lookYaw = Math.sin(npc.timer * 0.8) * 0.6;
         if (npc.timer <= 0) {
@@ -220,7 +299,7 @@ export class NpcManager {
       const px = pos.x - pp.x;
       const pz = pos.z - pp.z;
       const minD = NPC_RADIUS + 0.35;
-      if (dist < minD && dist > 1e-4) {
+      if (!driving && dist < minD && dist > 1e-4) {
         pos.x = pp.x + (px / dist) * minD;
         pos.z = pp.z + (pz / dist) * minD;
         wantSpeed *= 0.3;
@@ -229,12 +308,49 @@ export class NpcManager {
       npc.curSpeed += (wantSpeed - npc.curSpeed) * (1 - Math.exp(-6 * dt));
       pos.x += Math.sin(npc.heading) * npc.curSpeed * dt;
       pos.z += Math.cos(npc.heading) * npc.curSpeed * dt;
+      // nicht in Gebäude, Palmen oder Laternen geschoben werden
+      if (dist < 60) {
+        pos.y += 0.3;
+        this.world.resolveCollisions(pos, NPC_RADIUS);
+        pos.y -= 0.3;
+      }
       const g = this.world.groundHeightAt(pos.x, pos.z);
       pos.y += (g - pos.y) * Math.min(1, dt * 20);
       npc.obj.rotation.y = npc.heading;
 
       // weit entfernte Figuren nicht animieren (spart Rechenzeit)
       if (dist < 70) animateRig(npc.rig, dt, npc.curSpeed, true);
+    }
+  }
+
+  updateDown(npc, dt, dist) {
+    const pos = npc.obj.position;
+    const obj = npc.obj;
+    npc.timer -= dt;
+    const lying = npc.state === 'down';
+    // Rutschen nach dem Stoß
+    const f = Math.exp(-dt * 4);
+    npc.vx = (npc.vx || 0) * f;
+    npc.vz = (npc.vz || 0) * f;
+    pos.x += npc.vx * dt;
+    pos.z += npc.vz * dt;
+    pos.y += 0.3;
+    this.world.resolveCollisions(pos, NPC_RADIUS);
+    pos.y -= 0.3;
+    const g = this.world.groundHeightAt(pos.x, pos.z) + (lying ? 0.12 : 0);
+    pos.y += (g - pos.y) * Math.min(1, dt * 20);
+    obj.rotation.y = npc.heading;
+    const tilt = lying ? -Math.PI / 2 + 0.08 : 0;
+    obj.rotation.x += (tilt - obj.rotation.x) * (1 - Math.exp(-dt * (lying ? 9 : 5)));
+    if (dist < 70) animateRig(npc.rig, dt, 0, !lying || npc.timer < npc.timer0 - 0.5);
+    if (lying && npc.timer <= 0) {
+      npc.state = 'getup';
+      npc.getUp = true;
+    } else if (!lying && Math.abs(obj.rotation.x) < 0.05) {
+      obj.rotation.x = 0;
+      npc.getUp = false;
+      npc.state = 'walk';
+      this.scare(npc, npc.fromX, npc.fromZ);
     }
   }
 }

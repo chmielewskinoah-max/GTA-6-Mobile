@@ -1,10 +1,16 @@
 import * as THREE from 'three';
 
-// Third-Person-Kamera, die um den Spieler kreist und nicht in Gebäude clippt.
+// Third-Person-Kamera, die um den Spieler (oder das Auto) kreist und nicht in
+// Gebäude, Palmen oder Bäume clippt.
 
 const PITCH_MIN = -0.35;
 const PITCH_MAX = 1.25;
-const TARGET_HEIGHT = 1.6;
+const CAM_RADIUS = 0.3;   // "Dicke" der Kamera für die Kollision
+
+const MODES = {
+  foot: { height: 1.6, distance: 5.2, minDist: 0.35 },
+  car: { height: 1.7, distance: 8.5, minDist: 1.2 },
+};
 
 export class ThirdPersonCamera {
   constructor(camera, world) {
@@ -12,14 +18,24 @@ export class ThirdPersonCamera {
     this.world = world;
     this.yaw = 0;          // 0 = Kamera steht auf +Z hinter dem Spieler und blickt nach -Z
     this.pitch = 0.28;
-    this.distance = 5.2;
+    this.mode = MODES.foot;
+    this.distance = this.mode.distance;
     this.currentDist = this.distance;
     this.target = new THREE.Vector3();
     this.dir = new THREE.Vector3();
     this.initialized = false;
+    this.idle = 0;         // Sekunden ohne Kamera-Wischen (für das Mitdrehen im Auto)
+    this.follow = null;    // Blickrichtung, hinter der die Kamera im Auto einschwenkt
+  }
+
+  setMode(name) {
+    this.mode = MODES[name];
+    this.distance = this.mode.distance;
+    if (name === 'car') this.pitch = Math.min(Math.max(this.pitch, 0.18), 0.4);
   }
 
   rotate(dx, dy) {
+    if (dx || dy) this.idle = 0;
     this.yaw -= dx;
     this.pitch = THREE.MathUtils.clamp(this.pitch + dy, PITCH_MIN, PITCH_MAX);
   }
@@ -31,10 +47,24 @@ export class ThirdPersonCamera {
     return { fx: -s, fz: -c, rx: c, rz: -s };
   }
 
-  update(dt, playerPos) {
-    const desiredX = playerPos.x;
-    const desiredY = playerPos.y + TARGET_HEIGHT;
-    const desiredZ = playerPos.z;
+  /**
+   * @param focus     Punkt am Boden, um den die Kamera kreist
+   * @param followYaw optional: Richtung, in die das Auto fährt – die Kamera schwenkt
+   *                  automatisch dahinter, wenn man eine Weile nicht wischt
+   * @param extraDist zusätzlicher Abstand (z. B. bei hoher Geschwindigkeit)
+   */
+  update(dt, focus, followYaw = null, extraDist = 0) {
+    this.idle += dt;
+    if (followYaw !== null && this.idle > 1.2) {
+      let d = followYaw + Math.PI - this.yaw;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      this.yaw += d * (1 - Math.exp(-dt * 2.5));
+      this.pitch += (0.26 - this.pitch) * (1 - Math.exp(-dt * 1.5));
+    }
+
+    const desiredX = focus.x;
+    const desiredY = focus.y + this.mode.height;
+    const desiredZ = focus.z;
 
     if (!this.initialized) {
       this.target.set(desiredX, desiredY, desiredZ);
@@ -51,8 +81,10 @@ export class ThirdPersonCamera {
     this.dir.set(Math.sin(this.yaw) * cp, Math.sin(this.pitch), Math.cos(this.yaw) * cp);
 
     // Kollision: Strahl vom Spieler zur Kamera gegen Gebäude prüfen
-    const hit = this.world.raycast(this.target, this.dir, this.distance);
-    const wanted = hit === null ? this.distance : Math.max(0.6, hit - 0.25);
+    const maxDist = this.distance + extraDist;
+    const hit = this.world.raycast(this.target, this.dir, maxDist + CAM_RADIUS);
+    // Abstand zur Wand halten – auch wenn das sehr nah am Spieler bedeutet
+    const wanted = hit === null ? maxDist : Math.max(Math.min(this.mode.minDist, maxDist), Math.min(maxDist, hit - CAM_RADIUS - 0.1));
     if (wanted < this.currentDist) {
       this.currentDist = wanted; // sofort ran, damit man nie in die Wand schaut
     } else {
@@ -61,8 +93,15 @@ export class ThirdPersonCamera {
 
     const cam = this.camera;
     cam.position.copy(this.target).addScaledVector(this.dir, this.currentDist);
+    // seitlich aus Hindernissen herausschieben (Wände bei flachem Winkel, Palmen, Baumkronen)
+    this.world.pushCamera(cam.position, CAM_RADIUS);
     const minY = this.world.groundHeightAt(cam.position.x, cam.position.z) + 0.25;
     if (cam.position.y < minY) cam.position.y = minY;
     cam.lookAt(this.target);
+  }
+
+  /** true, wenn die Kamera so nah ist, dass sie im Kopf des Spielers stecken würde. */
+  get tooClose() {
+    return this.camera.position.distanceTo(this.target) < 0.6;
   }
 }
