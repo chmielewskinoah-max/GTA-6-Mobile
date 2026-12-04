@@ -25,6 +25,26 @@ export const SETTINGS = [
     format: (v) => (v === 0 ? 'Aus' : `${v} %`),
   },
   {
+    id: 'dayCycle',
+    label: 'Tageszyklus',
+    hint: 'An: 24 Stunden vergehen in 10 Minuten. Aus: die Uhrzeit bleibt stehen.',
+    type: 'toggle',
+    default: true,
+  },
+  {
+    id: 'timeOfDay',
+    label: 'Tageszeit',
+    hint: 'Springt sofort zur gewählten Tageszeit.',
+    type: 'choice',
+    options: [
+      { value: 'morning', label: 'Morgen' },
+      { value: 'noon', label: 'Mittag' },
+      { value: 'evening', label: 'Abend' },
+      { value: 'night', label: 'Nacht' },
+    ],
+    default: 'evening',
+  },
+  {
     id: 'uiScale',
     label: 'Größe der Steuerung',
     hint: 'Joystick und Buttons größer oder kleiner machen.',

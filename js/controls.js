@@ -35,6 +35,11 @@ export class Controls {
     this.layer.addEventListener('pointercancel', (e) => this.onUp(e));
     this.layer.addEventListener('lostpointercapture', (e) => this.onUp(e));
 
+    // Fahr-Buttons (gedrückt halten): Gas, Bremse, links, rechts
+    this.driveMode = false;
+    this.hold = { gas: false, brake: false, left: false, right: false };
+    for (const key of Object.keys(this.hold)) this.bindHold(document.getElementById(`btn-${key}`), key);
+
     this.bindButton(this.jumpBtn, () => { this.jumpQueued = true; });
     this.bindButton(this.sprintBtn, () => {
       this.sprintToggle = !this.sprintToggle;
@@ -67,6 +72,40 @@ export class Controls {
     btn.addEventListener('pointerleave', release);
   }
 
+  /** Button, der so lange "an" ist, wie der Finger drauf bleibt (auch wenn er etwas verrutscht). */
+  bindHold(btn, key) {
+    const pointers = new Set();
+    const sync = () => {
+      this.hold[key] = pointers.size > 0;
+      btn.classList.toggle('pressed', this.hold[key]);
+    };
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      btn.setPointerCapture?.(e.pointerId);
+      pointers.add(e.pointerId);
+      sync();
+    });
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      btn.addEventListener(ev, (e) => { pointers.delete(e.pointerId); sync(); });
+    }
+    btn.addEventListener('contextmenu', (e) => e.preventDefault());
+    (this.holdResets ||= []).push(() => { pointers.clear(); sync(); });
+  }
+
+  /** Im Auto: Joystick aus, die linke Bildschirmhälfte dreht dann ebenfalls die Kamera. */
+  setDriveMode(on) {
+    this.driveMode = on;
+    if (on && this.joyId !== null) {
+      this.joyId = null;
+      this.move.x = this.move.y = 0;
+      this.placeKnob(0, 0);
+      this.placeBase(this.rest.x, this.rest.y);
+      this.base.classList.remove('active');
+    }
+    if (!on) for (const r of this.holdResets) r();
+  }
+
   updateRestPosition() {
     const probe = getComputedStyle(document.getElementById('safe-probe'));
     const safeLeft = parseFloat(probe.paddingLeft) || 0;
@@ -95,7 +134,7 @@ export class Controls {
 
   onDown(e) {
     e.preventDefault();
-    const isJoySide = e.clientX < window.innerWidth * 0.45;
+    const isJoySide = !this.driveMode && e.clientX < window.innerWidth * 0.45;
 
     if (isJoySide && this.joyId === null) {
       this.joyId = e.pointerId;
@@ -160,6 +199,7 @@ export class Controls {
     this.placeKnob(0, 0);
     this.placeBase(this.rest.x, this.rest.y);
     this.base.classList.remove('active');
+    for (const r of this.holdResets) r();
   }
 
   /** Liefert den Eingabezustand für diesen Frame und setzt einmalige Eingaben zurück. */
@@ -189,6 +229,10 @@ export class Controls {
       lookX: this.look.x * LOOK_SENS,
       lookY: this.look.y * LOOK_SENS,
       jump: this.jumpQueued,
+      // Fahren: Buttons oder Tastatur (W/S/A/D, Pfeiltasten)
+      gas: this.hold.gas || k.has('KeyW') || k.has('ArrowUp'),
+      brake: this.hold.brake || k.has('KeyS') || k.has('ArrowDown'),
+      steer: (this.hold.right || k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (this.hold.left || k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0),
       sprint: this.sprintToggle || k.has('ShiftLeft') || k.has('ShiftRight'),
     };
     this.look.x = 0;

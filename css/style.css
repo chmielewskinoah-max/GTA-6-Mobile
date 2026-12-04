@@ -120,9 +120,72 @@ html, body {
 .btn-action.hidden { display: none; }
 @keyframes action-pop { from { transform: scale(.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
-/* Im Auto: Springen/Sprinten ausblenden, Aktion rutscht nach unten */
-body.in-car #btn-jump, body.in-car #btn-sprint { display: none; }
-body.in-car .btn-action { bottom: calc(40px * var(--ui) + env(safe-area-inset-bottom)); }
+/* Im Auto: Joystick, Springen und Sprinten ausblenden; Aussteigen sitzt über den Lenkpfeilen */
+body.in-car #btn-jump, body.in-car #btn-sprint, body.in-car #joy-base { display: none; }
+body.in-car .btn-action { bottom: calc(150px * var(--ui) + env(safe-area-inset-bottom)); right: calc(24px * var(--ui) + env(safe-area-inset-right)); }
+
+/* ---------- Fahrsteuerung ---------- */
+#drive-ui { display: none; }
+body.in-car #drive-ui { display: block; }
+.pedal, .steer {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0;
+  color: #fff;
+  border: 2px solid rgba(255,255,255,.45);
+  background: rgba(20,24,32,.45);
+  touch-action: none;
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  font: 800 calc(12px * var(--ui)) system-ui, -apple-system, sans-serif;
+  letter-spacing: .08em;
+}
+.pedal { border-radius: calc(18px * var(--ui)); width: calc(88px * var(--ui)); }
+.pedal svg { width: calc(30px * var(--ui)); height: calc(30px * var(--ui)); }
+.pedal-brake {
+  left: calc(24px * var(--ui) + env(safe-area-inset-left));
+  bottom: calc(28px * var(--ui) + env(safe-area-inset-bottom));
+  height: calc(104px * var(--ui));
+}
+.pedal-gas {
+  left: calc(128px * var(--ui) + env(safe-area-inset-left));
+  bottom: calc(28px * var(--ui) + env(safe-area-inset-bottom));
+  height: calc(132px * var(--ui));
+  border-color: rgba(255,196,0,.8);
+}
+.pedal-gas svg { color: #ffc400; }
+.pedal-brake svg { color: #ff6b6b; }
+.steer {
+  border-radius: 50%;
+  width: calc(100px * var(--ui));
+  height: calc(100px * var(--ui));
+  bottom: calc(32px * var(--ui) + env(safe-area-inset-bottom));
+}
+.steer svg { width: calc(44px * var(--ui)); height: calc(44px * var(--ui)); }
+.steer-right { right: calc(24px * var(--ui) + env(safe-area-inset-right)); }
+.steer-left { right: calc(140px * var(--ui) + env(safe-area-inset-right)); }
+.pedal.pressed, .steer.pressed { background: rgba(255,255,255,.38); transform: scale(.96); }
+.pedal-gas.pressed { background: rgba(255,196,0,.5); }
+
+/* ---------- Uhr ---------- */
+#clock {
+  position: fixed;
+  top: calc(14px + env(safe-area-inset-top));
+  left: calc(16px + env(safe-area-inset-left));
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: rgba(10,12,18,.42);
+  font: italic 800 17px system-ui, -apple-system, sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .03em;
+  pointer-events: none;
+}
+#clock::before { content: '☀'; margin-right: 6px; color: #ffc400; font-style: normal; }
+#clock.night::before { content: '☾'; color: #c9b8ff; }
 
 #speedo {
   position: fixed;
@@ -250,6 +313,49 @@ body.in-car .btn-action { bottom: calc(40px * var(--ui) + env(safe-area-inset-bo
   border: 3px solid #ffc400;
   box-shadow: 0 2px 8px rgba(0,0,0,.45);
 }
+
+/* Schalter (an/aus) */
+.setting-head { align-items: center; gap: 10px; }
+.setting-toggle .setting-head output { margin-left: auto; }
+.switch {
+  position: relative;
+  flex: none;
+  width: 56px;
+  height: 32px;
+  border: 0;
+  border-radius: 16px;
+  background: rgba(255,255,255,.2);
+  transition: background .15s;
+  touch-action: manipulation;
+}
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0,0,0,.4);
+  transition: transform .15s;
+}
+.switch.on { background: #ffc400; }
+.switch.on::after { transform: translateX(24px); }
+
+/* Auswahl (Tageszeit) */
+.choice { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
+.choice button {
+  min-height: 44px;
+  border: 1px solid rgba(255,255,255,.18);
+  border-radius: 10px;
+  background: rgba(255,255,255,.06);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  touch-action: manipulation;
+}
+.choice button.on { background: #ffc400; border-color: #ffc400; color: #111; }
 
 /* Version + Neu laden */
 .menu-footer {

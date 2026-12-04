@@ -56,6 +56,10 @@ function tint(g, hex) {
   return g;
 }
 
+// Fahrerfigur: Oberkante des Kopfes (in Modellmaßen) und Skalierung im Auto
+export const DRIVER_TOP = 0.83;
+export const DRIVER_SCALE = 0.9;
+
 const DEFS = {
   sedan: { L: 4.5, W: 1.8, bodyY: 0.32, bodyH: 0.62, cab: { wb: 1.66, wt: 1.34, lb: 2.45, lt: 1.45, h: 0.5, z: -0.2, shift: -0.12 }, r: 0.33, base: 2.7 },
   hatch: { L: 4.0, W: 1.76, bodyY: 0.32, bodyH: 0.64, cab: { wb: 1.64, wt: 1.36, lb: 2.3, lt: 1.65, h: 0.52, z: -0.75, shift: -0.2 }, r: 0.32, base: 2.5 },
@@ -67,6 +71,7 @@ function buildType(name, d) {
   const paint = [];
   const glass = [];
   const trim = [];
+  const lights = [];
   const { L, W, bodyY, bodyH, cab } = d;
   const top = bodyY + bodyH;
 
@@ -93,8 +98,8 @@ function buildType(name, d) {
     // Seitenschweller
     trim.push(tint(at(box(0.04, 0.1, L * 0.55), s * (W / 2 + 0.005), bodyY + 0.06, 0), '#202022'));
     // Scheinwerfer / Rückleuchten
-    trim.push(tint(at(rbox(0.42, 0.11, 0.06, 0.03), s * (W / 2 - 0.3), top - 0.12, L / 2 - 0.02), '#eef3f8'));
-    trim.push(tint(at(rbox(0.4, 0.12, 0.06, 0.03), s * (W / 2 - 0.28), top - 0.14, -L / 2 + 0.02), '#b3121b'));
+    lights.push(tint(at(rbox(0.42, 0.11, 0.06, 0.03), s * (W / 2 - 0.3), top - 0.12, L / 2 - 0.02), '#fff4dc'));
+    lights.push(tint(at(rbox(0.4, 0.12, 0.06, 0.03), s * (W / 2 - 0.28), top - 0.14, -L / 2 + 0.02), '#d0101c'));
   }
   if (d.rails) {
     for (const s of [1, -1]) paint.push(at(box(0.05, 0.05, cab.lt - 0.2), s * (cab.wt / 2 - 0.1), top + cab.h + 0.07, cab.z + cab.shift));
@@ -126,8 +131,9 @@ function buildType(name, d) {
     name,
     length: L,
     width: W,
-    // Fahrersitz (links, Blick nach +Z) und Tür zum Ein-/Aussteigen
-    seat: { x: W / 2 - 0.52, y: top, z: cab.z + cab.lb * 0.12 },
+    // Fahrersitz (links, Blick nach +Z) und Tür zum Ein-/Aussteigen.
+    // y = Unterkante der Fahrerfigur, so tief, dass der Kopf unter dem Dach bleibt
+    seat: { x: W / 2 - 0.52, y: top + cab.h - 0.1 - DRIVER_TOP * DRIVER_SCALE, z: cab.z + cab.lb * 0.12 },
     door: { x: W / 2 + 0.75, z: cab.z + cab.lb * 0.12 },
     windowPos: { x: W / 2, y: top + cab.h * 0.45, z: cab.z + cab.lb * 0.2 },
     wheelR: d.r,
@@ -136,6 +142,7 @@ function buildType(name, d) {
     paintGeo: mergeGeometries(paint),
     glassGeo: mergeGeometries(glass),
     trimGeo: mergeGeometries(trim),
+    lightsGeo: mergeGeometries(lights),
   };
 }
 
@@ -181,6 +188,8 @@ export function carMaterials() {
     glass: new THREE.MeshStandardMaterial({ color: 0x1b232b, roughness: 0.05, metalness: 0.85, transparent: true, opacity: 0.72, depthWrite: false }),
     trim: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.2 }),
     wheel: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.3 }),
+    // Scheinwerfer / Rücklichter: unbeleuchtet, Helligkeit steuert der Tag-Nacht-Zyklus
+    lights: new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xcccccc }),
     wheelGeo: wheelGeometry(),
   };
 }

@@ -229,13 +229,17 @@ export function buildWorld(scene, renderer) {
 
   // ---------- Materialien ----------
   const facades = TX.facadeTextures(renderer);
+  // emissiveMap = beleuchtete Fenster / Neonschilder, Stärke steuert der Tag-Nacht-Zyklus
   const facadeMats = facades.map((f) => new THREE.MeshStandardMaterial({
     map: f.map, roughnessMap: f.orm, metalnessMap: f.orm, roughness: 1, metalness: 1,
+    emissive: 0xffffff, emissiveMap: f.emit, emissiveIntensity: 0,
   }));
   const shops = TX.storefrontTextures(renderer);
   const shopMats = shops.map((s) => new THREE.MeshStandardMaterial({
     map: s.map, roughnessMap: s.orm, metalnessMap: s.orm, roughness: 1, metalness: 1,
+    emissive: 0xffffff, emissiveMap: s.emit, emissiveIntensity: 0,
   }));
+  const nightLights = { windows: facadeMats, shops: shopMats };
   const roofMat = new THREE.MeshStandardMaterial({ map: TX.roofTexture(renderer), roughness: 0.95 });
   const propMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
 
@@ -541,6 +545,31 @@ export function buildWorld(scene, renderer) {
   poles.castShadow = true;
   scene.add(poles);
 
+  // Leuchtende Lampenköpfe + Lichtkegel auf dem Boden (nur nachts sichtbar)
+  const headMat = new THREE.MeshBasicMaterial({ color: 0x333333 });
+  const lampHeads = new THREE.InstancedMesh(new THREE.BoxGeometry(0.26, 0.04, 0.5).translate(0, 5.78, 1.3), headMat, lampSpots.length);
+  const poolMat = new THREE.MeshBasicMaterial({
+    map: TX.glowTexture(), color: 0xffc98a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending,
+    depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8,
+  });
+  const pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(11, 11).rotateX(-Math.PI / 2), poolMat, lampSpots.length);
+  lampSpots.forEach(([x, z], i) => {
+    poles.getMatrixAt(i, dummy.matrix);
+    lampHeads.setMatrixAt(i, dummy.matrix);
+    // Bodenpunkt unter dem Lampenkopf
+    dummy.position.set(0, 0, 1.3).applyMatrix4(dummy.matrix);
+    dummy.position.y = 0.17;
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    pools.setMatrixAt(i, dummy.matrix);
+  });
+  pools.renderOrder = 2;
+  pools.visible = false;
+  scene.add(lampHeads, pools);
+  nightLights.lampHeads = headMat;
+  nightLights.pools = pools;
+
   // ---------- Abfragen ----------
   function groundHeightAt(x, z) {
     if (Math.abs(x) > CITY_HALF || Math.abs(z) > CITY_HALF) return 0;
@@ -654,6 +683,7 @@ export function buildWorld(scene, renderer) {
     resolveCollisions,
     pushCamera,
     raycast,
+    nightLights,
     spawn: new THREE.Vector3(0, 0, 8),
   };
 }

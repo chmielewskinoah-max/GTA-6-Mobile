@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { Sky } from 'three/addons/objects/Sky.js';
 import { buildWorld } from './world.js';
 import { Player } from './player.js';
 import { Controls } from './controls.js';
@@ -7,7 +6,8 @@ import { ThirdPersonCamera } from './camera.js';
 import { NpcManager } from './npcs.js';
 import { Traffic } from './traffic.js';
 import { CarController } from './driving.js';
-import { Settings } from './settings.js';
+import { Settings, SETTINGS } from './settings.js';
+import { DayNight, TIMES } from './daynight.js';
 import { Menu } from './menu.js';
 
 // ---------- Renderer & Szene ----------
@@ -23,52 +23,12 @@ renderer.toneMappingExposure = 0.6;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 1200);
 
-// ---------- Himmel & Sonne ----------
-const SUN_ELEVATION = 38;   // Grad über dem Horizont
-const SUN_AZIMUTH = 215;
-const sunDir = new THREE.Vector3().setFromSphericalCoords(
-  1, THREE.MathUtils.degToRad(90 - SUN_ELEVATION), THREE.MathUtils.degToRad(SUN_AZIMUTH)
-);
-
-function makeSky() {
-  const sky = new Sky();
-  const u = sky.material.uniforms;
-  u.turbidity.value = 5;
-  u.rayleigh.value = 1.4;
-  u.mieCoefficient.value = 0.004;
-  u.mieDirectionalG.value = 0.82;
-  u.sunPosition.value.copy(sunDir);
-  return sky;
-}
-const sky = makeSky();
-sky.scale.setScalar(1000);
-scene.add(sky);
-
-// Umgebungslicht + Spiegelungen aus dem Himmel berechnen (Image Based Lighting)
-{
-  const envScene = new THREE.Scene();
-  const envSky = makeSky();
-  envSky.scale.setScalar(100);
-  envScene.add(envSky);
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(90, 24), new THREE.MeshBasicMaterial({ color: 0x5a5852 }));
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.y = -2;
-  envScene.add(ground);
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(envScene, 0.02).texture;
-  // nur dezentes Umgebungslicht, sonst wirkt alles flach und die Schatten verschwinden
-  scene.environmentIntensity = 0.45;
-  pmrem.dispose();
-}
-
-// Dunst in Horizontfarbe
+// ---------- Licht (Farben/Stärken setzt der Tag-Nacht-Zyklus) ----------
 scene.fog = new THREE.FogExp2(0xbfd0de, 0.0032);
-
-// ---------- Licht ----------
-scene.add(new THREE.HemisphereLight(0xd6e6ff, 0x5c5446, 0.25));
+const hemi = new THREE.HemisphereLight(0xd6e6ff, 0x5c5446, 0.25);
+scene.add(hemi);
 
 const sun = new THREE.DirectionalLight(0xfff0d8, 5.5);
-const SUN_OFFSET = sunDir.clone().multiplyScalar(90);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 const sc = sun.shadow.camera;
@@ -88,16 +48,26 @@ const controls = new Controls();
 const tpCam = new ThirdPersonCamera(camera, world);
 const npcs = new NpcManager(scene, world);
 const traffic = new Traffic(scene, world);
-const carCtl = new CarController({ scene, world, player, traffic, npcs, tpCam });
+const carCtl = new CarController({ scene, world, player, traffic, npcs, tpCam, controls });
+const dayNight = new DayNight({ renderer, scene, sun, hemi, world, traffic });
 
 // ---------- Einstellungen & Pause ----------
 const settings = new Settings();
 settings.watch('npcDensity', (v) => npcs.setDensity(v / 100));
 settings.watch('trafficDensity', (v) => traffic.setDensity(v / 100));
 settings.watch('uiScale', (v) => controls.setScale(v / 100));
+settings.watch('dayCycle', (v) => { dayNight.running = v; });
+settings.watch('timeOfDay', (v) => dayNight.setHour(TIMES[v] ?? TIMES.evening));
+// Menü markiert die Tageszeit, in der man sich gerade befindet, und zeigt die Uhrzeit
+const todDef = SETTINGS.find((d) => d.id === 'timeOfDay');
+todDef.current = () => {
+  const h = dayNight.hour;
+  return h >= 5 && h < 11 ? 'morning' : h >= 11 && h < 17 ? 'noon' : h >= 17 && h < 21 ? 'evening' : 'night';
+};
+todDef.status = () => dayNight.clock;
 
 // Versionsanzeige im Menü – bei jedem Update hochzählen, damit man sieht, ob es angekommen ist
-const VERSION = '0.7 · Autos knacken & fahren';
+const VERSION = '0.8 · Tageszeiten & neue Fahrsteuerung';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 // Als PWA gibt es keinen Neu-laden-Knopf vom Browser
 document.getElementById('btn-reload').addEventListener('click', () => location.reload());
@@ -154,7 +124,8 @@ overlay.addEventListener('pointerdown', async () => {
 
 // ---------- Game Loop ----------
 const clock = new THREE.Clock();
-const texel = (sc.right - sc.left) / sun.shadow.mapSize.x;
+const clockEl = document.getElementById('clock');
+let lastClock = '';
 
 function frame() {
   requestAnimationFrame(frame);
@@ -187,16 +158,19 @@ function frame() {
   }
   npcs.update(dt, player, camera, busy);
 
-  // Schattenkamera folgt dem Spieler (auf Texel gerastert gegen Flimmern)
-  const px = Math.round(player.position.x / texel) * texel;
-  const pz = Math.round(player.position.z / texel) * texel;
-  sun.target.position.set(px, 0, pz);
-  sun.position.set(px + SUN_OFFSET.x, SUN_OFFSET.y, pz + SUN_OFFSET.z);
-  sky.position.copy(camera.position);
+  // Tageszeit, Licht und Schattenkamera (folgt dem Spieler)
+  dayNight.update(dt, player.position);
+  dayNight.follow(camera.position);
+  const clockText = dayNight.clock;
+  if (clockText !== lastClock) {
+    lastClock = clockText;
+    clockEl.textContent = clockText;
+    clockEl.classList.toggle('night', dayNight.isNight);
+  }
 
   renderer.render(scene, camera);
 }
 requestAnimationFrame(frame);
 
 // für Debugging / Tests
-window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, menu, settings };
+window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, dayNight, menu, settings };

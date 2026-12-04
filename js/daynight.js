@@ -1,0 +1,322 @@
+import * as THREE from 'three';
+
+// Tag-Nacht-Zyklus: eigener Himmel (Verlauf, Sonne, Mond, Sterne, Wolken),
+// Licht, Nebel, Belichtung und Stadtbeleuchtung folgen der Uhrzeit.
+// Farbstimmung: sattes Florida-Licht – goldener Nachmittag, pink-lila
+// Sonnenuntergang, tiefblau-violette Nacht mit warmen Fenstern und Neon.
+
+export const DAY_LENGTH = 600;     // Sekunden Echtzeit für 24 Spielstunden
+const SUNRISE = 6.2;
+const SUNSET = 20.0;
+
+/** Feste Uhrzeiten zum manuellen Umschalten */
+export const TIMES = { morning: 7.5, noon: 13, evening: 19.3, night: 23.5 };
+
+// Schlüsselbilder über den Tag (Farben als sRGB-Hex).
+const KEYS = [
+  {
+    h: 0, zenith: '#060a1f', horizon: '#241c46', ground: '#0b0a14', glow: '#2a1c3c', sun: '#8fa6ff',
+    sunI: 0, moonI: 1.5, hemiSky: '#4c58a6', hemiGround: '#2a2032', hemiI: 1.35,
+    fog: '#1a1a36', fogD: 0.0042, exposure: 1.12, cloudLit: '#3d3560', cloudShade: '#141325', cover: 0.56, stars: 1, night: 1, env: 0.75,
+  },
+  {
+    h: 4.8, zenith: '#0a1030', horizon: '#33264f', ground: '#100d18', glow: '#3a2448', sun: '#8fa6ff',
+    sunI: 0, moonI: 1.5, hemiSky: '#4c58a6', hemiGround: '#2a2032', hemiI: 1.35,
+    fog: '#22203c', fogD: 0.004, exposure: 1.12, cloudLit: '#4a3d66', cloudShade: '#17152a', cover: 0.56, stars: 0.8, night: 1, env: 0.75,
+  },
+  {
+    h: 6.1, zenith: '#2e3a70', horizon: '#f19a8e', ground: '#3a3038', glow: '#ff9a7a', sun: '#ff9468',
+    sunI: 1.2, moonI: 0.15, hemiSky: '#9a95c4', hemiGround: '#4a3a40', hemiI: 0.8,
+    fog: '#b08ca2', fogD: 0.0038, exposure: 0.85, cloudLit: '#ffb4a2', cloudShade: '#6c5a80', cover: 0.5, stars: 0.1, night: 0.45, env: 0.35,
+  },
+  {
+    h: 8, zenith: '#3e80d2', horizon: '#ffd8b4', ground: '#6a6258', glow: '#ffd4a6', sun: '#ffd79e',
+    sunI: 4.4, moonI: 0, hemiSky: '#cfe0ff', hemiGround: '#6a5d4c', hemiI: 0.3,
+    fog: '#dcd4cc', fogD: 0.0031, exposure: 0.64, cloudLit: '#ffffff', cloudShade: '#b6c3d8', cover: 0.53, stars: 0, night: 0, env: 0.45,
+  },
+  {
+    h: 13, zenith: '#2471dc', horizon: '#c6e1f5', ground: '#5a5852', glow: '#fff4dc', sun: '#fff3e2',
+    sunI: 5.5, moonI: 0, hemiSky: '#d6e6ff', hemiGround: '#5c5446', hemiI: 0.25,
+    fog: '#bcd0e0', fogD: 0.003, exposure: 0.6, cloudLit: '#ffffff', cloudShade: '#bccbdd', cover: 0.55, stars: 0, night: 0, env: 0.45,
+  },
+  {
+    h: 17.2, zenith: '#3172c8', horizon: '#f8d1a0', ground: '#6a5a48', glow: '#ffbf78', sun: '#ffc88a',
+    sunI: 5, moonI: 0, hemiSky: '#dcdcf0', hemiGround: '#6a5440', hemiI: 0.28,
+    fog: '#e0c8ae', fogD: 0.0031, exposure: 0.62, cloudLit: '#fff0d6', cloudShade: '#b4a6bc', cover: 0.53, stars: 0, night: 0, env: 0.45,
+  },
+  {
+    h: 19, zenith: '#46307e', horizon: '#ff7d5e', ground: '#3a2a35', glow: '#ff6a48', sun: '#ff8a4e',
+    sunI: 3.8, moonI: 0, hemiSky: '#b88ccc', hemiGround: '#5a3a3a', hemiI: 0.8,
+    fog: '#d4869c', fogD: 0.0035, exposure: 0.86, cloudLit: '#ff9c8c', cloudShade: '#6e3f82', cover: 0.48, stars: 0, night: 0.15, env: 0.6,
+  },
+  {
+    h: 20.1, zenith: '#251a56', horizon: '#c8467f', ground: '#20152a', glow: '#ff4c7c', sun: '#ff5a6a',
+    sunI: 0.9, moonI: 0.3, hemiSky: '#7050a6', hemiGround: '#2a1a2a', hemiI: 1.1,
+    fog: '#6e3a72', fogD: 0.004, exposure: 1.05, cloudLit: '#e6648f', cloudShade: '#3a2552', cover: 0.5, stars: 0.3, night: 0.65, env: 0.65,
+  },
+  {
+    h: 21.6, zenith: '#0a0d28', horizon: '#3a2458', ground: '#0d0b16', glow: '#4a2450', sun: '#8fa6ff',
+    sunI: 0, moonI: 1.5, hemiSky: '#4c58a6', hemiGround: '#2a2032', hemiI: 1.35,
+    fog: '#20193a', fogD: 0.0042, exposure: 1.12, cloudLit: '#4a3a6a', cloudShade: '#161329', cover: 0.55, stars: 0.9, night: 1, env: 0.75,
+  },
+];
+KEYS.push({ ...KEYS[0], h: 24 });
+
+const COLOR_KEYS = ['zenith', 'horizon', 'ground', 'glow', 'sun', 'hemiSky', 'hemiGround', 'fog', 'cloudLit', 'cloudShade'];
+for (const k of KEYS) for (const c of COLOR_KEYS) k[c] = new THREE.Color(k[c]);
+
+const SKY_VERT = /* glsl */ `
+varying vec3 vDir;
+void main() {
+  vDir = position;
+  vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  gl_Position = p.xyww; // immer ganz hinten
+}`;
+
+const SKY_FRAG = /* glsl */ `
+varying vec3 vDir;
+uniform vec3 uZenith, uHorizon, uGround, uGlow, uSunColor, uCloudLit, uCloudShade;
+uniform vec3 uSunDir, uMoonDir;
+uniform float uSunVis, uMoonVis, uStars, uCover, uTime, uBright;
+
+float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+  vec2 i = floor(p); vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash2(i), hash2(i + vec2(1, 0)), u.x), mix(hash2(i + vec2(0, 1)), hash2(i + vec2(1, 1)), u.x), u.y);
+}
+float fbm(vec2 p) {
+  float v = 0.0; float a = 0.5;
+  for (int i = 0; i < 5; i++) { v += a * noise(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; }
+  return v;
+}
+
+void main() {
+  vec3 d = normalize(vDir);
+  float h = d.y;
+  vec3 col = mix(uHorizon, uZenith, pow(clamp(h, 0.0, 1.0), 0.5));
+  // unter dem Horizont: in den Boden-/Dunstton übergehen
+  col = mix(col, mix(uHorizon, uGround, clamp(-h * 5.0, 0.0, 1.0)), step(h, 0.0));
+
+  // Leuchten rund um die Sonne (auch knapp unter dem Horizont – Dämmerung)
+  float sd = max(dot(d, uSunDir), 0.0);
+  float horizonBand = exp(-abs(h) * 6.0);
+  col += uGlow * (pow(sd, 5.0) * 0.55 + pow(sd, 40.0) * 0.6) * (0.4 + 0.6 * horizonBand);
+  col += uSunColor * smoothstep(0.99935, 0.99965, sd) * 12.0 * uSunVis;
+
+  // Mond
+  float md = max(dot(d, uMoonDir), 0.0);
+  col += vec3(0.85, 0.9, 1.0) * smoothstep(0.99955, 0.99975, md) * 2.2 * uMoonVis;
+  col += vec3(0.25, 0.3, 0.6) * pow(md, 60.0) * 0.35 * uMoonVis;
+
+  // Sterne
+  if (uStars > 0.01 && h > 0.0) {
+    vec3 sp = floor(d * 260.0);
+    float s = hash(sp);
+    float tw = 0.6 + 0.4 * sin(uTime * 2.0 + s * 50.0);
+    col += step(0.9978, s) * uStars * tw * smoothstep(0.02, 0.35, h) * vec3(1.0, 0.95, 0.9);
+  }
+
+  // Wolken: Rauschen auf einer Ebene über der Stadt, ziehen langsam
+  if (h > 0.0) {
+    vec2 uv = d.xz / (h + 0.12) * 0.55 + vec2(uTime * 0.006, uTime * 0.0025);
+    float n = fbm(uv);
+    float detail = fbm(uv * 3.1 + 4.0);
+    float dens = smoothstep(uCover, uCover + 0.22, n * 0.8 + detail * 0.25) * smoothstep(0.0, 0.18, h);
+    float light = clamp(0.3 + (n - uCover) * 1.4 + pow(sd, 3.0) * 0.8, 0.0, 1.0);
+    vec3 cc = mix(uCloudShade, uCloudLit, light);
+    // Ränder in Sonnennähe leuchten (Silberrand)
+    cc += uGlow * pow(sd, 8.0) * (1.0 - dens) * 0.8;
+    col = mix(col, cc, dens * 0.9);
+  }
+
+  gl_FragColor = vec4(col * uBright, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
+function smooth(t) {
+  return t * t * (3 - 2 * t);
+}
+
+export class DayNight {
+  constructor({ renderer, scene, sun, hemi, world, traffic }) {
+    this.renderer = renderer;
+    this.scene = scene;
+    this.sun = sun;
+    this.hemi = hemi;
+    this.world = world;
+    this.traffic = traffic;
+    this.hour = TIMES.evening;
+    this.running = true;
+    this.time = 0;
+
+    this.uniforms = {
+      uZenith: { value: new THREE.Color() },
+      uHorizon: { value: new THREE.Color() },
+      uGround: { value: new THREE.Color() },
+      uGlow: { value: new THREE.Color() },
+      uSunColor: { value: new THREE.Color() },
+      uCloudLit: { value: new THREE.Color() },
+      uCloudShade: { value: new THREE.Color() },
+      uSunDir: { value: new THREE.Vector3(0, 1, 0) },
+      uMoonDir: { value: new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(48), THREE.MathUtils.degToRad(140)) },
+      uSunVis: { value: 1 },
+      uMoonVis: { value: 0 },
+      uStars: { value: 0 },
+      uCover: { value: 0.55 },
+      uTime: { value: 0 },
+      uBright: { value: 1.6 },
+    };
+    this.skyMat = new THREE.ShaderMaterial({
+      uniforms: this.uniforms, vertexShader: SKY_VERT, fragmentShader: SKY_FRAG,
+      side: THREE.BackSide, depthWrite: false,
+    });
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16), this.skyMat);
+    this.sky.frustumCulled = false;
+    this.sky.renderOrder = -1;
+    scene.add(this.sky);
+
+    // Umgebung (Spiegelungen) aus demselben Himmel
+    this.envScene = new THREE.Scene();
+    this.envScene.add(new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), this.skyMat));
+    this.envGround = new THREE.Mesh(new THREE.CircleGeometry(90, 24), new THREE.MeshBasicMaterial({ color: 0x5a5852 }));
+    this.envGround.rotation.x = -Math.PI / 2;
+    this.envGround.position.y = -2;
+    this.envScene.add(this.envGround);
+    this.pmrem = new THREE.PMREMGenerator(renderer);
+    this.envTarget = null;
+    this.envHour = -99;
+
+    this.state = {};
+    for (const k of Object.keys(KEYS[0])) this.state[k] = k in KEYS[0] && KEYS[0][k].isColor ? new THREE.Color() : 0;
+    this.sunDir = new THREE.Vector3();
+    this.lightDir = new THREE.Vector3();
+    this.apply(true);
+  }
+
+  setHour(h) {
+    this.hour = ((h % 24) + 24) % 24;
+    this.apply(true);
+  }
+
+  /** Uhrzeit als Text (HH:MM) */
+  get clock() {
+    const h = Math.floor(this.hour);
+    const m = Math.floor((this.hour - h) * 60);
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  }
+
+  get isNight() {
+    return this.state.night > 0.5;
+  }
+
+  update(dt, focus) {
+    this.time += dt;
+    this.uniforms.uTime.value = this.time;
+    if (this.running) {
+      this.hour = (this.hour + (dt * 24) / DAY_LENGTH) % 24;
+    }
+    this.apply(false);
+    this.placeLights(focus);
+  }
+
+  /** Werte aus den Schlüsselbildern mischen und auf Szene/Licht übertragen. */
+  apply(force) {
+    const h = this.hour;
+    let i = 0;
+    while (i < KEYS.length - 2 && KEYS[i + 1].h <= h) i++;
+    const a = KEYS[i];
+    const b = KEYS[i + 1];
+    const t = smooth(THREE.MathUtils.clamp((h - a.h) / (b.h - a.h), 0, 1));
+    const s = this.state;
+    for (const k of Object.keys(a)) {
+      if (k === 'h') continue;
+      if (a[k].isColor) s[k].copy(a[k]).lerp(b[k], t);
+      else s[k] = a[k] + (b[k] - a[k]) * t;
+    }
+
+    // Sonnenstand: Aufgang Osten, Mittag Süden, Untergang Westen
+    const phase = ((h - SUNRISE) / (SUNSET - SUNRISE)) * Math.PI;
+    const elev = Math.sin(phase) * THREE.MathUtils.degToRad(68);
+    const az = THREE.MathUtils.degToRad(90 + (phase / Math.PI) * 180);
+    this.sunDir.setFromSphericalCoords(1, Math.PI / 2 - elev, az);
+    const sunUp = THREE.MathUtils.smoothstep(this.sunDir.y, -0.02, 0.07);
+
+    const u = this.uniforms;
+    u.uZenith.value.copy(s.zenith);
+    u.uHorizon.value.copy(s.horizon);
+    u.uGround.value.copy(s.ground);
+    u.uGlow.value.copy(s.glow);
+    u.uSunColor.value.copy(s.sun);
+    u.uCloudLit.value.copy(s.cloudLit);
+    u.uCloudShade.value.copy(s.cloudShade);
+    u.uSunDir.value.copy(this.sunDir);
+    u.uSunVis.value = sunUp;
+    u.uMoonVis.value = s.moonI > 0.05 ? Math.min(1, s.moonI * 1.2) : 0;
+    u.uStars.value = s.stars;
+    u.uCover.value = s.cover;
+
+    // Licht: Sonne, bei Nacht der Mond (gleiches Licht, damit Schatten bleiben)
+    const sunI = s.sunI * sunUp;
+    const moonI = s.moonI * (1 - sunUp);
+    if (sunI >= moonI) {
+      this.lightDir.copy(this.sunDir);
+      this.lightDir.y = Math.max(this.lightDir.y, 0.06);
+      this.sun.color.copy(s.sun);
+    } else {
+      this.lightDir.copy(u.uMoonDir.value);
+      this.sun.color.set(0x9fb4ff);
+    }
+    this.lightDir.normalize();
+    this.sun.intensity = Math.max(sunI, moonI);
+    this.hemi.color.copy(s.hemiSky);
+    this.hemi.groundColor.copy(s.hemiGround);
+    this.hemi.intensity = s.hemiI;
+
+    this.scene.fog.color.copy(s.fog);
+    this.scene.fog.density = s.fogD;
+    this.renderer.toneMappingExposure = s.exposure;
+    this.scene.environmentIntensity = s.env;
+    this.envGround.material.color.copy(s.ground).multiplyScalar(1.2);
+
+    // Stadtbeleuchtung
+    const n = s.night;
+    const nl = this.world.nightLights;
+    for (const m of nl.windows) m.emissiveIntensity = n * 0.75;
+    for (const m of nl.shops) m.emissiveIntensity = n * 0.85;
+    nl.lampHeads.color.setRGB(0.2 + n * 2.6, 0.2 + n * 2.1, 0.2 + n * 1.5);
+    nl.pools.material.opacity = n * 0.75;
+    nl.pools.visible = n > 0.02;
+    this.traffic?.setNight(n);
+
+    // Spiegelungen erneuern, wenn sich die Zeit merklich geändert hat (~ alle 15 Spielminuten)
+    let dh = Math.abs(h - this.envHour);
+    dh = Math.min(dh, 24 - dh);
+    if (force || dh > 0.25) this.updateEnv();
+  }
+
+  updateEnv() {
+    this.envHour = this.hour;
+    const old = this.envTarget;
+    this.envTarget = this.pmrem.fromScene(this.envScene, 0.03);
+    this.scene.environment = this.envTarget.texture;
+    old?.dispose();
+  }
+
+  /** Sonnen-/Mondlicht samt Schattenkamera folgt dem Spieler. */
+  placeLights(focus) {
+    const sc = this.sun.shadow.camera;
+    const texel = (sc.right - sc.left) / this.sun.shadow.mapSize.x;
+    const px = Math.round(focus.x / texel) * texel;
+    const pz = Math.round(focus.z / texel) * texel;
+    this.sun.target.position.set(px, 0, pz);
+    this.sun.position.set(px + this.lightDir.x * 90, this.lightDir.y * 90, pz + this.lightDir.z * 90);
+  }
+
+  /** Himmelskugel um die Kamera zentrieren. */
+  follow(cameraPos) {
+    this.sky.position.copy(cameraPos);
+  }
+}

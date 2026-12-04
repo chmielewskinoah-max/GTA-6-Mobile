@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { BLOCK, HALF_BLOCKS } from './world.js';
-import { buildCarTypes, carMaterials, driverGeometries, PAINTS } from './cars.js';
+import { buildCarTypes, carMaterials, driverGeometries, PAINTS, DRIVER_SCALE } from './cars.js';
+import { beamTexture } from './textures.js';
 import { mulberry32 } from './textures.js';
 
 // Parkende Autos am Straßenrand + fließender Verkehr (Rechtsverkehr).
@@ -107,7 +108,8 @@ export class Traffic {
       t.paint = new THREE.InstancedMesh(t.paintGeo, mats.paint, n);
       t.glass = new THREE.InstancedMesh(t.glassGeo, mats.glass, n);
       t.trim = new THREE.InstancedMesh(t.trimGeo, mats.trim, n);
-      for (const m of [t.paint, t.glass, t.trim]) {
+      t.lights = new THREE.InstancedMesh(t.lightsGeo, mats.lights, n);
+      for (const m of [t.paint, t.glass, t.trim, t.lights]) {
         m.castShadow = true;
         m.receiveShadow = true;
         m.frustumCulled = false; // Instanzen bewegen sich – Hülle wäre sonst veraltet
@@ -116,6 +118,21 @@ export class Traffic {
         this.meshes.push(m);
       }
     });
+    this.lightsMat = mats.lights;
+    // Scheinwerferkegel auf der Straße (nachts) – ein Platz pro Auto
+    this.beamMat = new THREE.MeshBasicMaterial({
+      map: beamTexture(), color: 0xfff0d0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending,
+      depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8,
+    });
+    this.beams = new THREE.InstancedMesh(new THREE.PlaneGeometry(5, 13).rotateX(-Math.PI / 2).translate(0, 0.04, 6.5), this.beamMat, all.length);
+    this.beams.frustumCulled = false;
+    this.beams.visible = false;
+    this.beams.renderOrder = 2;
+    this.beams.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    scene.add(this.beams);
+    this.meshes.push(this.beams);
+    all.forEach((c, i) => { c.beamSlot = i; });
+
     this.wheels = new THREE.InstancedMesh(mats.wheelGeo, mats.wheel, all.length * 4);
     this.wheels.castShadow = true;
     this.wheels.frustumCulled = false;
@@ -173,6 +190,8 @@ export class Traffic {
       t.paint.setMatrixAt(c.slot, HIDDEN);
       t.glass.setMatrixAt(c.slot, HIDDEN);
       t.trim.setMatrixAt(c.slot, HIDDEN);
+      t.lights.setMatrixAt(c.slot, HIDDEN);
+      this.beams.setMatrixAt(c.beamSlot, HIDDEN);
       for (let i = 0; i < 4; i++) this.wheels.setMatrixAt(c.wheelSlot + i, HIDDEN);
       if (c.poolIndex !== undefined) this.writeDriver(c.poolIndex, null);
       return;
@@ -181,6 +200,10 @@ export class Traffic {
     t.paint.setMatrixAt(c.slot, _m);
     t.glass.setMatrixAt(c.slot, _m);
     t.trim.setMatrixAt(c.slot, _m);
+    t.lights.setMatrixAt(c.slot, _m);
+    // Licht an, wenn jemand fährt (Verkehr oder Spieler)
+    const lit = c.player || (c.active && c.driver);
+    this.beams.setMatrixAt(c.beamSlot, lit ? _w.copy(_m).setPosition(c.x + Math.sin(c.heading) * (t.length / 2 - 0.2), 0, c.z + Math.cos(c.heading) * (t.length / 2 - 0.2)) : HIDDEN);
     const r = t.wheelR;
     t.wheels.forEach((wh, i) => {
       _e.set(c.spin, wh.front ? c.steer : 0, 0, 'YXZ');
@@ -192,7 +215,7 @@ export class Traffic {
     const slot = c.player ? MAX_TRAFFIC : c.poolIndex;
     if (slot !== undefined) {
       if (c.driver || c.player) {
-        _w.makeTranslation(t.seat.x, t.seat.y - 0.12, t.seat.z).premultiply(_m);
+        _w.makeScale(DRIVER_SCALE, DRIVER_SCALE, DRIVER_SCALE).setPosition(t.seat.x, t.seat.y, t.seat.z).premultiply(_m);
         this.writeDriver(slot, _w);
       } else if (c.poolIndex !== undefined) {
         this.writeDriver(c.poolIndex, null);
@@ -660,3 +683,10 @@ export class Traffic {
     for (const c of this.cars) if (c.active && Math.abs(c.x - pos.x) < 6 && Math.abs(c.z - pos.z) < 6) this.pushOut(c, pos, 0.35);
   }
 }
+
+/** Nachtstärke 0..1 vom Tag-Nacht-Zyklus: Scheinwerfer an/aus. */
+Traffic.prototype.setNight = function setNight(n) {
+  this.lightsMat.color.setScalar(0.8 + n * 2.2);
+  this.beamMat.opacity = n * 0.55;
+  this.beams.visible = n > 0.02;
+};

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 //  - parkendes, abgeschlossenes Auto: Scheibe einschlagen -> einsteigen
 //  - Auto mit Fahrer (steht oder fährt langsam): Fahrer rausziehen -> einsteigen
 //  - offenes, leeres Auto: direkt einsteigen
-// Im Auto: Joystick hoch = Gas, runter = Bremse/Rückwärts, links/rechts = lenken.
+// Im Auto: links Gas & Bremse (Bremse im Stand = rückwärts), rechts Pfeile zum Lenken.
 
 const WALK_TO_DOOR = 0.35;
 const SMASH_TIME = 1.05;
@@ -91,8 +91,10 @@ class Shards {
 }
 
 export class CarController {
-  constructor({ scene, world, player, traffic, npcs, tpCam }) {
+  constructor({ scene, world, player, traffic, npcs, tpCam, controls }) {
     this.world = world;
+    this.controls = controls;
+    this.steerAxis = 0;
     this.player = player;
     this.traffic = traffic;
     this.npcs = npcs;
@@ -319,15 +321,19 @@ export class CarController {
     this.player.object.visible = false;
     this.tpCam.setMode('car');
     document.body.classList.add('in-car');
+    this.controls.setDriveMode(true);
+    this.steerAxis = 0;
     this.speedo.classList.remove('hidden');
   }
 
   updateDrive(dt, input) {
     const c = this.car;
-    // Joystick: hoch = Gas, runter = Bremse / rückwärts, seitlich = lenken
-    const throttle = THREE.MathUtils.clamp(-input.moveY, -1, 1);
-    const steer = THREE.MathUtils.clamp(input.moveX, -1, 1);
-    this.traffic.physics(c, dt, throttle, steer);
+    // Pedale: Gas / Bremse (steht das Auto, fährt Bremse rückwärts)
+    const throttle = (input.gas ? 1 : 0) - (input.brake ? 1 : 0);
+    // Lenkpfeile sind digital: weich ein- und ausblenden, damit das Auto nicht zuckt
+    const rate = input.steer ? 4.5 : 8;
+    this.steerAxis += (input.steer - this.steerAxis) * Math.min(1, dt * rate);
+    this.traffic.physics(c, dt, throttle, this.steerAxis);
 
     // Spielerposition = Auto (für Spawnen von Passanten/Verkehr, Schattenkamera usw.)
     const p = this.player;
@@ -370,6 +376,7 @@ export class CarController {
     this.car = null;
     this.tpCam.setMode('foot');
     document.body.classList.remove('in-car');
+    this.controls.setDriveMode(false);
     this.speedo.classList.add('hidden');
     const p = this.player;
     p.heading = Math.atan2(Math.cos(c.heading), -Math.sin(c.heading)); // von der Tür weg

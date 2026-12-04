@@ -147,27 +147,49 @@ export function roofTexture(renderer) {
 // (G = Rauheit, B = Metallizität), damit Glas spiegelt und Putz matt bleibt.
 // 512 px = 12 m breit/hoch = 4 Achsen x 4 Etagen à 3 m.
 
-function painter(g, mode) {
+// Warme und kühle Zimmerlichter für beleuchtete Fenster bei Nacht
+const WINDOW_LIGHTS = ['#ffcf8a', '#ffc070', '#ffd9a6', '#ffe6c2', '#bfe0ff', '#ffb36b', '#f7a8d8', '#9fe8ff'];
+
+/**
+ * mode: 'color' (Farbe), 'orm' (Rauheit/Metall) oder 'emit' (Leuchtkarte für die Nacht:
+ * schwarz, nur beleuchtete Fenster und Schilder sind hell).
+ */
+function painter(g, mode, E = Math.random) {
   return {
     mode,
-    rect(x, y, w, h, color, rough, metal) {
-      g.fillStyle = mode === 'color' ? color : `rgb(255,${Math.round(rough * 255)},${Math.round(metal * 255)})`;
+    rect(x, y, w, h, color, rough, metal, glow = null) {
+      if (mode === 'color') g.fillStyle = color;
+      else if (mode === 'orm') g.fillStyle = `rgb(255,${Math.round(rough * 255)},${Math.round(metal * 255)})`;
+      else g.fillStyle = glow || '#000';
       g.fillRect(x, y, w, h);
     },
-    glass(x, y, w, h, top, bottom, rough = 0.06, metal = 0.75) {
+    glass(x, y, w, h, top, bottom, rough = 0.06, metal = 0.75, litChance = 0.45) {
       if (mode === 'color') {
         const grad = g.createLinearGradient(0, y, 0, y + h);
         grad.addColorStop(0, top);
         grad.addColorStop(1, bottom);
         g.fillStyle = grad;
-      } else {
+      } else if (mode === 'orm') {
         g.fillStyle = `rgb(255,${Math.round(rough * 255)},${Math.round(metal * 255)})`;
+      } else if (E() < litChance) {
+        // Zimmerlicht: oben etwas dunkler (Decke), unten heller
+        const c = new THREE.Color(WINDOW_LIGHTS[(E() * WINDOW_LIGHTS.length) | 0]).multiplyScalar(0.55 + E() * 0.45);
+        const grad = g.createLinearGradient(0, y, 0, y + h);
+        grad.addColorStop(0, `#${c.clone().multiplyScalar(0.6).getHexString()}`);
+        grad.addColorStop(1, `#${c.getHexString()}`);
+        g.fillStyle = grad;
+      } else {
+        g.fillStyle = '#000';
       }
       g.fillRect(x, y, w, h);
     },
     // nur in der Farbtextur
     paint(fn) {
       if (mode === 'color') fn(g);
+    },
+    // nur in der Leuchtkarte
+    emit(fn) {
+      if (mode === 'emit') fn(g);
     },
   };
 }
@@ -242,7 +264,7 @@ const STYLES = {
         const y = row * 128;
         const t = new THREE.Color(pal.glassTop).offsetHSL(0, 0, (L() - 0.5) * 0.06);
         const b = new THREE.Color(pal.glassBottom).offsetHSL(0, 0, (L() - 0.5) * 0.05);
-        p.glass(x, y, 64, 100, `#${t.getHexString()}`, `#${b.getHexString()}`, 0.04, 0.9);
+        p.glass(x, y, 64, 100, `#${t.getHexString()}`, `#${b.getHexString()}`, 0.04, 0.9, 0.35);
       }
       p.rect(0, row * 128 + 100, 512, 28, pal.spandrel, 0.45, 0.5);
       p.rect(0, row * 128 + 98, 512, 4, '#a3a9ae', 0.35, 0.9);
@@ -297,7 +319,7 @@ export function facadeTextures(renderer) {
       return c;
     };
     if (!orms[style]) orms[style] = toTexture(draw('orm'), renderer, false);
-    return { style, map: toTexture(draw('color'), renderer), orm: orms[style] };
+    return { style, map: toTexture(draw('color'), renderer), orm: orms[style], emit: toTexture(draw('emit'), renderer) };
   });
 }
 
@@ -314,20 +336,27 @@ export function storefrontTextures(renderer) {
     for (let s = 0; s < 2; s++) {
       const x = s * 256;
       const sign = signColors[(L() * signColors.length) | 0];
-      p.rect(x + 8, 8, 240, 34, sign, 0.45, 0.2);
-      p.paint((gg) => {
+      // Leuchtschild: bei Nacht neonfarben
+      const neon = `#${new THREE.Color(sign).offsetHSL(0, 0.2, 0.12).getHexString()}`;
+      p.rect(x + 8, 8, 240, 34, sign, 0.45, 0.2, neon);
+      p.emit((gg) => { gg.strokeStyle = '#fff'; gg.lineWidth = 2; gg.strokeRect(x + 10, 10, 236, 30); });
+      const letters = (gg, R) => {
         gg.fillStyle = 'rgba(255,255,255,0.9)';
-        let lx = x + 30 + L() * 30;
-        const n = 4 + ((L() * 6) | 0);
+        let lx = x + 30 + R() * 30;
+        const n = 4 + ((R() * 6) | 0);
         for (let k = 0; k < n; k++) {
-          const w = 8 + L() * 10;
+          const w = 8 + R() * 10;
           gg.fillRect(lx, 17, w, 16);
           lx += w + 5;
         }
-      });
+      };
+      // gleiche Buchstaben in Farbe und Leuchtkarte
+      const seedL = L();
+      p.paint((gg) => { const L2 = mulberry32(seedL * 1e9); letters(gg, L2); });
+      p.emit((gg) => { const L2 = mulberry32(seedL * 1e9); letters(gg, L2); });
       // Schaufenster
       p.rect(x + 12, 52, 160, 134, '#26282b', 0.4, 0.6);
-      p.glass(x + 16, 56, 152, 126, '#7f93a4', '#20292f', 0.05, 0.55);
+      p.glass(x + 16, 56, 152, 126, '#7f93a4', '#20292f', 0.05, 0.55, 0.85);
       p.paint((gg) => {
         for (let k = 0; k < 7; k++) {
           gg.fillStyle = `hsla(${N() * 360},40%,${40 + N() * 30}%,0.35)`;
@@ -338,7 +367,7 @@ export function storefrontTextures(renderer) {
       });
       // Tür
       p.rect(x + 184, 52, 62, 140, '#26282b', 0.4, 0.6);
-      p.glass(x + 190, 58, 50, 134, '#8195a6', '#252e35', 0.05, 0.55);
+      p.glass(x + 190, 58, 50, 134, '#8195a6', '#252e35', 0.05, 0.55, 0.6);
       p.rect(x + 230, 115, 4, 22, '#c0c0c0', 0.3, 1);
       p.rect(x, 184, 256, 8, '#8c867c', 0.9, 0);
     }
@@ -347,6 +376,7 @@ export function storefrontTextures(renderer) {
   return [1, 2, 3].map((seed) => ({
     map: toTexture(draw('color', seed), renderer),
     orm: toTexture(draw('orm', seed), renderer, false),
+    emit: toTexture(draw('emit', seed), renderer),
   }));
 }
 
@@ -396,4 +426,42 @@ export function palmBarkTexture(renderer) {
   }
   speckle(g, 128, 256, rand, 3000, ['rgba(0,0,0,0.12)', 'rgba(255,255,255,0.08)'], 1.5);
   return toTexture(c, renderer);
+}
+
+// ---------------------------------------------------------------- Licht
+
+/** Weicher, runder Lichtfleck (für Laternen am Boden). */
+export function glowTexture() {
+  const [c, g] = makeCanvas(128, 128);
+  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.35, 'rgba(255,255,255,0.55)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/** Scheinwerferkegel: hell am Auto (unten), nach vorne und zu den Seiten ausblendend. */
+export function beamTexture() {
+  const [c, g] = makeCanvas(128, 256);
+  const img = g.createImageData(128, 256);
+  for (let y = 0; y < 256; y++) {
+    const along = y / 255;              // 0 = weit vorne, 1 = am Auto
+    const spread = 0.25 + 0.75 * (1 - along);
+    for (let x = 0; x < 128; x++) {
+      const across = Math.abs(x / 127 - 0.5) * 2 / spread;
+      let v = Math.max(0, 1 - across * across) * Math.pow(along, 0.7) * (1 - Math.pow(along, 12));
+      v = Math.min(1, v * 1.3);
+      const k = (y * 128 + x) * 4;
+      img.data[k] = img.data[k + 1] = img.data[k + 2] = 255;
+      img.data[k + 3] = Math.round(v * 255);
+    }
+  }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
 }
