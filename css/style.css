@@ -146,17 +146,12 @@ body.in-car #drive-ui { display: block; }
 }
 .pedal { border-radius: calc(18px * var(--ui)); width: calc(88px * var(--ui)); }
 .pedal svg { width: calc(30px * var(--ui)); height: calc(30px * var(--ui)); }
-.pedal-brake {
-  left: calc(24px * var(--ui) + env(safe-area-inset-left));
-  bottom: calc(28px * var(--ui) + env(safe-area-inset-bottom));
-  height: calc(104px * var(--ui));
-}
+.pedal-gas, .pedal-brake { height: calc(132px * var(--ui)); bottom: calc(28px * var(--ui) + env(safe-area-inset-bottom)); }
 .pedal-gas {
-  left: calc(128px * var(--ui) + env(safe-area-inset-left));
-  bottom: calc(28px * var(--ui) + env(safe-area-inset-bottom));
-  height: calc(132px * var(--ui));
+  left: calc(24px * var(--ui) + env(safe-area-inset-left));
   border-color: rgba(255,196,0,.8);
 }
+.pedal-brake { left: calc(128px * var(--ui) + env(safe-area-inset-left)); }
 .pedal-gas svg { color: #ffc400; }
 .pedal-brake svg { color: #ff6b6b; }
 .steer {

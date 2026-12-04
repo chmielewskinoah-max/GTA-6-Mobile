@@ -35,9 +35,9 @@ const KEYS = [
     fog: '#dcd4cc', fogD: 0.0031, exposure: 0.64, cloudLit: '#ffffff', cloudShade: '#b6c3d8', cover: 0.53, stars: 0, night: 0, env: 0.45,
   },
   {
-    h: 13, zenith: '#2471dc', horizon: '#c6e1f5', ground: '#5a5852', glow: '#fff4dc', sun: '#fff3e2',
-    sunI: 5.5, moonI: 0, hemiSky: '#d6e6ff', hemiGround: '#5c5446', hemiI: 0.25,
-    fog: '#bcd0e0', fogD: 0.003, exposure: 0.6, cloudLit: '#ffffff', cloudShade: '#bccbdd', cover: 0.55, stars: 0, night: 0, env: 0.45,
+    h: 13, zenith: '#1b69e8', horizon: '#9fcdf5', ground: '#5a5852', glow: '#fff0d0', sun: '#fff0d4',
+    sunI: 5.5, moonI: 0, hemiSky: '#b4d2ff', hemiGround: '#6e5a38', hemiI: 0.3,
+    fog: '#9fc4ea', fogD: 0.0024, exposure: 0.62, cloudLit: '#ffffff', cloudShade: '#b0c6e2', cover: 0.55, stars: 0, night: 0, env: 0.5,
   },
   {
     h: 17.2, zenith: '#3172c8', horizon: '#f8d1a0', ground: '#6a5a48', glow: '#ffbf78', sun: '#ffc88a',
