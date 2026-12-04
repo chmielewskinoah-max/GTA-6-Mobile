@@ -330,10 +330,24 @@ export class CarController {
     const c = this.car;
     // Pedale: Gas / Bremse (steht das Auto, fährt Bremse rückwärts)
     const throttle = (input.gas ? 1 : 0) - (input.brake ? 1 : 0);
-    // Lenkpfeile sind digital: weich ein- und ausblenden, damit das Auto nicht zuckt
-    const rate = input.steer ? 4.5 : 8;
-    this.steerAxis += (input.steer - this.steerAxis) * Math.min(1, dt * rate);
+    // Lenkpfeile sind digital – daraus wird eine stufenlose Lenkung:
+    // Antippen = sofort ein kleiner Einschlag (feine Korrektur),
+    // Halten = Einschlag wächst gleichmäßig weiter, bei Tempo langsamer.
+    // Loslassen = Lenkung kehrt zügig zur Mitte zurück.
+    const speedFrac = Math.min(1, Math.abs(c.speed) / 25);
+    if (input.steer) {
+      if (Math.sign(this.steerAxis) !== input.steer) {
+        // Richtungswechsel: nicht erst durch die Mitte „kriechen“
+        this.steerAxis = input.steer * 0.22;
+      }
+      const rampTime = 0.3 + 0.45 * speedFrac; // Sekunden bis Volleinschlag
+      this.steerAxis = THREE.MathUtils.clamp(this.steerAxis + (input.steer * dt) / rampTime, -1, 1);
+    } else {
+      const back = dt / 0.12;
+      this.steerAxis = Math.abs(this.steerAxis) <= back ? 0 : this.steerAxis - Math.sign(this.steerAxis) * back;
+    }
     this.traffic.physics(c, dt, throttle, this.steerAxis);
+    c.braking = throttle < 0 && c.speed > 0.3;
 
     // Spielerposition = Auto (für Spawnen von Passanten/Verkehr, Schattenkamera usw.)
     const p = this.player;

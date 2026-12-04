@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BLOCK, HALF_BLOCKS } from './world.js';
 import { buildCarTypes, carMaterials, driverGeometries, PAINTS, DRIVER_SCALE } from './cars.js';
-import { beamTexture } from './textures.js';
+import { beamTexture, glowTexture } from './textures.js';
 import { mulberry32 } from './textures.js';
 
 // Parkende Autos am Straßenrand + fließender Verkehr (Rechtsverkehr).
@@ -18,7 +18,9 @@ const ACCEL = 3.5;
 const BRAKE = 9;
 
 // Fahrphysik für vom Spieler gesteuerte / rollende Autos
-const MAX_FWD = 27;        // ~97 km/h
+const MAX_FWD = 30;        // ~108 km/h
+const MAX_STEER = 0.62;    // größter Radeinschlag (rad) bei langsamer Fahrt
+const GRIP = 15;           // maximale Querbeschleunigung (m/s²) – begrenzt das Einlenken bei Tempo
 const MAX_REV = 8;
 const SKIN_TONES = ['#f2cdb0', '#e5b48f', '#d09a72', '#b57d56', '#8d5b3c', '#634029'];
 const SHIRTS = ['#c0392b', '#2c6fbb', '#f2f2f0', '#222326', '#e3b23c', '#5b8c5a', '#8e44ad', '#16a085', '#7f8c8d', '#1f3a5f'];
@@ -121,16 +123,38 @@ export class Traffic {
     this.lightsMat = mats.lights;
     // Scheinwerferkegel auf der Straße (nachts) – ein Platz pro Auto
     this.beamMat = new THREE.MeshBasicMaterial({
-      map: beamTexture(), color: 0xfff0d0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending,
+      map: beamTexture(), color: 0xffe9c4, transparent: true, opacity: 0, blending: THREE.AdditiveBlending,
       depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8,
     });
-    this.beams = new THREE.InstancedMesh(new THREE.PlaneGeometry(5, 13).rotateX(-Math.PI / 2).translate(0, 0.04, 6.5), this.beamMat, all.length);
+    // Kegel beginnt an der Stoßstange und reicht 18 m nach vorne
+    this.beams = new THREE.InstancedMesh(new THREE.PlaneGeometry(7, 18).rotateX(-Math.PI / 2).translate(0, 0.05, 9), this.beamMat, all.length);
     this.beams.frustumCulled = false;
     this.beams.visible = false;
     this.beams.renderOrder = 2;
     this.beams.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     scene.add(this.beams);
     this.meshes.push(this.beams);
+
+    // Echtes Scheinwerferlicht für das Auto des Spielers: beleuchtet Straße, Häuser, Autos, Passanten.
+    // Bleibt immer in der Szene (Stärke 0 am Tag), damit beim Umschalten nichts neu kompiliert wird.
+    this.headSpot = new THREE.SpotLight(0xffe6bf, 0, 60, 0.62, 0.75, 1.3);
+    this.headSpot.castShadow = false;
+    scene.add(this.headSpot, this.headSpot.target);
+
+    // Leuchtpunkte: Scheinwerfer (warmweiß) und Rücklichter (rot, beim Bremsen heller)
+    const maxGlows = (MAX_TRAFFIC + 2) * 4;
+    const gGeo = new THREE.BufferGeometry();
+    gGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(maxGlows * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    gGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(maxGlows * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    this.glowMat = new THREE.PointsMaterial({
+      map: glowTexture(), size: 1.1, sizeAttenuation: true, vertexColors: true, transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false, opacity: 1,
+    });
+    this.glows = new THREE.Points(gGeo, this.glowMat);
+    this.glows.frustumCulled = false;
+    this.glows.renderOrder = 3;
+    scene.add(this.glows);
+    this.night = 0;
     all.forEach((c, i) => { c.beamSlot = i; });
 
     this.wheels = new THREE.InstancedMesh(mats.wheelGeo, mats.wheel, all.length * 4);
@@ -203,7 +227,7 @@ export class Traffic {
     t.lights.setMatrixAt(c.slot, _m);
     // Licht an, wenn jemand fährt (Verkehr oder Spieler)
     const lit = c.player || (c.active && c.driver);
-    this.beams.setMatrixAt(c.beamSlot, lit ? _w.copy(_m).setPosition(c.x + Math.sin(c.heading) * (t.length / 2 - 0.2), 0, c.z + Math.cos(c.heading) * (t.length / 2 - 0.2)) : HIDDEN);
+    this.beams.setMatrixAt(c.beamSlot, lit ? _w.copy(_m).setPosition(c.x + Math.sin(c.heading) * (t.length / 2 - 0.1), c.y || 0, c.z + Math.cos(c.heading) * (t.length / 2 - 0.1)) : HIDDEN);
     const r = t.wheelR;
     t.wheels.forEach((wh, i) => {
       _e.set(c.spin, wh.front ? c.steer : 0, 0, 'YXZ');
@@ -396,7 +420,61 @@ export class Traffic {
     }
 
     if (!driving) this.collidePlayer(pp);
+    this.updateLights(pp);
     this.flush();
+  }
+
+  /** Scheinwerfer des Spielerautos + Leuchtpunkte aller fahrenden Autos. */
+  updateLights(pp) {
+    const n = this.night;
+    // Spot vor dem Spielerauto
+    const pc = this.playerCar;
+    if (pc && n > 0.02) {
+      const t = this.types[pc.type];
+      const fx = Math.sin(pc.heading);
+      const fz = Math.cos(pc.heading);
+      const y = pc.y || 0;
+      this.headSpot.position.set(pc.x + fx * (t.length / 2 - 0.3), y + t.lamps.hy, pc.z + fz * (t.length / 2 - 0.3));
+      this.headSpot.target.position.set(pc.x + fx * 16, y, pc.z + fz * 16);
+      this.headSpot.intensity = 70 * n;
+    } else {
+      this.headSpot.intensity = 0;
+    }
+
+    // Leuchtpunkte (nachts alle Lichter, tagsüber nur Bremslichter)
+    const pos = this.glows.geometry.attributes.position;
+    const col = this.glows.geometry.attributes.color;
+    let k = 0;
+    const p = { x: 0, z: 0 };
+    const add = (c, lx, ly, lz, r, g, b) => {
+      this.toWorld(c, lx, lz, p);
+      pos.setXYZ(k, p.x, (c.y || 0) + ly, p.z);
+      col.setXYZ(k, r, g, b);
+      k++;
+    };
+    for (const c of this.dynamic) {
+      if (!Traffic.present(c)) continue;
+      const lit = c.player || (c.active && c.driver);
+      if (!lit) continue;
+      if (Math.abs(c.x - pp.x) > 160 || Math.abs(c.z - pp.z) > 160) continue;
+      if (k > pos.count - 4) break;
+      const L = this.types[c.type].lamps;
+      const brake = c.braking ? 1 : 0;
+      if (n > 0.02) {
+        const hb = 0.9 * n;
+        add(c, L.hx, L.hy, L.hz, hb, hb * 0.92, hb * 0.78);
+        add(c, -L.hx, L.hy, L.hz, hb, hb * 0.92, hb * 0.78);
+      }
+      const tb = Math.max(n * 0.45, brake * (0.35 + n * 0.55));
+      if (tb > 0.01) {
+        add(c, L.tx, L.ty, L.tz, tb, tb * 0.08, tb * 0.08);
+        add(c, -L.tx, L.ty, L.tz, tb, tb * 0.08, tb * 0.08);
+      }
+    }
+    this.glows.geometry.setDrawRange(0, k);
+    this.glows.visible = k > 0;
+    pos.needsUpdate = true;
+    col.needsUpdate = true;
   }
 
   // ---------- Übernahme durch den Spieler ----------
@@ -480,7 +558,7 @@ export class Traffic {
       sp -= Math.sign(sp) * Math.min(Math.abs(sp), 6 * dt);
     } else if (throttle > 0.05) {
       if (sp < -0.3) sp += 18 * throttle * dt;
-      else sp += (9 * (1 - sp / MAX_FWD) + 1.2) * throttle * dt;
+      else sp += (11 * (1 - sp / MAX_FWD) + 1.6) * throttle * dt;
     } else if (throttle < -0.05) {
       if (sp > 0.3) sp += 18 * throttle * dt;
       else sp += 6 * throttle * dt;
@@ -489,9 +567,13 @@ export class Traffic {
     }
     sp = THREE.MathUtils.clamp(sp, -MAX_REV, MAX_FWD);
 
-    // Lenkung: bei hoher Geschwindigkeit weniger Einschlag
-    const maxSteer = 0.6 / (1 + Math.abs(sp) * 0.05);
-    c.steer += (-steerIn * maxSteer - c.steer) * Math.min(1, dt * 7);
+    // Lenkung: der Radeinschlag ist so begrenzt, dass die Querbeschleunigung GRIP nicht
+    // übersteigt. Langsam = voller Einschlag, schnell = nur noch feine Korrekturen.
+    // (Gierrate = v / Radstand * tan(Einschlag) <= GRIP / v)
+    const v = Math.max(Math.abs(sp), 0.1);
+    const maxSteer = Math.min(MAX_STEER, Math.atan((GRIP * t.base) / (v * v)));
+    // Räder folgen schnell (~0,07 s) – die weiche Abstufung kommt von der Eingabe
+    c.steer += (-steerIn * maxSteer - c.steer) * Math.min(1, dt * 15);
     c.heading += (sp / t.base) * Math.tan(c.steer) * dt;
     c.x += Math.sin(c.heading) * sp * dt;
     c.z += Math.cos(c.heading) * sp * dt;
@@ -626,6 +708,7 @@ export class Traffic {
     }
 
     const rate = target < car.speed ? BRAKE : ACCEL;
+    car.braking = target < car.speed - 0.4 || car.speed < 0.3;
     car.speed += THREE.MathUtils.clamp(target - car.speed, -rate * dt, rate * dt);
     const dist = car.speed * dt;
     car.spin += dist / type.wheelR;
@@ -686,7 +769,8 @@ export class Traffic {
 
 /** Nachtstärke 0..1 vom Tag-Nacht-Zyklus: Scheinwerfer an/aus. */
 Traffic.prototype.setNight = function setNight(n) {
+  this.night = n;
   this.lightsMat.color.setScalar(0.8 + n * 2.2);
-  this.beamMat.opacity = n * 0.55;
+  this.beamMat.opacity = n * 0.7;
   this.beams.visible = n > 0.02;
 };

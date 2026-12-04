@@ -444,21 +444,37 @@ export function glowTexture() {
   return t;
 }
 
-/** Scheinwerferkegel: hell am Auto (unten), nach vorne und zu den Seiten ausblendend. */
+/**
+ * Scheinwerferkegel von oben: zwei Lichtkeulen (linker und rechter Scheinwerfer),
+ * die direkt am Auto beginnen, sich auffächern und nach vorne weich verlaufen.
+ * Unten im Bild = am Auto, oben = weit vorne.
+ */
 export function beamTexture() {
-  const [c, g] = makeCanvas(128, 256);
-  const img = g.createImageData(128, 256);
-  for (let y = 0; y < 256; y++) {
-    const along = y / 255;              // 0 = weit vorne, 1 = am Auto
-    const spread = 0.25 + 0.75 * (1 - along);
-    for (let x = 0; x < 128; x++) {
-      const across = Math.abs(x / 127 - 0.5) * 2 / spread;
-      let v = Math.max(0, 1 - across * across) * Math.pow(along, 0.7) * (1 - Math.pow(along, 12));
-      v = Math.min(1, v * 1.3);
-      const k = (y * 128 + x) * 4;
-      img.data[k] = img.data[k + 1] = img.data[k + 2] = 255;
-      img.data[k + 3] = Math.round(v * 255);
+  const W = 256;
+  const H = 512;
+  const [c, g] = makeCanvas(W, H);
+  const img = g.createImageData(W, H);
+  let max = 0;
+  const vals = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) {
+    const d = 1 - y / (H - 1);            // 0 = am Auto, 1 = ganz vorne
+    const spread = 0.035 + 0.3 * d;        // Breite einer Keule
+    const sep = 0.14 * (1 - d * 0.7);      // Abstand der Keulen zur Mitte
+    // Helligkeit: kurz hinter der Stoßstange am hellsten, dann ~1/Entfernung
+    const fall = Math.min(1, d / 0.04) * Math.pow(1 - d, 1.4) / (0.35 + d * 2.2);
+    for (let x = 0; x < W; x++) {
+      const u = x / (W - 1) - 0.5;
+      const a = (u - sep) / spread;
+      const b = (u + sep) / spread;
+      const v = (Math.exp(-a * a * 2.2) + Math.exp(-b * b * 2.2)) * fall;
+      vals[y * W + x] = v;
+      if (v > max) max = v;
     }
+  }
+  for (let i = 0; i < W * H; i++) {
+    const v = Math.pow(vals[i] / max, 0.85);
+    img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = 255;
+    img.data[i * 4 + 3] = Math.round(v * 255);
   }
   g.putImageData(img, 0, 0);
   const t = new THREE.CanvasTexture(c);

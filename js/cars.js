@@ -136,6 +136,8 @@ function buildType(name, d) {
     seat: { x: W / 2 - 0.52, y: top + cab.h - 0.1 - DRIVER_TOP * DRIVER_SCALE, z: cab.z + cab.lb * 0.12 },
     door: { x: W / 2 + 0.75, z: cab.z + cab.lb * 0.12 },
     windowPos: { x: W / 2, y: top + cab.h * 0.45, z: cab.z + cab.lb * 0.2 },
+    // Leuchtpunkte (rechte Seite; links gespiegelt)
+    lamps: { hx: W / 2 - 0.3, hy: top - 0.12, hz: L / 2 + 0.06, tx: W / 2 - 0.28, ty: top - 0.14, tz: -L / 2 - 0.06 },
     wheelR: d.r,
     base: d.base,
     wheels,

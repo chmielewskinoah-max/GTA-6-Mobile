@@ -58,7 +58,7 @@ export class ThirdPersonCamera {
     if (followYaw !== null && this.idle > 1.2) {
       let d = followYaw + Math.PI - this.yaw;
       d = Math.atan2(Math.sin(d), Math.cos(d));
-      this.yaw += d * (1 - Math.exp(-dt * 2.5));
+      this.yaw += d * (1 - Math.exp(-dt * 3.5));
       this.pitch += (0.26 - this.pitch) * (1 - Math.exp(-dt * 1.5));
     }
 
