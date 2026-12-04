@@ -22,6 +22,9 @@ const MAX_FWD = 30;        // ~108 km/h
 const MAX_STEER = 0.62;    // größter Radeinschlag (rad) bei langsamer Fahrt
 const GRIP = 24;           // maximale Querbeschleunigung (m/s²) – begrenzt das Einlenken bei Tempo
 const MAX_REV = 8;
+const HB_DECEL = 5;        // Verzögerung mit blockierten Hinterrädern (m/s²)
+const MAX_SKIDS = 700;     // Bremsspur-Segmente (Ringpuffer)
+const DRIFT_YAW = 2.3;     // größte Drehrate im Drift (rad/s, ~130°/s)
 const SKIN_TONES = ['#f2cdb0', '#e5b48f', '#d09a72', '#b57d56', '#8d5b3c', '#634029'];
 const SHIRTS = ['#c0392b', '#2c6fbb', '#f2f2f0', '#222326', '#e3b23c', '#5b8c5a', '#8e44ad', '#16a085', '#7f8c8d', '#1f3a5f'];
 
@@ -31,6 +34,7 @@ const _q = new THREE.Quaternion();
 const _e = new THREE.Euler();
 const _p = new THREE.Vector3();
 const _s = new THREE.Vector3();
+const _up = new THREE.Vector3(0, 1, 0);
 const UP = new THREE.Vector3(0, 1, 0);
 const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
 
@@ -155,6 +159,20 @@ export class Traffic {
     this.glows.renderOrder = 3;
     scene.add(this.glows);
     this.night = 0;
+
+    // Bremsspuren (Drift / Handbremse): dunkle Streifen hinter den Hinterrädern
+    this.skidMat = new THREE.MeshBasicMaterial({
+      color: 0x0c0c0c, transparent: true, opacity: 0.5, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+    });
+    this.skids = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.24, 1).rotateX(-Math.PI / 2), this.skidMat, MAX_SKIDS);
+    this.skids.frustumCulled = false;
+    this.skids.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    for (let i = 0; i < MAX_SKIDS; i++) this.skids.setMatrixAt(i, HIDDEN);
+    this.skids.renderOrder = 1;
+    scene.add(this.skids);
+    this.skidNext = 0;
+    this.skidPrev = [null, null];
     all.forEach((c, i) => { c.beamSlot = i; });
 
     this.wheels = new THREE.InstancedMesh(mats.wheelGeo, mats.wheel, all.length * 4);
@@ -420,8 +438,36 @@ export class Traffic {
     }
 
     if (!driving) this.collidePlayer(pp);
+    if (this.playerCar) this.updateSkids(this.playerCar);
+    else this.skidPrev[0] = this.skidPrev[1] = null;
     this.updateLights(pp);
     this.flush();
+  }
+
+  /** Bremsspuren hinter den Hinterrädern, solange das Spielerauto rutscht. */
+  updateSkids(c) {
+    const t = this.types[c.type];
+    const skidding = c.handbrake ? Math.abs(c.speed) > 1.5 || Math.abs(c.slip) > 1 : Math.abs(c.slip || 0) > 2.2;
+    const rear = t.wheels.filter((w) => !w.front);
+    rear.forEach((w, i) => {
+      if (!skidding) { this.skidPrev[i] = null; return; }
+      const p = this.toWorld(c, w.x, w.z, { x: 0, z: 0 });
+      const y = (c.y || 0) + 0.025;
+      const prev = this.skidPrev[i];
+      if (!prev) { this.skidPrev[i] = { x: p.x, z: p.z }; return; }
+      const dx = p.x - prev.x;
+      const dz = p.z - prev.z;
+      const len = Math.hypot(dx, dz);
+      if (len < 0.35) return;
+      if (len > 4) { this.skidPrev[i] = { x: p.x, z: p.z }; return; }
+      _q.setFromAxisAngle(_up, Math.atan2(dx, dz));
+      _w.compose(_p.set((p.x + prev.x) / 2, y, (p.z + prev.z) / 2), _q, _s.set(1, 1, len + 0.04));
+      this.skids.setMatrixAt(this.skidNext, _w);
+      this.skidNext = (this.skidNext + 1) % MAX_SKIDS;
+      this.skids.instanceMatrix.needsUpdate = true;
+      prev.x = p.x;
+      prev.z = p.z;
+    });
   }
 
   /** Scheinwerfer des Spielerautos + Leuchtpunkte aller fahrenden Autos. */
@@ -546,16 +592,29 @@ export class Traffic {
   // ---------- Fahrphysik (Spielerauto und rollende Autos) ----------
 
   /**
+   * Fahrphysik mit Querrutschen.
+   * Das Auto hat eine Längsgeschwindigkeit (c.speed) und eine Quergeschwindigkeit (c.slip,
+   * positiv = nach links). Mit Grip folgt die Bewegung der Fahrzeugnase, mit gezogener
+   * Handbremse blockieren die Hinterräder: das Heck bricht aus, das Auto dreht stärker ein,
+   * während es in die alte Richtung weiterrutscht (Drift). Gegenlenken fängt es wieder.
    * @param throttle  -1..1 (Gas / Bremse+Rückwärts)
    * @param steerIn   -1..1 (links / rechts)
    * @param coast     true = niemand am Steuer: stark abbremsen
+   * @param handbrake true = Hinterräder blockiert
    * @returns Aufprallstärke (0 = keine Kollision)
    */
-  physics(c, dt, throttle, steerIn, coast = false) {
+  physics(c, dt, throttle, steerIn, coast = false, handbrake = false) {
     const t = this.types[c.type];
     let sp = c.speed;
+    let slip = c.slip || 0;
+    let drift = c.drift || 0;
+    const hb = handbrake && !coast;
+
+    // --- Längs: Gas, Bremse, Handbremse, Ausrollen
     if (coast) {
       sp -= Math.sign(sp) * Math.min(Math.abs(sp), 6 * dt);
+    } else if (hb) {
+      sp -= Math.sign(sp) * Math.min(Math.abs(sp), HB_DECEL * dt);
     } else if (throttle > 0.05) {
       if (sp < -0.3) sp += 18 * throttle * dt;
       else sp += (11 * (1 - sp / MAX_FWD) + 1.6) * throttle * dt;
@@ -567,22 +626,59 @@ export class Traffic {
     }
     sp = THREE.MathUtils.clamp(sp, -MAX_REV, MAX_FWD);
 
-    // Lenkung: der Radeinschlag ist so begrenzt, dass die Querbeschleunigung GRIP nicht
-    // übersteigt. Langsam = voller Einschlag, schnell = nur noch feine Korrekturen.
-    // (Gierrate = v / Radstand * tan(Einschlag) <= GRIP / v)
+    // --- Driftzustand: Handbremse lässt das Heck sofort los, danach greifen die Reifen
+    //     langsam wieder (mit Gas hält der Drift länger)
+    const moving = Math.hypot(sp, slip);
+    if (hb && moving > 3) drift = Math.min(1, drift + dt * 7);
+    else drift = Math.max(0, drift - dt * (throttle > 0.3 && moving > 6 ? 0.75 : 2.2));
+    if (moving < 1.5) drift = Math.max(0, drift - dt * 4);
+
+    // --- Lenkung: Radeinschlag durch Reifenhaftung begrenzt; im Drift mehr erlaubt (Gegenlenken)
     const v = Math.max(Math.abs(sp), 0.1);
-    const maxSteer = Math.min(MAX_STEER, Math.atan((GRIP * t.base) / (v * v)));
-    // Räder folgen schnell (~0,07 s) – die weiche Abstufung kommt von der Eingabe
+    const gripLimit = Math.min(MAX_STEER, Math.atan((GRIP * t.base) / (v * v)));
+    const maxSteer = Math.max(gripLimit, gripLimit + (MAX_STEER * 0.7 - gripLimit) * drift);
     c.steer += (-steerIn * maxSteer - c.steer) * Math.min(1, dt * 15);
-    c.heading += (sp / t.base) * Math.tan(c.steer) * dt;
-    c.x += Math.sin(c.heading) * sp * dt;
-    c.z += Math.cos(c.heading) * sp * dt;
-    c.spin += (sp * dt) / t.wheelR;
+
+    // --- Drehung: mit Grip direkt aus dem Einschlag; im Drift lenkt man die Drehrate
+    //     (Heck schwenkt aus, Gegenlenken dreht zurück), begrenzt auf DRIFT_YAW
+    const yawGrip = (sp / t.base) * Math.tan(c.steer);
+    const steerNorm = THREE.MathUtils.clamp(c.steer / (MAX_STEER * 0.7), -1, 1);
+    const yawDrift = steerNorm * DRIFT_YAW * Math.min(1, moving / 8) * (sp < 0 ? -1 : 1);
+    const yawTarget = yawGrip + (yawDrift - yawGrip) * drift;
+    const yawResp = 22 - 17 * drift;                         // 22/s mit Grip, ~5/s im Drift
+    c.yawRate = (c.yawRate || 0) + (yawTarget - (c.yawRate || 0)) * Math.min(1, dt * yawResp);
+    const dTheta = c.yawRate * dt;
+    c.heading += dTheta;
+
+    // --- Bewegungsrichtung: mit Grip dreht sie mit der Nase, im Drift bleibt sie zurück
+    const lag = dTheta * drift * 0.88;
+    if (lag) {
+      const cs = Math.cos(lag);
+      const sn = Math.sin(lag);
+      const nsp = sp * cs + slip * sn;
+      slip = -sp * sn + slip * cs;
+      sp = nsp;
+    }
+    // Querhaftung baut das Rutschen ab (mit Grip schnell, im Drift langsam)
+    const latGrip = 12 - 10.8 * drift;
+    slip *= Math.exp(-latGrip * dt);
+    if (Math.abs(slip) < 0.02) slip = 0;
+
+    const fx = Math.sin(c.heading);
+    const fz = Math.cos(c.heading);
+    c.x += (fx * sp + fz * slip) * dt;
+    c.z += (fz * sp - fx * slip) * dt;
+    c.spin += hb ? 0 : (sp * dt) / t.wheelR;
     c.speed = sp;
+    c.slip = slip;
+    c.drift = drift;
+    c.handbrake = hb;
     // Bordstein hoch / runter
     const g = this.world.groundHeightAt(c.x, c.z);
     c.y = (c.y || 0) + (g - (c.y || 0)) * Math.min(1, dt * 12);
-    return this.collideCar(c);
+    const impact = this.collideCar(c);
+    if (impact > 0) { c.slip *= 0.4; c.yawRate *= 0.5; }
+    return impact;
   }
 
   /** Auto (als drei Kreise) aus Gebäuden, Palmen und anderen Autos schieben. */
@@ -619,7 +715,9 @@ export class Traffic {
     // wie frontal war der Aufprall?
     const dirSign = Math.sign(c.speed) || 1;
     const into = -(dxSum * fx + dzSum * fz) * dirSign / len;
-    const impact = Math.abs(c.speed) * Math.max(0, into);
+    // seitlich in etwas hineinrutschen zählt auch als Aufprall
+    const side = c.slip ? Math.max(0, -(dxSum * fz - dzSum * fx) * Math.sign(c.slip) / len) * Math.abs(c.slip) : 0;
+    const impact = Math.max(Math.abs(c.speed) * Math.max(0, into), side);
     if (into > 0.5) c.speed = -c.speed * 0.15;   // abprallen
     else c.speed *= 0.97;                         // entlangschrammen
     return impact;

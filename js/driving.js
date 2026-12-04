@@ -350,8 +350,12 @@ export class CarController {
       const back = dt / 0.12;
       this.steerAxis = Math.abs(this.steerAxis) <= back ? 0 : this.steerAxis - Math.sign(this.steerAxis) * back;
     }
-    this.traffic.physics(c, dt, throttle, this.steerAxis);
-    c.braking = throttle < 0 && c.speed > 0.3;
+    this.traffic.physics(c, dt, throttle, this.steerAxis, false, input.handbrake);
+    c.braking = (throttle < 0 && c.speed > 0.3) || (input.handbrake && Math.abs(c.speed) > 0.3);
+    if (input.handbrake !== this.hbShown) {
+      this.hbShown = input.handbrake;
+      document.body.classList.toggle('hb-on', input.handbrake);
+    }
 
     // Spielerposition = Auto (für Spawnen von Passanten/Verkehr, Schattenkamera usw.)
     const p = this.player;
@@ -378,7 +382,7 @@ export class CarController {
       }
     }
 
-    const kmh = Math.round(sp * 3.6);
+    const kmh = Math.round(Math.hypot(c.speed, c.slip || 0) * 3.6);
     if (kmh !== this.lastKmh) {
       this.lastKmh = kmh;
       this.speedo.firstChild.textContent = kmh;
@@ -394,6 +398,8 @@ export class CarController {
     this.car = null;
     this.tpCam.setMode('foot');
     document.body.classList.remove('in-car');
+    document.body.classList.remove('hb-on');
+    this.hbShown = false;
     this.controls.setDriveMode(false);
     this.speedo.classList.add('hidden');
     const p = this.player;

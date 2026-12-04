@@ -4,6 +4,7 @@
 const JOY_RADIUS = 60;      // maximale Auslenkung des Knopfs in px (bei Größe 100 %)
 const DEAD_ZONE = 0.08;
 const LOOK_SENS = 0.0055;   // Radiant pro px
+const HB_PX = 34;           // so weit (px) den Finger auf der Lenkung hochziehen = Handbremse
 
 export class Controls {
   constructor() {
@@ -44,6 +45,18 @@ export class Controls {
     this.sliders = { throttle: null, steer: null };
     this.bindSlider(document.getElementById('slider-throttle'), 'throttle', true);
     this.bindSlider(document.getElementById('slider-steer'), 'steer', false);
+
+    // Handbremse: Finger auf der Lenkung (Pfeile oder Schieberegler) nach oben ziehen
+    this.hbPointers = new Set();
+    for (const id of ['btn-left', 'btn-right']) {
+      const btn = document.getElementById(id);
+      this.bindHandbrake(btn, (up, on) => btn.classList.toggle('hb', on));
+    }
+    const steerTrack = document.getElementById('slider-steer');
+    this.bindHandbrake(steerTrack, (up, on) => {
+      steerTrack.classList.toggle('hb', on);
+      steerTrack.setLift(Math.min(up, 30 * this.scale));
+    });
 
     this.bindButton(this.jumpBtn, () => { this.jumpQueued = true; });
     this.bindButton(this.sprintBtn, () => {
@@ -106,10 +119,13 @@ export class Controls {
     const thumb = track.querySelector('.slider-thumb');
     let id = null;
     let start = 0;
+    let cur = 0;
+    let lift = 0;   // Daumen beim Hochziehen (Handbremse) etwas mitnehmen
     const set = (v) => {
+      cur = v;
       this.sliders[key] = id === null ? null : v;
       const half = (vertical ? track.clientHeight : track.clientWidth) / 2 - (vertical ? thumb.clientHeight : thumb.clientWidth) / 2;
-      thumb.style.transform = vertical ? `translateY(${-v * half}px)` : `translateX(${v * half}px)`;
+      thumb.style.transform = vertical ? `translateY(${-v * half}px)` : `translate(${v * half}px, ${-lift}px)`;
       track.classList.toggle('active', id !== null);
       track.classList.toggle('up', v > 0.05);
       track.classList.toggle('down', v < -0.05);
@@ -135,6 +151,36 @@ export class Controls {
     for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) track.addEventListener(ev, end);
     track.addEventListener('contextmenu', (e) => e.preventDefault());
     (this.holdResets ||= []).push(() => { id = null; set(0); });
+    track.setLift = (px) => { lift = px; set(cur); };
+  }
+
+  /** Finger auf einem Lenk-Element nach oben ziehen = Handbremse, solange er oben bleibt. */
+  bindHandbrake(el, onChange) {
+    const starts = new Map();
+    const setOn = (id, on) => {
+      if (on) this.hbPointers.add(id);
+      else this.hbPointers.delete(id);
+    };
+    el.addEventListener('pointerdown', (e) => starts.set(e.pointerId, e.clientY));
+    el.addEventListener('pointermove', (e) => {
+      if (!starts.has(e.pointerId)) return;
+      const up = starts.get(e.pointerId) - e.clientY;
+      // Schwelle mit Hysterese, damit es beim Lenken nicht flackert
+      const on = this.hbPointers.has(e.pointerId) ? up > HB_PX * 0.6 * this.scale : up > HB_PX * this.scale;
+      setOn(e.pointerId, on);
+      onChange(Math.max(0, up), on);
+    });
+    const end = (e) => {
+      if (!starts.delete(e.pointerId)) return;
+      setOn(e.pointerId, false);
+      onChange(0, false);
+    };
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, end);
+    this.holdResets.push(() => {
+      for (const id of starts.keys()) this.hbPointers.delete(id);
+      starts.clear();
+      onChange(0, false);
+    });
   }
 
   /** Im Auto: Joystick aus, die linke Bildschirmhälfte dreht dann ebenfalls die Kamera. */
@@ -277,6 +323,7 @@ export class Controls {
       gas: this.hold.gas || k.has('KeyW') || k.has('ArrowUp'),
       brake: this.hold.brake || k.has('KeyS') || k.has('ArrowDown'),
       steer: (this.hold.right || k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (this.hold.left || k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0),
+      handbrake: this.hbPointers.size > 0 || (this.driveMode && k.has('Space')),
       throttleAxis: this.sliders.throttle,  // null = Regler nicht berührt
       steerAxis: this.sliders.steer === null ? null : Math.sign(this.sliders.steer) * Math.abs(this.sliders.steer) ** 1.35,
       sprint: this.sprintToggle || k.has('ShiftLeft') || k.has('ShiftRight'),

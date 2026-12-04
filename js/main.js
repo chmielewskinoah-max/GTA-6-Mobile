@@ -68,7 +68,7 @@ todDef.current = () => {
 todDef.status = () => dayNight.clock;
 
 // Versionsanzeige im Menü – bei jedem Update hochzählen, damit man sieht, ob es angekommen ist
-const VERSION = '0.9.1 · Schieberegler-Steuerung';
+const VERSION = '0.9.2 · Handbremse & Drift';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 // Als PWA gibt es keinen Neu-laden-Knopf vom Browser
 document.getElementById('btn-reload').addEventListener('click', () => location.reload());
@@ -151,7 +151,9 @@ function frame() {
 
   if (carCtl.driving) {
     const car = carCtl.car;
-    tpCam.update(dt, player.position, car.speed > -1 ? car.heading : null, Math.min(3, Math.abs(car.speed) * 0.12));
+    // im Drift schaut die Kamera halb in Fahrtrichtung statt stur auf die Motorhaube
+    const slipAngle = car.speed > 2 ? Math.atan2(car.slip || 0, car.speed) * 0.5 : 0;
+    tpCam.update(dt, player.position, car.speed > -1 ? car.heading + slipAngle : null, Math.min(3, Math.abs(car.speed) * 0.12));
   } else {
     tpCam.update(dt, player.position);
     // Kamera direkt am Kopf (enge Ecke): Figur ausblenden statt hineinzuschauen
