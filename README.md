@@ -16,7 +16,8 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 - Autos knacken & fahren: an der Fahrertür eines parkenden Autos die Scheibe einschlagen, Fahrer aus Autos ziehen, einsteigen und fahren (links Gas/Bremse, rechts Lenkpfeile; Bremse im Stand = rückwärts). Lenkung reagiert sofort und wird bei hohem Tempo feiner (Lenkwinkel durch Reifenhaftung begrenzt). In den Einstellungen alternativ Schieberegler: links vertikal Gas/Bremse, rechts horizontal lenken. Handbremse (Drift, Bremsspuren): Finger auf der Lenkung nach oben ziehen, am PC Leertaste
 - Tag-Nacht-Zyklus (24 h = 10 min, abschaltbar, 4 Tageszeiten wählbar): Wolkenhimmel, pink-lila Sonnenuntergang, Sterne, beleuchtete Fenster, Neonschilder, Laternen und echte Scheinwerfer bei Nacht (Lichtkegel beleuchtet Straße und Umgebung, Rücklichter, Bremslichter)
 - Autos: parkende Wagen am Straßenrand und fließender Verkehr (Rechtsverkehr, Abbiegen an Kreuzungen, Bremsen vor Hindernissen)
-- Sechs eigene Sportwagen (Low-Poly, frei erfundene Marken): Valtora Fiamma (Mittelmotor), Ardenza Saetta (V12-Keil), Vossberg Sprint RS (Heckmotor), Ashcombe Apex R (Track-Hypercar), Lamarque Orage (Hypercar), Ardenza Vulcano (Super-SUV). Leistung, Höchstgeschwindigkeit und Fahrverhalten orientieren sich an echten Fahrzeugklassen; der Modellname erscheint beim Einsteigen
+- Sechs eigene Sportwagen (frei erfundene Marken, jedes Modell mit eigener Karosserie und eigenen Erkennungsmerkmalen): Valtora Fiamma (Mittelmotor, S-Kanal in der Haube, runde Doppel-Rückleuchten), Ardenza Saetta (V12-Keil, Y-Leuchten, großer Flügel), Vossberg Sprint RS (Heckmotor, ovale Scheinwerfer, Leuchtband, Schwanenhals-Flügel), Ashcombe Apex R (Track-Hypercar, Tropfen-Kanzel, Glas in den Türen, Carbon-Flügel), Lamarque Orage (Hypercar, Hufeisen-Grill, Chrom-C-Linie, zweifarbig), Ardenza Vulcano (Super-SUV, Y-Scheinwerfer, kantige Radlauf-Verkleidungen). Leistung, Höchstgeschwindigkeit und Fahrverhalten orientieren sich an echten Fahrzeugklassen; der Modellname erscheint beim Einsteigen
+- Detailstufen: Autos in der Nähe der Kamera (bis ca. 45 m) werden mit vollem Modell (Innenraum, Felgen mit Bremssätteln, Lüftungsgitter, Schatten) gezeichnet, weiter entfernte vereinfacht
 - Tacho: zeigt das 1,5-Fache der Geschwindigkeit in der Spielwelt (300 km/h auf dem Tacho = 200 km/h in der Stadt). Beschleunigungszeiten liegen bei etwa 70 % der echten Werte; Teilgas begrenzt die Geschwindigkeit
 - Figuren sind SkinnedMeshes: ein Draw-Call pro Figur
 - Kollision mit Gebäuden, Bäumen und Laternen; Kamera clippt nicht in Wände
@@ -56,8 +57,9 @@ js/player.js        Bewegung, Physik, Animation
 js/camera.js        Third-Person-Kamera
 js/controls.js      Touch-Joystick, Umsehen, Buttons, Tastatur
 js/npcs.js          Passanten: Spawnen, Laufwege, Dichte
-js/cars.js          Automodelle (6 Sportwagen, Leistungs- und Fahrwerksdaten)
-js/traffic.js       Parkende Autos + Verkehr, Kreuzungslogik, Fahrphysik
+js/carkit.js        Baukasten für Automodelle (Flächen aus Profiltabellen, Aufsätze, Leuchten)
+js/cars.js          Automodelle (6 Sportwagen in zwei Detailstufen, Leistungs- und Fahrwerksdaten)
+js/traffic.js       Parkende Autos + Verkehr, Detailstufen, Kreuzungslogik, Fahrphysik
 js/driving.js       Einbrechen, Rausziehen, Ein-/Aussteigen, Fahren, Glassplitter
 js/daynight.js      Tag-Nacht-Zyklus: Himmel-Shader, Licht, Nebel, Stadtbeleuchtung
 js/settings.js      Einstellungen (neue Optionen hier eintragen)

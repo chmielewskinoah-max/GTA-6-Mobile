@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { BLOCK, HALF_BLOCKS } from './world.js';
-import { buildCarTypes, carMaterials, driverGeometries, DRIVER_SCALE } from './cars.js';
+import { buildCarTypes, carMaterials, driverGeometries, wheelLoGeometry, DRIVER_SCALE } from './cars.js';
 import { beamTexture, glowTexture } from './textures.js';
 import { mulberry32 } from './textures.js';
 
@@ -16,6 +16,12 @@ const SPAWN_MAX = 120;
 const DESPAWN = 150;
 const ACCEL = 3.5;
 const BRAKE = 9;
+// Detailstufen: nahe Autos mit vollem Modell (Schatten an), alle anderen vereinfacht.
+const HI_CAP = 12;         // detaillierte Autos pro Modell gleichzeitig
+const LOD_IN = 45;         // ab dieser Entfernung zur Kamera detailliert ...
+const LOD_OUT = 52;        // ... und erst ab dieser wieder vereinfacht (kein Flackern)
+const LOD_STEP = 0.2;      // Sekunden zwischen zwei Prüfungen
+const PARTS = ['paint', 'glass', 'trim', 'lights'];
 
 // Fahrphysik für vom Spieler gesteuerte / rollende Autos.
 // Leistung und Fahrverhalten stehen pro Modell in cars.js (perf / handling).
@@ -108,28 +114,40 @@ export class Traffic {
     this.dynamic = [...this.cars];
     this.playerCar = null;
 
-    // ---------- Instanced Meshes (pro Typ: Lack, Glas, Anbauteile) ----------
+    // ---------- Instanced Meshes ----------
+    // Pro Modell zwei Sätze (Lack, Glas, Anbauteile, Leuchten):
+    //  lo – vereinfacht, ein fester Platz pro Auto, ohne Schatten
+    //  hi – volles Modell für die nächsten Autos, Plätze werden dicht vergeben (count = belegt)
     const all = [...this.parked, ...this.cars];
+    this.all = all;
     const perType = this.types.map(() => 0);
-    for (const c of all) c.slot = perType[c.type]++;
+    for (const c of all) { c.slot = perType[c.type]++; c.hiSlot = -1; }
     all.forEach((c, i) => { c.wheelSlot = i * 4; });
 
     this.meshes = [];
+    const mk = (geo, mat, n, shadow) => {
+      const m = new THREE.InstancedMesh(geo, mat, n);
+      m.castShadow = shadow;
+      m.receiveShadow = true;
+      m.frustumCulled = false; // Instanzen bewegen sich – Hülle wäre sonst veraltet
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      scene.add(m);
+      this.meshes.push(m);
+      return m;
+    };
+    const white = new THREE.Color(1, 1, 1);
     this.types.forEach((t, ti) => {
       const n = Math.max(1, perType[ti]);
-      t.paint = new THREE.InstancedMesh(t.paintGeo, mats.paint, n);
-      t.glass = new THREE.InstancedMesh(t.glassGeo, mats.glass, n);
-      t.trim = new THREE.InstancedMesh(t.trimGeo, mats.trim, n);
-      t.lights = new THREE.InstancedMesh(t.lightsGeo, mats.lights, n);
-      for (const m of [t.paint, t.glass, t.trim, t.lights]) {
-        m.castShadow = true;
-        m.receiveShadow = true;
-        m.frustumCulled = false; // Instanzen bewegen sich – Hülle wäre sonst veraltet
-        m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-        scene.add(m);
-        this.meshes.push(m);
-      }
+      t.loMesh = PARTS.map((part) => mk(t.lo[part], mats[part], n, false));
+      t.hiMesh = PARTS.map((part) => mk(t.hi[part], mats[part], HI_CAP, part !== 'lights'));
+      t.hiWheels = mk(t.wheelHi, mats.wheel, HI_CAP * 4, true);
+      // Instanzfarbe von Anfang an anlegen (sonst späteres Neukompilieren des Shaders)
+      for (let i = 0; i < HI_CAP; i++) t.hiMesh[0].setColorAt(i, white);
+      t.hiCars = [];
+      this.setHiCount(t);
     });
+    this.wheels = mk(wheelLoGeometry(), mats.wheel, all.length * 4, false);
+    this.lodTimer = 0;
     this.lightsMat = mats.lights;
     // Scheinwerferkegel auf der Straße (nachts) – ein Platz pro Auto
     this.beamMat = new THREE.MeshBasicMaterial({
@@ -181,12 +199,6 @@ export class Traffic {
     this.skidPrev = [null, null];
     all.forEach((c, i) => { c.beamSlot = i; });
 
-    this.wheels = new THREE.InstancedMesh(mats.wheelGeo, mats.wheel, all.length * 4);
-    this.wheels.castShadow = true;
-    this.wheels.frustumCulled = false;
-    this.wheels.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    scene.add(this.wheels);
-
     // Fahrer (Oberkörper + Kopf) – ein Platz pro Verkehrsauto + einer für das Spielerauto
     const dg = driverGeometries();
     const dmat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
@@ -209,10 +221,10 @@ export class Traffic {
     }
 
     for (const c of all) {
-      this.types[c.type].paint.setColorAt(c.slot, c.color);
+      this.types[c.type].loMesh[0].setColorAt(c.slot, c.color);
       this.writeMatrices(c);
     }
-    for (const t of this.types) t.paint.instanceColor.needsUpdate = true;
+    for (const t of this.types) t.loMesh[0].instanceColor.needsUpdate = true;
     this.flush();
   }
 
@@ -235,41 +247,108 @@ export class Traffic {
   writeMatrices(c) {
     const t = this.types[c.type];
     if (!c.parked && !c.active) {
-      t.paint.setMatrixAt(c.slot, HIDDEN);
-      t.glass.setMatrixAt(c.slot, HIDDEN);
-      t.trim.setMatrixAt(c.slot, HIDDEN);
-      t.lights.setMatrixAt(c.slot, HIDDEN);
+      if (c.hiSlot >= 0) this.releaseHi(c);
+      for (const m of t.loMesh) m.setMatrixAt(c.slot, HIDDEN);
       this.beams.setMatrixAt(c.beamSlot, HIDDEN);
       for (let i = 0; i < 4; i++) this.wheels.setMatrixAt(c.wheelSlot + i, HIDDEN);
       if (c.poolIndex !== undefined) this.writeDriver(c.poolIndex, null);
       return;
     }
+    const hi = c.hiSlot >= 0;
+    const meshes = hi ? t.hiMesh : t.loMesh;
+    const slot = hi ? c.hiSlot : c.slot;
+    const wheels = hi ? t.hiWheels : this.wheels;
+    const wheelSlot = hi ? c.hiSlot * 4 : c.wheelSlot;
     _m.compose(_p.set(c.x, c.y || 0, c.z), _q.setFromAxisAngle(UP, c.heading), _s.set(1, 1, 1));
     // Karosserie mit Seitenneigung (um eine Achse auf Radnabenhöhe), Räder ohne
     _mb.copy(_m);
     if (c.roll) _mb.multiply(_r.makeTranslation(0, t.wheelR, 0)).multiply(_r.makeRotationZ(c.roll)).multiply(_r.makeTranslation(0, -t.wheelR, 0));
-    t.paint.setMatrixAt(c.slot, _mb);
-    t.glass.setMatrixAt(c.slot, _mb);
-    t.trim.setMatrixAt(c.slot, _mb);
-    t.lights.setMatrixAt(c.slot, _mb);
+    for (const m of meshes) m.setMatrixAt(slot, _mb);
     // Licht an, wenn jemand fährt (Verkehr oder Spieler)
     const lit = c.player || (c.active && c.driver);
     this.beams.setMatrixAt(c.beamSlot, lit ? _w.copy(_m).setPosition(c.x + Math.sin(c.heading) * (t.length / 2 - 0.1), c.y || 0, c.z + Math.cos(c.heading) * (t.length / 2 - 0.1)) : HIDDEN);
-    const r = t.wheelR;
+    // Räder: Geometrie hat Radius 1 und Breite 1 → pro Rad skalieren (vorne/hinten verschieden)
     t.wheels.forEach((wh, i) => {
       _e.set(c.spin, wh.front ? c.steer : 0, 0, 'YXZ');
-      _w.compose(_p.set(wh.x, r, wh.z), _q.setFromEuler(_e), _s.set(r, r, r));
+      _w.compose(_p.set(wh.x, wh.r, wh.z), _q.setFromEuler(_e), _s.set(wh.w, wh.r, wh.r));
       _w.premultiply(_m);
-      this.wheels.setMatrixAt(c.wheelSlot + i, _w);
+      wheels.setMatrixAt(wheelSlot + i, _w);
     });
     // Fahrer
-    const slot = c.player ? MAX_TRAFFIC : c.poolIndex;
-    if (slot !== undefined) {
+    const dslot = c.player ? MAX_TRAFFIC : c.poolIndex;
+    if (dslot !== undefined) {
       if (c.driver || c.player) {
         _w.makeScale(DRIVER_SCALE, DRIVER_SCALE, DRIVER_SCALE).setPosition(t.seat.x, t.seat.y, t.seat.z).premultiply(_mb);
-        this.writeDriver(slot, _w);
+        this.writeDriver(dslot, _w);
       } else if (c.poolIndex !== undefined) {
         this.writeDriver(c.poolIndex, null);
+      }
+    }
+  }
+
+  // ---------- Detailstufen ----------
+
+  setHiCount(t) {
+    const n = t.hiCars.length;
+    for (const m of t.hiMesh) { m.count = n; m.visible = n > 0; }
+    t.hiWheels.count = n * 4;
+    t.hiWheels.visible = n > 0;
+  }
+
+  /** Auto bekommt das volle Modell (falls ein Platz frei ist). */
+  takeHi(c) {
+    const t = this.types[c.type];
+    if (t.hiCars.length >= HI_CAP) return false;
+    c.hiSlot = t.hiCars.length;
+    t.hiCars.push(c);
+    t.hiMesh[0].setColorAt(c.hiSlot, c.color);
+    t.hiMesh[0].instanceColor.needsUpdate = true;
+    for (const m of t.loMesh) m.setMatrixAt(c.slot, HIDDEN);
+    for (let i = 0; i < 4; i++) this.wheels.setMatrixAt(c.wheelSlot + i, HIDDEN);
+    this.setHiCount(t);
+    this.writeMatrices(c);
+    return true;
+  }
+
+  /** Volles Modell freigeben; der letzte belegte Platz rückt nach, damit die Liste dicht bleibt. */
+  releaseHi(c) {
+    const t = this.types[c.type];
+    const s = c.hiSlot;
+    c.hiSlot = -1;
+    const last = t.hiCars.pop();
+    if (last !== c) {
+      t.hiCars[s] = last;
+      last.hiSlot = s;
+      t.hiMesh[0].setColorAt(s, last.color);
+      t.hiMesh[0].instanceColor.needsUpdate = true;
+      this.writeMatrices(last);
+    }
+    this.setHiCount(t);
+  }
+
+  /** Verteilt die detaillierten Plätze an die Autos, die der Kamera am nächsten sind. */
+  updateLod(focus) {
+    const fx = focus.x, fz = focus.z;
+    const want = [];
+    for (const c of this.all) {
+      const present = Traffic.present(c);
+      const d = present ? Math.hypot(c.x - fx, c.z - fz) : Infinity;
+      c.lodDist = d;
+      if (c.hiSlot >= 0) {
+        if (d > LOD_OUT) { this.releaseHi(c); this.writeMatrices(c); }
+      } else if (d < LOD_IN) want.push(c);
+    }
+    want.sort((a, b) => a.lodDist - b.lodDist);
+    for (const c of want) {
+      if (this.takeHi(c)) continue;
+      // Modell voll: das fernste detaillierte Auto abgeben, wenn dieses deutlich näher ist
+      const t = this.types[c.type];
+      let far = null;
+      for (const o of t.hiCars) if (!o.player && (!far || o.lodDist > far.lodDist)) far = o;
+      if (far && far.lodDist > c.lodDist + 6) {
+        this.releaseHi(far);
+        this.writeMatrices(far);
+        this.takeHi(c);
       }
     }
   }
@@ -281,7 +360,6 @@ export class Traffic {
 
   flush() {
     for (const m of this.meshes) m.instanceMatrix.needsUpdate = true;
-    this.wheels.instanceMatrix.needsUpdate = true;
   }
 
   // ---------- Spawnen ----------
@@ -403,6 +481,11 @@ export class Traffic {
     this.projScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.projScreen);
     const pp = player.position;
+    this.lodTimer -= dt;
+    if (this.lodTimer <= 0) {
+      this.lodTimer = LOD_STEP;
+      this.updateLod(camera.position);
+    }
 
     // Anzahl anpassen
     let active = this.activeCount;
