@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { BLOCK, HALF_BLOCKS } from './world.js';
-import { buildCarTypes, carMaterials, driverGeometries, PAINTS, DRIVER_SCALE } from './cars.js';
+import { buildCarTypes, carMaterials, driverGeometries, DRIVER_SCALE } from './cars.js';
 import { beamTexture, glowTexture } from './textures.js';
 import { mulberry32 } from './textures.js';
 
@@ -17,19 +17,23 @@ const DESPAWN = 150;
 const ACCEL = 3.5;
 const BRAKE = 9;
 
-// Fahrphysik für vom Spieler gesteuerte / rollende Autos
-const MAX_FWD = 30;        // ~108 km/h
-const MAX_STEER = 0.62;    // größter Radeinschlag (rad) bei langsamer Fahrt
-const GRIP = 24;           // maximale Querbeschleunigung (m/s²) – begrenzt das Einlenken bei Tempo
+// Fahrphysik für vom Spieler gesteuerte / rollende Autos.
+// Leistung und Fahrverhalten stehen pro Modell in cars.js (perf / handling).
+/** Tacho zeigt 1,5-mal die Geschwindigkeit in der Spielwelt (300 km/h Anzeige = 200 km/h in der Welt). */
+export const SPEED_DISPLAY = 1.5;
+/** Beschleunigung: echte Zeiten × 0,7 auf dem Tacho (etwas kräftiger als in echt). */
+const TIME_SCALE = 0.7;
+const ACCEL_SCALE = TIME_SCALE * SPEED_DISPLAY;
 const MAX_REV = 8;
 const HB_DECEL = 5;        // Verzögerung mit blockierten Hinterrädern (m/s²)
 const MAX_SKIDS = 700;     // Bremsspur-Segmente (Ringpuffer)
-const DRIFT_YAW = 2.3;     // größte Drehrate im Drift (rad/s, ~130°/s)
 const SKIN_TONES = ['#f2cdb0', '#e5b48f', '#d09a72', '#b57d56', '#8d5b3c', '#634029'];
 const SHIRTS = ['#c0392b', '#2c6fbb', '#f2f2f0', '#222326', '#e3b23c', '#5b8c5a', '#8e44ad', '#16a085', '#7f8c8d', '#1f3a5f'];
 
 const _m = new THREE.Matrix4();
 const _w = new THREE.Matrix4();
+const _mb = new THREE.Matrix4();
+const _r = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
 const _e = new THREE.Euler();
 const _p = new THREE.Vector3();
@@ -59,11 +63,12 @@ export class Traffic {
     this.frustum = new THREE.Frustum();
     this.projScreen = new THREE.Matrix4();
 
-    const pickType = () => {
-      const r = rand();
-      return r < 0.38 ? 0 : r < 0.62 ? 1 : r < 0.87 ? 2 : 3;
+    const pickType = () => (rand() * this.types.length) | 0;
+    // jede Marke hat ihre typischen Farben (die Signaturfarbe kommt doppelt so oft vor)
+    const color = (type) => {
+      const p = this.types[type].palette;
+      return new THREE.Color(p[(rand() * p.length) | 0]);
     };
-    const color = () => new THREE.Color(PAINTS[(rand() * PAINTS.length) | 0]);
 
     // ---------- parkende Autos ----------
     this.parked = [];
@@ -83,7 +88,7 @@ export class Traffic {
               } else {
                 z = line + side * PARK; x = s; heading = side > 0 ? Math.PI / 2 : -Math.PI / 2;
               }
-              this.parked.push({ type, x, y: 0, z, heading, color: color(), parked: true, locked: true, ai: false, driver: false, speed: 0, spin: 0, steer: 0 });
+              this.parked.push({ type, x, y: 0, z, heading, color: color(type), parked: true, locked: true, ai: false, driver: false, speed: 0, spin: 0, steer: 0 });
             }
           }
         }
@@ -93,8 +98,9 @@ export class Traffic {
     // ---------- Verkehrs-Pool ----------
     this.cars = [];
     for (let i = 0; i < MAX_TRAFFIC; i++) {
+      const type = pickType();
       this.cars.push({
-        type: pickType(), color: color(), active: false, parked: false, ai: false, driver: false,
+        type, color: color(type), active: false, parked: false, ai: false, driver: false,
         x: 0, y: 0, z: 0, heading: 0, speed: 0, spin: 0, steer: 0, poolIndex: i,
       });
     }
@@ -239,10 +245,13 @@ export class Traffic {
       return;
     }
     _m.compose(_p.set(c.x, c.y || 0, c.z), _q.setFromAxisAngle(UP, c.heading), _s.set(1, 1, 1));
-    t.paint.setMatrixAt(c.slot, _m);
-    t.glass.setMatrixAt(c.slot, _m);
-    t.trim.setMatrixAt(c.slot, _m);
-    t.lights.setMatrixAt(c.slot, _m);
+    // Karosserie mit Seitenneigung (um eine Achse auf Radnabenhöhe), Räder ohne
+    _mb.copy(_m);
+    if (c.roll) _mb.multiply(_r.makeTranslation(0, t.wheelR, 0)).multiply(_r.makeRotationZ(c.roll)).multiply(_r.makeTranslation(0, -t.wheelR, 0));
+    t.paint.setMatrixAt(c.slot, _mb);
+    t.glass.setMatrixAt(c.slot, _mb);
+    t.trim.setMatrixAt(c.slot, _mb);
+    t.lights.setMatrixAt(c.slot, _mb);
     // Licht an, wenn jemand fährt (Verkehr oder Spieler)
     const lit = c.player || (c.active && c.driver);
     this.beams.setMatrixAt(c.beamSlot, lit ? _w.copy(_m).setPosition(c.x + Math.sin(c.heading) * (t.length / 2 - 0.1), c.y || 0, c.z + Math.cos(c.heading) * (t.length / 2 - 0.1)) : HIDDEN);
@@ -257,7 +266,7 @@ export class Traffic {
     const slot = c.player ? MAX_TRAFFIC : c.poolIndex;
     if (slot !== undefined) {
       if (c.driver || c.player) {
-        _w.makeScale(DRIVER_SCALE, DRIVER_SCALE, DRIVER_SCALE).setPosition(t.seat.x, t.seat.y, t.seat.z).premultiply(_m);
+        _w.makeScale(DRIVER_SCALE, DRIVER_SCALE, DRIVER_SCALE).setPosition(t.seat.x, t.seat.y, t.seat.z).premultiply(_mb);
         this.writeDriver(slot, _w);
       } else if (c.poolIndex !== undefined) {
         this.writeDriver(c.poolIndex, null);
@@ -619,48 +628,63 @@ export class Traffic {
     let drift = c.drift || 0;
     const hb = handbrake && !coast;
 
+    const P = t.perf;
+    const H = t.handling;
+    const vmax = P.vmax / 3.6 / SPEED_DISPLAY; // Höchstgeschwindigkeit in der Spielwelt (m/s)
+    // Beschleunigung aus echtem Modell: Traktionsgrenze, dann Leistungsgrenze, Luftwiderstand
+    // (berechnet in "Tacho-Geschwindigkeit", umgerechnet auf die Spielwelt)
+    const vdMax3 = (P.vmax / 3.6) ** 3;
+    const drag = (v) => (P.Pw * (v * SPEED_DISPLAY) ** 2) / vdMax3 / ACCEL_SCALE;
+    const accel = (v) => {
+      const vd = Math.max(v * SPEED_DISPLAY, 0.5);
+      return Math.max(0, Math.min(P.aT, P.Pw / vd) / ACCEL_SCALE - drag(v));
+    };
+
     // --- Längs: Gas, Bremse, Handbremse, Ausrollen
     if (coast) {
       sp -= Math.sign(sp) * Math.min(Math.abs(sp), 6 * dt);
     } else if (hb) {
       sp -= Math.sign(sp) * Math.min(Math.abs(sp), HB_DECEL * dt);
     } else if (throttle > 0.05) {
-      if (sp < -0.3) sp += 18 * throttle * dt;
+      if (sp < -0.3) sp += P.brake * throttle * dt;
       else {
         // wenig Gas = niedrige Endgeschwindigkeit (halbes Gas ≈ halbe Höchstgeschwindigkeit)
-        const limit = MAX_FWD * throttle;
-        if (sp < limit) sp += (11 * (1 - sp / MAX_FWD) + 1.6) * throttle * Math.min(1, (limit - sp) / 1.5 + 0.15) * dt;
-        else sp -= Math.min(sp - limit, (1.4 + sp * 0.04) * dt); // Motorbremse bis aufs Limit
+        const limit = vmax * throttle;
+        if (sp < limit) sp += accel(sp) * throttle * Math.min(1, (limit - sp) / 1.5 + 0.15) * dt;
+        else sp -= Math.min(sp - limit, (1.4 + drag(sp)) * dt); // Motorbremse bis aufs Limit
       }
     } else if (throttle < -0.05) {
-      if (sp > 0.3) sp += 18 * throttle * dt;
+      if (sp > 0.3) sp += P.brake * throttle * dt;
       else sp = Math.max(sp + 6 * throttle * dt, Math.min(sp, -MAX_REV * -throttle));
     } else {
-      // kein Gas: zügig ausrollen
-      sp -= Math.sign(sp) * Math.min(Math.abs(sp), (3.2 + Math.abs(sp) * 0.06) * dt);
+      // kein Gas: zügig ausrollen (Rollwiderstand + Luftwiderstand)
+      sp -= Math.sign(sp) * Math.min(Math.abs(sp), (3.0 + drag(Math.abs(sp))) * dt);
     }
-    sp = THREE.MathUtils.clamp(sp, -MAX_REV, MAX_FWD);
+    sp = THREE.MathUtils.clamp(sp, -MAX_REV, vmax * 1.01);
 
     // --- Driftzustand: Handbremse lässt das Heck sofort los, danach greifen die Reifen
-    //     langsam wieder (mit Gas hält der Drift länger)
+    //     langsam wieder (mit Gas hält der Drift länger). Heckantrieb: bei Vollgas und
+    //     vollem Einschlag in langsamen Kurven kommt das Heck ein wenig.
     const moving = Math.hypot(sp, slip);
+    const powerSlide = H.power > 0 && !hb && throttle > 0.9 && Math.abs(steerIn) > 0.8 && sp > 4 && sp < 14;
     if (hb && moving > 3) drift = Math.min(1, drift + dt * 7);
-    else drift = Math.max(0, drift - dt * (throttle > 0.3 && moving > 6 ? 0.75 : 2.2));
+    else if (powerSlide && drift < 0.3) drift = Math.min(0.3, drift + dt * H.power);
+    else drift = Math.max(0, drift - dt * (throttle > 0.3 && moving > 6 ? H.driftHold : H.driftLose));
     if (moving < 1.5) drift = Math.max(0, drift - dt * 4);
 
     // --- Lenkung: Radeinschlag durch Reifenhaftung begrenzt; im Drift mehr erlaubt (Gegenlenken)
     const v = Math.max(Math.abs(sp), 0.1);
-    const gripLimit = Math.min(MAX_STEER, Math.atan((GRIP * t.base) / (v * v)));
-    const maxSteer = Math.max(gripLimit, gripLimit + (MAX_STEER * 0.7 - gripLimit) * drift);
-    c.steer += (-steerIn * maxSteer - c.steer) * Math.min(1, dt * 15);
+    const gripLimit = Math.min(H.maxSteer, Math.atan((H.grip * t.base) / (v * v)));
+    const maxSteer = Math.max(gripLimit, gripLimit + (H.maxSteer * 0.7 - gripLimit) * drift);
+    c.steer += (-steerIn * maxSteer - c.steer) * Math.min(1, dt * H.steerRate);
 
     // --- Drehung: mit Grip direkt aus dem Einschlag; im Drift lenkt man die Drehrate
-    //     (Heck schwenkt aus, Gegenlenken dreht zurück), begrenzt auf DRIFT_YAW
+    //     (Heck schwenkt aus, Gegenlenken dreht zurück), begrenzt auf driftYaw
     const yawGrip = (sp / t.base) * Math.tan(c.steer);
-    const steerNorm = THREE.MathUtils.clamp(c.steer / (MAX_STEER * 0.7), -1, 1);
-    const yawDrift = steerNorm * DRIFT_YAW * Math.min(1, moving / 8) * (sp < 0 ? -1 : 1);
+    const steerNorm = THREE.MathUtils.clamp(c.steer / (H.maxSteer * 0.7), -1, 1);
+    const yawDrift = steerNorm * H.driftYaw * Math.min(1, moving / 8) * (sp < 0 ? -1 : 1);
     const yawTarget = yawGrip + (yawDrift - yawGrip) * drift;
-    const yawResp = 22 - 17 * drift;                         // 22/s mit Grip, ~5/s im Drift
+    const yawResp = H.yawResp - (H.yawResp - 5) * drift;     // mit Grip direkt, im Drift träge
     c.yawRate = (c.yawRate || 0) + (yawTarget - (c.yawRate || 0)) * Math.min(1, dt * yawResp);
     const dTheta = c.yawRate * dt;
     c.heading += dTheta;
@@ -675,7 +699,7 @@ export class Traffic {
       sp = nsp;
     }
     // Querhaftung baut das Rutschen ab (mit Grip schnell, im Drift langsam)
-    const latGrip = 12 - 10.8 * drift;
+    const latGrip = 12 - (12 - H.slideGrip) * drift;
     slip *= Math.exp(-latGrip * dt);
     if (Math.abs(slip) < 0.02) slip = 0;
 
@@ -688,6 +712,9 @@ export class Traffic {
     c.slip = slip;
     c.drift = drift;
     c.handbrake = hb;
+    // Seitenneigung (SUV deutlich, Sportwagen kaum)
+    const rollTarget = THREE.MathUtils.clamp(H.roll * 0.25 * sp * c.yawRate, -0.07, 0.07);
+    c.roll = (c.roll || 0) + (rollTarget - (c.roll || 0)) * Math.min(1, dt * 6);
     // Bordstein hoch / runter
     const g = this.world.groundHeightAt(c.x, c.z);
     c.y = (c.y || 0) + (g - (c.y || 0)) * Math.min(1, dt * 12);

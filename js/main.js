@@ -68,7 +68,7 @@ todDef.current = () => {
 todDef.status = () => dayNight.clock;
 
 // Versionsanzeige im Menü – bei jedem Update hochzählen, damit man sieht, ob es angekommen ist
-const VERSION = '0.9.4 · Innenraum & Kamera';
+const VERSION = '0.10.0 · Neue Sportwagen';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 // Als PWA gibt es keinen Neu-laden-Knopf vom Browser
 document.getElementById('btn-reload').addEventListener('click', () => location.reload());
@@ -166,7 +166,7 @@ function frame() {
       want = Math.min(1, (-car.speed - 1) / 3);
     }
     camFollow = want === 0 ? 0 : camFollow + (want - camFollow) * Math.min(1, dt * 0.8);
-    tpCam.update(dt, player.position, followYaw, Math.min(3, Math.abs(car.speed) * 0.12), camFollow);
+    tpCam.update(dt, player.position, followYaw, Math.min(3.5, Math.abs(car.speed) * 0.1), camFollow);
   } else {
     tpCam.update(dt, player.position);
     // Kamera direkt am Kopf (enge Ecke): Figur ausblenden statt hineinzuschauen

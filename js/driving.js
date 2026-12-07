@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SPEED_DISPLAY } from './traffic.js';
 
 // Auto übernehmen und fahren:
 //  - parkendes, abgeschlossenes Auto: Scheibe einschlagen -> einsteigen
@@ -110,6 +111,8 @@ export class CarController {
     this.btn = document.getElementById('btn-action');
     this.btnLabel = this.btn.querySelector('span');
     this.speedo = document.getElementById('speedo');
+    this.carName = document.getElementById('car-name');
+    this.carNameTimer = 0;
     this.btn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -324,6 +327,20 @@ export class CarController {
     this.controls.setDriveMode(true);
     this.steerAxis = 0;
     this.speedo.classList.remove('hidden');
+    // Modellname kurz einblenden
+    const t = this.traffic.types[car.type];
+    this.carName.innerHTML = '';
+    const brand = document.createElement('small');
+    brand.textContent = t.brand;
+    const model = document.createElement('b');
+    model.textContent = t.model;
+    this.carName.append(brand, model);
+    this.carName.classList.remove('hidden', 'fade');
+    clearTimeout(this.carNameTimer);
+    this.carNameTimer = setTimeout(() => {
+      this.carName.classList.add('fade');
+      this.carNameTimer = setTimeout(() => this.carName.classList.add('hidden'), 600);
+    }, 2400);
   }
 
   updateDrive(dt, input) {
@@ -350,7 +367,9 @@ export class CarController {
       const back = dt / 0.12;
       this.steerAxis = Math.abs(this.steerAxis) <= back ? 0 : this.steerAxis - Math.sign(this.steerAxis) * back;
     }
-    this.traffic.physics(c, dt, throttle, this.steerAxis, false, input.handbrake);
+    // bei hohem Tempo in Teilschritten rechnen (sonst rutscht das Auto durch Wände)
+    const steps = Math.min(6, Math.max(1, Math.ceil((Math.abs(c.speed) * dt) / 0.8)));
+    for (let i = 0; i < steps; i++) this.traffic.physics(c, dt / steps, throttle, this.steerAxis, false, input.handbrake);
     c.braking = (throttle < 0 && c.speed > 0.3) || (input.handbrake && Math.abs(c.speed) > 0.3);
     if (input.handbrake !== this.hbShown) {
       this.hbShown = input.handbrake;
@@ -382,7 +401,7 @@ export class CarController {
       }
     }
 
-    const kmh = Math.round(Math.hypot(c.speed, c.slip || 0) * 3.6);
+    const kmh = Math.round(Math.hypot(c.speed, c.slip || 0) * 3.6 * SPEED_DISPLAY);
     if (kmh !== this.lastKmh) {
       this.lastKmh = kmh;
       this.speedo.firstChild.textContent = kmh;
@@ -402,6 +421,8 @@ export class CarController {
     this.hbShown = false;
     this.controls.setDriveMode(false);
     this.speedo.classList.add('hidden');
+    clearTimeout(this.carNameTimer);
+    this.carName.classList.add('hidden');
     const p = this.player;
     p.heading = Math.atan2(Math.cos(c.heading), -Math.sin(c.heading)); // von der Tür weg
     p.object.rotation.y = p.heading;
