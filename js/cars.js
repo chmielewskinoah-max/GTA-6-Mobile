@@ -52,14 +52,22 @@ function buildCar(d, hi) {
   };
 
   // ----- Karosserie
+  // Haube gewölbt: vor der Frontscheibe liegt die Mitte nie tiefer als die Kotflügelkuppen
+  // (sonst wirkt die Haube eingedrückt). hoodCrown = Überhöhung der Mitte in m.
+  const crown = d.hoodCrown ?? 0.015;
+  const hoodFrom = d.cabin.ws - 0.45;
   const bodyCtrl = (z) => {
     const b = d.body(z);
     const ay = archY(z);
     const ys = Math.max(b.ys, ay);
     const p2 = Math.max(b.yw, ys + 0.035);
     const p3 = Math.max(b.yB, p2 + 0.03);
+    const p4 = Math.max(b.yF, p2 + 0.01);
+    let yT = b.yT;
+    const wHood = sm(Math.min(1, Math.max(0, (z - hoodFrom) / 0.45)));
+    if (wHood > 0 && yT < p4 + crown) yT += wHood * (p4 + crown - yT);
     // Unterboden bleibt unten – an den Radhäusern entsteht so eine schräge, dunkle Radhausschale
-    return [[0, b.yb], [b.wl - 0.025, ys], [b.wl, p2], [b.wb, p3], [b.wf, Math.max(b.yF, p2 + 0.01)], [0, Math.max(b.yT, b.yb + 0.1)]];
+    return [[0, b.yb], [b.wl - 0.025, ys], [b.wl, p2], [b.wb, p3], [b.wf, p4], [0, Math.max(yT, b.yb + 0.1)]];
   };
   const B = new Surface(bodyCtrl, KB, [false, true, false, !!d.crease, !!d.fenderCrease, false]);
   const vy = (z, y) => B.vAt(z, KB[1], KB[3], y, 1);   // v an Höhe y (Flanke)
@@ -198,8 +206,9 @@ function buildCar(d, hi) {
     const dz0 = seatZ + 0.42 * DRIVER_SCALE + 0.1;
     const dz1 = c.ws - 0.02;
     if (dz1 - dz0 > 0.08) {
-      const gw = d.green((dz0 + dz1) / 2).gb * 1.85;
-      k.add('trim:#191818', at(rbox(gw, 0.14, dz1 - dz0, 0.05), 0, topY((dz0 + dz1) / 2, 0.2) + 0.05, (dz0 + dz1) / 2));
+      // Armaturenbrett: ragt nur wenig über die Gürtellinie (sonst wirkt es durch die Scheibe wie ein Balken)
+      const gw = d.green((dz0 + dz1) / 2).gb * 1.7;
+      k.add('trim:#191818', at(rbox(gw, 0.12, dz1 - dz0, 0.04), 0, topY((dz0 + dz1) / 2, 0.2) - 0.01, (dz0 + dz1) / 2));
     }
     if (d.rearSeats) {
       const rz = d.rearSeats;
@@ -361,7 +370,7 @@ MODELS.push({
     if (hi) {
       k.gz('paint', { z0: -0.66, z1: 0.06, vA: 0.46, vB: 1, n: 14, m: 6 });
       k.gs('paint', { line: (t) => [lerp(0.7, 0.02, t), 0.5], w: 0.07, n: 10 });
-      k.gz('trim:' + BLACK, { z0: 0.73, z1: 0.79, vA: 0, vB: 1, n: 2, m: 8, off: 0.004 });
+      k.gz('trim:' + BLACK, { z0: 0.760, z1: 0.79, vA: 0, vB: 1, n: 2, m: 8, off: 0.004 });
       k.gz('trim:' + BLACK, { z0: -0.64, z1: 0.7, vA: 0, vB: (z) => k.G.vStep(z, 0, 0.022), n: 14, m: 1, off: 0.004 });
       // Seitenfenster hinten abgerundet, dahinter die Buttresses in Lackfarbe
       k.gv('paint', { v0: 0, v1: 0.53, zA: -2.0, zB: (v) => -0.74 + 0.26 * Math.sqrt(v / 0.53), n: 14, m: 6 });
@@ -373,8 +382,9 @@ MODELS.push({
       }
     }
     // --- Front: Luftkanal in der Haube, Scheinwerfer, Einlässe, Splitter
-    k.bz('trim:' + BLACK, { z0: 1.86, z1: 2.08, vA: (z) => vx(z, 0.43), vB: 1, n: 3 * n + 1, m: 3 * n + 1 });
-    if (hi) k.bz('paint', { z0: 1.86, z1: 2.08, vA: (z) => vx(z, 0.05), vB: 1, n: 3, m: 2, off: 0.01 });
+    // S-Kanal: ein breiter, flacher Schlitz kurz hinter der Haubenkante
+    k.bz('trim:' + BLACK, { z0: 1.9, z1: 2.07, vA: (z) => vx(z, 0.36 + (z - 1.9) * 0.6), vB: 1, n: 3 * n + 1, m: 3 * n + 1 });
+    if (hi) k.bz('trim:#2b2d31', { z0: 1.93, z1: 1.95, vA: (z) => vx(z, 0.36), vB: 1, n: 1, m: 3, off: 0.01 });
     // Scheinwerfer: schmale, nach hinten oben gezogene Schlitze an den Kotflügelecken
     const hv0 = KB[3] - 0.07;
     const hv1 = KB[3] + 0.09;
@@ -384,9 +394,11 @@ MODELS.push({
     if (hi) k.bs('light:#ffffff', { line: (t) => [lerp(1.86, 2.2, t), hv1 - 0.01 - t * 0.02], w: 0.018, n: 8, off: 0.012 });
     // große Einlässe an den Ecken der Front und mittiger Grill
     k.bv('trim:' + BLACK, { v0: KB[1] + 0.02, v1: KB[2] + 0.06, zA: (v) => 2.02 + (v - KB[1]) * 0.25, zB: 2.305, n: 4 * n + 1, m: 3 * n + 1 });
-    k.capPlate('trim:' + BLACK, [[-0.42, 0.2], [0.42, 0.2], [0.36, 0.33], [-0.36, 0.33]], true);
+    // breiter Mittel-Einlass mit Querflügel in Wagenfarbe
+    k.capPlate('trim:' + BLACK, [[-0.6, 0.19], [0.6, 0.19], [0.62, 0.25], [0.5, 0.34], [-0.5, 0.34], [-0.62, 0.25]], true);
+    k.capPlate('paint', [[-0.56, 0.255], [0.56, 0.255], [0.56, 0.272], [-0.56, 0.272]], true, 0.02);
     if (hi) {
-      for (let i = 0; i < 4; i++) k.capPlate('trim:#2b2d31', [[-0.38, 0.225 + i * 0.026], [0.38, 0.225 + i * 0.026], [0.38, 0.233 + i * 0.026], [-0.38, 0.233 + i * 0.026]], true, 0.02);
+      for (let i = 0; i < 3; i++) k.capPlate('trim:#2b2d31', [[-0.5, 0.205 + i * 0.016], [0.5, 0.205 + i * 0.016], [0.5, 0.211 + i * 0.016], [-0.5, 0.211 + i * 0.016]], true, 0.016);
     }
     k.add('trim:' + CARBON, sideExtrude([[1.98, 0.1], [2.34, 0.1], [2.34, 0.125], [2.0, 0.135]], 1.62));
     // --- Seite: Schweller, Lufteinlass vor dem Hinterrad, Türfuge, Spiegel
@@ -444,8 +456,8 @@ MODELS.push({
     [0.9, 0.11, 0.14, 0.98, 0.52, 0.93, 0.8, 0.74, 0.81, 0.78],
     [1.37, 0.11, 0.13, 1.0, 0.72, 0.95, 0.755, 0.72, 0.76, 0.69],
     [2.0, 0.1, 0.12, 0.99, 0.42, 0.94, 0.55, 0.66, 0.56, 0.52],
-    [2.3, 0.1, 0.11, 0.9, 0.3, 0.84, 0.45, 0.55, 0.46, 0.44],
-    [2.47, 0.12, 0.13, 0.72, 0.22, 0.66, 0.34, 0.4, 0.355, 0.345],
+    [2.3, 0.1, 0.11, 0.86, 0.3, 0.8, 0.45, 0.5, 0.46, 0.45],
+    [2.47, 0.12, 0.13, 0.6, 0.22, 0.54, 0.34, 0.33, 0.355, 0.35],
   ]),
   green: tab(GREEN, [
     [-2.25, 0.55, 0.47, 0.97, 0.97],
@@ -467,7 +479,7 @@ MODELS.push({
     k.gz('trim:' + BLACK, { z0: -0.55, z1: 0.04, vA: 0.46, vB: 1, n: 8 * n + 2, m: 4 * n + 1, off: 0.006 });
     if (hi) {
       k.gs('trim:' + BLACK, { line: (t) => [lerp(1.0, 0.0, t), 0.5], w: 0.065, n: 12 });
-      k.gz('trim:' + BLACK, { z0: 1.0, z1: 1.085, vA: 0, vB: 1, n: 2, m: 8, off: 0.004 });
+      k.gz('trim:' + BLACK, { z0: 1.055, z1: 1.085, vA: 0, vB: 1, n: 2, m: 8, off: 0.004 });
       k.gz('trim:' + BLACK, { z0: -0.9, z1: 1.0, vA: 0, vB: (z) => k.G.vStep(z, 0, 0.02), n: 16, m: 1, off: 0.004 });
       // Türfenster endet schräg, dahinter Dreiecksfenster, dann Lack
       k.gv('trim:' + BLACK, { v0: 0, v1: 0.53, zA: (v) => -0.52 - v * 0.3, zB: (v) => -0.47 - v * 0.3, n: 1, m: 6, off: 0.006 });
@@ -494,10 +506,10 @@ MODELS.push({
       k.bs('light:#ffffff', { line: (t) => [lerp(2.04, 2.2, t), hv0 + 0.075 - t * 0.04], w: 0.016, n: 6, off: 0.012 });
     }
     // --- Front: riesige dreieckige Einlässe, Splitter
-    k.bv('trim:' + BLACK, { v0: KB[1] + 0.01, v1: KB[3] - 0.03, zA: (v) => 1.9 + (v - KB[1]) * 1.2, zB: 2.47, n: 5 * n + 1, m: 4 * n + 1 });
-    k.capPlate2('trim:' + BLACK, [[0.18, 0.13], [0.7, 0.13], [0.68, 0.3], [0.32, 0.3]], true);
-    if (hi) for (let i = 0; i < 3; i++) k.capPlate2('trim:#2e3034', [[0.24 + i * 0.02, 0.16 + i * 0.045], [0.66, 0.16 + i * 0.045], [0.66, 0.17 + i * 0.045], [0.25 + i * 0.02, 0.17 + i * 0.045]], true, 0.02);
-    k.add('trim:' + CARBON, sideExtrude([[2.1, 0.09], [2.52, 0.09], [2.52, 0.115], [2.15, 0.13]], 1.75));
+    k.bv('trim:' + BLACK, { v0: KB[1] + 0.01, v1: KB[3] - 0.03, zA: (v) => 1.9 + (v - KB[1]) * 1.2, zB: 2.47, n: 12 * n + 2, m: 6 * n + 1, off: 0.008 });
+    k.capPlate2('trim:' + BLACK, [[0.1, 0.13], [0.56, 0.13], [0.53, 0.27], [0.24, 0.27]], true);
+    if (hi) for (let i = 0; i < 3; i++) k.capPlate2('trim:#2e3034', [[0.16 + i * 0.02, 0.16 + i * 0.04], [0.52, 0.16 + i * 0.04], [0.52, 0.17 + i * 0.04], [0.17 + i * 0.02, 0.17 + i * 0.04]], true, 0.02);
+    k.add('trim:' + CARBON, sideExtrude([[2.05, 0.09], [2.5, 0.09], [2.5, 0.115], [2.1, 0.13]], 1.62));
     // --- Seite: Schweller, Einlass vor dem Hinterrad, Hutze auf dem Kotflügel, Türfuge
     k.bz('trim:' + CARBON, { z0: zR + 0.45, z1: zF - 0.45, vA: KB[1], vB: (z) => vy(z, 0.24), n: 5 * n + 1, m: 1 });
     k.bv('trim:' + BLACK, { v0: KB[1] + 0.02, v1: (KB[2] + KB[3]) / 2, zA: (v) => -0.92 + (v - KB[1]) * 0.3, zB: (v) => -0.48 - (v - KB[1]) * 0.75, n: 6 * n + 1, m: 3 * n + 1 });
@@ -546,9 +558,9 @@ MODELS.push({
     [0.55, 0.13, 0.15, 0.91, 0.46, 0.855, 0.855, 0.7, 0.875, 0.865],
     [0.9, 0.13, 0.15, 0.925, 0.62, 0.86, 0.82, 0.66, 0.85, 0.75],
     [1.315, 0.13, 0.15, 0.935, 0.76, 0.86, 0.8, 0.62, 0.86, 0.66],
-    [1.7, 0.13, 0.15, 0.93, 0.56, 0.86, 0.75, 0.62, 0.84, 0.6],
-    [2.0, 0.14, 0.15, 0.91, 0.45, 0.85, 0.68, 0.62, 0.78, 0.56],
-    [2.2, 0.16, 0.17, 0.85, 0.36, 0.79, 0.56, 0.6, 0.62, 0.5],
+    [1.7, 0.13, 0.15, 0.93, 0.56, 0.86, 0.75, 0.62, 0.82, 0.6],
+    [2.0, 0.14, 0.15, 0.91, 0.45, 0.85, 0.68, 0.62, 0.74, 0.56],
+    [2.2, 0.16, 0.17, 0.85, 0.36, 0.79, 0.56, 0.6, 0.6, 0.5],
     [2.285, 0.2, 0.2, 0.74, 0.3, 0.68, 0.48, 0.52, 0.5, 0.46],
   ]),
   green: tab(GREEN, [
@@ -562,6 +574,7 @@ MODELS.push({
     [0.6, 0.74, 0.7, 0.86, 0.86],
   ]),
   cabin: { ws: 0.6, rf: -0.15, rr: -0.75, re: -1.95 },
+  hoodCrown: -0.03,
   floor: [-0.9, 0.6],
   seat: { z: -0.38, x: 0.37 },
   greenLo: (z, v) => (v > 0.5 && z > -0.8 && z < -0.12 ? 'paint' : v < 0.5 && z < -1.1 ? 'paint' : 'glass'),
@@ -572,7 +585,7 @@ MODELS.push({
     if (hi) {
       k.gz('paint', { z0: -0.8, z1: -0.1, vA: 0.46, vB: 1, n: 12, m: 6 });
       k.gs('paint', { line: (t) => [lerp(0.52, -0.15, t), 0.5], w: 0.06, n: 10 });
-      k.gz('trim:' + BLACK, { z0: 0.54, z1: 0.605, vA: 0, vB: 1, n: 2, m: 8, off: 0.004 });
+      k.gz('trim:' + BLACK, { z0: 0.575, z1: 0.605, vA: 0, vB: 1, n: 2, m: 8, off: 0.004 });
       k.gz('trim:' + BLACK, { z0: -1.15, z1: 0.54, vA: 0, vB: (z) => k.G.vStep(z, 0, 0.02), n: 14, m: 1, off: 0.004 });
       // B-Säule (schwarz) und C-Säule (Lack) mit gerundetem Fensterende
       k.gv('trim:' + BLACK, { v0: 0, v1: 0.52, zA: (v) => -0.6 - v * 0.1, zB: (v) => -0.54 - v * 0.1, n: 1, m: 6, off: 0.006 });
@@ -602,9 +615,10 @@ MODELS.push({
       k.be('light:#ffffff', { zc: hc.zc + dz, vc: hc.vc + dv * 0.6, az: 0.018, bv: 0.018, n: 4, m: 3, off: 0.016 });
     }
     // --- Front: drei Lufteinlässe, Splitter
-    k.capPlate('trim:' + BLACK, [[-0.34, 0.2], [0.34, 0.2], [0.3, 0.38], [-0.3, 0.38]], true);
-    k.bv('trim:' + BLACK, { v0: KB[1] + 0.02, v1: KB[2] + 0.04, zA: (v) => 2.1 + (v - KB[1]) * 0.2, zB: 2.285, n: 3 * n + 1, m: 3 * n + 1 });
-    if (hi) for (let i = 0; i < 4; i++) k.capRect('trim:#2e3034', -0.3, 0.225 + i * 0.04, 0.3, 0.235 + i * 0.04, true, 0.02);
+    k.capPlate('trim:' + BLACK, [[-0.46, 0.2], [0.46, 0.2], [0.42, 0.36], [-0.42, 0.36]], true);
+    k.bv('trim:' + BLACK, { v0: KB[1] + 0.02, v1: KB[2] + 0.05, zA: (v) => 2.06 + (v - KB[1]) * 0.2, zB: 2.285, n: 3 * n + 1, m: 3 * n + 1 });
+    if (hi) for (let i = 0; i < 4; i++) k.capRect('trim:#2e3034', -0.42, 0.225 + i * 0.035, 0.42, 0.233 + i * 0.035, true, 0.02);
+    if (hi) for (const x of [-0.16, 0.16]) k.capRect('trim:#2e3034', x - 0.008, 0.2, x + 0.008, 0.36, true, 0.022);
     k.add('trim:' + CARBON, sideExtrude([[2.0, 0.11], [2.33, 0.11], [2.33, 0.135], [2.05, 0.145]], 1.55));
     // --- Seite: Auslass hinter dem Vorderrad, Schweller, Türfuge, Spiegel
     k.bv('trim:' + BLACK, { v0: KB[2] - 0.04, v1: KB[3] - 0.06, zA: 0.86, zB: (v) => 0.93 + (v - KB[2]) * 0.2, n: 2 * n + 1, m: 2 * n + 1 });
@@ -678,7 +692,7 @@ MODELS.push({
     k.gz('trim:' + BLACK, { z0: -0.45, z1: 0.14, vA: 0.6, vB: 1, n: 6 * n + 2, m: 4 * n + 1, off: 0.006 });
     if (hi) {
       k.gs('trim:' + BLACK, { line: (t) => [lerp(1.0, 0.1, t), 0.55], w: 0.06, n: 12 });
-      k.gz('trim:' + BLACK, { z0: 0.98, z1: 1.055, vA: 0, vB: 1, n: 2, m: 8, off: 0.004 });
+      k.gz('trim:' + BLACK, { z0: 1.025, z1: 1.055, vA: 0, vB: 1, n: 2, m: 8, off: 0.004 });
       k.gz('trim:' + BLACK, { z0: -1.92, z1: -0.42, vA: 0, vB: 1, n: 12, m: 7, off: 0.006 });
       for (let i = 0; i < 6; i++) {
         const z = -1.75 + i * 0.2;
@@ -694,8 +708,9 @@ MODELS.push({
     k.bv('trim:' + BLACK, { v0: KB[2] + 0.02, v1: KB[4], zA: (v) => 1.86 + (v - KB[2]) * 0.6, zB: 2.372, n: 4 * n + 2, m: 4 * n + 1 });
     k.bv('light:' + HEAD, { v0: KB[3] + 0.04, v1: KB[3] + 0.11, zA: (v) => 2.08 + (v - KB[3]) * 0.4, zB: (v) => 2.22 + (v - KB[3]) * 0.2, n: 2 * n + 1, m: n + 1, off: 0.012 });
     if (hi) k.bs('light:#ffffff', { line: (t) => [lerp(2.02, 2.2, t), KB[3] + 0.13 - t * 0.02], w: 0.014, n: 6, off: 0.014 });
-    k.bz('trim:' + BLACK, { z0: 1.5, z1: 1.95, vA: (z) => vx(z, 0.4), vB: (z) => vx(z, 0.08), n: 3 * n + 1, m: 2 * n + 1 });
-    k.capPlate('trim:' + BLACK, [[-0.4, 0.14], [0.4, 0.14], [0.34, 0.3], [-0.34, 0.3]], true);
+    k.bz('trim:' + BLACK, { z0: 1.48, z1: 2.0, vA: (z) => vx(z, 0.3 + (z - 1.48) * 0.25), vB: 1, n: 3 * n + 1, m: 2 * n + 1 });
+    if (hi) for (let i = 0; i < 4; i++) k.bz('trim:#2b2d31', { z0: 1.56 + i * 0.11, z1: 1.575 + i * 0.11, vA: (z) => vx(z, 0.3), vB: 1, n: 1, m: 3, off: 0.01 });
+    k.capPlate('trim:' + BLACK, [[-0.5, 0.14], [0.5, 0.14], [0.42, 0.3], [-0.42, 0.3]], true);
     k.add('trim:' + CARBON, sideExtrude([[1.95, 0.08], [2.47, 0.08], [2.47, 0.105], [2.0, 0.125]], 1.8));
     // --- Seite: Kiemen hinter dem Vorderrad, großer Kanal vor dem Hinterrad, Carbon unten
     k.bv('trim:' + BLACK, { v0: KB[1] + 0.02, v1: KB[3] - 0.02, zA: 0.86, zB: (v) => 0.98 + (v - KB[1]) * 0.15, n: 2 * n + 1, m: 3 * n + 1 });
@@ -764,11 +779,12 @@ MODELS.push({
     [0.6, 0.76, 0.72, 0.8, 0.8],
   ]),
   cabin: { ws: 0.6, rf: -0.15, rr: -0.6, re: -1.95 },
+  hoodCrown: 0.02,
   floor: [-0.72, 0.6],
   seat: { z: -0.4, x: 0.38 },
   greenLo: (z, v) => (z < -0.62 ? (v > 0.5 ? 'trim:#141414' : 'trim:' + ORAGE_DARK) : v > 0.5 && z < -0.12 ? 'trim:' + ORAGE_DARK : 'glass'),
   details(k) {
-    const { hi, zF, zR, vy, vx, B } = k;
+    const { hi, zF, zR, vy, vx, topY } = k;
     const n = hi ? 1 : 0;
     // --- Zweifarbig: Dach und alles hinter dem Chrom-Bogen dunkel
     k.gz('trim:' + ORAGE_DARK, { z0: -0.65, z1: -0.12, vA: 0.46, vB: 1, n: 6 * n + 2, m: 4 * n + 1, off: 0.006 });
@@ -778,7 +794,7 @@ MODELS.push({
     k.bz('trim:#0a0a0b', { z0: -0.84, z1: -0.6, vA: (z) => vy(z, 0.52), vB: (z) => vy(z, 0.82), n: 3 * n + 1, m: 3 * n + 1, off: 0.007 });
     if (hi) {
       k.gs('trim:' + ORAGE_DARK, { line: (t) => [lerp(0.55, -0.15, t), 0.5], w: 0.06, n: 10 });
-      k.gz('trim:' + BLACK, { z0: 0.54, z1: 0.605, vA: 0, vB: 1, n: 2, m: 8, off: 0.004 });
+      k.gz('trim:' + BLACK, { z0: 0.575, z1: 0.605, vA: 0, vB: 1, n: 2, m: 8, off: 0.004 });
       k.gz('trim:' + CHROME, { z0: -0.6, z1: 0.54, vA: 0, vB: (z) => k.G.vStep(z, 0, 0.018), n: 14, m: 1, off: 0.004 });
       // Chrom-Bogen auf Kabine (oben) und Karosserie
       k.bs('trim:' + CHROME, { line: (t) => { const [z, y] = cLine(t); return [z, Math.min(KB[3] - 0.012, vy(z, y))]; }, w: 0.065, n: 28, off: 0.012 });
@@ -798,13 +814,23 @@ MODELS.push({
       k.add('trim:' + CHROME, beam([0, 0.97, -1.95], [0, 0.955, -2.2], 0.03, 0.05));
     }
     // --- Front: Hufeisen-Grill, je vier Scheinwerfer, große Seiteneinlässe, Splitter
-    const shoe = [];
-    for (let i = 0; i <= 12; i++) { const a = Math.PI * (1 + i / 12); shoe.push([Math.cos(a) * 0.2, 0.38 + Math.sin(a) * 0.2 * -1]); }
-    const horseshoe = [[-0.2, 0.52], ...shoe.reverse(), [0.2, 0.52]];
-    k.capPlate('trim:' + CHROME, horseshoe.map(([x, y]) => [x * 1.12, (y - 0.38) * 1.1 + 0.37]), true, 0.012);
-    k.capPlate('trim:#111214', horseshoe, true, 0.022);
-    if (hi) for (let i = 0; i < 5; i++) k.capRect('trim:#33363b', -0.17, 0.24 + i * 0.055, 0.17, 0.25 + i * 0.055, true, 0.03);
-    k.bz('paint', { z0: 2.0, z1: 2.272, vA: (z) => vx(z, 0.04), vB: 1, n: 2, m: 1, off: 0.004 });
+    // Hufeisen: gerade Flanken, oben halbrund, unten gerade; Chromrahmen + dunkles Gitter
+    const shoe = (r, y0, y1) => {
+      const pts = [[-r, y0], [r, y0]];
+      for (let i = 0; i <= 14; i++) { const a = (Math.PI * i) / 14; pts.push([Math.cos(a) * r, y1 + Math.sin(a) * r * 0.85]); }
+      return pts;
+    };
+    k.capPlate('trim:' + CHROME, shoe(0.2, 0.15, 0.36), true, 0.014);
+    k.capPlate('trim:#111214', shoe(0.17, 0.175, 0.36), true, 0.024);
+    if (hi) {
+      for (let i = 0; i < 6; i++) k.capRect('trim:#33363b', -0.16, 0.2 + i * 0.05, 0.16, 0.208 + i * 0.05, true, 0.03);
+      for (const x of [-0.08, 0, 0.08]) k.capRect('trim:#33363b', x - 0.005, 0.18, x + 0.005, 0.47, true, 0.03);
+      // Mittelgrat über die Haube bis zur Frontscheibe
+      for (let i = 0; i < 6; i++) {
+        const z0 = 2.2 - i * 0.27, z1 = z0 - 0.27;
+        k.add('paint', beam([0, topY(z0, 0) + 0.012, z0], [0, topY(z1, 0) + 0.012, z1], 0.035, 0.03));
+      }
+    }
     const hv = KB[3] + 0.03;
     k.bv('trim:' + DARK, { v0: hv - 0.06, v1: hv + 0.07, zA: (v) => 1.88 - (v - hv) * 0.8, zB: (v) => 2.2 - (v - hv) * 0.6, n: 4 * n + 2, m: 2 * n + 1, off: 0.006 });
     for (const [z, v] of [[2.12, hv - 0.025], [2.02, hv - 0.005], [1.92, hv + 0.015], [2.1, hv + 0.035]].slice(0, hi ? 4 : 2)) {
@@ -826,7 +852,11 @@ MODELS.push({
     k.add('trim:' + CHROME, at(rbox(0.5, 0.11, 0.1, 0.04), 0, 0.33, -2.26));
     if (hi) for (const x of [-0.17, -0.06, 0.06, 0.17]) k.add('trim:#050505', at(cyl(0.035, 0.035, 0.02, 10), x, 0.33, -2.315, Math.PI / 2));
     k.add('trim:' + CARBON, sideExtrude([[-2.32, 0.11], [-1.9, 0.11], [-2.3, 0.3]], 1.6));
-    if (hi) for (let i = 0; i < 2; i++) k.bz('trim:#0b0b0c', { z0: i ? -1.97 : -2.24, z1: i ? -1.96 : -2.23, vA: (z) => vx(z, 0.82), vB: 1, n: 1, m: 4, off: 0.007 });
+    // fester Heckflügel auf zwei breiten Stützen über den hinteren Kotflügeln
+    const wz = -1.98;
+    k.wing({ z: wz, y: 1.16, span: 1.96, chord: 0.38, t: 0.045, aoa: 0.1, plateH: 0.2, key: 'trim:' + ORAGE_DARK,
+      mounts: [{ x: 0.74, y0: topY(wz + 0.06, 0.74) - 0.02, z0: wz + 0.06, type: 'post', depth: hi ? 0.26 : 0.2 }] });
+    if (hi) k.add('trim:' + CARBON, sideExtrude([[wz - 0.17, 1.14], [wz + 0.19, 1.14], [wz + 0.19, 1.15], [wz - 0.17, 1.15]], 1.9));
     k.lamps = { hx: 0.72, hy: 0.7, hz: 2.05, tx: 0.7, ty: 0.84, tz: -2.32 };
   },
   wheel: { type: 'turbine', spokes: 10, color: '#b8bcc2', lip: '#d5d8dc', caliper: '#1d3fb0' },
@@ -837,9 +867,10 @@ MODELS.push({
 
 // -------------------------------------------------------------------------------------
 // 6) Ardenza Vulcano – Super-SUV, Allrad.
-//    Hohe Gürtellinie mit flachen Fenstern, abfallendes Dach, kantige schwarze Radlauf-
-//    Verkleidungen, Y-Scheinwerfer, riesiger Trapez-Grill, schwarze Carbon-Haube,
-//    Dachspoiler, Y-Rückleuchten, vier Endrohre.
+//    Hohe, fast senkrechte Front mit schmalen Y-Scheinwerfern oben an den Ecken, großer
+//    Trapez-Grill und riesige Eck-Einlässe; erhabene Haubenmitte mit zwei Kanten;
+//    hohe Gürtellinie, flache Fenster, nach hinten stark abfallendes Dach mit Spoiler,
+//    breite Hüften über den Hinterrädern, kantige schwarze Radläufe, Y-Rückleuchten.
 // -------------------------------------------------------------------------------------
 MODELS.push({
   brand: 'Ardenza', model: 'Vulcano',
@@ -847,63 +878,69 @@ MODELS.push({
   rF: 0.39, rR: 0.39, trackF: 1.695, trackR: 1.71, tireF: 0.285, tireR: 0.315,
   arch: 'hex', archGap: 0.05, crease: true, fenderCrease: true, creaseAngle: 0.45,
   body: tab(BODY, [
-    [-2.556, 0.36, 0.38, 0.88, 0.7, 0.84, 1.06, 0.7, 1.14, 1.16],
-    [-2.45, 0.3, 0.34, 0.94, 0.72, 0.9, 1.09, 0.74, 1.17, 1.19],
-    [-2.1, 0.24, 0.3, 0.99, 0.76, 0.95, 1.1, 0.78, 1.13, 1.13],
-    [-1.447, 0.22, 0.28, 1.008, 0.88, 0.965, 1.1, 0.8, 1.115, 1.1],
-    [-0.8, 0.22, 0.27, 0.995, 0.68, 0.955, 1.1, 0.8, 1.11, 1.11],
-    [0.0, 0.22, 0.27, 0.99, 0.62, 0.95, 1.09, 0.8, 1.1, 1.1],
-    [0.9, 0.22, 0.27, 1.0, 0.72, 0.96, 1.065, 0.78, 1.075, 1.07],
-    [1.556, 0.22, 0.27, 1.0, 0.87, 0.96, 1.035, 0.74, 1.05, 1.03],
-    [2.15, 0.24, 0.27, 0.98, 0.68, 0.94, 0.98, 0.7, 0.995, 0.98],
-    [2.45, 0.26, 0.28, 0.92, 0.56, 0.86, 0.89, 0.62, 0.9, 0.9],
-    [2.556, 0.3, 0.32, 0.8, 0.5, 0.74, 0.81, 0.5, 0.82, 0.82],
+    [-2.556, 0.36, 0.38, 0.88, 0.68, 0.84, 1.03, 0.66, 1.05, 1.06],
+    [-2.47, 0.3, 0.34, 0.95, 0.7, 0.91, 1.08, 0.72, 1.1, 1.11],
+    [-2.1, 0.26, 0.3, 0.99, 0.74, 0.95, 1.12, 0.76, 1.14, 1.15],
+    [-1.447, 0.22, 0.28, 1.008, 0.87, 0.965, 1.12, 0.78, 1.14, 1.15],
+    [-0.8, 0.22, 0.27, 0.96, 0.66, 0.925, 1.09, 0.78, 1.11, 1.12],
+    [0.0, 0.22, 0.27, 0.95, 0.6, 0.915, 1.07, 0.78, 1.09, 1.1],
+    [0.6, 0.22, 0.27, 0.975, 0.66, 0.94, 1.055, 0.62, 1.07, 1.09],
+    [1.0, 0.22, 0.27, 0.99, 0.74, 0.95, 1.04, 0.5, 1.06, 1.085],
+    [1.556, 0.22, 0.27, 1.0, 0.87, 0.955, 1.02, 0.46, 1.04, 1.065],
+    [2.15, 0.24, 0.27, 0.99, 0.64, 0.95, 0.97, 0.43, 1.0, 1.025],
+    [2.4, 0.26, 0.29, 0.97, 0.58, 0.93, 0.93, 0.41, 0.965, 0.99],
+    [2.5, 0.3, 0.32, 0.92, 0.55, 0.88, 0.9, 0.39, 0.935, 0.955],
+    [2.556, 0.34, 0.36, 0.86, 0.55, 0.8, 0.86, 0.37, 0.9, 0.92],
   ]),
   green: tab(GREEN, [
-    [-2.42, 0.64, 0.5, 1.18, 1.18],
-    [-2.12, 0.71, 0.58, 1.44, 1.46],
-    [-1.6, 0.75, 0.62, 1.555, 1.575],
-    [-0.8, 0.77, 0.65, 1.615, 1.635],
-    [0.0, 0.78, 0.66, 1.62, 1.64],
-    [0.3, 0.79, 0.68, 1.52, 1.545],
-    [0.6, 0.8, 0.72, 1.3, 1.32],
-    [0.95, 0.82, 0.78, 1.06, 1.06],
+    [-2.44, 0.72, 0.5, 1.13, 1.13],
+    [-2.2, 0.74, 0.54, 1.29, 1.31],
+    [-1.85, 0.76, 0.57, 1.44, 1.465],
+    [-1.2, 0.78, 0.6, 1.555, 1.58],
+    [-0.4, 0.8, 0.64, 1.615, 1.638],
+    [0.15, 0.81, 0.65, 1.6, 1.625],
+    [0.45, 0.815, 0.69, 1.45, 1.47],
+    [0.95, 0.82, 0.78, 1.08, 1.08],
   ]),
-  cabin: { ws: 0.95, rf: 0.2, rr: -1.9, re: -2.42 },
-  floor: [-2.2, 0.95],
+  cabin: { ws: 0.95, rf: 0.18, rr: -1.6, re: -2.44 },
+  hoodCrown: 0.025,
+  floor: [-2.3, 0.95],
   seat: { z: -0.15, x: 0.42 },
   rearSeats: -1.1,
-  greenLo: (z, v) => (v > 0.5 && z > -1.95 && z < 0.22 ? 'trim:' + BLACK : v < 0.5 && z < -1.75 ? 'paint' : 'glass'),
+  greenLo: (z, v) => (v > 0.5 && z > -1.64 && z < 0.2 ? 'paint' : v < 0.5 && z < -1.9 ? 'paint' : 'glass'),
   details(k) {
     const { hi, zF, zR, vy, vx, arches } = k;
     const n = hi ? 1 : 0;
-    // --- Kabine: schwarzes Dach, B-/C-Säulen schwarz, dicke D-Säule in Lack, Dachspoiler
-    k.gz('trim:' + BLACK, { z0: -1.98, z1: 0.23, vA: 0.47, vB: 1, n: 14 * n + 2, m: 4 * n + 1, off: 0.006 });
+    // --- Kabine: Dach und D-Säule in Wagenfarbe, schwarze B-/C-Säulen und Fensterrahmen, Dachspoiler
     if (hi) {
-      k.gs('trim:' + BLACK, { line: (t) => [lerp(0.88, 0.15, t), 0.5], w: 0.065, n: 10 });
-      k.gz('trim:' + BLACK, { z0: 0.88, z1: 0.955, vA: 0, vB: 1, n: 2, m: 8, off: 0.004 });
-      k.gz('trim:' + BLACK, { z0: -1.9, z1: 0.88, vA: 0, vB: (z) => k.G.vStep(z, 0, 0.025), n: 18, m: 1, off: 0.004 });
-      for (const z of [-0.42, -1.32]) k.gv('trim:' + BLACK, { v0: 0, v1: 0.52, zA: (v) => z - 0.045 + v * 0.06, zB: (v) => z + 0.045 + v * 0.06, n: 1, m: 6, off: 0.006 });
-      k.gv('paint', { v0: 0, v1: 0.53, zA: -2.44, zB: (v) => -1.86 + v * 0.5, n: 12, m: 6 });
-      k.add('trim:' + BLACK, sideExtrude([[-2.0, 1.48], [-1.94, 1.5], [-2.26, 1.47], [-2.3, 1.42]], 1.2));
+      k.gz('paint', { z0: -1.64, z1: 0.21, vA: 0.47, vB: 1, n: 16, m: 6 });
+      k.gs('paint', { line: (t) => [lerp(0.9, 0.18, t), 0.5], w: 0.07, n: 10 });
+      k.gz('trim:' + BLACK, { z0: 0.925, z1: 0.955, vA: 0, vB: 1, n: 2, m: 8, off: 0.004 });
+      k.gz('trim:' + BLACK, { z0: -2.0, z1: 0.9, vA: 0, vB: (z) => k.G.vStep(z, 0, 0.025), n: 18, m: 1, off: 0.004 });
+      for (const z of [-0.42, -1.3]) k.gv('trim:' + BLACK, { v0: 0, v1: 0.52, zA: (v) => z - 0.05 + v * 0.1, zB: (v) => z + 0.05 + v * 0.1, n: 1, m: 6, off: 0.006 });
+      // D-Säule: Fenster endet hinten spitz nach oben
+      k.gv('paint', { v0: 0, v1: 0.53, zA: -2.46, zB: (v) => -1.95 + v * 0.5, n: 12, m: 6 });
     }
-    // --- Haube in Carbon (schwarz) mit zwei Kanten
-    k.bz('trim:' + CARBON, { z0: 0.98, z1: 2.25, vA: (z) => vx(z, 0.62), vB: 1, n: 8 * n + 2, m: 3 * n + 1, off: 0.005 });
-    if (hi) for (const x of [0.26]) k.bs('trim:#2b2d31', { line: (t) => [lerp(1.0, 2.2, t), vx(lerp(1.0, 2.2, t), x - t * 0.06)], w: 0.02, n: 10, off: 0.009 });
-    // --- Y-Scheinwerfer
-    const hv0 = KB[3] - 0.05;
+    k.add('trim:' + BLACK, sideExtrude([[-1.64, 1.545], [-1.58, 1.56], [-1.9, 1.475], [-1.93, 1.44]], 1.14));
+    // --- Haube: erhabene Mitte (Kante über fenderCrease), zwei feine Linien
+    // --- Front: schmale Y-Scheinwerfer oben an den Ecken (laufen um die Ecke)
+    const hv0 = KB[3] - 0.02;
     const hv1 = KB[3] + 0.08;
-    k.bv('trim:' + DARK, { v0: hv0, v1: hv1, zA: (v) => 2.08 - (v - hv0) * 1.1, zB: (v) => 2.52 - (v - hv0) * 0.8, n: 5 * n + 2, m: 3 * n + 1, off: 0.006 });
-    k.bv('light:' + HEAD, { v0: hv0 + 0.035, v1: hv1 - 0.03, zA: (v) => 2.25 - (v - hv0), zB: (v) => 2.44 - (v - hv0) * 0.8, n: 2 * n + 1, m: n + 1, off: 0.01 });
+    k.bv('trim:' + DARK, { v0: hv0, v1: hv1, zA: (v) => 2.28 - (v - hv0) * 0.4, zB: 2.556, n: 3 * n + 1, m: 2 * n + 1, off: 0.006 });
+    k.capPlate2('trim:' + DARK, [[0.48, 0.8], [0.82, 0.83], [0.82, 0.9], [0.52, 0.875]], true, 0.012);
+    k.capPlate2('light:' + HEAD, [[0.58, 0.82], [0.8, 0.84], [0.8, 0.88], [0.6, 0.865]], true, 0.018);
+    if (hi) k.yLight('light:#ffffff', 0.68, 0.85, 0.07, true, 0.012, 0.024);
+    // großer Trapez-Grill mit Wabengitter, darunter Unterfahrschutz
+    k.capPlate('trim:' + BLACK, [[-0.52, 0.36], [0.52, 0.36], [0.4, 0.7], [-0.4, 0.7]], true, 0.012);
     if (hi) {
-      k.bs('light:#ffffff', { line: (t) => [lerp(2.12, 2.36, t), hv1 - 0.015 - t * 0.04], w: 0.018, n: 6, off: 0.013 });
-      k.bs('light:#ffffff', { line: (t) => [lerp(2.2, 2.4, t), hv0 + 0.02 + t * 0.03], w: 0.018, n: 6, off: 0.013 });
+      for (let i = 0; i < 6; i++) { const y = 0.39 + i * 0.05; const w = 0.5 - i * 0.02; k.capRect('trim:#2b2d31', -w, y, w, y + 0.012, true, 0.02); }
+      for (let i = -4; i <= 4; i++) k.capRect('trim:#2b2d31', i * 0.1 - 0.005, 0.37, i * 0.1 + 0.005, 0.68, true, 0.02);
     }
-    // --- Front: Trapez-Grill, große Einlässe an den Ecken, Unterfahrschutz
-    k.capPlate('trim:' + BLACK, [[-0.6, 0.36], [0.6, 0.36], [0.5, 0.72], [-0.5, 0.72]], true, 0.012);
-    if (hi) for (let i = 0; i < 6; i++) k.capRect('trim:#2b2d31', -0.52 + i * 0.02, 0.4 + i * 0.05, 0.52 - i * 0.02, 0.412 + i * 0.05, true, 0.02);
-    k.bv('trim:' + BLACK, { v0: KB[1] + 0.03, v1: KB[2] + 0.1, zA: (v) => 2.3 + (v - KB[1]) * 0.2, zB: 2.556, n: 3 * n + 1, m: 3 * n + 1 });
-    k.add('trim:#6b6e74', sideExtrude([[2.3, 0.26], [2.6, 0.26], [2.6, 0.29], [2.35, 0.3]], 1.3));
+    k.capPlate('trim:#6b6e74', [[-0.56, 0.3], [0.56, 0.3], [0.52, 0.355], [-0.52, 0.355]], true, 0.02);
+    // riesige Eck-Einlässe mit Klinge in Wagenfarbe (Y-Form)
+    k.capPlate2('trim:' + BLACK, [[0.56, 0.36], [0.84, 0.38], [0.84, 0.66], [0.66, 0.74], [0.44, 0.72]], true, 0.012);
+    k.capPlate2('paint', [[0.5, 0.56], [0.84, 0.5], [0.84, 0.545], [0.52, 0.6]], true, 0.018);
+    k.bv('trim:' + BLACK, { v0: KB[1] + 0.03, v1: KB[2] + 0.1, zA: (v) => 2.32 + (v - KB[1]) * 0.15, zB: 2.556, n: 3 * n + 1, m: 3 * n + 1 });
     // --- Seite: kantige Radlauf-Verkleidungen, schwarze Schweller, Spiegel
     for (const a of arches) {
       const R = a.R + 0.09;
@@ -920,20 +957,21 @@ MODELS.push({
     }
     k.bz('trim:' + BLACK, { z0: zR + arches[1].R + 0.08, z1: zF - arches[0].R - 0.08, vA: KB[1], vB: (z) => vy(z, 0.42), n: 6 * n + 2, m: 2, off: 0.006 });
     if (hi) {
-      for (const z of [0.88, -0.5, -1.25]) k.bv('trim:#0c0c0d', { v0: (z === 0.88 ? KB[1] + 0.07 : KB[1] + 0.07), v1: KB[3] - 0.01, zA: z - 0.004, zB: z + 0.004, n: 1, m: 8, off: 0.007 });
-      k.mirrors({ z: 0.78, y: 1.12, reach: 0.13, size: [0.1, 0.09, 0.2], key: 'trim:' + BLACK });
+      for (const z of [0.92, -0.42, -1.3]) k.bv('trim:#0c0c0d', { v0: KB[1] + 0.07, v1: KB[3] - 0.01, zA: z - 0.004, zB: z + 0.004, n: 1, m: 8, off: 0.007 });
+      k.mirrors({ z: 0.8, y: 1.12, reach: 0.13, size: [0.1, 0.09, 0.2], key: 'trim:' + BLACK });
     }
-    // --- Heck: Y-Rückleuchten, schwarzes Band, Diffusor mit vier Endrohren, Heckspoiler
-    k.yLight('light:' + TAIL, 0.68, 0.95, 0.14, false, 0.03);
-    k.capRect('light:' + TAIL, 0.25, 0.94, 0.6, 0.955, false, 0.016, true);
+    // --- Heck: Y-Rückleuchten mit dunkler Verbindung, Diffusor mit vier Endrohren, Lippe
+    k.capRect('trim:' + DARK, -0.6, 0.955, 0.6, 0.975, false, 0.012);
+    k.yLight('light:' + TAIL, 0.7, 0.965, 0.13, false, 0.03);
+    k.capRect('light:' + TAIL, 0.56, 0.955, 0.62, 0.976, false, 0.016, true);
     k.capPlate('trim:' + BLACK, [[-0.84, 0.38], [0.84, 0.38], [0.84, 0.6], [-0.84, 0.6]], false, 0.012);
-    for (const x of [0.5, 0.66, -0.5, -0.66]) {
-      k.add('trim:#4a4c50', at(rbox(0.13, 0.07, 0.12, 0.02), x, 0.46, -2.56));
-      if (hi) k.add('trim:#050505', at(box(0.1, 0.045, 0.02), x, 0.46, -2.622));
+    for (const x of [0.48, 0.66, -0.48, -0.66]) {
+      k.add('trim:#4a4c50', at(rbox(0.14, 0.07, 0.12, 0.02, 1), x, 0.46, -2.56));
+      if (hi) k.add('trim:#050505', at(box(0.11, 0.045, 0.02), x, 0.46, -2.622));
     }
-    k.add('trim:#6b6e74', sideExtrude([[-2.6, 0.3], [-2.2, 0.26], [-2.56, 0.4]], 1.3));
-    k.add('trim:' + BLACK, sideExtrude([[-2.6, 1.15], [-2.47, 1.18], [-2.49, 1.2], [-2.6, 1.18]], 1.45));
-    k.lamps = { hx: 0.72, hy: 0.92, hz: 2.36, tx: 0.68, ty: 0.95, tz: -2.6 };
+    k.add('trim:#6b6e74', sideExtrude([[-2.6, 0.32], [-2.25, 0.28], [-2.56, 0.4]], 1.2));
+    k.add('trim:' + BLACK, sideExtrude([[-2.585, 1.06], [-2.45, 1.11], [-2.47, 1.13], [-2.585, 1.09]], 1.36));
+    k.lamps = { hx: 0.7, hy: 0.85, hz: 2.5, tx: 0.7, ty: 0.96, tz: -2.6 };
   },
   wheel: { type: 'y', spokes: 5, color: '#2b2d31', lip: '#3b3e44', caliper: '#e0b400', rim: 0.76 },
   palette: ['#e39a12', '#e39a12', '#f2c200', BLACK, '#f2f2f0', '#6b6f75', '#3f7f2f'],
@@ -1004,8 +1042,8 @@ export function buildCarTypes() {
 export function carMaterials() {
   return {
     paint: new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.28, metalness: 0.45, clearcoat: 1, clearcoatRoughness: 0.06 }),
-    // leicht durchsichtig, damit man Fahrer im Auto erkennt
-    glass: new THREE.MeshStandardMaterial({ color: 0x161c22, roughness: 0.05, metalness: 0.85, transparent: true, opacity: 0.74, depthWrite: false }),
+    // spiegelt den Himmel (wirkt wie Glas), bleibt aber durchsichtig genug, um Fahrer zu erkennen
+    glass: new THREE.MeshStandardMaterial({ color: 0x7d90a0, roughness: 0.05, metalness: 1, transparent: true, opacity: 0.68, depthWrite: false }),
     trim: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.25 }),
     wheel: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.45 }),
     // Scheinwerfer / Rücklichter: unbeleuchtet, Helligkeit steuert der Tag-Nacht-Zyklus
