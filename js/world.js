@@ -1,8 +1,13 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as TX from './textures.js';
+import { CITY_EDGE, AIRFIELD, TURBINES, POND, PLAY_LIMIT } from './layout.js';
+import { Terrain, baseHeight, carveWater, waterLevelAt, vnoise, fbm, smooth, cityDistance } from './terrain.js';
+import { buildRoadNetwork, buildRoadMeshes } from './roads.js';
+import { planOutskirts, buildOutskirts, buildTrees } from './outskirts.js';
 
-// Flache Stadt: Straßenraster mit Blöcken (Gebäude oder Parks).
+// Stadt (flaches Straßenraster mit Blöcken) in der Mitte, rundherum Gelände mit Hügeln,
+// Straßen und dem Umland (terrain.js, roads.js, outskirts.js).
 
 export const BLOCK = 50;      // Abstand der Straßenmitten
 export const ROAD = 12;       // Straßenbreite
@@ -148,23 +153,7 @@ export function buildWorld(scene, renderer) {
   // ---------- Boden ----------
   const grassTex = TX.grassTexture(renderer);
   const roadSize = CITY_HALF * 2 + ROAD;
-  // Wiese rund um die Stadt – mit Loch, damit unter dem Asphalt nichts durchflimmern kann
-  const grassFar = grassTex.clone();
-  grassFar.repeat.set(1 / 4, 1 / 4); // ShapeGeometry-UVs sind in Metern
-  const outer = new THREE.Shape();
-  outer.moveTo(-800, -800).lineTo(800, -800).lineTo(800, 800).lineTo(-800, 800).lineTo(-800, -800);
-  const h = roadSize / 2 - 0.3;
-  const hole = new THREE.Path();
-  hole.moveTo(-h, -h).lineTo(-h, h).lineTo(h, h).lineTo(h, -h).lineTo(-h, -h);
-  outer.holes.push(hole);
-  const grass = new THREE.Mesh(
-    new THREE.ShapeGeometry(outer),
-    new THREE.MeshStandardMaterial({ map: grassFar, roughness: 1 })
-  );
-  grass.rotation.x = -Math.PI / 2;
-  grass.position.y = -0.02;
-  grass.receiveShadow = true;
-  scene.add(grass);
+  // (Rund um die Stadt liegt das Gelände – siehe weiter unten.)
 
   const asphaltTex = TX.asphaltTexture(renderer);
   asphaltTex.repeat.set(roadSize / 8, roadSize / 8);
@@ -432,6 +421,118 @@ export function buildWorld(scene, renderer) {
   }
   scene.add(sidewalkMesh);
 
+  // ---------- Umland: Gelände, Straßen, Vorstadt, Hof, Flugplatz ----------
+  const outer = buildOuter();
+
+  function buildOuter() {
+    const net = buildRoadNetwork();
+    const plan = planOutskirts(net);
+    const heightFn = (x, z) => {
+      const h = plan.pads.influence(x, z, net.influence(x, z, carveWater(x, z, baseHeight(x, z))));
+      // die Fahrbahn selbst bleibt exakt auf Straßenhöhe (Grundstücke daneben dürfen sie nicht anheben)
+      const r = net.nearest(x, z, 3);
+      return r ? h + (r.y - h) * (1 - smooth(0, 3, r.edge)) : h;
+    };
+
+    // Bodenfarben (Vertexfarben × neutrale Bodentextur)
+    const C = (hex) => new THREE.Color(hex);
+    const LUSH = C('#6b9247');
+    const DRY = C('#9d9b5d');
+    const FOREST = C('#4f6c36');
+    const ROCK = C('#8e857a');
+    const GRAVEL = C('#a59a81');
+    const MUD = C('#75664c');
+    const AIR = C('#7ca452');
+    const tc = new THREE.Color();
+    const colorFn = (x, z, h, ny, out) => {
+      tc.copy(LUSH).lerp(DRY, smooth(-0.15, 0.55, vnoise(x / 140, z / 140)) * 0.75);
+      const f = fbm(x / 260 + 3, z / 260 - 7, 3);
+      if (f > 0.05) tc.lerp(FOREST, smooth(0.05, 0.2, f) * 0.8);
+      if (x > AIRFIELD.x0 - 20 && x < AIRFIELD.x1 + 10 && Math.abs(z) < AIRFIELD.z1 + 20) tc.lerp(AIR, 0.7);
+      if (h > 45) tc.lerp(ROCK, smooth(45, 110, h) * 0.8);
+      tc.lerp(ROCK, 1 - smooth(0.66, 0.84, ny));
+      const n = net.nearest(x, z, 6);
+      if (n && n.edge > -0.5) tc.lerp(GRAVEL, (1 - smooth(n.road.def.shoulder - 1.5, n.road.def.shoulder + 1.5, n.edge)) * 0.85);
+      const wl = waterLevelAt(x, z);
+      if (wl !== null && h < wl + 0.8) tc.lerp(MUD, 1 - smooth(wl + 0.2, wl + 0.8, h));
+      else if (Math.hypot(x - POND.x, z - POND.z) < POND.r * 1.35) tc.lerp(MUD, 0.5);
+      out.r = tc.r; out.g = tc.g; out.b = tc.b;
+    };
+    const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: TX.terrainTexture(renderer), roughness: 1 });
+    const edge = CITY_EDGE;
+    const terrain = new Terrain(scene, terrainMat, {
+      heightFn,
+      colorFn,
+      nearRoad: (x, z) => net.near(x, z),
+      holeFn: (x0, z0, x1, z1) => x0 >= -edge && x1 <= edge && z0 >= -edge && z1 <= edge,
+    });
+
+    // ---------- Gebündelte Meshes in 400-m-Kacheln (nur Sichtbares wird gezeichnet) ----------
+    const OCELL = 400;
+    const ob = new Map();
+    const put = (x, z, key, material, geo) => {
+      if (!geo) return;
+      if (geo.index) geo = geo.toNonIndexed();
+      const ci = Math.floor(x / OCELL);
+      const cj = Math.floor(z / OCELL);
+      const k = `${key}|${ci}|${cj}`;
+      let b = ob.get(k);
+      if (!b) ob.set(k, (b = { key, material, ci, cj, geos: [] }));
+      b.geos.push(geo);
+    };
+
+    const roadTex = TX.asphaltTexture(renderer);
+    const sideTex = TX.sidewalkTexture(renderer);
+    const po = (units) => ({ polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: units });
+    const mats = {
+      asphalt: [0, 1, 2, 3, 4].map((l) => new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.92, ...po(-2 - l) })),
+      dirt: new THREE.MeshStandardMaterial({ map: TX.dirtTexture(renderer), roughness: 1, ...po(-2) }),
+      lot: new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.92, ...po(-3) }),
+      concrete: new THREE.MeshStandardMaterial({ map: sideTex, roughness: 0.95, side: THREE.DoubleSide }),
+      sidewalk: new THREE.MeshStandardMaterial({ map: sideTex, roughness: 0.95, ...po(-8) }),
+      curb: new THREE.MeshStandardMaterial({ color: 0xc9c6bf, roughness: 0.9, ...po(-9) }),
+      markWhite: new THREE.MeshStandardMaterial({ color: 0xe6e6e0, roughness: 0.7, ...po(-10) }),
+      markYellow: new THREE.MeshStandardMaterial({ color: 0xe8b93a, roughness: 0.7, ...po(-10) }),
+      rail: new THREE.MeshStandardMaterial({ color: 0xb9bec2, roughness: 0.4, metalness: 0.7, side: THREE.DoubleSide }),
+    };
+    const roadParts = buildRoadMeshes(net, mats, put, heightFn);
+    colliders.push(...roadParts.colliders);
+
+    const treeSpots = [];
+    const out = buildOutskirts(scene, renderer, { net, plan, heightFn, put, colliders, palmSpots, nightLights, mats, treeSpots });
+
+    const fields = plan.fields;
+    const trees = buildTrees(scene, treeSpots, {
+      heightFn,
+      colliders,
+      exclude: (x, z) => {
+        if (net.nearest(x, z, 7)) return true;
+        if (net.bridgeDist(x, z) < 12) return true;
+        if (plan.pads.inside(x, z, 4)) return true;
+        if (waterLevelAt(x, z) !== null || Math.hypot(x - POND.x, z - POND.z) < POND.r * 1.3) return true;
+        if (x > AIRFIELD.x0 - 15 && x < AIRFIELD.x1 + 15 && z > AIRFIELD.z0 - 15 && z < AIRFIELD.z1 + 15) return true;
+        for (const f of fields) if (x > f.x0 - 3 && x < f.x1 + 3 && z > f.z0 - 3 && z < f.z1 + 3) return true;
+        for (const [tx, tz] of TURBINES) if (Math.hypot(x - tx, z - tz) < 22) return true;
+        return false;
+      },
+    });
+
+    const FLAT = /^(road|mark|sidewalk|curb|lot|dirtLot|field|reeds)/; // werfen keine Schatten
+    const meshes = [];
+    for (const b of ob.values()) {
+      const geo = mergeGeometries(b.geos);
+      if (!geo) { console.warn('Umland: Geometrien passen nicht zusammen', b.key); continue; }
+      b.geos.forEach((g) => g.dispose());
+      const m = new THREE.Mesh(geo, b.material);
+      m.receiveShadow = true;
+      m.castShadow = !FLAT.test(b.key);
+      m.matrixAutoUpdate = false;
+      scene.add(m);
+      meshes.push({ m, x0: b.ci * OCELL, z0: b.cj * OCELL });
+    }
+    return { net, plan, terrain, heightFn, trees, meshes, lamps: roadParts.lamps, walks: [...roadParts.walks, ...out.walks], parking: out.parking, update: out.update };
+  }
+
   // zusammengeführte Gebäude-Meshes
   for (const { material, geos } of buckets.values()) {
     const mesh = new THREE.Mesh(mergeGeometries(geos), material);
@@ -490,8 +591,8 @@ export function buildWorld(scene, renderer) {
   const palmFronds = new THREE.InstancedMesh(palm.fronds, new THREE.MeshStandardMaterial({
     map: TX.frondTexture(renderer), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85,
   }), palmSpots.length);
-  palmSpots.forEach(([x, z, s = 0.8 + rand() * 0.45], i) => {
-    dummy.position.set(x, CURB, z);
+  palmSpots.forEach(([x, z, s = 0.8 + rand() * 0.45, py = CURB], i) => {
+    dummy.position.set(x, py, z);
     dummy.rotation.y = rand() * Math.PI * 2;
     // gebogener Stamm: in Abschnitten als Kamera-Hindernis (nur Wegschieben, kein Ranzoomen)
     const cy = Math.cos(dummy.rotation.y);
@@ -503,7 +604,7 @@ export function buildWorld(scene, renderer) {
       const px = x + bx * cy;
       const pz = z - bx * sy;
       const hr = 0.3 * s;
-      colliders.push({ minX: px - hr, maxX: px + hr, minZ: pz - hr, maxZ: pz + hr, minY: by - 1.0 * s, maxY: by + 0.4, cam: false, camPush: true, solid: false });
+      colliders.push({ minX: px - hr, maxX: px + hr, minZ: pz - hr, maxZ: pz + hr, minY: py + by - 1.0 * s, maxY: py + by + 0.4, cam: false, camPush: true, solid: false });
     }
     dummy.scale.setScalar(s);
     dummy.updateMatrix();
@@ -511,7 +612,7 @@ export function buildWorld(scene, renderer) {
     palmFronds.setMatrixAt(i, dummy.matrix);
     leafColor.setHSL(0, 0, 0.85 + rand() * 0.3);
     palmFronds.setColorAt(i, leafColor);
-    colliders.push({ minX: x - 0.3, maxX: x + 0.3, minZ: z - 0.3, maxZ: z + 0.3, maxY: 1.5, cam: false, camPush: true });
+    colliders.push({ minX: x - 0.3, maxX: x + 0.3, minZ: z - 0.3, maxZ: z + 0.3, minY: py - 1, maxY: py + 1.5, cam: false, camPush: true });
   });
   dummy.rotation.set(0, 0, 0);
   dummy.scale.set(1, 1, 1);
@@ -529,17 +630,21 @@ export function buildWorld(scene, renderer) {
   const headGeo = new THREE.BoxGeometry(0.32, 0.12, 0.6);
   headGeo.translate(0, 5.85, 1.3);
   const lampGeo = mergeGeometries([poleGeo, armGeo, headGeo]);
-  const poles = new THREE.InstancedMesh(lampGeo, new THREE.MeshStandardMaterial({ color: 0x3a3d42, roughness: 0.45, metalness: 0.7 }), lampSpots.length);
-  lampSpots.forEach(([x, z], i) => {
-    dummy.position.set(x, CURB, z);
+  for (const spot of lampSpots) {
+    if (spot.length > 2) continue;
+    const [x, z] = spot;
     const lx = ((x % BLOCK) + BLOCK) % BLOCK;
     const lz = ((z % BLOCK) + BLOCK) % BLOCK;
-    const dx = lx < BLOCK / 2 ? -1 : 1;
-    const dz = lz < BLOCK / 2 ? -1 : 1;
-    dummy.rotation.y = Math.atan2(dx, dz);
+    spot.push(Math.atan2(lx < BLOCK / 2 ? -1 : 1, lz < BLOCK / 2 ? -1 : 1), CURB);
+  }
+  lampSpots.push(...outer.lamps);
+  const poles = new THREE.InstancedMesh(lampGeo, new THREE.MeshStandardMaterial({ color: 0x3a3d42, roughness: 0.45, metalness: 0.7 }), lampSpots.length);
+  lampSpots.forEach(([x, z, rot, y], i) => {
+    dummy.position.set(x, y, z);
+    dummy.rotation.y = rot;
     dummy.updateMatrix();
     poles.setMatrixAt(i, dummy.matrix);
-    colliders.push({ minX: x - 0.15, maxX: x + 0.15, minZ: z - 0.15, maxZ: z + 0.15, maxY: 6, cam: false, camPush: true });
+    colliders.push({ minX: x - 0.15, maxX: x + 0.15, minZ: z - 0.15, maxZ: z + 0.15, minY: y - 1, maxY: y + 6, cam: false, camPush: true });
   });
   dummy.rotation.set(0, 0, 0);
   poles.castShadow = true;
@@ -558,7 +663,7 @@ export function buildWorld(scene, renderer) {
     lampHeads.setMatrixAt(i, dummy.matrix);
     // Bodenpunkt unter dem Lampenkopf
     dummy.position.set(0, 0, 1.3).applyMatrix4(dummy.matrix);
-    dummy.position.y = 0.17;
+    dummy.position.y = lampSpots[i][3] + 0.02;
     dummy.rotation.set(0, 0, 0);
     dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
@@ -571,22 +676,41 @@ export function buildWorld(scene, renderer) {
   nightLights.pools = pools;
 
   // ---------- Abfragen ----------
-  function groundHeightAt(x, z) {
-    if (Math.abs(x) > CITY_HALF || Math.abs(z) > CITY_HALF) return 0;
-    const lx = ((x % BLOCK) + BLOCK) % BLOCK;
-    const lz = ((z % BLOCK) + BLOCK) % BLOCK;
-    const inX = lx > ROAD / 2 && lx < BLOCK - ROAD / 2;
-    const inZ = lz > ROAD / 2 && lz < BLOCK - ROAD / 2;
-    return inX && inZ ? CURB : 0;
+  const { terrain, net } = outer;
+  /**
+   * Bodenhöhe. y = aktuelle Höhe des Objekts: Unter einer Brücke zählt das Gelände,
+   * darauf die Fahrbahn (ohne y: die höchste Fläche).
+   */
+  function groundHeightAt(x, z, y = Infinity) {
+    if (Math.abs(x) <= CITY_EDGE && Math.abs(z) <= CITY_EDGE) {
+      if (Math.abs(x) > CITY_HALF || Math.abs(z) > CITY_HALF) return 0;
+      const lx = ((x % BLOCK) + BLOCK) % BLOCK;
+      const lz = ((z % BLOCK) + BLOCK) % BLOCK;
+      const inX = lx > ROAD / 2 && lx < BLOCK - ROAD / 2;
+      const inZ = lz > ROAD / 2 && lz < BLOCK - ROAD / 2;
+      return inX && inZ ? CURB : 0;
+    }
+    const h = terrain.heightAt(x, z);
+    const deck = net.deckAt(x, z);
+    if (deck !== null && deck > h && y >= deck - 1.5) return deck;
+    return h;
   }
 
-  // Raster für schnelle Nachbarschaftsabfragen (Spieler, Passanten, Autos)
+  /** Wassertiefe an der Stelle (0 = trocken). */
+  function waterDepthAt(x, z) {
+    if (Math.abs(x) <= CITY_EDGE && Math.abs(z) <= CITY_EDGE) return 0;
+    const wl = waterLevelAt(x, z);
+    return wl === null ? 0 : Math.max(0, wl - terrain.heightAt(x, z));
+  }
+
+  // Raster für schnelle Nachbarschaftsabfragen (Spieler, Passanten, Autos, Kamera)
   const CELL = 10;
   const MARGIN = 3; // größter Abfrage-Radius
   const grid = new Map();
   const key = (i, j) => i * 100003 + j;
   for (const c of colliders) {
-    if (c.minY === undefined) c.minY = 0;
+    if (c.minY === undefined) c.minY = -1;
+    c.stamp = 0;
     for (let i = Math.floor((c.minX - MARGIN) / CELL); i <= Math.floor((c.maxX + MARGIN) / CELL); i++) {
       for (let j = Math.floor((c.minZ - MARGIN) / CELL); j <= Math.floor((c.maxZ + MARGIN) / CELL); j++) {
         const k = key(i, j);
@@ -624,15 +748,35 @@ export function buildWorld(scene, renderer) {
     return true;
   }
 
+  // gedrehte Kästen (Häuser an Kurven, Leitplanken, Brüstungen): in lokale Koordinaten umrechnen
+  const local = { x: 0, z: 0 };
+  const obbBox = { minX: 0, maxX: 0, minZ: 0, maxZ: 0 };
+  function pushOut(c, pos, radius) {
+    if (!c.obb) return pushOutOfBox(c, pos, radius);
+    if (pos.x < c.minX - radius || pos.x > c.maxX + radius || pos.z < c.minZ - radius || pos.z > c.maxZ + radius) return false;
+    const dx = pos.x - c.cx;
+    const dz = pos.z - c.cz;
+    local.x = dx * c.ux + dz * c.uz;
+    local.z = -dx * c.uz + dz * c.ux;
+    obbBox.minX = -c.hl; obbBox.maxX = c.hl; obbBox.minZ = -c.hw; obbBox.maxZ = c.hw;
+    if (!pushOutOfBox(obbBox, local, radius)) return false;
+    pos.x = c.cx + local.x * c.ux - local.z * c.uz;
+    pos.z = c.cz + local.x * c.uz + local.z * c.ux;
+    return true;
+  }
+
   /** Schiebt einen Kreis (Spieler, Passant, Auto-Teil) aus allen festen Hindernissen heraus. */
   function resolveCollisions(pos, radius) {
     let hit = false;
     for (let iter = 0; iter < 2; iter++) {
       for (const c of nearby(pos.x, pos.z)) {
-        if (c.solid === false || pos.y >= c.maxY - 0.05) continue;
-        if (pushOutOfBox(c, pos, radius)) hit = true;
+        if (c.solid === false || pos.y >= c.maxY - 0.05 || pos.y < c.minY - 1) continue;
+        if (pushOut(c, pos, radius)) hit = true;
       }
     }
+    // Kartenrand
+    if (Math.abs(pos.x) > PLAY_LIMIT) { pos.x = Math.sign(pos.x) * PLAY_LIMIT; hit = true; }
+    if (Math.abs(pos.z) > PLAY_LIMIT) { pos.z = Math.sign(pos.z) * PLAY_LIMIT; hit = true; }
     return hit;
   }
 
@@ -642,48 +786,108 @@ export function buildWorld(scene, renderer) {
       for (const c of nearby(pos.x, pos.z)) {
         if (!(c.cam || c.camPush)) continue;
         if (pos.y > c.maxY + radius || pos.y < c.minY - radius) continue;
-        pushOutOfBox(c, pos, radius);
+        pushOut(c, pos, radius);
       }
     }
   }
 
-  /** Strahl gegen Gebäude-AABBs, gibt Abstand des ersten Treffers zurück (oder null). */
+  /** Strahl gegen Gebäude (achsparallel oder gedreht), gibt Abstand des ersten Treffers zurück (oder null). */
+  let rayStamp = 0;
+  const axes = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
   function raycast(origin, dir, maxDist) {
     let best = null;
-    for (const c of colliders) {
-      if (!c.cam) continue;
-      let tmin = 0;
-      let tmax = maxDist;
-      const axes = [
-        [origin.x, dir.x, c.minX, c.maxX],
-        [origin.y, dir.y, c.minY, c.maxY],
-        [origin.z, dir.z, c.minZ, c.maxZ],
-      ];
-      let hit = true;
-      for (const [o, d, mn, mx] of axes) {
-        if (Math.abs(d) < 1e-8) {
-          if (o < mn || o > mx) { hit = false; break; }
-        } else {
-          let t1 = (mn - o) / d;
-          let t2 = (mx - o) / d;
-          if (t1 > t2) [t1, t2] = [t2, t1];
-          if (t1 > tmin) tmin = t1;
-          if (t2 < tmax) tmax = t2;
-          if (tmin > tmax) { hit = false; break; }
+    rayStamp++;
+    const ex = origin.x + dir.x * maxDist;
+    const ez = origin.z + dir.z * maxDist;
+    const i0 = Math.floor(Math.min(origin.x, ex) / CELL);
+    const i1 = Math.floor(Math.max(origin.x, ex) / CELL);
+    const j0 = Math.floor(Math.min(origin.z, ez) / CELL);
+    const j1 = Math.floor(Math.max(origin.z, ez) / CELL);
+    for (let i = i0; i <= i1; i++) {
+      for (let j = j0; j <= j1; j++) {
+        const list = grid.get(key(i, j));
+        if (!list) continue;
+        for (const c of list) {
+          if (!c.cam || c.stamp === rayStamp) continue;
+          c.stamp = rayStamp;
+          let ox = origin.x;
+          let oz = origin.z;
+          let dx = dir.x;
+          let dz = dir.z;
+          let mnX = c.minX; let mxX = c.maxX; let mnZ = c.minZ; let mxZ = c.maxZ;
+          if (c.obb) {
+            const rx = ox - c.cx;
+            const rz = oz - c.cz;
+            ox = rx * c.ux + rz * c.uz;
+            oz = -rx * c.uz + rz * c.ux;
+            const ddx = dx * c.ux + dz * c.uz;
+            dz = -dx * c.uz + dz * c.ux;
+            dx = ddx;
+            mnX = -c.hl; mxX = c.hl; mnZ = -c.hw; mxZ = c.hw;
+          }
+          axes[0][0] = ox; axes[0][1] = dx; axes[0][2] = mnX; axes[0][3] = mxX;
+          axes[1][0] = origin.y; axes[1][1] = dir.y; axes[1][2] = c.minY; axes[1][3] = c.maxY;
+          axes[2][0] = oz; axes[2][1] = dz; axes[2][2] = mnZ; axes[2][3] = mxZ;
+          let tmin = 0;
+          let tmax = maxDist;
+          let hit = true;
+          for (const [o, d, mn, mx] of axes) {
+            if (Math.abs(d) < 1e-8) {
+              if (o < mn || o > mx) { hit = false; break; }
+            } else {
+              let t1 = (mn - o) / d;
+              let t2 = (mx - o) / d;
+              if (t1 > t2) [t1, t2] = [t2, t1];
+              if (t1 > tmin) tmin = t1;
+              if (t2 < tmax) tmax = t2;
+              if (tmin > tmax) { hit = false; break; }
+            }
+          }
+          if (hit && (best === null || tmin < best)) best = tmin;
         }
       }
-      if (hit && (best === null || tmin < best)) best = tmin;
     }
     return best;
   }
 
+  // ---------- Sichtweite & Detailstufen ----------
+  let viewDist = 600;
+  let visTimer = 0;
+  function update(dt, cam) {
+    outer.update(dt);
+    terrain.update(cam, viewDist, 2);
+    visTimer -= dt;
+    if (visTimer <= 0) {
+      visTimer = 0.25;
+      outer.trees.update(cam, viewDist);
+      for (const o of outer.meshes) {
+        const dx = Math.max(o.x0 - cam.x, 0, cam.x - o.x0 - 400);
+        const dz = Math.max(o.z0 - cam.z, 0, cam.z - o.z0 - 400);
+        o.m.visible = Math.hypot(dx, dz) < viewDist + 40;
+      }
+    }
+  }
+  function setViewDistance(d) {
+    viewDist = d;
+    visTimer = 0;
+  }
+  // Startzustand ohne Baubudget (alles in Sichtweite sofort)
+  terrain.update(new THREE.Vector3(0, 0, 0), viewDist, Infinity);
+
   return {
     colliders,
     groundHeightAt,
+    waterDepthAt,
     resolveCollisions,
     pushCamera,
     raycast,
     nightLights,
+    roads: net,
+    terrain,
+    parking: outer.parking,
+    walkRoutes: outer.walks,
+    update,
+    setViewDistance,
     spawn: new THREE.Vector3(0, 0, 8),
   };
 }

@@ -58,6 +58,13 @@ settings.watch('trafficDensity', (v) => traffic.setDensity(v / 100));
 settings.watch('uiScale', (v) => controls.setScale(v / 100));
 settings.watch('driveControls', (v) => document.body.classList.toggle('drive-sliders', v === 'sliders'));
 settings.watch('dayCycle', (v) => { dayNight.running = v; });
+// Sichtweite: Kamera-Fernebene, Nebel, Himmelskugel und Detailstufen des Umlands
+settings.watch('viewDistance', (v) => {
+  world.setViewDistance(v);
+  camera.far = v + 160;
+  camera.updateProjectionMatrix();
+  dayNight.setViewDistance(v, camera.far);
+});
 settings.watch('timeOfDay', (v) => dayNight.setHour(TIMES[v] ?? TIMES.evening));
 // Menü markiert die Tageszeit, in der man sich gerade befindet, und zeigt die Uhrzeit
 const todDef = SETTINGS.find((d) => d.id === 'timeOfDay');
@@ -68,7 +75,7 @@ todDef.current = () => {
 todDef.status = () => dayNight.clock;
 
 // Versionsanzeige im Menü – bei jedem Update hochzählen, damit man sieht, ob es angekommen ist
-const VERSION = '0.12.0 · Fronten & Chiron-Flügel';
+const VERSION = '0.13.0 · Highway & Land';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 // Als PWA gibt es keinen Neu-laden-Knopf vom Browser
 document.getElementById('btn-reload').addEventListener('click', () => location.reload());
@@ -173,6 +180,13 @@ function frame() {
     if (carCtl.state === 'foot') player.object.visible = !tpCam.tooClose;
   }
   npcs.update(dt, player, camera, busy);
+  // Debug: feste Kamera (für Tests/Screenshots)
+  const fc = window.__freeCam;
+  if (fc) {
+    camera.position.copy(fc.pos);
+    camera.lookAt(fc.target);
+  }
+  world.update(dt, camera.position);
 
   // Tageszeit, Licht und Schattenkamera (folgt dem Spieler)
   dayNight.update(dt, player.position);
@@ -189,4 +203,4 @@ function frame() {
 requestAnimationFrame(frame);
 
 // für Debugging / Tests
-window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, dayNight, menu, settings };
+window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, dayNight, menu, settings, scene, camera };

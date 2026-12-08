@@ -75,7 +75,7 @@ void main() {
 
 const SKY_FRAG = /* glsl */ `
 varying vec3 vDir;
-uniform vec3 uZenith, uHorizon, uGround, uGlow, uSunColor, uCloudLit, uCloudShade;
+uniform vec3 uZenith, uHorizon, uGround, uFog, uGlow, uSunColor, uCloudLit, uCloudShade;
 uniform vec3 uSunDir, uMoonDir;
 uniform float uSunVis, uMoonVis, uStars, uCover, uTime, uBright;
 
@@ -97,7 +97,8 @@ void main() {
   float h = d.y;
   vec3 col = mix(uHorizon, uZenith, pow(clamp(h, 0.0, 1.0), 0.5));
   // unter dem Horizont: in den Boden-/Dunstton übergehen
-  col = mix(col, mix(uHorizon, uGround, clamp(-h * 5.0, 0.0, 1.0)), step(h, 0.0));
+  // unter dem Horizont: Nebelfarbe, damit das ferne Gelände nahtlos verschwindet
+  col = mix(col, mix(uHorizon, uFog, clamp(-h * 10.0, 0.0, 1.0)), step(h, 0.0));
 
   // Leuchten rund um die Sonne (auch knapp unter dem Horizont – Dämmerung)
   float sd = max(dot(d, uSunDir), 0.0);
@@ -150,12 +151,14 @@ export class DayNight {
     this.traffic = traffic;
     this.hour = TIMES.evening;
     this.running = true;
+    this.fogScale = 1;
     this.time = 0;
 
     this.uniforms = {
       uZenith: { value: new THREE.Color() },
       uHorizon: { value: new THREE.Color() },
       uGround: { value: new THREE.Color() },
+      uFog: { value: new THREE.Color() },
       uGlow: { value: new THREE.Color() },
       uSunColor: { value: new THREE.Color() },
       uCloudLit: { value: new THREE.Color() },
@@ -276,7 +279,8 @@ export class DayNight {
     this.hemi.intensity = s.hemiI;
 
     this.scene.fog.color.copy(s.fog);
-    this.scene.fog.density = s.fogD;
+    u.uFog.value.copy(s.fog);
+    this.scene.fog.density = s.fogD * this.fogScale;
     this.renderer.toneMappingExposure = s.exposure;
     this.scene.environmentIntensity = s.env;
     this.envGround.material.color.copy(s.ground).multiplyScalar(1.2);
@@ -289,6 +293,10 @@ export class DayNight {
     nl.lampHeads.color.setRGB(0.2 + n * 2.6, 0.2 + n * 2.1, 0.2 + n * 1.5);
     nl.pools.material.opacity = n * 0.75;
     nl.pools.visible = n > 0.02;
+    for (const p of nl.points || []) {
+      p.material.opacity = n;
+      p.visible = n > 0.04;
+    }
     this.traffic?.setNight(n);
 
     // Spiegelungen erneuern, wenn sich die Zeit merklich geändert hat (~ alle 15 Spielminuten)
@@ -313,6 +321,16 @@ export class DayNight {
     const pz = Math.round(focus.z / texel) * texel;
     this.sun.target.position.set(px, 0, pz);
     this.sun.position.set(px + this.lightDir.x * 90, this.lightDir.y * 90, pz + this.lightDir.z * 90);
+  }
+
+  /**
+   * Sichtweite: Nebel so dicht, dass er an der Sichtgrenze alles verschluckt,
+   * Himmelskugel innerhalb der Fernebene der Kamera.
+   */
+  setViewDistance(d, far) {
+    this.fogScale = 600 / d;
+    this.sky.scale.setScalar(Math.min(1, (far * 0.9) / 900));
+    this.apply(true);
   }
 
   /** Himmelskugel um die Kamera zentrieren. */

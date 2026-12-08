@@ -104,7 +104,7 @@ export class ThirdPersonCamera {
     cam.position.copy(this.target).addScaledVector(this.dir, this.currentDist);
     // seitlich aus Hindernissen herausschieben (Wände bei flachem Winkel, Palmen, Baumkronen)
     this.world.pushCamera(cam.position, CAM_RADIUS);
-    const minY = this.world.groundHeightAt(cam.position.x, cam.position.z) + 0.25;
+    const minY = this.world.groundHeightAt(cam.position.x, cam.position.z, cam.position.y) + 0.25;
     if (cam.position.y < minY) cam.position.y = minY;
     cam.lookAt(this.target);
   }

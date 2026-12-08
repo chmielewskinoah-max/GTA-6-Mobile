@@ -75,7 +75,7 @@ class Shards {
         s.r.x += s.w.x * dt;
         s.r.y += s.w.y * dt;
         s.r.z += s.w.z * dt;
-        const g = this.world.groundHeightAt(s.p.x, s.p.z) + 0.01;
+        const g = this.world.groundHeightAt(s.p.x, s.p.z, s.p.y + 0.3) + 0.01;
         if (s.p.y <= g) {
           s.p.y = g;
           s.rest = true;
@@ -216,7 +216,7 @@ export class CarController {
       const e = k * k * (3 - 2 * k);
       p.position.x = a.fromX + (a.door.x - a.fromX) * e;
       p.position.z = a.fromZ + (a.door.z - a.fromZ) * e;
-      p.position.y = this.world.groundHeightAt(p.position.x, p.position.z);
+      p.position.y = this.world.groundHeightAt(p.position.x, p.position.z, p.position.y + 1);
       let d = a.face - p.heading;
       d = Math.atan2(Math.sin(d), Math.cos(d));
       p.heading += d * Math.min(1, dt * 14);
@@ -275,7 +275,7 @@ export class CarController {
       p.object.visible = true;
       p.position.x = a.seat.x + (a.door.x - a.seat.x) * k;
       p.position.z = a.seat.z + (a.door.z - a.seat.z) * k;
-      p.position.y = this.world.groundHeightAt(p.position.x, p.position.z);
+      p.position.y = this.world.groundHeightAt(p.position.x, p.position.z, p.position.y + 1);
       if (k >= 1) {
         this.world.resolveCollisions(p.position, 0.35);
         this.traffic.collidePlayer(p.position);
@@ -310,7 +310,7 @@ export class CarController {
     // Fahrer landet neben dem Spieler auf dem Boden
     const t = this.traffic.types[car.type];
     const out = this.traffic.toWorld(car, t.door.x + 0.9, t.door.z - 0.6, { x: 0, z: 0 });
-    const npc = this.npcs.spawnAt(out.x, out.z, car.heading);
+    const npc = this.npcs.spawnAt(out.x, out.z, car.heading, (car.y || 0) + 1);
     this.npcs.knock(npc, this.player.position.x, this.player.position.z, 4);
   }
 

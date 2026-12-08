@@ -22,6 +22,10 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 - Figuren sind SkinnedMeshes: ein Draw-Call pro Figur
 - Kollision mit Gebäuden, Bäumen und Laternen; Kamera clippt nicht in Wände
 - Schatten, Nebel, Startbildschirm, Vollbild + Querformat (wo vom Browser unterstützt)
+- **Umland im Westen** (3 × 3 km Welt): echtes Gelände mit Hügeln, Wäldern und Bergen am Rand, das ohne harte Kante aus der Stadt herauswächst. Vorstadt-Gürtel mit Einfamilienhäusern, Einfahrten, Hecken und Wendehammer; Landstraße mit Tankstelle und Diner; Bauernhof mit Scheune, Silos und Feldern; Teich, Bach und eine Schlucht; Windräder; kleiner Flugplatz mit Landebahn, Hangars, Tower und abgestellten Flugzeugen
+- **Highway**: verlässt die Stadt im Nordwesten und kommt im Südwesten zurück, vierspurig mit Mittelleitplanke, Talbrücke über die Schlucht und Überführung über die Landstraße. Fließender Verkehr fährt von der Stadt auf den Highway und zurück, bremst vor Kurven und überholt auf der linken Spur
+- Autos folgen dem Gelände (Steigung, Neigung, bergauf langsamer), heben über Kuppen ab und landen wieder; flaches Wasser bremst. Passanten laufen auch im Umland (Gehwege, Tankstelle, Diner, Hof, Flugplatz), parkende Autos stehen in Einfahrten und auf Parkplätzen
+- **Sichtweite** in den Einstellungen (250–1500 m): weniger Sichtweite = flüssiger auf schwächeren Geräten. Gelände und Bäume werden je nach Abstand gröber gezeichnet
 
 ## Steuerung
 
@@ -50,7 +54,11 @@ Dann `http://localhost:8000` öffnen. Zum Testen auf dem Handy im selben WLAN
 index.html          Einstieg, HUD-Elemente, Import-Map für Three.js
 css/style.css       HUD, Joystick, Buttons, Startbildschirm
 js/main.js          Renderer, Licht, Game Loop
-js/world.js         Stadtgenerierung, Bodenhöhe, Kollision, Kamera-Raycast
+js/world.js         Stadtgenerierung, Bodenhöhe, Kollision, Kamera-Raycast, Umland zusammensetzen
+js/layout.js        Karte des Umlands: Straßenverläufe, Flugplatz, Hof, Schlucht, Teich (hier neue Gebiete eintragen)
+js/terrain.js       Höhenfeld (Hügel, Schlucht, Wasser) und Gelände-Kacheln mit Detailstufen
+js/roads.js         Straßen außerhalb des Rasters: Kurven, Höhenprofil, Brücken, Markierungen, Leitplanken
+js/outskirts.js     Vorstadt, Tankstelle, Diner, Bauernhof, Felder, Flugplatz, Windräder, Wälder
 js/textures.js      Prozedurale Canvas-Texturen (Fassaden, Boden, Palmen)
 js/character.js     Figuren-Baukasten (Lucas + Zufalls-Outfits), Skinning, Animation
 js/player.js        Bewegung, Physik, Animation

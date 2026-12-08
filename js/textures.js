@@ -481,3 +481,169 @@ export function beamTexture() {
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
+
+// ---------------------------------------------------------------- Umland
+
+/** Neutrale Bodenstruktur (Gras/Erde), Farbe kommt aus den Vertexfarben. 512 px = 5 m */
+export function terrainTexture(renderer) {
+  const [c, g] = makeCanvas(512, 512);
+  const rand = mulberry32(71);
+  g.fillStyle = '#d8d8d8';
+  g.fillRect(0, 0, 512, 512);
+  blotches(g, 512, 512, rand, 40, ['rgba(255,255,255,0.16)', 'rgba(0,0,0,0.10)'], 30, 120);
+  const greys = ['#c2c2c2', '#e8e8e8', '#b4b4b4', '#f4f4f4', '#cfcfcf', '#a8a8a8'];
+  g.lineWidth = 1.2;
+  for (let i = 0; i < 22000; i++) {
+    const x = rand() * 512;
+    const y = rand() * 512;
+    const a = rand() * Math.PI * 2;
+    const len = 2.5 + rand() * 5;
+    g.strokeStyle = greys[(rand() * greys.length) | 0];
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
+    g.stroke();
+  }
+  return toTexture(c, renderer);
+}
+
+/** Feldweg / Schotter, 512 px = 8 m */
+export function dirtTexture(renderer) {
+  const [c, g] = makeCanvas(512, 512);
+  const rand = mulberry32(73);
+  g.fillStyle = '#8c7a5e';
+  g.fillRect(0, 0, 512, 512);
+  blotches(g, 512, 512, rand, 30, ['rgba(60,45,30,0.18)', 'rgba(200,185,150,0.16)'], 20, 90);
+  speckle(g, 512, 512, rand, 26000, ['#7a684e', '#a08d6e', '#6b5b44', '#b3a184', '#5c4e3b'], 2.2);
+  // Fahrspuren
+  g.fillStyle = 'rgba(70,55,38,0.22)';
+  g.fillRect(150, 0, 60, 512);
+  g.fillRect(302, 0, 60, 512);
+  return toTexture(c, renderer);
+}
+
+/** Dachziegel (grau, wird eingefärbt), 256 px = 2 m */
+export function roofTileTexture(renderer) {
+  const [c, g] = makeCanvas(256, 256);
+  const rand = mulberry32(79);
+  g.fillStyle = '#d4d4d4';
+  g.fillRect(0, 0, 256, 256);
+  for (let row = 0; row < 8; row++) {
+    const y = row * 32;
+    const shift = row % 2 ? 16 : 0;
+    for (let x = -32; x < 256; x += 32) {
+      const l = 190 + rand() * 50;
+      g.fillStyle = `rgb(${l},${l},${l})`;
+      g.fillRect(x + shift + 1, y + 1, 30, 30);
+      g.fillStyle = 'rgba(0,0,0,0.28)';
+      g.fillRect(x + shift, y + 26, 32, 6);
+    }
+  }
+  speckle(g, 256, 256, rand, 2500, ['rgba(0,0,0,0.12)', 'rgba(255,255,255,0.12)'], 1.4);
+  return toTexture(c, renderer);
+}
+
+/**
+ * Hauswände als Atlas: 6 Farben untereinander, je 128 px hoch (= ein Stockwerk, 3 m),
+ * 512 px breit (= 8 m) mit zwei Fenstern. emit = Fensterlicht für die Nacht.
+ */
+export const HOUSE_COLORS = ['#efe4cc', '#bcd0dd', '#c9d3b5', '#ebc4ab', '#f3f2ec', '#efdca2'];
+export function houseAtlas(renderer) {
+  const H = 128 * HOUSE_COLORS.length;
+  const [c, g] = makeCanvas(512, H);
+  const [ce, ge] = makeCanvas(512, H);
+  const rand = mulberry32(83);
+  ge.fillStyle = '#000';
+  ge.fillRect(0, 0, 512, H);
+  HOUSE_COLORS.forEach((col, k) => {
+    const y0 = k * 128;
+    g.fillStyle = col;
+    g.fillRect(0, y0, 512, 128);
+    // Holzverkleidung
+    for (let y = y0 + 3; y < y0 + 128; y += 7) {
+      g.fillStyle = 'rgba(0,0,0,0.07)';
+      g.fillRect(0, y, 512, 1.5);
+      g.fillStyle = 'rgba(255,255,255,0.10)';
+      g.fillRect(0, y + 1.5, 512, 1);
+    }
+    for (const wx of [90, 346]) {
+      const wy = y0 + 128 - 2.2 * 42.7; // Oberkante 2,2 m über dem Boden
+      const ww = 77;
+      const wh = 1.3 * 42.7;
+      g.fillStyle = '#f7f7f4';
+      g.fillRect(wx - 5, wy - 5, ww + 10, wh + 12);
+      const grd = g.createLinearGradient(wx, wy, wx + ww, wy + wh);
+      grd.addColorStop(0, '#5d7487');
+      grd.addColorStop(0.5, '#2d3c4a');
+      grd.addColorStop(1, '#41566a');
+      g.fillStyle = grd;
+      g.fillRect(wx, wy, ww, wh);
+      g.fillStyle = '#f7f7f4';
+      g.fillRect(wx + ww / 2 - 2, wy, 4, wh);
+      g.fillRect(wx, wy + wh / 2 - 2, ww, 4);
+      // Fensterläden
+      g.fillStyle = 'rgba(60,70,80,0.55)';
+      g.fillRect(wx - 22, wy - 3, 14, wh + 6);
+      g.fillRect(wx + ww + 8, wy - 3, 14, wh + 6);
+      if (rand() < 0.45) {
+        ge.fillStyle = WINDOW_LIGHTS[(rand() * 4) | 0];
+        ge.fillRect(wx, wy, ww, wh);
+        ge.fillStyle = '#000';
+        ge.fillRect(wx + ww / 2 - 2, wy, 4, wh);
+        ge.fillRect(wx, wy + wh / 2 - 2, ww, 4);
+      }
+    }
+  });
+  return { map: toTexture(c, renderer), emit: toTexture(ce, renderer) };
+}
+
+/** Felder: Weizen, Gemüsereihen, gepflügt, Mais. 256 px = 8 m, Reihen entlang v. */
+export function cropTextures(renderer) {
+  const kinds = [
+    { base: '#c9a94e', row: 'rgba(120,90,30,0.25)', fleck: ['#d8bb60', '#b8963e', '#e2c873'] },
+    { base: '#6b5536', row: '#5d8a3a', fleck: ['#4f7a30', '#77a046', '#5a4630'] },
+    { base: '#6e5338', row: 'rgba(40,28,18,0.35)', fleck: ['#5e4630', '#7d6043', '#4e3a27'] },
+    { base: '#4f6e2c', row: 'rgba(30,50,15,0.45)', fleck: ['#5d8034', '#44622a', '#6b8f3d'] },
+  ];
+  return kinds.map((k, n) => {
+    const [c, g] = makeCanvas(256, 256);
+    const rand = mulberry32(90 + n);
+    g.fillStyle = k.base;
+    g.fillRect(0, 0, 256, 256);
+    for (let x = 0; x < 256; x += 32) {
+      g.fillStyle = k.row;
+      g.fillRect(x + 8, 0, n === 1 ? 14 : 10, 256);
+    }
+    speckle(g, 256, 256, rand, 7000, k.fleck, 2);
+    return toTexture(c, renderer);
+  });
+}
+
+/** Schild mit Schrift. emit = Leuchtschrift für die Nacht. */
+export function signTexture(renderer, text, { w = 512, h = 128, bg = '#1d2a3a', fg = '#ffffff', glow = '#ffd27a', font = 'bold 84px sans-serif', border = null } = {}) {
+  const [c, g] = makeCanvas(w, h);
+  const [ce, ge] = makeCanvas(w, h);
+  g.fillStyle = bg;
+  g.fillRect(0, 0, w, h);
+  ge.fillStyle = '#000';
+  ge.fillRect(0, 0, w, h);
+  if (border) {
+    g.strokeStyle = border;
+    g.lineWidth = 10;
+    g.strokeRect(8, 8, w - 16, h - 16);
+    ge.strokeStyle = glow;
+    ge.lineWidth = 10;
+    ge.strokeRect(8, 8, w - 16, h - 16);
+  }
+  for (const [ctx, col] of [[g, fg], [ge, glow]]) {
+    ctx.fillStyle = col;
+    ctx.font = font;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, w / 2, h / 2 + 4);
+  }
+  const map = toTexture(c, renderer);
+  const emit = toTexture(ce, renderer);
+  map.wrapS = map.wrapT = emit.wrapS = emit.wrapT = THREE.ClampToEdgeWrapping;
+  return { map, emit };
+}

@@ -22,6 +22,14 @@ const LOD_IN = 45;         // ab dieser Entfernung zur Kamera detailliert ...
 const LOD_OUT = 52;        // ... und erst ab dieser wieder vereinfacht (kein Flackern)
 const LOD_STEP = 0.2;      // Sekunden zwischen zwei Prüfungen
 const PARTS = ['paint', 'glass', 'trim', 'lights'];
+// Gelände und Highway
+const GRAV = 16;           // Schwerkraft für Autos (m/s², etwas mehr als echt – Sprünge wirken satter)
+const HW_SPAWN_MIN = 70;   // Highway-Verkehr erscheint in diesem Abstand ...
+const HW_SPAWN_MAX = 280;
+const HW_DESPAWN = 340;    // ... und verschwindet erst weiter weg (lange Sichtachsen)
+const HW_LAT = 6;          // erlaubte Querbeschleunigung in Kurven (m/s²)
+const HW_BRAKE = 3.5;      // vorausschauendes Bremsen vor Kurven (m/s²)
+const HW_ENTRY = 14;       // Einfädelpunkt hinter dem Stadtrand (m)
 
 // Fahrphysik für vom Spieler gesteuerte / rollende Autos.
 // Leistung und Fahrverhalten stehen pro Modell in cars.js (perf / handling).
@@ -47,6 +55,9 @@ const _s = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0);
 const UP = new THREE.Vector3(0, 1, 0);
 const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
+const _pose = { y: 0, pitch: 0, roll: 0 };
+const _smp = {};
+const _smp2 = {};
 
 const headingOf = (axis, dir) => (axis === 'z' ? (dir > 0 ? 0 : Math.PI) : dir > 0 ? Math.PI / 2 : -Math.PI / 2);
 function lanePos(axis, line, dir, s) {
@@ -98,6 +109,34 @@ export class Traffic {
             }
           }
         }
+      }
+    }
+
+    // ---------- parkende Autos im Umland (Einfahrten, Tankstelle, Diner, Hof, Flugplatz) ----------
+    for (const p of world.parking || []) {
+      const type = pickType();
+      const c = { type, x: p.x, y: 0, z: p.z, heading: p.heading, color: color(type), parked: true, locked: true, ai: false, driver: false, speed: 0, spin: 0, steer: 0 };
+      const g = this.groundPose(c, -10);
+      c.y = g.y;
+      c.pitch = g.pitch;
+      c.groll = g.roll;
+      this.parked.push(c);
+    }
+
+    // ---------- Highway: Geschwindigkeitsprofil und Auffahrten am Stadtrand ----------
+    this.highway = world.roads?.byName?.highway || null;
+    this.hwEntries = new Map();
+    this.hwNear = { i: 0, d: Infinity };
+    if (this.highway) {
+      const R = this.highway;
+      this.prepRoad(R);
+      for (const [s0, pdir] of [[0, 1], [R.len, -1]]) {
+        const q = R.sample(s0, {});
+        const outX = q.tx * pdir;
+        if (Math.abs(outX) < 0.9) continue; // nur Enden quer zum Stadtrand (Straßen in x-Richtung)
+        const dir = Math.sign(outX);
+        const line = Math.round(q.z / BLOCK) * BLOCK;
+        this.hwEntries.set(`x|${line}|${dir}|${dir * EDGE}`, { road: R, pdir, ps: pdir > 0 ? HW_ENTRY : R.len - HW_ENTRY });
       }
     }
 
@@ -259,14 +298,15 @@ export class Traffic {
     const slot = hi ? c.hiSlot : c.slot;
     const wheels = hi ? t.hiWheels : this.wheels;
     const wheelSlot = hi ? c.hiSlot * 4 : c.wheelSlot;
-    _m.compose(_p.set(c.x, c.y || 0, c.z), _q.setFromAxisAngle(UP, c.heading), _s.set(1, 1, 1));
+    // Gierwinkel, dann Längsneigung (Nase hoch = positiv) und Querneigung des Geländes
+    _m.compose(_p.set(c.x, c.y || 0, c.z), _q.setFromEuler(_e.set(-(c.pitch || 0), c.heading, c.groll || 0, 'YXZ')), _s.set(1, 1, 1));
     // Karosserie mit Seitenneigung (um eine Achse auf Radnabenhöhe), Räder ohne
     _mb.copy(_m);
     if (c.roll) _mb.multiply(_r.makeTranslation(0, t.wheelR, 0)).multiply(_r.makeRotationZ(c.roll)).multiply(_r.makeTranslation(0, -t.wheelR, 0));
     for (const m of meshes) m.setMatrixAt(slot, _mb);
     // Licht an, wenn jemand fährt (Verkehr oder Spieler)
     const lit = c.player || (c.active && c.driver);
-    this.beams.setMatrixAt(c.beamSlot, lit ? _w.copy(_m).setPosition(c.x + Math.sin(c.heading) * (t.length / 2 - 0.1), c.y || 0, c.z + Math.cos(c.heading) * (t.length / 2 - 0.1)) : HIDDEN);
+    this.beams.setMatrixAt(c.beamSlot, lit ? _w.copy(_m).setPosition(c.x + Math.sin(c.heading) * (t.length / 2 - 0.1), (c.y || 0) + Math.sin(c.pitch || 0) * (t.length / 2), c.z + Math.cos(c.heading) * (t.length / 2 - 0.1)) : HIDDEN);
     // Räder: Geometrie hat Radius 1 und Breite 1 → pro Rad skalieren (vorne/hinten verschieden)
     t.wheels.forEach((wh, i) => {
       _e.set(c.spin, wh.front ? c.steer : 0, 0, 'YXZ');
@@ -374,6 +414,11 @@ export class Traffic {
 
   trySpawn(car, pp, requireHidden) {
     const r = this.rand;
+    // in der Nähe des Highways (vor allem außerhalb der Stadt) dort einsetzen
+    if (this.highway && this.hwNear.d < HW_SPAWN_MAX) {
+      const inCity = Math.abs(pp.x) < EDGE + 40 && Math.abs(pp.z) < EDGE + 40;
+      if ((!inCity || r() < 0.2) && this.spawnPath(car, pp, requireHidden)) return true;
+    }
     for (let tries = 0; tries < 20; tries++) {
       const axis = r() < 0.5 ? 'x' : 'z';
       const dir = r() < 0.5 ? 1 : -1;
@@ -391,6 +436,7 @@ export class Traffic {
       if (requireHidden && this.frustum.containsPoint(_p.set(x, 1, z)) && tries < 15) continue;
       Object.assign(car, {
         active: true, ai: true, driver: true, locked: false, broken: false, player: false, y: 0,
+        pitch: 0, groll: 0, air: false, vy: 0, road: null,
         mode: 'lane', axis, line, dir, s, x, z, steer: 0,
         heading: headingOf(axis, dir),
         node: nextNode(s, dir),
@@ -401,6 +447,86 @@ export class Traffic {
       return true;
     }
     return false;
+  }
+
+  /** Auto auf dem Highway einsetzen (Abschnitt in der Nähe des Spielers, möglichst außer Sicht). */
+  spawnPath(car, pp, requireHidden) {
+    const R = this.highway;
+    const r = this.rand;
+    for (let tries = 0; tries < 12; tries++) {
+      const ps = THREE.MathUtils.clamp(this.hwNear.i * R.ds + (r() - 0.5) * 2 * HW_SPAWN_MAX, 40, R.len - 40);
+      const pdir = r() < 0.5 ? 1 : -1;
+      const lane = r() < 0.6 ? 1 : 0;
+      const tmp = { road: R, ps, pdir, lane, laneF: lane };
+      this.placeOnPath(tmp);
+      const d = Math.hypot(tmp.x - pp.x, tmp.z - pp.z);
+      if (d < (requireHidden ? HW_SPAWN_MIN : 25) || d > HW_SPAWN_MAX) continue;
+      if (!this.pathFree(R, pdir, ps, 30)) continue;
+      if (requireHidden && this.frustum.containsPoint(_p.set(tmp.x, tmp.y + 1, tmp.z)) && tries < 9) continue;
+      const speedF = 0.82 + r() * 0.2 + (lane ? 0 : 0.08);
+      Object.assign(car, tmp, {
+        active: true, ai: true, driver: true, locked: false, broken: false, player: false,
+        air: false, vy: 0, groll: 0, mode: 'path', plan: null, steer: 0, speedF, maxSpeed: 40,
+        laneTimer: 2 + r() * 3,
+      });
+      car.speed = this.pathLimit(car) * speedF * 0.9;
+      return true;
+    }
+    return false;
+  }
+
+  /** Kein anderes Highway-Auto in derselben Richtung näher als minGap? */
+  pathFree(road, pdir, ps, minGap, lane = -1, skip = null) {
+    for (const o of this.cars) {
+      if (o === skip || !o.active || !o.ai || o.mode !== 'path' || o.road !== road || o.pdir !== pdir) continue;
+      if (lane >= 0 && Math.round(o.laneF) !== lane && o.lane !== lane) continue;
+      if (Math.abs(o.ps - ps) < minGap) return false;
+    }
+    return true;
+  }
+
+  /** Kurvengeschwindigkeit + vorausschauendes Bremsen, einmal pro Straße berechnet. */
+  prepRoad(R) {
+    const n = R.n;
+    const lim = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const a = Math.max(0, i - 3);
+      const b = Math.min(n - 1, i + 3);
+      const ang = Math.atan2(R.tx[a] * R.tz[b] - R.tz[a] * R.tx[b], R.tx[a] * R.tx[b] + R.tz[a] * R.tz[b]);
+      const k = Math.abs(ang) / Math.max(1e-3, (b - a) * R.ds);
+      const vRoad = 12.5 + (26 - 12.5) * R.wide[i];
+      lim[i] = Math.min(vRoad, Math.sqrt(HW_LAT / Math.max(k, 1e-5)));
+    }
+    const fwd = Float32Array.from(lim);
+    const back = Float32Array.from(lim);
+    const dv = 2 * HW_BRAKE * R.ds;
+    for (let i = n - 2; i >= 0; i--) fwd[i] = Math.min(fwd[i], Math.sqrt(fwd[i + 1] ** 2 + dv));
+    for (let i = 1; i < n; i++) back[i] = Math.min(back[i], Math.sqrt(back[i - 1] ** 2 + dv));
+    R.trafficLim = { fwd, back };
+  }
+
+  pathLimit(car) {
+    const R = car.road;
+    const i = THREE.MathUtils.clamp(Math.round(car.ps / R.ds), 0, R.n - 1);
+    return (car.pdir > 0 ? R.trafficLim.fwd : R.trafficLim.back)[i];
+  }
+
+  /** Position, Richtung und Neigung aus der Bogenlänge auf dem Highway (Rechtsverkehr). */
+  placeOnPath(car) {
+    const R = car.road;
+    const q = R.sample(car.ps, _smp);
+    const lf = car.laneF ?? car.lane ?? 0;
+    // innere Spur (0) 3,1 m, äußere Spur (1) 6,7 m neben der Mitte; zweispurig beide 2,7 m
+    const off = (2.7 + q.wide * (0.4 + 3.6 * lf)) * car.pdir;
+    car.x = q.x - q.tz * off;
+    car.z = q.z + q.tx * off;
+    car.heading = Math.atan2(q.tx * car.pdir, q.tz * car.pdir);
+    car.y = q.y + 0.05;
+    const a = R.sample(car.ps - 3, _smp2).y;
+    const b = R.sample(car.ps + 3, _smp2).y;
+    car.pitch = Math.atan2((b - a) * car.pdir, 6);
+    car.groll = 0;
+    return car;
   }
 
   deactivate(car) {
@@ -428,6 +554,9 @@ export class Traffic {
       const newDir = h[0] || h[1];
       if (Math.abs(line + newDir * BLOCK) <= EDGE) options.push({ kind, newAxis, newDir, w });
     }
+    // Auffahrt auf den Highway am Stadtrand
+    const entry = this.hwEntries.get(`${axis}|${line}|${dir}|${node}`);
+    if (entry) options.push({ kind: 'highway', entry, w: 0.6 });
     let total = options.reduce((a, o) => a + o.w, 0);
     let pick = r() * total;
     let choice = options[0];
@@ -441,6 +570,12 @@ export class Traffic {
       p2 = lanePos(axis, line, dir, node + dir * APPROACH);
       p1 = [(x0 + p2[0]) / 2, (z0 + p2[1]) / 2];
       next = { axis, line, dir, s: node + dir * APPROACH };
+    } else if (choice.kind === 'highway') {
+      const e = choice.entry;
+      const q = this.placeOnPath({ road: e.road, ps: e.ps, pdir: e.pdir, lane: 0, laneF: 0 });
+      p2 = [q.x, q.z];
+      p1 = [(x0 + p2[0]) / 2, (z0 + p2[1]) / 2];
+      next = { path: true, road: e.road, pdir: e.pdir, ps: e.ps };
     } else {
       p2 = lanePos(choice.newAxis, node, choice.newDir, line + choice.newDir * APPROACH);
       // Schnittpunkt der beiden Fahrspuren als Kontrollpunkt
@@ -449,7 +584,7 @@ export class Traffic {
     }
     const curve = new THREE.QuadraticBezierCurve(new THREE.Vector2(x0, z0), new THREE.Vector2(...p1), new THREE.Vector2(...p2));
     const key = axis === 'z' ? `${line},${node}` : `${node},${line}`;
-    car.plan = { curve, len: curve.getLength(), next, key, turn: choice.kind !== 'straight' };
+    car.plan = { curve, len: curve.getLength(), next, key, turn: choice.kind !== 'straight' && choice.kind !== 'highway' };
   }
 
   /** Darf das Auto in die Kreuzung? Nur das vorderste Auto der Spur, nur bei freier Kreuzung und freier Ausfahrt. */
@@ -459,6 +594,7 @@ export class Traffic {
     if (holder && holder !== car) return false;
     const stopAt = car.node - car.dir * APPROACH;
     const nx = plan.next;
+    if (nx.path && !this.pathFree(nx.road, nx.pdir, nx.ps, 18)) return false;
     for (const o of this.cars) {
       if (o === car || !o.active || !o.ai || o.mode !== 'lane') continue;
       // jemand steht vor mir an derselben Haltelinie
@@ -481,6 +617,7 @@ export class Traffic {
     this.projScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.projScreen);
     const pp = player.position;
+    if (this.highway) this.hwNear = this.highway.closest(pp.x, pp.z);
     this.lodTimer -= dt;
     if (this.lodTimer <= 0) {
       this.lodTimer = LOD_STEP;
@@ -508,7 +645,7 @@ export class Traffic {
     for (const car of this.dynamic) {
       if (!Traffic.present(car)) continue;
       if (car.player) { this.writeMatrices(car); continue; } // fährt der Spieler selbst
-      if (!car.parked && Math.hypot(car.x - pp.x, car.z - pp.z) > DESPAWN) {
+      if (!car.parked && Math.hypot(car.x - pp.x, car.z - pp.z) > (car.mode === 'path' ? HW_DESPAWN : DESPAWN)) {
         this.release(car);
         if (!car.ai || !this.trySpawn(car, pp, true)) this.deactivate(car);
         continue;
@@ -539,12 +676,12 @@ export class Traffic {
   /** Bremsspuren hinter den Hinterrädern, solange das Spielerauto rutscht. */
   updateSkids(c) {
     const t = this.types[c.type];
-    const skidding = c.handbrake ? Math.abs(c.speed) > 1.5 || Math.abs(c.slip) > 1 : Math.abs(c.slip || 0) > 2.2;
+    const skidding = !c.air && (c.handbrake ? Math.abs(c.speed) > 1.5 || Math.abs(c.slip) > 1 : Math.abs(c.slip || 0) > 2.2);
     const rear = t.wheels.filter((w) => !w.front);
     rear.forEach((w, i) => {
       if (!skidding) { this.skidPrev[i] = null; return; }
       const p = this.toWorld(c, w.x, w.z, { x: 0, z: 0 });
-      const y = (c.y || 0) + 0.025;
+      const y = this.world.groundHeightAt(p.x, p.z, (c.y || 0) + 1) + 0.025;
       const prev = this.skidPrev[i];
       if (!prev) { this.skidPrev[i] = { x: p.x, z: p.z }; return; }
       const dx = p.x - prev.x;
@@ -573,7 +710,7 @@ export class Traffic {
       const fz = Math.cos(pc.heading);
       const y = pc.y || 0;
       this.headSpot.position.set(pc.x + fx * (t.length / 2 - 0.3), y + t.lamps.hy, pc.z + fz * (t.length / 2 - 0.3));
-      this.headSpot.target.position.set(pc.x + fx * 16, y, pc.z + fz * 16);
+      this.headSpot.target.position.set(pc.x + fx * 16, y + Math.sin(pc.pitch || 0) * 16, pc.z + fz * 16);
       this.headSpot.intensity = 70 * n;
     } else {
       this.headSpot.intensity = 0;
@@ -586,7 +723,7 @@ export class Traffic {
     const p = { x: 0, z: 0 };
     const add = (c, lx, ly, lz, r, g, b) => {
       this.toWorld(c, lx, lz, p);
-      pos.setXYZ(k, p.x, (c.y || 0) + ly, p.z);
+      pos.setXYZ(k, p.x, (c.y || 0) + ly + lz * Math.sin(c.pitch || 0), p.z);
       col.setXYZ(k, r, g, b);
       k++;
     };
@@ -706,6 +843,7 @@ export class Traffic {
     if (!Number.isFinite(steerIn)) steerIn = 0;
     if (!Number.isFinite(throttle)) throttle = 0;
     const safe = { x: c.x, z: c.z, heading: c.heading };
+    const air = !!c.air;
     let sp = c.speed;
     let slip = c.slip || 0;
     let drift = c.drift || 0;
@@ -723,8 +861,10 @@ export class Traffic {
       return Math.max(0, Math.min(P.aT, P.Pw / vd) / ACCEL_SCALE - drag(v));
     };
 
-    // --- Längs: Gas, Bremse, Handbremse, Ausrollen
-    if (coast) {
+    // --- Längs: Gas, Bremse, Handbremse, Ausrollen (in der Luft nur Luftwiderstand)
+    if (air) {
+      sp -= Math.sign(sp) * Math.min(Math.abs(sp), drag(Math.abs(sp)) * 0.5 * dt);
+    } else if (coast) {
       sp -= Math.sign(sp) * Math.min(Math.abs(sp), 6 * dt);
     } else if (hb) {
       sp -= Math.sign(sp) * Math.min(Math.abs(sp), HB_DECEL * dt);
@@ -742,6 +882,13 @@ export class Traffic {
     } else {
       // kein Gas: zügig ausrollen (Rollwiderstand + Luftwiderstand)
       sp -= Math.sign(sp) * Math.min(Math.abs(sp), (3.0 + drag(Math.abs(sp))) * dt);
+    }
+    if (!air) {
+      // Hangabtrieb (bergauf langsamer, bergab schneller)
+      sp -= GRAV * 0.8 * Math.sin(c.pitch || 0) * dt;
+      // flaches Wasser bremst stark
+      const wet = this.world.waterDepthAt ? this.world.waterDepthAt(c.x, c.z) : 0;
+      if (wet > 0.15) sp *= Math.exp(-dt * wet * 2.2);
     }
     sp = THREE.MathUtils.clamp(sp, -MAX_REV, vmax * 1.01);
 
@@ -768,7 +915,8 @@ export class Traffic {
     const yawDrift = steerNorm * H.driftYaw * Math.min(1, moving / 8) * (sp < 0 ? -1 : 1);
     const yawTarget = yawGrip + (yawDrift - yawGrip) * drift;
     const yawResp = H.yawResp - (H.yawResp - 5) * drift;     // mit Grip direkt, im Drift träge
-    c.yawRate = (c.yawRate || 0) + (yawTarget - (c.yawRate || 0)) * Math.min(1, dt * yawResp);
+    if (air) c.yawRate = (c.yawRate || 0) * Math.exp(-dt * 0.6); // in der Luft dreht nur der Schwung weiter
+    else c.yawRate = (c.yawRate || 0) + (yawTarget - (c.yawRate || 0)) * Math.min(1, dt * yawResp);
     const dTheta = c.yawRate * dt;
     c.heading += dTheta;
 
@@ -782,7 +930,7 @@ export class Traffic {
       sp = nsp;
     }
     // Querhaftung baut das Rutschen ab (mit Grip schnell, im Drift langsam)
-    const latGrip = 12 - (12 - H.slideGrip) * drift;
+    const latGrip = air ? 0 : 12 - (12 - H.slideGrip) * drift;
     slip *= Math.exp(-latGrip * dt);
     if (Math.abs(slip) < 0.02) slip = 0;
 
@@ -790,7 +938,7 @@ export class Traffic {
     const fz = Math.cos(c.heading);
     c.x += (fx * sp + fz * slip) * dt;
     c.z += (fz * sp - fx * slip) * dt;
-    c.spin += hb ? 0 : (sp * dt) / t.wheelR;
+    c.spin += hb && !air ? 0 : (sp * dt) / t.wheelR;
     c.speed = sp;
     c.slip = slip;
     c.drift = drift;
@@ -798,13 +946,12 @@ export class Traffic {
     // Seitenneigung (SUV deutlich, Sportwagen kaum)
     const rollTarget = THREE.MathUtils.clamp(H.roll * 0.25 * sp * c.yawRate, -0.07, 0.07);
     c.roll = (c.roll || 0) + (rollTarget - (c.roll || 0)) * Math.min(1, dt * 6);
-    // Bordstein hoch / runter
-    const g = this.world.groundHeightAt(c.x, c.z);
-    c.y = (c.y || 0) + (g - (c.y || 0)) * Math.min(1, dt * 12);
+    // Boden: Hügel, Brücken, Bordsteine – über Kuppen hebt das Auto ab
+    this.vertical(c, dt);
     const impact = this.collideCar(c);
     if (impact > 0) { c.slip *= 0.4; c.yawRate *= 0.5; }
     if (!Number.isFinite(c.x + c.z + c.heading + c.y)) {
-      Object.assign(c, safe, { y: this.world.groundHeightAt(safe.x, safe.z), speed: 0, slip: 0, yawRate: 0, drift: 0, steer: 0 });
+      Object.assign(c, safe, { y: this.world.groundHeightAt(safe.x, safe.z, (c.y || 0) + 1), speed: 0, slip: 0, yawRate: 0, drift: 0, steer: 0, vy: 0, air: false, pitch: 0, groll: 0 });
       return 0;
     }
     return impact;
@@ -826,6 +973,7 @@ export class Traffic {
       const others = (o) => {
         if (o === c || !Traffic.present(o)) return;
         if (Math.abs(o.x - _p.x) > 7 || Math.abs(o.z - _p.z) > 7) return;
+        if (Math.abs((o.y || 0) - (c.y || 0)) > 3) return;
         this.pushOut(o, _p, r);
       };
       for (const o of this.parked) others(o);
@@ -904,9 +1052,12 @@ export class Traffic {
         }
       }
       if (car.plan?.turn) target = Math.min(target, Math.max(4.5, toApproach * 0.6));
+    } else if (car.mode === 'path') {
+      target = this.pathLimit(car) * car.speedF;
     } else {
       target = car.maxSpeed * (car.plan.turn ? 0.5 : 0.9);
     }
+    const free = target;
 
     // Hindernisse voraus: andere Autos und Personen
     const fx = Math.sin(car.heading);
@@ -914,6 +1065,7 @@ export class Traffic {
     const look = type.length / 2 + 5 + car.speed * 1.4;
     for (const o of this.dynamic) {
       if (o === car || !Traffic.present(o)) continue;
+      if (Math.abs((o.y || 0) - (car.y || 0)) > 3) continue; // Brücke darüber / Straße darunter
       const dx = o.x - car.x;
       const dz = o.z - car.z;
       const fwd = dx * fx + dz * fz;
@@ -933,6 +1085,8 @@ export class Traffic {
       const gap = fwd - type.length / 2 - 2;
       target = Math.min(target, Math.max(0, gap) * 1.1);
     }
+
+    if (car.mode === 'path') this.laneChange(car, dt, target < free - 2);
 
     const rate = target < car.speed ? BRAKE : ACCEL;
     car.braking = target < car.speed - 0.4 || car.speed < 0.3;
@@ -959,11 +1113,33 @@ export class Traffic {
         car.heading = headingOf(car.axis, car.dir);
       }
     }
+    if (car.mode === 'path') {
+      car.ps += car.pdir * dist;
+      const R = car.road;
+      if (car.pdir > 0 ? car.ps >= R.len - 20 : car.ps <= 20) {
+        // zurück in die Stadt: auf die Fahrspur der Straße am Stadtrand wechseln
+        const endZ = car.pdir > 0 ? R.z[R.n - 1] : R.z[0];
+        const line = Math.round(endZ / BLOCK) * BLOCK;
+        Object.assign(car, { mode: 'lane', axis: 'x', line, dir: 1, s: car.x, plan: null, road: null, y: 0, pitch: 0, groll: 0, maxSpeed: 8 + this.rand() * 4 });
+        car.node = nextNode(car.s, 1);
+        [car.x, car.z] = lanePos('x', line, 1, car.s);
+        car.heading = headingOf('x', 1);
+      } else {
+        this.placeOnPath(car);
+      }
+    }
     if (car.mode === 'turn') {
       const plan = car.plan;
       car.t += dist / plan.len;
       if (car.t > 0.75) this.release(car); // Kreuzung frühzeitig für das nächste Auto freigeben
-      if (car.t >= 1) {
+      if (car.t >= 1 && plan.next.path) {
+        // auf den Highway eingefädelt
+        const nx = plan.next;
+        this.release(car);
+        const lane = this.rand() < 0.6 ? 1 : 0;
+        Object.assign(car, { mode: 'path', road: nx.road, pdir: nx.pdir, ps: nx.ps, lane, laneF: 0, plan: null, speedF: 0.85 + this.rand() * 0.2, laneTimer: 3 });
+        this.placeOnPath(car);
+      } else if (car.t >= 1) {
         Object.assign(car, plan.next);
         car.mode = 'lane';
         car.node = nextNode(car.s, car.dir);
@@ -989,10 +1165,109 @@ export class Traffic {
     if (!Number.isFinite(car.steer)) car.steer = 0;
   }
 
+  /**
+   * Spurwechsel auf dem vierspurigen Abschnitt: links überholen, wenn die eigene Spur
+   * zugestaut ist, danach wieder nach rechts. Die Querbewegung ist weich (laneF).
+   */
+  laneChange(car, dt, blocked) {
+    const R = car.road;
+    const step = dt * 0.45;
+    const lf = car.laneF ?? car.lane;
+    car.laneF = lf + THREE.MathUtils.clamp(car.lane - lf, -step, step);
+    car.laneTimer = (car.laneTimer || 0) - dt;
+    if (car.laneTimer > 0 || Math.abs(car.laneF - car.lane) > 0.01) return;
+    car.laneTimer = 1.5;
+    // genug Platz: der vierspurige Teil reicht noch mindestens 120 m weit
+    const ahead = R.sample(car.ps + car.pdir * 120, _smp2).wide;
+    if (R.sample(car.ps, _smp2).wide < 0.95 || ahead < 0.95) return;
+    const other = 1 - car.lane;
+    const want = car.lane === 1 ? blocked : !blocked && this.rand() < 0.5;
+    if (!want) return;
+    // Zielspur frei: niemand 25 m dahinter bis 35 m davor
+    for (const o of this.cars) {
+      if (o === car || !o.active || o.mode !== 'path' || o.road !== R || o.pdir !== car.pdir) continue;
+      if (o.lane !== other && Math.round(o.laneF ?? o.lane) !== other) continue;
+      const d = (o.ps - car.ps) * car.pdir;
+      if (d > -25 && d < 35) return;
+    }
+    car.lane = other;
+    car.laneTimer = 4;
+  }
+
+  /**
+   * Boden unter den Rädern: Höhe, Längs- und Querneigung (aus vier Punkten um das Auto).
+   * yHint wählt bei Brücken zwischen Fahrbahn oben und Boden darunter.
+   */
+  groundPose(c, yHint = c.y) {
+    const t = this.types[c.type];
+    const fx = Math.sin(c.heading);
+    const fz = Math.cos(c.heading);
+    const hb = t.base / 2;
+    const ht = t.width * 0.4;
+    const w = this.world;
+    const yh = (yHint || 0) + 1.2;
+    const gF = w.groundHeightAt(c.x + fx * hb, c.z + fz * hb, yh);
+    const gR = w.groundHeightAt(c.x - fx * hb, c.z - fz * hb, yh);
+    const gL = w.groundHeightAt(c.x + fz * ht, c.z - fx * ht, yh);
+    const gRt = w.groundHeightAt(c.x - fz * ht, c.z + fx * ht, yh);
+    _pose.y = Math.max((gF + gR) / 2, (gL + gRt) / 2);
+    _pose.pitch = Math.atan2(gF - gR, t.base);
+    _pose.roll = Math.atan2(gL - gRt, 2 * ht);
+    return _pose;
+  }
+
+  /**
+   * Höhe des frei gefahrenen Autos: folgt dem Gelände, solange der Boden nicht schneller
+   * wegfällt, als die Schwerkraft das Auto nach unten zieht – über Kuppen hebt es ab.
+   * @returns Aufprallgeschwindigkeit bei der Landung (0 = keine)
+   */
+  vertical(c, dt) {
+    const g = this.groundPose(c, c.y);
+    const y0 = c.y || 0;
+    let vy = Number.isFinite(c.vy) ? c.vy : 0;
+    if (!Number.isFinite(c.pitch)) c.pitch = 0;
+    if (!Number.isFinite(c.groll)) c.groll = 0;
+    const slopeVy = c.speed * Math.tan(g.pitch);
+    let impact = 0;
+    const k = Math.min(1, dt * 14);
+    if (c.air) {
+      vy -= GRAV * dt;
+      c.y = y0 + vy * dt;
+      // in der Luft neigt sich die Nase langsam in Flugrichtung
+      const flight = Math.atan2(vy, Math.max(6, Math.abs(c.speed))) * 0.6;
+      c.pitch += (flight - c.pitch) * Math.min(1, dt * 1.6);
+      c.groll += -c.groll * Math.min(1, dt * 1.5);
+      if (c.y <= g.y) {
+        impact = Math.max(0, slopeVy - vy);
+        c.y = g.y;
+        vy = slopeVy;
+        c.air = false;
+        if (impact > 4) c.speed *= 1 - Math.min(0.2, (impact - 4) * 0.03);
+      }
+    } else if (slopeVy >= vy - GRAV * dt) {
+      // Räder bleiben am Boden (kleine Stufen wie Bordsteine weich)
+      vy = slopeVy;
+      const d = g.y - y0;
+      c.y = d > 0 && d < 0.3 ? y0 + d * Math.min(1, dt * 16) : g.y;
+      c.pitch += (g.pitch - c.pitch) * k;
+      c.groll += (g.roll - c.groll) * k;
+    } else {
+      // Boden fällt schneller weg, als das Auto fallen kann
+      vy -= GRAV * dt;
+      c.y = Math.max(g.y, y0 + vy * dt);
+      if (c.y > g.y + 0.06) c.air = true;
+      c.pitch += (g.pitch - c.pitch) * k * 0.5;
+      c.groll += (g.roll - c.groll) * k * 0.5;
+    }
+    c.vy = vy;
+    return impact;
+  }
+
   /** Schiebt den Spieler aus allen Autos heraus (gedrehte Rechtecke). */
   collidePlayer(pos) {
-    for (const c of this.parked) if (Math.abs(c.x - pos.x) < 6 && Math.abs(c.z - pos.z) < 6) this.pushOut(c, pos, 0.35);
-    for (const c of this.cars) if (c.active && Math.abs(c.x - pos.x) < 6 && Math.abs(c.z - pos.z) < 6) this.pushOut(c, pos, 0.35);
+    const near = (c) => Math.abs(c.x - pos.x) < 6 && Math.abs(c.z - pos.z) < 6 && Math.abs((c.y || 0) - pos.y) < 3;
+    for (const c of this.parked) if (near(c)) this.pushOut(c, pos, 0.35);
+    for (const c of this.cars) if (c.active && near(c)) this.pushOut(c, pos, 0.35);
   }
 }
 

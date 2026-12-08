@@ -4,7 +4,8 @@ import { buildTemplate, instantiate, animateRig, randomSpec } from './character.
 import { mulberry32 } from './textures.js';
 
 // Passanten, die auf den Gehwegen um die Blöcke laufen und an den
-// Zebrastreifen die Straße überqueren.
+// Zebrastreifen die Straße überqueren. Im Umland laufen sie auf Wegen
+// (Gehwege an den Straßen, Runden um Tankstelle, Diner, Hof, Flugplatz).
 
 export const MAX_NPCS = 40;
 const TEMPLATE_COUNT = 18;          // verschiedene Outfits (halb Männer, halb Frauen)
@@ -17,6 +18,8 @@ const NPC_RADIUS = 0.3;
 // Ecken eines Blocks (Vorzeichen), im Uhrzeigersinn von oben gesehen
 const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
 const cornerIndex = (sx, sz) => CORNERS.findIndex(([a, b]) => a === sx && b === sz);
+const CITY_LIMIT = HALF_BLOCKS * BLOCK + ROAD / 2;
+const outsideCity = (x, z) => Math.max(Math.abs(x), Math.abs(z)) > CITY_LIMIT + 20;
 
 export class NpcManager {
   constructor(scene, world) {
@@ -32,6 +35,109 @@ export class NpcManager {
     this.frustum = new THREE.Frustum();
     this.projScreen = new THREE.Matrix4();
     this.firstFill = true;
+    // Wege im Umland: geschlossene Runden laufen sie im Kreis, offene hin und zurück
+    this.routes = (world.walkRoutes || []).map((pts) => {
+      const a = pts[0];
+      const b = pts[pts.length - 1];
+      return { pts, closed: Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.5 };
+    });
+    this.nearRoute = [];
+    this.nearTimer = 0;
+  }
+
+  /** Wegpunkte in Reichweite des Spielers (alle paar Augenblicke neu gesammelt). */
+  updateNearRoutes(pp, dt) {
+    this.nearTimer -= dt;
+    if (this.nearTimer > 0) return;
+    this.nearTimer = 1;
+    const list = [];
+    const R2 = (SPAWN_MAX + 10) ** 2;
+    for (const route of this.routes) {
+      route.pts.forEach(([x, z], i) => {
+        const dx = x - pp.x;
+        const dz = z - pp.z;
+        if (dx * dx + dz * dz < R2) list.push({ route, i });
+      });
+    }
+    this.nearRoute = list;
+  }
+
+  /** Startpunkt auf einem Weg im Umland. */
+  randomRoutePoint(playerPos, requireHidden) {
+    const list = this.nearRoute;
+    if (!list.length) return null;
+    const r = this.rand;
+    let best = null;
+    for (let tries = 0; tries < 16; tries++) {
+      const { route, i } = list[(r() * list.length) | 0];
+      const [x, z] = route.pts[i];
+      const d = Math.hypot(x - playerPos.x, z - playerPos.z);
+      if (d < (requireHidden ? SPAWN_MIN : 6) || d > SPAWN_MAX) continue;
+      const cand = { route, i, x, z };
+      if (!requireHidden || !this.frustum.containsPoint(new THREE.Vector3(x, this.world.groundHeightAt(x, z) + 1, z))) return cand;
+      best = best || cand;
+    }
+    return best;
+  }
+
+  /** Passant auf einen Weg setzen (Richtung zufällig, leicht seitlich versetzt). */
+  joinRoute(npc, route, i) {
+    const n = route.pts.length;
+    npc.route = route;
+    npc.ro = (this.rand() - 0.5) * 0.9;
+    npc.rdir = this.rand() < 0.5 ? 1 : -1;
+    if (!route.closed && (i + npc.rdir < 0 || i + npc.rdir >= n)) npc.rdir = -npc.rdir;
+    npc.ri = route.closed ? (i + npc.rdir + n - 1) % (n - 1) : i + npc.rdir;
+    npc.state = 'walk';
+    this.setRouteTarget(npc);
+  }
+
+  setRouteTarget(npc) {
+    const pts = npc.route.pts;
+    const n = pts.length;
+    const [x, z] = pts[npc.ri];
+    // Richtung des Wegs an diesem Punkt → seitlicher Versatz
+    const a = pts[Math.max(0, npc.ri - 1)];
+    const b = pts[Math.min(n - 1, npc.ri + 1)];
+    const dx = b[0] - a[0];
+    const dz = b[1] - a[1];
+    const l = Math.hypot(dx, dz) || 1;
+    npc.tx = x - (dz / l) * npc.ro;
+    npc.tz = z + (dx / l) * npc.ro;
+  }
+
+  /** Nächsten Wegpunkt ansteuern; am Ende eines offenen Wegs umdrehen (manchmal kurz stehen bleiben). */
+  onRoutePointReached(npc) {
+    const route = npc.route;
+    const n = route.pts.length;
+    if (route.closed) {
+      npc.ri = (npc.ri + npc.rdir + (n - 1)) % (n - 1);
+    } else {
+      const ni = npc.ri + npc.rdir;
+      if (ni < 0 || ni >= n) {
+        npc.rdir = -npc.rdir;
+        npc.state = 'idle';
+        npc.timer = 1 + this.rand() * 3;
+        return;
+      }
+      npc.ri = ni;
+    }
+    if (this.rand() < 0.03) {
+      npc.state = 'idle';
+      npc.timer = 1.5 + this.rand() * 2.5;
+      return;
+    }
+    this.setRouteTarget(npc);
+  }
+
+  /** Startpunkt: im Umland auf Wegen, in der Stadt auf den Gehweg-Runden. */
+  pickSpot(playerPos, camera, requireHidden) {
+    const outside = outsideCity(playerPos.x, playerPos.z);
+    if (this.nearRoute.length && (outside || this.rand() < 0.2)) {
+      const p = this.randomRoutePoint(playerPos, requireHidden);
+      if (p) return p;
+    }
+    return this.randomRingPoint(playerPos, camera, requireHidden) || (outside ? null : this.randomRoutePoint(playerPos, requireHidden));
   }
 
   /** 0 = aus, 1 = maximale Anzahl */
@@ -76,7 +182,7 @@ export class NpcManager {
   }
 
   spawn(playerPos, camera, requireHidden) {
-    const spot = this.randomRingPoint(playerPos, camera, requireHidden);
+    const spot = this.pickSpot(playerPos, camera, requireHidden);
     if (!spot) return null;
     const template = this.templates[(this.rand() * this.templates.length) | 0];
     const rig = instantiate(template);
@@ -99,7 +205,8 @@ export class NpcManager {
       curSpeed: 0,
       heading: 0,
     };
-    this.setTargetToCorner(npc);
+    if (spot.route) this.joinRoute(npc, spot.route, spot.i);
+    else this.setTargetToCorner(npc);
     npc.obj.position.set(spot.x, this.world.groundHeightAt(spot.x, spot.z), spot.z);
     npc.heading = Math.atan2(npc.tx - spot.x, npc.tz - spot.z);
     npc.obj.rotation.y = npc.heading;
@@ -109,22 +216,50 @@ export class NpcManager {
   }
 
   relocate(npc, playerPos, camera) {
-    const spot = this.randomRingPoint(playerPos, camera, true);
-    if (!spot) return;
-    npc.bi = spot.bi;
-    npc.bj = spot.bj;
-    npc.e = spot.e;
-    npc.corner = npc.dir === 1 ? (spot.side + 1) % 4 : spot.side;
+    const spot = this.pickSpot(playerPos, camera, true);
+    if (!spot) return false;
     npc.state = 'walk';
     npc.getUp = false;
     npc.obj.rotation.x = 0;
-    this.setTargetToCorner(npc);
+    if (spot.route) {
+      this.joinRoute(npc, spot.route, spot.i);
+    } else {
+      npc.route = null;
+      npc.bi = spot.bi;
+      npc.bj = spot.bj;
+      npc.e = spot.e;
+      npc.corner = npc.dir === 1 ? (spot.side + 1) % 4 : spot.side;
+      this.setTargetToCorner(npc);
+    }
     npc.obj.position.set(spot.x, this.world.groundHeightAt(spot.x, spot.z), spot.z);
+    return true;
   }
 
   /** Passant von einer beliebigen Stelle aus zurück auf den nächsten Gehweg-Rundweg schicken. */
   rejoin(npc) {
     const pos = npc.obj.position;
+    if (npc.route || outsideCity(pos.x, pos.z)) {
+      // nächster Wegpunkt im Umland
+      let best = null;
+      let bestD = 90;
+      for (const route of npc.route ? [npc.route] : this.routes) {
+        route.pts.forEach(([x, z], i) => {
+          const d = Math.hypot(x - pos.x, z - pos.z);
+          if (d < bestD) { bestD = d; best = { route, i }; }
+        });
+      }
+      if (best) {
+        this.joinRoute(npc, best.route, best.i);
+        npc.ri = best.i;
+        this.setRouteTarget(npc);
+      } else {
+        npc.state = 'idle'; // weit weg von allen Wegen: stehen bleiben, bis er außer Sicht neu eingesetzt wird
+        npc.timer = 1e9;
+        npc.stranded = true;
+      }
+      return;
+    }
+    npc.route = null;
     npc.bi = THREE.MathUtils.clamp(Math.floor(pos.x / BLOCK), -HALF_BLOCKS, HALF_BLOCKS - 1);
     npc.bj = THREE.MathUtils.clamp(Math.floor(pos.z / BLOCK), -HALF_BLOCKS, HALF_BLOCKS - 1);
     npc.e = RING;
@@ -140,7 +275,7 @@ export class NpcManager {
   }
 
   /** Neuer Passant an einer bestimmten Stelle (z. B. aus dem Auto gezogener Fahrer). */
-  spawnAt(x, z, heading) {
+  spawnAt(x, z, heading, y = Infinity) {
     const template = this.templates[(this.rand() * this.templates.length) | 0];
     const rig = instantiate(template);
     rig.root.rotation.order = 'YXZ';
@@ -148,7 +283,7 @@ export class NpcManager {
       rig, obj: rig.root, bi: 0, bj: 0, e: RING, dir: 1, corner: 0, state: 'walk',
       timer: 0, tx: x, tz: z, speed: 1.05 + this.rand() * 0.55, curSpeed: 0, heading,
     };
-    npc.obj.position.set(x, this.world.groundHeightAt(x, z), z);
+    npc.obj.position.set(x, this.world.groundHeightAt(x, z, y), z);
     npc.obj.rotation.y = heading;
     this.scene.add(npc.obj);
     this.npcs.push(npc);
@@ -232,6 +367,7 @@ export class NpcManager {
     this.projScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.projScreen);
     const pp = player.position;
+    this.updateNearRoutes(pp, dt);
 
     // Anzahl an Zielwert anpassen (pro Frame nur wenige, um Ruckler zu vermeiden)
     let budget = this.firstFill ? MAX_NPCS : 2;
@@ -253,8 +389,9 @@ export class NpcManager {
     for (const npc of this.npcs) {
       const pos = npc.obj.position;
       const dist = Math.hypot(pos.x - pp.x, pos.z - pp.z);
-      if (dist > DESPAWN) {
-        this.relocate(npc, pp, camera);
+      if (dist > DESPAWN || (npc.stranded && dist > SPAWN_MIN && !this.frustum.containsPoint(pos))) {
+        npc.stranded = false;
+        if (!this.relocate(npc, pp, camera) && dist > DESPAWN) npc.stranded = true;
         continue;
       }
 
@@ -277,15 +414,20 @@ export class NpcManager {
         if (npc.timer <= 0) {
           npc.rig.lookYaw = 0;
           npc.state = 'walk';
-          npc.corner = (npc.corner + npc.dir + 4) % 4;
-          this.setTargetToCorner(npc);
+          if (npc.route) {
+            this.setRouteTarget(npc);
+          } else {
+            npc.corner = (npc.corner + npc.dir + 4) % 4;
+            this.setTargetToCorner(npc);
+          }
         }
       } else {
         const dx = npc.tx - pos.x;
         const dz = npc.tz - pos.z;
         const d = Math.hypot(dx, dz);
-        if (d < 0.25) {
-          this.onCornerReached(npc);
+        if (d < (npc.route ? 0.5 : 0.25)) {
+          if (npc.route) this.onRoutePointReached(npc);
+          else this.onCornerReached(npc);
         } else {
           wantSpeed = npc.state === 'cross' ? npc.speed * 1.15 : npc.speed;
           const desired = Math.atan2(dx, dz);
@@ -314,7 +456,7 @@ export class NpcManager {
         this.world.resolveCollisions(pos, NPC_RADIUS);
         pos.y -= 0.3;
       }
-      const g = this.world.groundHeightAt(pos.x, pos.z);
+      const g = this.world.groundHeightAt(pos.x, pos.z, pos.y + 0.5);
       pos.y += (g - pos.y) * Math.min(1, dt * 20);
       npc.obj.rotation.y = npc.heading;
 
@@ -337,7 +479,7 @@ export class NpcManager {
     pos.y += 0.3;
     this.world.resolveCollisions(pos, NPC_RADIUS);
     pos.y -= 0.3;
-    const g = this.world.groundHeightAt(pos.x, pos.z) + (lying ? 0.12 : 0);
+    const g = this.world.groundHeightAt(pos.x, pos.z, pos.y + 0.5) + (lying ? 0.12 : 0);
     pos.y += (g - pos.y) * Math.min(1, dt * 20);
     obj.rotation.y = npc.heading;
     const tilt = lying ? -Math.PI / 2 + 0.08 : 0;

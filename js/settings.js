@@ -25,6 +25,17 @@ export const SETTINGS = [
     format: (v) => (v === 0 ? 'Aus' : `${v} %`),
   },
   {
+    id: 'viewDistance',
+    label: 'Sichtweite',
+    hint: 'Wie weit man ins Umland sieht. Weniger = mehr FPS, vor allem außerhalb der Stadt.',
+    type: 'range',
+    min: 250,
+    max: 1500,
+    step: 50,
+    default: 600,
+    format: (v) => `${v} m`,
+  },
+  {
     id: 'dayCycle',
     label: 'Tageszyklus',
     hint: 'An: 24 Stunden vergehen in 10 Minuten. Aus: die Uhrzeit bleibt stehen.',

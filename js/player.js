@@ -39,7 +39,9 @@ export class Player {
     let mag = Math.hypot(mx, mz);
     if (mag > 1) { mx /= mag; mz /= mag; mag = 1; }
 
-    const maxSpeed = sprint ? SPRINT_SPEED : RUN_SPEED;
+    // im flachen Wasser (Teich, Bach) langsamer waten
+    const wet = world.waterDepthAt ? world.waterDepthAt(this.position.x, this.position.z) : 0;
+    const maxSpeed = (sprint ? SPRINT_SPEED : RUN_SPEED) * (wet > 0.15 ? Math.max(0.45, 1 - wet * 0.8) : 1);
     const targetSpeed = maxSpeed * mag;
     const tvx = mag > 0 ? (mx / mag) * targetSpeed : 0;
     const tvz = mag > 0 ? (mz / mag) * targetSpeed : 0;
@@ -61,7 +63,7 @@ export class Player {
 
     // vertikale Bewegung + Boden
     this.position.y += this.velocity.y * dt;
-    const ground = world.groundHeightAt(this.position.x, this.position.z);
+    const ground = world.groundHeightAt(this.position.x, this.position.z, this.position.y + STEP_HEIGHT);
     if (this.position.y <= ground) {
       this.position.y = ground;
       this.velocity.y = 0;
