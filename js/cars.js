@@ -126,6 +126,7 @@ function buildCar(d, hi) {
       k.add('trim:' + arm, a);
       k.add('trim:' + arm, mirrorX(a));
       const housing = at(rbox(size[0] + 0.04, size[1], size[2], 0.035), hx + 0.01, y + 0.09, z - 0.06, 0, 0.12, 0);
+      k.mirrorPos = { x: hx + 0.01, y: y + 0.09, z: z - 0.06, root: p[0] - 0.04 };
       k.add(key, housing);
       k.add(key, mirrorX(housing));
       const mg = at(box(size[0], size[1] - 0.025, 0.01), hx + 0.012, y + 0.09, z - 0.06 - size[2] / 2 - 0.002, 0, 0.12, 0);
@@ -231,6 +232,11 @@ function buildCar(d, hi) {
       windowPos: { x: W / 2 - 0.05, y: belt + (roofAtSeat - belt) * 0.45, z: seatZ + 0.1 },
       lamps: k.lamps,
       wheels,
+      // für das Schadensmodell: Achsen, Radhäuser, Kabine, Gürtellinie, Spiegel
+      body: {
+        zF, zR, rF: d.rF, rR: d.rR, gap, ws: c.ws, rf: c.rf, rr: c.rr, re: c.re, belt,
+        mirror: k.mirrorPos || null,
+      },
     },
   };
 }
@@ -331,7 +337,7 @@ const MODELS = [];
 //    Abrisskante statt Flügel, je zwei runde Rückleuchten.
 // -------------------------------------------------------------------------------------
 MODELS.push({
-  brand: 'Valtora', model: 'Fiamma',
+  brand: 'Valtora', model: 'Fiamma', engine: 'mid', mass: 1450,
   L: 4.61, W: 1.98, base: 2.65, axleF: 1.275,
   rF: 0.34, rR: 0.35, trackF: 1.68, trackR: 1.64, tireF: 0.245, tireR: 0.3,
   body: tab(BODY, [
@@ -441,7 +447,7 @@ MODELS.push({
 //    Y-Scheinwerfer und Y-Rückleuchten, großer Flügel, offenes schwarzes Heck.
 // -------------------------------------------------------------------------------------
 MODELS.push({
-  brand: 'Ardenza', model: 'Saetta',
+  brand: 'Ardenza', model: 'Saetta', engine: 'mid', mass: 1550,
   L: 4.94, W: 2.1, base: 2.7, axleF: 1.37,
   rF: 0.33, rR: 0.355, trackF: 1.72, trackR: 1.7, tireF: 0.255, tireR: 0.345,
   arch: 'hex', archGap: 0.045, crease: true, fenderCrease: true, creaseAngle: 0.42,
@@ -545,7 +551,7 @@ MODELS.push({
 //    ganze Heck, riesiger Schwanenhals-Flügel, Felgen mit Zentralverschluss.
 // -------------------------------------------------------------------------------------
 MODELS.push({
-  brand: 'Vossberg', model: 'Sprint RS',
+  brand: 'Vossberg', model: 'Sprint RS', engine: 'rear', mass: 1450,
   L: 4.57, W: 1.9, base: 2.457, axleF: 1.315,
   rF: 0.35, rR: 0.367, trackF: 1.62, trackR: 1.58, tireF: 0.275, tireR: 0.335,
   body: tab(BODY, [
@@ -654,7 +660,7 @@ MODELS.push({
 //    Endrohre oben aus dem Heck.
 // -------------------------------------------------------------------------------------
 MODELS.push({
-  brand: 'Ashcombe', model: 'Apex R',
+  brand: 'Ashcombe', model: 'Apex R', engine: 'mid', mass: 1400,
   L: 4.744, W: 1.958, base: 2.67, axleF: 1.372,
   rF: 0.327, rR: 0.348, trackF: 1.66, trackR: 1.62, tireF: 0.245, tireR: 0.315,
   crease: true, creaseAngle: 0.5,
@@ -753,7 +759,7 @@ const cLine = (t) => {
   return [lerp(pts[i][0], pts[i + 1][0], u), lerp(pts[i][1], pts[i + 1][1], u)];
 };
 MODELS.push({
-  brand: 'Lamarque', model: 'Orage',
+  brand: 'Lamarque', model: 'Orage', engine: 'mid', mass: 1950,
   L: 4.544, W: 2.038, base: 2.711, axleF: 1.332,
   rF: 0.34, rR: 0.355, trackF: 1.74, trackR: 1.68, tireF: 0.285, tireR: 0.345,
   body: tab(BODY, [
@@ -873,7 +879,7 @@ MODELS.push({
 //    breite Hüften über den Hinterrädern, kantige schwarze Radläufe, Y-Rückleuchten.
 // -------------------------------------------------------------------------------------
 MODELS.push({
-  brand: 'Ardenza', model: 'Vulcano',
+  brand: 'Ardenza', model: 'Vulcano', engine: 'front', mass: 2200,
   L: 5.112, W: 2.016, base: 3.003, axleF: 1.556,
   rF: 0.39, rR: 0.39, trackF: 1.695, trackR: 1.71, tireF: 0.285, tireR: 0.315,
   arch: 'hex', archGap: 0.05, crease: true, fenderCrease: true, creaseAngle: 0.45,
@@ -995,6 +1001,9 @@ function buildType(d) {
     door: m.door,
     windowPos: m.windowPos,
     lamps: m.lamps,
+    body: m.body,
+    engine: d.engine || 'front',
+    mass: d.mass || 1500,
     wheelR: (d.rF + d.rR) / 2,
     base: d.base,
     wheels: m.wheels,

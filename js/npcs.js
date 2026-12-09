@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { BLOCK, ROAD, HALF_BLOCKS } from './world.js';
 import { buildTemplate, instantiate, animateRig, randomSpec } from './character.js';
 import { mulberry32 } from './textures.js';
+import * as Rag from './ragdoll.js';
 
 // Passanten, die auf den Gehwegen um die Blöcke laufen und an den
 // Zebrastreifen die Straße überqueren. Im Umland laufen sie auf Wegen
@@ -22,6 +23,7 @@ const MIN_GAP = 3.5;       // Mindestabstand beim Einsetzen
 const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
 const cornerIndex = (sx, sz) => CORNERS.findIndex(([a, b]) => a === sx && b === sz);
 const CITY_LIMIT = HALF_BLOCKS * BLOCK + ROAD / 2;
+const _Y = new THREE.Vector3(0, 1, 0);
 const outsideCity = (x, z) => Math.max(Math.abs(x), Math.abs(z)) > CITY_LIMIT + 20;
 
 export class NpcManager {
@@ -267,9 +269,9 @@ export class NpcManager {
   relocate(npc, playerPos, camera) {
     const spot = this.pickSpot(playerPos, camera, true);
     if (!spot) return false;
+    if (npc.dead) return false; // Tote werden nicht neu eingesetzt, sondern entfernt
     npc.state = 'walk';
-    npc.getUp = false;
-    npc.obj.rotation.x = 0;
+    this.resetBody(npc);
     if (spot.route) {
       this.joinRoute(npc, spot.route, spot.i, spot.between);
     } else {
@@ -339,9 +341,9 @@ export class NpcManager {
     return npc;
   }
 
-  /** Umgestoßen (Auto, rausgezogen): fällt nach hinten weg vom Punkt from, steht auf und flieht. */
+  /** Umgestoßen (rausgezogen, angerempelt): fällt nach hinten weg vom Punkt from, steht auf und flieht. */
   knock(npc, fromX, fromZ, strength = 3) {
-    if (npc.state === 'down') return;
+    if (npc.dead) return;
     const pos = npc.obj.position;
     let ax = pos.x - fromX;
     let az = pos.z - fromZ;
@@ -349,20 +351,78 @@ export class NpcManager {
     ax /= l;
     az /= l;
     npc.heading = Math.atan2(-ax, -az); // schaut zum Auslöser, fällt also rückwärts davon weg
-    npc.state = 'down';
-    npc.timer = 1.6 + Math.min(strength, 10) * 0.12;
-    npc.timer0 = npc.timer;
-    const v = Math.min(strength * 0.5, 6);
-    npc.vx = ax * v;
-    npc.vz = az * v;
+    const v = Math.min(strength * 0.45, 5);
+    this.throwBody(npc, ax * v, 1.2 + Math.min(strength, 8) * 0.12, az * v, -(2.2 + strength * 0.25), 1.4 + Math.min(strength, 10) * 0.08);
     npc.fromX = fromX;
     npc.fromZ = fromZ;
+  }
+
+  /**
+   * Von einem Auto erfasst. vx/vz: Geschwindigkeit des Autos (Welt), speed: Betrag.
+   * Gibt den Schaden zurück. Hart überfahren = tot.
+   */
+  hit(npc, carX, carZ, vx, vz, speed) {
+    if (npc.dead) return 0;
+    const pos = npc.obj.position;
+    const rd = npc.obj.userData.rd;
+    const down = Rag.lying(rd);
+    if (speed < 2.5 && !down) { this.scare(npc, carX, carZ); return 0; }
+    if (rd && rd.hitCool > 0) return 0;
+    // Schaden: liegend überrollt ist schlimm, sonst wächst er stark mit dem Tempo
+    const dmg = down ? (speed > 3 ? 22 + speed * 5 : 0) : 1.6 * Math.pow(Math.max(0, speed - 2), 1.6);
+    npc.hp = (npc.hp ?? 100) - dmg;
+    const dead = npc.hp <= 0;
+    // Wurfrichtung: mit dem Auto mit, etwas zur Seite (je nach Trefferpunkt), nach oben
+    let sx = pos.x - carX;
+    let sz = pos.z - carZ;
+    const sl = Math.hypot(sx, sz) || 1;
+    sx /= sl;
+    sz /= sl;
+    const fwd = Math.min(1, speed / 14);
+    const throwV = down ? speed * 0.25 : speed * (0.55 + 0.3 * fwd);
+    const dx = (vx / (speed || 1)) * (1 - 0.3) + sx * 0.3;
+    const dz = (vz / (speed || 1)) * (1 - 0.3) + sz * 0.3;
+    const facing = Math.sin(npc.heading) * dx + Math.cos(npc.heading) * dz; // > 0: von hinten getroffen
+    const up = down ? 0.5 : Math.min(7.5, 1.3 + speed * 0.38);
+    const spin = (facing > 0 ? 1 : -1) * (down ? 1 : 2.5 + speed * 0.45);
+    npc.fromX = carX;
+    npc.fromZ = carZ;
+    this.throwBody(npc, dx * throwV, up, dz * throwV, spin, 1.5 + dmg * 0.035, dead, (Math.random() - 0.5) * speed * 0.4);
+    npc.obj.userData.rd.hitCool = 0.45;
+    return dmg;
+  }
+
+  /** Körper fliegen lassen (Ragdoll). */
+  throwBody(npc, vx, vy, vz, spin, lieTime, dead = false, axial = 0) {
+    const rd = Rag.launch(npc.obj, npc.rig, npc.heading, { vx, vy, vz, spin, axial, dead });
+    rd.lieFor = lieTime;
+    npc.state = 'rag';
     npc.curSpeed = 0;
+    npc.rig.lookYaw = 0;
+    if (dead && !npc.dead) this.kill(npc);
+  }
+
+  /** Stirbt: bleibt liegen, nach ein paar Sekunden versinkt er und verschwindet. */
+  kill(npc) {
+    npc.dead = true;
+    npc.hp = 0;
+    npc.deadT = 0;
+    npc.blood = false;
+    const rd = npc.obj.userData.rd;
+    if (rd) rd.dead = true;
+  }
+
+  resetBody(npc) {
+    Rag.clear(npc.obj, npc.rig);
+    npc.obj.quaternion.setFromAxisAngle(_Y, npc.heading);
+    npc.getUp = false;
+    npc.hp = 100;
+    npc.dead = false;
   }
 
   /** Erschreckt: rennt eine Weile von from weg. */
   scare(npc, fromX, fromZ) {
-    if (npc.state === 'down' || npc.state === 'flee') return;
+    if (npc.state === 'rag' || npc.state === 'flee' || npc.dead) return;
     npc.state = 'flee';
     npc.timer = 3 + this.rand() * 2;
     npc.fromX = fromX;
@@ -441,6 +501,7 @@ export class NpcManager {
     for (const npc of this.npcs) {
       const pos = npc.obj.position;
       const dist = Math.hypot(pos.x - pp.x, pos.z - pp.z);
+      if (npc.dead && dist > DESPAWN) { (gone ||= []).push(npc); continue; }
       if (dist > DESPAWN || (npc.stranded && dist > SPAWN_MIN && !this.frustum.containsPoint(pos))) {
         npc.stranded = false;
         // im Umland zu viele: nicht neu einsetzen, sondern still entfernen
@@ -454,8 +515,8 @@ export class NpcManager {
       }
 
       let wantSpeed = 0;
-      if (npc.state === 'down' || npc.getUp) {
-        this.updateDown(npc, dt, dist);
+      if (npc.state === 'rag') {
+        if (this.updateBody(npc, dt, dist)) (gone ||= []).push(npc);
         continue;
       }
       if (npc.state === 'flee') {
@@ -524,34 +585,36 @@ export class NpcManager {
     if (gone) for (const npc of gone) this.remove(npc);
   }
 
-  updateDown(npc, dt, dist) {
-    const pos = npc.obj.position;
+  /** Liegt / fliegt / steht auf. Gibt true zurück, wenn der Passant (tot) entfernt werden soll. */
+  updateBody(npc, dt, dist) {
     const obj = npc.obj;
-    npc.timer -= dt;
-    const lying = npc.state === 'down';
-    // Rutschen nach dem Stoß
-    const f = Math.exp(-dt * 4);
-    npc.vx = (npc.vx || 0) * f;
-    npc.vz = (npc.vz || 0) * f;
-    pos.x += npc.vx * dt;
-    pos.z += npc.vz * dt;
-    pos.y += 0.3;
-    this.world.resolveCollisions(pos, NPC_RADIUS, 1.6);
-    pos.y -= 0.3;
-    const g = this.world.groundHeightAt(pos.x, pos.z, pos.y + 0.5) + (lying ? 0.12 : 0);
-    pos.y += (g - pos.y) * Math.min(1, dt * 20);
-    obj.rotation.y = npc.heading;
-    const tilt = lying ? -Math.PI / 2 + 0.08 : 0;
-    obj.rotation.x += (tilt - obj.rotation.x) * (1 - Math.exp(-dt * (lying ? 9 : 5)));
-    if (dist < 70) animateRig(npc.rig, dt, 0, !lying || npc.timer < npc.timer0 - 0.5);
-    if (lying && npc.timer <= 0) {
-      npc.state = 'getup';
-      npc.getUp = true;
-    } else if (!lying && Math.abs(obj.rotation.x) < 0.05) {
-      obj.rotation.x = 0;
-      npc.getUp = false;
-      npc.state = 'walk';
-      this.scare(npc, npc.fromX, npc.fromZ);
+    const rd = obj.userData.rd;
+    if (rd) {
+      if (rd.hitCool > 0) rd.hitCool -= dt;
+      const phase = Rag.step(obj, npc.rig, dt, this.world, rd.lieFor ?? 1.6);
+      if (phase === 'done') {
+        npc.heading = obj.rotation.y;
+        npc.state = 'walk';
+        npc.hp = Math.min(100, (npc.hp ?? 100) + 30);
+        this.scare(npc, npc.fromX ?? obj.position.x, npc.fromZ ?? obj.position.z);
+        return false;
+      }
+      // im Flug durch die Luft: Blut erst, wenn er liegt
+      if (npc.dead && phase === 'dead') {
+        npc.deadT += dt;
+        if (!npc.blood && this.fx) {
+          npc.blood = true;
+          const c = rd.c;
+          this.fx.blood(c.x, this.world.groundHeightAt(c.x, c.z, c.y + 0.5), c.z, 1.1, 14);
+        }
+        // nach ein paar Sekunden langsam im Boden versinken und verschwinden
+        if (npc.deadT > 8) rd.sink = (rd.sink || 0) + dt * 0.3;
+        if (npc.deadT > 9.5) return true;
+      }
+    } else if (npc.dead) {
+      return true;
     }
+    void dist;
+    return false;
   }
 }

@@ -517,3 +517,136 @@ body.hb-on .hb-hint { color: #ff5a5a; transform: scale(1.12); }
   padding-left: env(safe-area-inset-left);
   padding-bottom: env(safe-area-inset-bottom);
 }
+
+
+/* ---------- Leben, Fahrzeugzustand, Warnungen ---------- */
+#hud-bars {
+  position: fixed;
+  top: calc(58px + env(safe-area-inset-top));
+  left: calc(16px + env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: none;
+}
+.bar { display: flex; align-items: center; gap: 7px; }
+.bar.hidden { display: none; }
+.bar-icon { width: 16px; display: flex; justify-content: center; font-style: normal; color: #ff5a5a; filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
+.bar-car .bar-icon { color: #ffc34a; }
+.bar-track {
+  position: relative;
+  width: 132px;
+  height: 7px;
+  border-radius: 4px;
+  background: rgba(10,12,18,.5);
+  box-shadow: 0 0 0 1px rgba(255,255,255,.12) inset;
+  overflow: hidden;
+}
+.bar-fill, .bar-lag { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; border-radius: 4px; transform-origin: left center; }
+.bar-lag { background: rgba(255,255,255,.55); transition: transform .6s ease .25s; }
+.bar-health .bar-fill { background: linear-gradient(90deg, #e8413c, #ff7a6b); }
+.bar-car .bar-fill { background: linear-gradient(90deg, #e59a1c, #ffd166); }
+.bar.low .bar-fill { animation: bar-blink .8s ease-in-out infinite; }
+.bar.fire .bar-fill { background: linear-gradient(90deg, #ff3b1f, #ff9a2e); animation: bar-blink .35s ease-in-out infinite; }
+@keyframes bar-blink { 50% { opacity: .45; } }
+
+#hud-warn {
+  position: fixed;
+  top: calc(18% + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 9px 18px;
+  border-radius: 12px;
+  background: rgba(150, 24, 12, .82);
+  font: 800 16px system-ui, -apple-system, sans-serif;
+  letter-spacing: .02em;
+  text-align: center;
+  pointer-events: none;
+  box-shadow: 0 6px 24px rgba(0,0,0,.35);
+  animation: warn-pulse .7s ease-in-out infinite;
+}
+#hud-warn.hidden, #hud-toast.hidden { display: none; }
+@keyframes warn-pulse { 50% { background: rgba(200, 50, 16, .9); } }
+#hud-toast {
+  position: fixed;
+  /* unten über dem Tacho, damit es nicht mit dem Modellnamen beim Einsteigen kollidiert */
+  bottom: calc(78px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 18px;
+  border-radius: 12px;
+  background: rgba(10,12,18,.62);
+  font: 700 15px system-ui, -apple-system, sans-serif;
+  pointer-events: none;
+  white-space: nowrap;
+}
+#hud-toast .ring { display: inline-block; width: 13px; height: 13px; margin-right: 8px; vertical-align: -2px; border-radius: 50%;
+  background: conic-gradient(#7fe08a calc(var(--p, 0) * 1%), rgba(255,255,255,.2) 0); }
+
+#hurt-vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse at center, rgba(120,0,0,0) 55%, rgba(150,8,8,.55) 100%);
+  transition: opacity .25s ease-out;
+}
+
+/* ---------- Tod ---------- */
+body.dying #game { filter: saturate(.25) contrast(1.08) brightness(.85); transition: filter 1.4s ease-out; }
+#death {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: radial-gradient(ellipse at 50% 55%, rgba(8,10,16,.25) 0%, rgba(8,10,16,.78) 75%);
+  animation: death-in .9s ease-out;
+  z-index: 40;
+}
+#death.hidden { display: none; }
+@keyframes death-in { from { opacity: 0; } }
+.death-panel { width: min(520px, 100%); text-align: center; }
+.death-kicker {
+  display: inline-block;
+  padding: 3px 12px;
+  border: 1px solid rgba(255,255,255,.35);
+  border-radius: 99px;
+  font: 700 12px system-ui, -apple-system, sans-serif;
+  letter-spacing: .28em;
+  text-transform: uppercase;
+  opacity: .85;
+}
+.death-title {
+  margin: 12px 0 4px;
+  font: 300 clamp(30px, 6vw, 46px) system-ui, -apple-system, sans-serif;
+  letter-spacing: .04em;
+  animation: death-title .9s cubic-bezier(.2,.7,.2,1);
+}
+@keyframes death-title { from { opacity: 0; transform: translateY(10px); letter-spacing: .3em; } }
+.death-cause { font: 500 15px system-ui, -apple-system, sans-serif; opacity: .75; min-height: 1.2em; }
+.death-label { margin: 22px 0 10px; font: 700 12px system-ui, -apple-system, sans-serif; letter-spacing: .16em; text-transform: uppercase; opacity: .6; }
+.death-choices { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.death-btn {
+  flex: 1 1 130px;
+  max-width: 170px;
+  padding: 12px 10px;
+  border: 1px solid rgba(255,255,255,.22);
+  border-radius: 14px;
+  background: rgba(255,255,255,.08);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: background .15s, border-color .15s;
+}
+.death-btn b { font: 800 16px system-ui, -apple-system, sans-serif; }
+.death-btn small { font: 500 11.5px system-ui, -apple-system, sans-serif; opacity: .65; }
+.death-btn.default { border-color: #ffd166; background: rgba(255, 209, 102, .16); }
+.death-btn:active { background: rgba(255,255,255,.2); }
+.death-auto { margin-top: 14px; font: 600 13px system-ui, -apple-system, sans-serif; opacity: .6; font-variant-numeric: tabular-nums; }
+body.dying #drive-ui, body.dying #drive-sliders, body.dying #joy-base, body.dying #btn-action,
+body.dying .btn:not(.btn-menu), body.dying #speedo, body.dying #hud-warn { opacity: 0; pointer-events: none; transition: opacity .4s; }

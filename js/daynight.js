@@ -287,6 +287,7 @@ export class DayNight {
 
     // Stadtbeleuchtung
     const n = s.night;
+    this.night = n;
     const nl = this.world.nightLights;
     for (const m of nl.windows) m.emissiveIntensity = n * 0.75;
     for (const m of nl.shops) m.emissiveIntensity = n * 0.85;

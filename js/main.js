@@ -9,6 +9,8 @@ import { CarController } from './driving.js';
 import { Settings, SETTINGS } from './settings.js';
 import { DayNight, TIMES } from './daynight.js';
 import { Menu } from './menu.js';
+import { Effects } from './effects.js';
+import { Survival } from './survival.js';
 
 // ---------- Renderer & Szene ----------
 const canvas = document.getElementById('game');
@@ -47,9 +49,15 @@ scene.add(player.object);
 const controls = new Controls();
 const tpCam = new ThirdPersonCamera(camera, world);
 const npcs = new NpcManager(scene, world);
-const traffic = new Traffic(scene, world);
+const fx = new Effects(scene, world, renderer, camera);
+fx.warmUp();
+const traffic = new Traffic(scene, world, fx);
 const carCtl = new CarController({ scene, world, player, traffic, npcs, tpCam, controls });
 const dayNight = new DayNight({ renderer, scene, sun, hemi, world, traffic });
+const breakables = world.breakables;
+breakables.fx = fx;
+breakables.traffic = traffic;
+npcs.fx = fx;
 
 // ---------- Einstellungen & Pause ----------
 const settings = new Settings();
@@ -59,6 +67,9 @@ settings.watch('uiScale', (v) => controls.setScale(v / 100));
 settings.watch('driveControls', (v) => document.body.classList.toggle('drive-sliders', v === 'sliders'));
 settings.watch('dayCycle', (v) => { dayNight.running = v; });
 settings.watch('steerLimit', (v) => { traffic.steerGripScale = 100 / Math.max(10, v); });
+settings.watch('damageLevel', (v) => traffic.damage.setLevel(v));
+settings.watch('swipeButtons', (v) => controls.setSwipe(v));
+const survival = new Survival({ player, traffic, npcs, carCtl, world, fx, tpCam, settings, breakables });
 // Sichtweite: Kamera-Fernebene, Nebel, Himmelskugel und Detailstufen des Umlands
 settings.watch('viewDistance', (v) => {
   world.setViewDistance(v);
@@ -76,7 +87,7 @@ todDef.current = () => {
 todDef.status = () => dayNight.clock;
 
 // Versionsanzeige im Menü – bei jedem Update hochzählen, damit man sieht, ob es angekommen ist
-const VERSION = '0.13.1 · Flugzeuge & Feinschliff';
+const VERSION = '0.14.0 · Schaden, Leben & Chaos';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 // Als PWA gibt es keinen Neu-laden-Knopf vom Browser
 document.getElementById('btn-reload').addEventListener('click', () => location.reload());
@@ -140,20 +151,26 @@ let camFollow = 0; // 0..1, wie stark die Kamera im Auto mitschwenkt
 
 function frame() {
   requestAnimationFrame(frame);
-  const dt = Math.min(clock.getDelta(), 0.05);
+  const realDt = Math.min(clock.getDelta(), 0.05);
   // pausiert: nichts berechnen und nichts zeichnen (das letzte Bild bleibt stehen)
   if (paused) return;
-  const input = controls.read();
+  // beim Tod kurz Zeitlupe
+  const dt = realDt * survival.timeScale;
+  const input = survival.filter(controls.read());
 
   tpCam.rotate(input.lookX, input.lookY);
 
-  if (carCtl.state === 'foot') {
+  if (carCtl.state === 'foot' && !survival.ragdolled && !survival.dead) {
     // Joystick ist relativ zur Kamera: oben = von der Kamera weg
     const { fx, fz, rx, rz } = tpCam.basis();
     const mx = rx * input.moveX - fx * input.moveY;
     const mz = rz * input.moveX - fz * input.moveY;
+    const vy = player.velocity.y;
+    const grounded = player.onGround;
     player.update(dt, mx, mz, input.sprint, input.jump, world);
+    survival.landed(vy, grounded);
   }
+  survival.update(dt, realDt);
   // Einbrechen / Einsteigen / Fahren (im Auto steuert der Joystick das Auto)
   carCtl.update(dt, input);
   const busy = carCtl.state !== 'foot';
@@ -176,9 +193,9 @@ function frame() {
     camFollow = want === 0 ? 0 : camFollow + (want - camFollow) * Math.min(1, dt * 0.8);
     tpCam.update(dt, player.position, followYaw, Math.min(3.5, Math.abs(car.speed) * 0.1), camFollow);
   } else {
-    tpCam.update(dt, player.position);
+    tpCam.update(dt, survival.focus());
     // Kamera direkt am Kopf (enge Ecke): Figur ausblenden statt hineinzuschauen
-    if (carCtl.state === 'foot') player.object.visible = !tpCam.tooClose;
+    if (carCtl.state === 'foot') player.object.visible = !tpCam.tooClose || survival.ragdolled;
   }
   npcs.update(dt, player, camera, busy);
   // Debug: feste Kamera (für Tests/Screenshots)
@@ -188,6 +205,12 @@ function frame() {
     camera.lookAt(fc.target);
   }
   world.update(dt, camera.position);
+  breakables.update(dt);
+  world.signals.update(dt);
+  fx.night = dayNight.night ?? 0;
+  fx.update(dt);
+  // Kamerawackeln bei Explosionen / harten Aufprallen
+  if (fx.shakeAmp > 0.001) camera.position.add(fx.shakeOffset);
 
   // Tageszeit, Licht und Schattenkamera (folgt dem Spieler)
   dayNight.update(dt, player.position);
@@ -204,4 +227,4 @@ function frame() {
 requestAnimationFrame(frame);
 
 // für Debugging / Tests
-window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, dayNight, menu, settings, scene, camera };
+window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, dayNight, menu, settings, scene, camera, fx, survival, breakables };

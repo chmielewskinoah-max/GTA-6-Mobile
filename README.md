@@ -25,6 +25,12 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 - **Umland im Westen** (3 × 3 km Welt): echtes Gelände mit Hügeln, Wäldern und Bergen am Rand, das ohne harte Kante aus der Stadt herauswächst. Vorstadt-Gürtel mit Einfamilienhäusern, Einfahrten, Hecken und Wendehammer; Landstraße mit Tankstelle und Diner; Bauernhof mit Scheune, Silos und Feldern; Teich, Bach und eine Schlucht; Windräder; kleiner Flugplatz mit Landebahn, Hangars, Tower und sechs abgestellten Kleinflugzeugen (Hochdecker mit Streben, Radverkleidungen und eigenen Lackierungen; unter dem Flügel kann man durchlaufen, Rumpf, Leitwerk und Fahrwerk sind fest)
 - **Highway**: verlässt die Stadt im Nordwesten und kommt im Südwesten zurück, vierspurig mit Mittelleitwand (alle paar hundert Meter mit Durchlass), Talbrücke über die Schlucht und Überführung über die Landstraße. Fließender Verkehr fährt von der Stadt auf den Highway und zurück, bremst vor Kurven und überholt auf der linken Spur
 - Autos folgen dem Gelände (Steigung, Neigung, bergauf langsamer), heben über Kuppen ab und landen wieder; flaches Wasser bremst. Passanten laufen auch im Umland (Gehwege, Tankstelle, Diner, Hof, Flugplatz) – verteilt über die Wege und nach Weglänge begrenzt, damit sich keine Grüppchen bilden, parkende Autos stehen in Einfahrten und auf Parkplätzen
+- **Schadensmodell für Autos** (eigenes Auto und Verkehr): Beulen genau an der Aufprallstelle, Teile hängen lose und fallen ab (Stoßstangen, Haube, Kofferraum, Türen, Spiegel), Scheiben splittern und zerspringen, Scheinwerfer gehen kaputt, Rauch und schließlich Feuer. Auch die Fahrphysik leidet: schwächerer Motor, Lenkung zieht, Reifen platzen oder ein Rad bricht ab. Bei 0 % brennt das Auto und explodiert nach etwa 5 s (Druckwelle schleudert Autos, Passanten und Requisiten weg, Kettenreaktionen möglich); das Wrack brennt aus, rostet und raucht. Härte einstellbar: Robust / Mittel / Realistisch (Mittel: etwa 3–4 schwere Unfälle, frontal mit über 120 km/h ist tödlich)
+- **Reparatur**: an der Tankstelle oder in der Werkstatt in der Stadt kurz anhalten
+- **Leben**: dünne Lebensleiste (füllt sich nach einer Weile wieder auf) und Zustandsanzeige des Autos. Schaden durch Unfälle, Stürze, angefahren werden und Explosionen. Todesbildschirm mit kurzer Zeitlupe; Wiedereinstieg wählbar: in der Stadt, am Unfallort oder an einem zufälligen Ort (Voreinstellung im Menü, sonst automatisch nach ein paar Sekunden)
+- **Passanten** werden angefahren und durch die Luft geschleudert, bleiben kurz liegen und stehen mit einer Animation wieder auf. Bei starkem Überfahren sterben sie und verschwinden nach ein paar Sekunden
+- **Zerstörbare Requisiten**: Laternen, Ampeln, Zäune, Hecken, Briefkästen, Schilder, Bänke, Mülleimer und Hydranten (mit Wasserfontäne) brechen bei genug Wucht ab und verschwinden nach ein paar Sekunden – bis zum Neuladen. Zapfsäulen fangen Feuer und explodieren. Palmen, Bäume und Leitplanken bleiben stehen
+- **Ampeln** an allen Kreuzungen in der Stadt; der Verkehr hält bei Rot (eine abgefahrene Ampel ist aus)
 - **Sichtweite** in den Einstellungen (250–1500 m): weniger Sichtweite = flüssiger auf schwächeren Geräten. Gelände und Bäume werden je nach Abstand gröber gezeichnet
 
 ## Steuerung
@@ -36,6 +42,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 | Rechte Bildschirmhälfte wischen: umsehen | Maus ziehen (rechte Hälfte) |
 | ⚡-Button: Sprint an/aus | Shift halten |
 | ⬆-Button: springen | Leertaste |
+| Im Auto: Gas / Bremse, Lenkpfeile (Finger darf zum Nachbar-Button gleiten, abschaltbar) | W/S, A/D, Leertaste = Handbremse |
 
 ## Starten
 
@@ -70,6 +77,12 @@ js/carkit.js        Baukasten für Automodelle (Flächen aus Profiltabellen, Auf
 js/cars.js          Automodelle (6 Sportwagen in zwei Detailstufen, Leistungs- und Fahrwerksdaten)
 js/traffic.js       Parkende Autos + Verkehr, Detailstufen, Kreuzungslogik, Fahrphysik
 js/driving.js       Einbrechen, Rausziehen, Ein-/Aussteigen, Fahren, Glassplitter
+js/damage.js        Schadensmodell der Autos: Beulen, lose Teile, Scheiben, Feuer, Explosion
+js/effects.js       Partikel (Rauch, Feuer, Funken, Wasser, Trümmer), Lichtblitze, Trümmerteile
+js/survival.js      Leben, Unfallschaden, Tod, Todesbildschirm, Wiedereinstieg, Reparatur
+js/ragdoll.js       Geschleuderte Figuren: Flug, Liegen, Aufsteh-Animation
+js/breakables.js    Zerstörbare Requisiten (Laternen, Zäune, Hydranten, Zapfsäulen …)
+js/signals.js       Ampeln an den Kreuzungen
 js/daynight.js      Tag-Nacht-Zyklus: Himmel-Shader, Licht, Nebel, Stadtbeleuchtung
 js/settings.js      Einstellungen (neue Optionen hier eintragen)
 js/menu.js          Pause-/Optionsmenü

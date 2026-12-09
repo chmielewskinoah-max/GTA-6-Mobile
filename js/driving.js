@@ -16,6 +16,7 @@ const ENTER_TIME = 0.5;
 const EXIT_TIME = 0.35;
 
 const SHARD_COUNT = 48;
+const _probe = new THREE.Vector3();
 
 /** Glassplitter, die beim Einschlagen der Scheibe herausfliegen. */
 class Shards {
@@ -128,6 +129,7 @@ export class CarController {
     });
     this.label = '';
     this.tmp = { x: 0, z: 0 };
+    this.hitNpc = null; // (npc, car, speed) – setzt main.js (Schaden, Ragdoll)
   }
 
   get driving() {
@@ -158,8 +160,15 @@ export class CarController {
    * Läuft nach player.update (zu Fuß) bzw. statt dessen (Aktion, Fahren).
    */
   update(dt, input) {
-    const pressed = this.pressed;
+    const pressed = this.pressed && !this.frozen;
     this.pressed = false;
+    if (this.frozen) {
+      // tot: keine Aktionen; ein gefahrenes Auto rollt ohne Eingaben aus
+      this.setButton('');
+      if (this.state === 'drive') this.updateDrive(dt, input);
+      this.shards.update(dt);
+      return;
+    }
 
     if (this.state === 'foot') {
       const car = this.traffic.carAtDoor(this.player.position);
@@ -381,14 +390,21 @@ export class CarController {
     p.position.set(c.x, c.y || 0, c.z);
     p.heading = c.heading;
 
-    // Passanten im Weg: umstoßen oder zur Seite schubsen
-    const sp = Math.abs(c.speed);
+    // Passanten im Weg: anfahren (Ragdoll), überrollen oder zur Seite schubsen
+    const sp = Math.hypot(c.speed, c.slip || 0);
     for (const npc of this.npcs.npcs) {
       const pos = npc.obj.position;
-      if (Math.abs(pos.x - c.x) > 5 || Math.abs(pos.z - c.z) > 5) continue;
-      if (npc.state === 'down' || npc.getUp) { this.traffic.pushOut(c, pos, 0.32); continue; }
+      const rd = npc.obj.userData.rd;
+      const body = rd && rd.phase !== 'getup' ? rd.c : pos;
+      if (Math.abs(body.x - c.x) > 5 || Math.abs(body.z - c.z) > 5) continue;
+      if (rd && rd.phase !== 'getup') {
+        // liegt / fliegt: nur prüfen, ob das Auto darüber rollt (Körper wird nicht verschoben)
+        _probe.copy(body);
+        if (sp > 3 && Math.abs(body.y - (c.y || 0)) < 1.4 && this.traffic.pushOut(c, _probe, 0.25)) this.hitNpc?.(npc, c, sp);
+        continue;
+      }
       if (this.traffic.pushOut(c, pos, 0.32)) {
-        if (sp > 2.5) this.npcs.knock(npc, c.x, c.z, sp);
+        if (sp > 2.5 && this.hitNpc) this.hitNpc(npc, c, sp);
         else this.npcs.scare(npc, c.x, c.z);
       } else if (sp > 6) {
         // knapp davor: zur Seite springen
@@ -406,6 +422,24 @@ export class CarController {
       this.lastKmh = kmh;
       this.speedo.firstChild.textContent = kmh;
     }
+  }
+
+  /** Sofort raus aus dem Auto (Wiedereinstieg nach dem Tod) – ohne Animation. */
+  forceExit() {
+    if (this.state === 'drive') {
+      this.traffic.leavePlayerCar();
+      this.car = null;
+    }
+    this.action = null;
+    this.state = 'foot';
+    this.tpCam.setMode('foot');
+    document.body.classList.remove('in-car', 'hb-on');
+    this.hbShown = false;
+    this.controls.setDriveMode(false);
+    this.speedo.classList.add('hidden');
+    clearTimeout(this.carNameTimer);
+    this.carName.classList.add('hidden');
+    this.player.object.visible = true;
   }
 
   startExit() {

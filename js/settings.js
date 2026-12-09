@@ -78,6 +78,37 @@ export const SETTINGS = [
     default: 'buttons',
   },
   {
+    id: 'swipeButtons',
+    label: 'Tasten wechseln durch Wischen',
+    hint: 'Nur bei Tasten-Steuerung: Finger von Gas zur Bremse (oder von links nach rechts) ziehen, ohne loszulassen – die Taste unter dem Finger gilt.',
+    type: 'toggle',
+    default: true,
+  },
+  {
+    id: 'damageLevel',
+    label: 'Schaden',
+    hint: 'Wie viel Autos (und du darin) aushalten. Mittel: etwa 3–4 schwere Unfälle; frontal mit über 120 km/h ist tödlich.',
+    type: 'choice',
+    options: [
+      { value: 'robust', label: 'Robust' },
+      { value: 'medium', label: 'Mittel' },
+      { value: 'realistic', label: 'Realistisch' },
+    ],
+    default: 'medium',
+  },
+  {
+    id: 'respawn',
+    label: 'Wiedereinstieg nach dem Tod',
+    hint: 'Wo du nach dem Tod weitermachst (kann auf dem Todesbildschirm auch direkt gewählt werden).',
+    type: 'choice',
+    options: [
+      { value: 'city', label: 'Stadt' },
+      { value: 'near', label: 'Unfallort' },
+      { value: 'random', label: 'Zufällig' },
+    ],
+    default: 'near',
+  },
+  {
     id: 'uiScale',
     label: 'Größe der Steuerung',
     hint: 'Joystick und Buttons größer oder kleiner machen.',

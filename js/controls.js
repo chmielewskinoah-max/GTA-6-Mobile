@@ -38,6 +38,7 @@ export class Controls {
 
     // Fahr-Buttons (gedrückt halten): Gas, Bremse, links, rechts
     this.driveMode = false;
+    this.swipe = true;
     this.hold = { gas: false, brake: false, left: false, right: false };
     for (const key of Object.keys(this.hold)) this.bindHold(document.getElementById(`btn-${key}`), key);
 
@@ -90,25 +91,67 @@ export class Controls {
     btn.addEventListener('pointerleave', release);
   }
 
-  /** Button, der so lange "an" ist, wie der Finger drauf bleibt (auch wenn er etwas verrutscht). */
+  /**
+   * Button, der so lange "an" ist, wie der Finger drauf bleibt (auch wenn er etwas verrutscht).
+   * Mit "Wischen" kann der Finger ohne Loslassen zum Partner-Button gleiten (Gas <-> Bremse,
+   * links <-> rechts): Es gilt dann der Button, dessen Mitte (waagerecht) näher am Finger liegt.
+   */
   bindHold(btn, key) {
-    const pointers = new Set();
-    const sync = () => {
-      this.hold[key] = pointers.size > 0;
-      btn.classList.toggle('pressed', this.hold[key]);
+    const PAIR = { gas: 'brake', brake: 'gas', left: 'right', right: 'left' };
+    this.holdPtrs ||= {};
+    this.holdBtns ||= {};
+    this.holdPtrs[key] = new Set();
+    this.holdBtns[key] = btn;
+    const sync = (k) => {
+      this.hold[k] = this.holdPtrs[k].size > 0;
+      this.holdBtns[k].classList.toggle('pressed', this.hold[k]);
     };
+    // welcher Button gehört gerade zu diesem Finger?
+    const owner = (id) => (this.holdPtrs[key].has(id) ? key : this.holdPtrs[PAIR[key]]?.has(id) ? PAIR[key] : null);
     btn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
       btn.setPointerCapture?.(e.pointerId);
-      pointers.add(e.pointerId);
-      sync();
+      this.holdPtrs[key].add(e.pointerId);
+      sync(key);
+    });
+    // Durch die Pointer-Capture landen alle Bewegungen beim Button, auf dem der Finger aufgesetzt hat
+    btn.addEventListener('pointermove', (e) => {
+      if (!this.swipe) return;
+      const cur = owner(e.pointerId);
+      const other = PAIR[key];
+      if (!cur || !this.holdBtns[other]) return;
+      const a = this.holdBtns[key].getBoundingClientRect();
+      const b = this.holdBtns[other].getBoundingClientRect();
+      const ca = a.left + a.width / 2;
+      const cb = b.left + b.width / 2;
+      // etwas Hysterese um die Mitte, damit es auf der Grenze nicht flackert
+      const mid = (ca + cb) / 2;
+      const towardB = Math.sign(cb - ca);
+      const d = (e.clientX - mid) * towardB;
+      const hyst = 8 * this.scale;
+      const want = d > hyst ? other : d < -hyst ? key : cur;
+      if (want === cur) return;
+      this.holdPtrs[cur].delete(e.pointerId);
+      this.holdPtrs[want].add(e.pointerId);
+      sync(cur);
+      sync(want);
     });
     for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-      btn.addEventListener(ev, (e) => { pointers.delete(e.pointerId); sync(); });
+      btn.addEventListener(ev, (e) => {
+        const cur = owner(e.pointerId);
+        if (!cur) return;
+        this.holdPtrs[cur].delete(e.pointerId);
+        sync(cur);
+      });
     }
     btn.addEventListener('contextmenu', (e) => e.preventDefault());
-    (this.holdResets ||= []).push(() => { pointers.clear(); sync(); });
+    (this.holdResets ||= []).push(() => { this.holdPtrs[key].clear(); sync(key); });
+  }
+
+  /** Wischen zwischen Gas/Bremse und links/rechts erlauben. */
+  setSwipe(on) {
+    this.swipe = !!on;
   }
 
   /**

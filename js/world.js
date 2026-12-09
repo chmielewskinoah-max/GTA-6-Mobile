@@ -5,6 +5,8 @@ import { CITY_EDGE, AIRFIELD, TURBINES, POND, PLAY_LIMIT } from './layout.js';
 import { Terrain, baseHeight, carveWater, waterLevelAt, vnoise, fbm, smooth, cityDistance } from './terrain.js';
 import { buildRoadNetwork, buildRoadMeshes } from './roads.js';
 import { planOutskirts, buildOutskirts, buildTrees } from './outskirts.js';
+import { Breakables, PROP_GEOS, paintGeo } from './breakables.js';
+import { TrafficSignals } from './signals.js';
 
 // Stadt (flaches Straßenraster mit Blöcken) in der Mitte, rundherum Gelände mit Hügeln,
 // Straßen und dem Umland (terrain.js, roads.js, outskirts.js).
@@ -18,6 +20,8 @@ const SIDEWALK = 3;
 const LOT = BLOCK - ROAD;     // Seitenlänge eines Blocks
 const GROUND_FLOOR = 4.5;     // Höhe der Ladenzeile
 const FLOOR = 3;
+// Werkstatt in der Stadt: Block (i, j), Viertel (ox, oz) – Einfahrt zur Straße in oz-Richtung
+const WORKSHOP = { i: 0, j: 1, ox: 1, oz: -1 };
 
 // ---------------------------------------------------------------- Geometrie-Helfer
 
@@ -145,10 +149,14 @@ export function buildWorld(scene, renderer) {
   const colliders = [];
   const dummy = new THREE.Object3D();
   const buckets = new Map();
+  let sink = false; // true: Bauteile verwerfen (Zufallsfolge bleibt gleich, Platz für die Werkstatt)
   const put = (key, material, geo) => {
+    if (sink) { geo.dispose(); return; }
     if (!buckets.has(key)) buckets.set(key, { material, geos: [] });
     buckets.get(key).geos.push(geo);
   };
+  const addCollider = (c) => { if (!sink) colliders.push(c); };
+  const brk = new Breakables(scene);
 
   // ---------- Boden ----------
   const grassTex = TX.grassTexture(renderer);
@@ -345,18 +353,77 @@ export function buildWorld(scene, renderer) {
       const podiumH = GROUND_FLOOR + FLOOR * (1 + ((rand() * 2) | 0));
       const podFacade = chooseFacade(12);
       const podTop = addMass(cx, cz, w, d, CURB, podiumH, podFacade, true);
-      colliders.push({ minX: cx - w / 2, maxX: cx + w / 2, minZ: cz - d / 2, maxZ: cz + d / 2, maxY: podTop, cam: true });
+      addCollider({ minX: cx - w / 2, maxX: cx + w / 2, minZ: cz - d / 2, maxZ: cz + d / 2, maxY: podTop, cam: true });
       const tw = w * (0.6 + rand() * 0.15);
       const td = d * (0.6 + rand() * 0.15);
       const top = addMass(cx, cz, tw, td, podTop, h - podiumH, chooseFacade(h), false);
-      colliders.push({ minX: cx - tw / 2, maxX: cx + tw / 2, minZ: cz - td / 2, maxZ: cz + td / 2, maxY: top, cam: true });
+      addCollider({ minX: cx - tw / 2, maxX: cx + tw / 2, minZ: cz - td / 2, maxZ: cz + td / 2, maxY: top, cam: true });
       addRoofStuff(cx, cz, tw, td, top);
     } else {
       const top = addMass(cx, cz, w, d, CURB, h, chooseFacade(h), true);
-      colliders.push({ minX: cx - w / 2, maxX: cx + w / 2, minZ: cz - d / 2, maxZ: cz + d / 2, maxY: top, cam: true });
+      addCollider({ minX: cx - w / 2, maxX: cx + w / 2, minZ: cz - d / 2, maxZ: cz + d / 2, maxY: top, cam: true });
       addRoofStuff(cx, cz, w, d, top);
     }
   };
+
+  // ---------- Werkstatt (offene Halle, Einfahrt zur Straße) ----------
+  let workshop = null;
+  const workshopSign = (() => {
+    const t = TX.signTexture(renderer, 'WERKSTATT', { bg: '#1f2a36', fg: '#ffd166', glow: '#ffd98a', border: '#ffd166' });
+    const m = new THREE.MeshStandardMaterial({ map: t.map, emissive: 0xffffff, emissiveMap: t.emit, emissiveIntensity: 0, roughness: 0.6 });
+    nightLights.windows.push(m);
+    return m;
+  })();
+  const workshopLight = new THREE.MeshStandardMaterial({ color: 0xf4f1e6, emissive: 0xfff2d0, emissiveIntensity: 0, roughness: 0.5 });
+  nightLights.windows.push(workshopLight);
+  // Innenraum der Werkstatt: leicht warm "beleuchtet", sonst wirkt er im Schatten blau und leer
+  const workshopInner = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, emissive: 0x2a251d });
+  /** cx: Mitte der Halle, fz: z der offenen Vorderseite, oz: Richtung zur Straße */
+  function addWorkshop(cx, fz, oz) {
+    const W = 12;
+    const D = 13.5;
+    const H = 5.4;
+    const T = 0.3;
+    const bz = fz - oz * D;           // Rückwand
+    const cz = (fz + bz) / 2;
+    const y = CURB;
+    const wall = '#d9d3c4';
+    const dark = '#55595e';
+    // Wände (hinten, links, rechts), Dach, Torkasten über der Öffnung
+    put('wsInner', workshopInner, propBox(W, H, T, wall).translate(cx, y, bz + oz * T / 2));
+    put('wsInner', workshopInner, propBox(T, H, D, wall).translate(cx - W / 2 + T / 2, y, cz));
+    put('wsInner', workshopInner, propBox(T, H, D, wall).translate(cx + W / 2 - T / 2, y, cz));
+    put('props', propMat, propBox(W + 0.6, 0.35, D + 0.6, dark).translate(cx, y + H, cz));
+    put('props', propMat, propBox(W - 2 * T, 1.1, 0.5, '#9aa1a8').translate(cx, y + H - 1.1, fz - oz * 0.3));
+    for (let k = 0; k < 6; k++) put('props', propMat, propBox(W - 2 * T - 0.02, 0.04, 0.52, '#7f868d').translate(cx, y + H - 1.05 + k * 0.18, fz - oz * 0.3));
+    // Schild über dem Tor
+    const signGeo = new THREE.PlaneGeometry(5.2, 1.3);
+    if (oz > 0) signGeo.rotateY(0); else signGeo.rotateY(Math.PI);
+    put('wsSign', workshopSign, signGeo.translate(cx, y + H + 0.95, fz + oz * 0.02));
+    put('props', propMat, propBox(5.5, 1.5, 0.12, '#1f2a36').translate(cx, y + H + 0.2, fz - oz * 0.06));
+    // Boden mit Markierung, Hebebühne, Werkbank, Reifenstapel, Lampen
+    put('wsInner', workshopInner, propBox(W - 2 * T, 0.02, D - T, '#66686a').translate(cx, y, cz));
+    for (const sx of [-1, 1]) {
+      put('props', propMat, propBox(0.1, 0.03, D - 3, '#e8b93a').translate(cx + sx * 2.1, y + 0.01, cz));
+      put('props', propMat, propBox(0.35, 2.2, 0.35, '#c8302c').translate(cx + sx * 1.6, y, cz - oz * 1.2));
+      put('props', propMat, propBox(0.9, 0.08, 1.6, '#c8302c').translate(cx + sx * 1.6, y + 0.02, cz - oz * 1.2));
+    }
+    put('props', propMat, propBox(3.2, 0.9, 0.7, '#6d4c33').translate(cx - 2.6, y, bz + oz * (T + 0.4)));
+    put('props', propMat, propBox(3.2, 1.4, 0.06, '#9aa1a8').translate(cx - 2.6, y + 1.2, bz + oz * (T + 0.05)));
+    for (let k = 0; k < 4; k++) {
+      const tire = new THREE.CylinderGeometry(0.34, 0.34, 0.24, 14);
+      put('props', propMat, colored(tire, '#1d1d1f').translate(cx + 4.4, y + 0.12 + k * 0.25, bz + oz * (T + 0.6)));
+    }
+    put('props', propMat, colored(new THREE.CylinderGeometry(0.3, 0.3, 0.9, 12), '#2c5d8f').translate(cx + 3.2, y + 0.45, bz + oz * (T + 0.5)));
+    for (const sx of [-2.5, 2.5]) put('wsLight', workshopLight, propBox(0.25, 0.06, D - 3, '#f4f1e6').translate(cx + sx, y + H - 0.08, cz));
+    // Kollision: Wände (die Öffnung bleibt frei)
+    const z0 = Math.min(fz, bz);
+    const z1 = Math.max(fz, bz);
+    colliders.push({ minX: cx - W / 2, maxX: cx + W / 2, minZ: bz - (oz > 0 ? 0 : T), maxZ: bz + (oz > 0 ? T : 0), maxY: y + H + 0.4, cam: true });
+    colliders.push({ minX: cx - W / 2, maxX: cx - W / 2 + T, minZ: z0, maxZ: z1, maxY: y + H + 0.4, cam: true });
+    colliders.push({ minX: cx + W / 2 - T, maxX: cx + W / 2, minZ: z0, maxZ: z1, maxY: y + H + 0.4, cam: true });
+    workshop = { x0: cx - W / 2 + T, x1: cx + W / 2 - T, z0: z0 + 0.2, z1: z1 - 0.2, frontZ: fz, oz, cx, cz };
+  }
 
   // ---------- Blöcke ----------
   const parkLawns = [];
@@ -404,6 +471,20 @@ export function buildWorld(scene, renderer) {
         for (const ox of [-1, 1]) {
           for (const oz of [-1, 1]) {
             const r = rand();
+            if (i === WORKSHOP.i && j === WORKSHOP.j && ox === WORKSHOP.ox && oz === WORKSHOP.oz) {
+              // hier steht die Werkstatt: was sonst hier wäre, nur „verwerfen“ (gleiche Zufallsfolge)
+              sink = true;
+              if (r < 0.08) rand();
+              else {
+                const w = q * (0.78 + rand() * 0.2);
+                const d = q * (0.78 + rand() * 0.2);
+                const h = r < 0.4 ? 8 + rand() * 8 : 14 + rand() * 24;
+                addBuilding(bx + ox * (q - w / 2 - 0.3), bz + oz * (q - d / 2 - 0.3), w, d, h);
+              }
+              sink = false;
+              addWorkshop(bx + ox * (q / 2), bz + oz * (q - 0.5), oz);
+              continue;
+            }
             if (r < 0.08) {
               treeSpots.push([bx + ox * q / 2, bz + oz * q / 2, 0.9 + rand() * 0.4]);
               continue;
@@ -499,7 +580,7 @@ export function buildWorld(scene, renderer) {
     colliders.push(...roadParts.colliders);
 
     const treeSpots = [];
-    const out = buildOutskirts(scene, renderer, { net, plan, heightFn, put, colliders, palmSpots, nightLights, mats, treeSpots });
+    const out = buildOutskirts(scene, renderer, { net, plan, heightFn, put, colliders, palmSpots, nightLights, mats, treeSpots, brk });
 
     const fields = plan.fields;
     const trees = buildTrees(scene, treeSpots, {
@@ -639,12 +720,15 @@ export function buildWorld(scene, renderer) {
   }
   lampSpots.push(...outer.lamps);
   const poles = new THREE.InstancedMesh(lampGeo, new THREE.MeshStandardMaterial({ color: 0x3a3d42, roughness: 0.45, metalness: 0.7 }), lampSpots.length);
+  const lampCols = [];
   lampSpots.forEach(([x, z, rot, y], i) => {
     dummy.position.set(x, y, z);
     dummy.rotation.y = rot;
     dummy.updateMatrix();
     poles.setMatrixAt(i, dummy.matrix);
-    colliders.push({ minX: x - 0.15, maxX: x + 0.15, minZ: z - 0.15, maxZ: z + 0.15, minY: y - 1, maxY: y + 6, cam: false, camPush: true });
+    const col = { minX: x - 0.15, maxX: x + 0.15, minZ: z - 0.15, maxZ: z + 0.15, minY: y - 1, maxY: y + 6, cam: false, camPush: true };
+    colliders.push(col);
+    lampCols.push(col);
   });
   dummy.rotation.set(0, 0, 0);
   poles.castShadow = true;
@@ -672,6 +756,65 @@ export function buildWorld(scene, renderer) {
   pools.renderOrder = 2;
   pools.visible = false;
   scene.add(lampHeads, pools);
+  // Laternen brechen ab, wenn ein Auto schnell genug dagegen fährt
+  const lampPiece = paintGeo(lampGeo.clone(), '#3a3d42');
+  lampSpots.forEach(([x, z, rot, y], i) => {
+    brk.add({
+      type: 'lamp', x, z, y, rot, hl: 0.15, hw: 0.15, h: 6, thr: 8, mass: 140, metal: true,
+      refs: [[poles, i], [lampHeads, i], [pools, i]], piece: lampPiece, col: lampCols[i],
+    }, colliders);
+  });
+
+  // ---------- Stadtmöbel (Hydranten, Bänke, Mülltonnen, Schilder) und Ampeln ----------
+  {
+    const prng = TX.mulberry32(777);
+    const DEF = {
+      // Tempo zum Umfahren (m/s), Masse, Höhe, halbe Länge, halbe Breite
+      hydrant: { thr: 4.5, mass: 70, h: 0.75, hl: 0.2, hw: 0.2, metal: true },
+      bench: { thr: 4, mass: 45, h: 0.95, hl: 0.8, hw: 0.24 },
+      trash: { thr: 2.5, mass: 15, h: 0.88, hl: 0.27, hw: 0.27 },
+      sign: { thr: 3.5, mass: 22, h: 2.45, hl: 0.08, hw: 0.08, metal: true },
+    };
+    const pieces = {};
+    for (const name of Object.keys(DEF)) {
+      pieces[name] = PROP_GEOS[name]();
+      brk.kind(name, pieces[name]);
+    }
+    const SIDES = [[0, 1], [0, -1], [1, 0], [-1, 0]];
+    const D = LOT / 2 - 0.7;
+    const q = new THREE.Quaternion();
+    const m = new THREE.Matrix4();
+    const one = new THREE.Vector3(1, 1, 1);
+    const UP = new THREE.Vector3(0, 1, 0);
+    for (let i = -HALF_BLOCKS; i < HALF_BLOCKS; i++) {
+      for (let j = -HALF_BLOCKS; j < HALF_BLOCKS; j++) {
+        const bx = (i + 0.5) * BLOCK;
+        const bz = (j + 0.5) * BLOCK;
+        for (const [nx, nz] of SIDES) {
+          let hydrant = false;
+          for (const sOff of [-8.5, 0, 8.5]) {
+            if (prng() > 0.42) continue;
+            const r = prng();
+            let type = r < 0.38 ? 'trash' : r < 0.62 ? 'bench' : r < 0.82 ? 'sign' : 'hydrant';
+            if (type === 'hydrant' && hydrant) type = 'trash';
+            if (type === 'hydrant') hydrant = true;
+            const x = bx + nx * D + Math.abs(nz) * sOff;
+            const z = bz + nz * D + Math.abs(nx) * sOff;
+            if (workshop && x > workshop.x0 - 2 && x < workshop.x1 + 2 && Math.abs(z - workshop.frontZ) < 5) continue;
+            const rot = Math.atan2(nx, nz); // Vorderseite zur Straße
+            q.setFromAxisAngle(UP, rot);
+            m.compose(dummy.position.set(x, CURB, z), q, one);
+            const d = DEF[type];
+            brk.add({
+              type, x, z, y: CURB, rot, ux: Math.cos(rot), uz: -Math.sin(rot), hl: d.hl, hw: d.hw, h: d.h, thr: d.thr, mass: d.mass, metal: d.metal,
+              refs: [brk.inst(type, m)], piece: pieces[type],
+            }, colliders);
+          }
+        }
+      }
+    }
+  }
+  const signals = new TrafficSignals(brk, colliders, { BLOCK, ROAD, HALF_BLOCKS, CURB });
   nightLights.lampHeads = headMat;
   nightLights.pools = pools;
 
@@ -702,6 +845,8 @@ export function buildWorld(scene, renderer) {
     const wl = waterLevelAt(x, z);
     return wl === null ? 0 : Math.max(0, wl - terrain.heightAt(x, z));
   }
+
+  brk.build();
 
   // Raster für schnelle Nachbarschaftsabfragen (Spieler, Passanten, Autos, Kamera)
   const CELL = 10;
@@ -896,5 +1041,11 @@ export function buildWorld(scene, renderer) {
     update,
     setViewDistance,
     spawn: new THREE.Vector3(0, 0, 8),
+    breakables: brk,
+    signals,
+    workshop,
+    sites: outer.plan.sites,
+    /** Kein Parken vor der Werkstatt-Einfahrt */
+    noParking: (x, z) => !!workshop && x > workshop.x0 - 3 && x < workshop.x1 + 3 && Math.abs(z - workshop.frontZ) < 7,
   };
 }

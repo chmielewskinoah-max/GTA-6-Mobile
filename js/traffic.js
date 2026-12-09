@@ -3,6 +3,7 @@ import { BLOCK, HALF_BLOCKS } from './world.js';
 import { buildCarTypes, carMaterials, driverGeometries, wheelLoGeometry, DRIVER_SCALE } from './cars.js';
 import { beamTexture, glowTexture } from './textures.js';
 import { mulberry32 } from './textures.js';
+import { CarDamage } from './damage.js';
 
 // Parkende Autos am Straßenrand + fließender Verkehr (Rechtsverkehr).
 
@@ -51,11 +52,15 @@ const _r = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
 const _e = new THREE.Euler();
 const _p = new THREE.Vector3();
+const _p2 = new THREE.Vector3();
 const _s = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0);
 const UP = new THREE.Vector3(0, 1, 0);
 const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
 const _pose = { y: 0, pitch: 0, roll: 0 };
+const NO_BREAK = [0, 0, 0, 0];
+const _v1 = { x: 0, z: 0 };
+const _v2 = { x: 0, z: 0 };
 const _smp = {};
 const _smp2 = {};
 
@@ -68,9 +73,15 @@ function nextNode(s, dir) {
 }
 
 export class Traffic {
-  constructor(scene, world) {
+  constructor(scene, world, fx) {
     this.world = world;
     this.scene = scene;
+    this.fx = fx;
+    this.camPos = null;
+    this.breakables = world.breakables || null; // zerbrechliche Objekte (Laternen, Zäune, ...)
+    this.signals = world.signals || null;       // Ampeln
+    this.onImpact = null;     // (car, { speed, source, other }) – für Spieler-Leben
+    this.onHitPerson = null;  // (pos, car, speed) – Auto erfasst Passanten (pos = npc.obj.position)
     this.rand = mulberry32(777);
     this.steerGripScale = 1.25; // aus der Einstellung „Lenkbegrenzung bei Tempo“ (80 % → 1,25)
     const rand = this.rand;
@@ -106,7 +117,9 @@ export class Traffic {
               } else {
                 z = line + side * PARK; x = s; heading = side > 0 ? Math.PI / 2 : -Math.PI / 2;
               }
-              this.parked.push({ type, x, y: 0, z, heading, color: color(type), parked: true, locked: true, ai: false, driver: false, speed: 0, spin: 0, steer: 0 });
+              const col = color(type);
+              if (world.noParking?.(x, z)) continue; // Einfahrt der Werkstatt frei lassen
+              this.parked.push({ type, x, y: 0, z, heading, color: col, baseColor: col, parked: true, locked: true, ai: false, driver: false, speed: 0, spin: 0, steer: 0 });
             }
           }
         }
@@ -117,6 +130,7 @@ export class Traffic {
     for (const p of world.parking || []) {
       const type = pickType();
       const c = { type, x: p.x, y: 0, z: p.z, heading: p.heading, color: color(type), parked: true, locked: true, ai: false, driver: false, speed: 0, spin: 0, steer: 0 };
+      c.baseColor = c.color;
       const g = this.groundPose(c, -10);
       c.y = g.y;
       c.pitch = g.pitch;
@@ -145,8 +159,9 @@ export class Traffic {
     this.cars = [];
     for (let i = 0; i < MAX_TRAFFIC; i++) {
       const type = pickType();
+      const col = color(type);
       this.cars.push({
-        type, color: color(type), active: false, parked: false, ai: false, driver: false,
+        type, color: col, baseColor: col, active: false, parked: false, ai: false, driver: false,
         x: 0, y: 0, z: 0, heading: 0, speed: 0, spin: 0, steer: 0, poolIndex: i,
       });
     }
@@ -266,6 +281,36 @@ export class Traffic {
     }
     for (const t of this.types) t.loMesh[0].instanceColor.needsUpdate = true;
     this.flush();
+    // Schadensmodell (eigene Modelle für beschädigte Autos, Rauch, Feuer, Explosionen)
+    this.damage = new CarDamage(scene, this, fx);
+  }
+
+  /** Lackfarbe neu setzen (z. B. ausgebranntes Wrack). */
+  recolor(c) {
+    const t = this.types[c.type];
+    t.loMesh[0].setColorAt(c.slot, c.color);
+    t.loMesh[0].instanceColor.needsUpdate = true;
+    if (c.hiSlot >= 0) {
+      t.hiMesh[0].setColorAt(c.hiSlot, c.color);
+      t.hiMesh[0].instanceColor.needsUpdate = true;
+    }
+  }
+
+  /** Schaden vergessen (Auto wird für einen neuen Verkehrsteilnehmer wiederverwendet). */
+  resetDamage(c) {
+    if (c.dmg) {
+      this.damage.dropVisual(c);
+      this.damage.list.delete(c);
+      c.dmg = null;
+    }
+    if (c.baseColor && c.color !== c.baseColor) {
+      c.color = c.baseColor;
+      this.recolor(c);
+    }
+    c.spinOut = 0;
+    c.slip = 0;
+    c.yawRate = 0;
+    c.drift = 0;
   }
 
   /** 0 = kein Verkehr, 1 = maximal */
@@ -288,37 +333,55 @@ export class Traffic {
     const t = this.types[c.type];
     if (!c.parked && !c.active) {
       if (c.hiSlot >= 0) this.releaseHi(c);
+      if (c.vis) this.damage.dropVisual(c);
       for (const m of t.loMesh) m.setMatrixAt(c.slot, HIDDEN);
       this.beams.setMatrixAt(c.beamSlot, HIDDEN);
       for (let i = 0; i < 4; i++) this.wheels.setMatrixAt(c.wheelSlot + i, HIDDEN);
       if (c.poolIndex !== undefined) this.writeDriver(c.poolIndex, null);
       return;
     }
-    const hi = c.hiSlot >= 0;
-    const meshes = hi ? t.hiMesh : t.loMesh;
-    const slot = hi ? c.hiSlot : c.slot;
-    const wheels = hi ? t.hiWheels : this.wheels;
-    const wheelSlot = hi ? c.hiSlot * 4 : c.wheelSlot;
+    const D = c.dmg;
+    const sag = D ? D.sag : null;
     // Gierwinkel, dann Längsneigung (Nase hoch = positiv) und Querneigung des Geländes
-    _m.compose(_p.set(c.x, c.y || 0, c.z), _q.setFromEuler(_e.set(-(c.pitch || 0), c.heading, c.groll || 0, 'YXZ')), _s.set(1, 1, 1));
+    // (platter Reifen / fehlendes Rad: das Auto hängt an der Ecke herunter)
+    _m.compose(
+      _p.set(c.x, (c.y || 0) + (sag ? sag.y : 0), c.z),
+      _q.setFromEuler(_e.set(-(c.pitch || 0) - (sag ? sag.pitch : 0), c.heading, (c.groll || 0) + (sag ? sag.roll : 0), 'YXZ')),
+      _s.set(1, 1, 1),
+    );
     // Karosserie mit Seitenneigung (um eine Achse auf Radnabenhöhe), Räder ohne
     _mb.copy(_m);
-    if (c.roll) _mb.multiply(_r.makeTranslation(0, t.wheelR, 0)).multiply(_r.makeRotationZ(c.roll)).multiply(_r.makeTranslation(0, -t.wheelR, 0));
-    for (const m of meshes) m.setMatrixAt(slot, _mb);
-    // Licht an, wenn jemand fährt (Verkehr oder Spieler)
-    const lit = c.player || (c.active && c.driver);
+    const roll = (c.roll || 0) + (D ? D.flip : 0);
+    if (roll) _mb.multiply(_r.makeTranslation(0, t.wheelR, 0)).multiply(_r.makeRotationZ(roll)).multiply(_r.makeTranslation(0, -t.wheelR, 0));
+    // Licht an, wenn jemand fährt (Verkehr oder Spieler) – nicht bei zerstörten Scheinwerfern / Wracks
+    const lit = (c.player || (c.active && c.driver)) && !(D && (D.dead || (D.light[0] && D.light[1])));
     this.beams.setMatrixAt(c.beamSlot, lit ? _w.copy(_m).setPosition(c.x + Math.sin(c.heading) * (t.length / 2 - 0.1), (c.y || 0) + Math.sin(c.pitch || 0) * (t.length / 2), c.z + Math.cos(c.heading) * (t.length / 2 - 0.1)) : HIDDEN);
-    // Räder: Geometrie hat Radius 1 und Breite 1 → pro Rad skalieren (vorne/hinten verschieden)
-    t.wheels.forEach((wh, i) => {
-      _e.set(c.spin, wh.front ? c.steer : 0, 0, 'YXZ');
-      _w.compose(_p.set(wh.x, wh.r, wh.z), _q.setFromEuler(_e), _s.set(wh.w, wh.r, wh.r));
-      _w.premultiply(_m);
-      wheels.setMatrixAt(wheelSlot + i, _w);
-    });
+    if (c.vis) {
+      // beschädigt in der Nähe: eigenes, verformtes Modell statt der Instanzen
+      if (c.hiSlot >= 0) this.releaseHi(c);
+      for (const m of t.loMesh) m.setMatrixAt(c.slot, HIDDEN);
+      for (let i = 0; i < 4; i++) this.wheels.setMatrixAt(c.wheelSlot + i, HIDDEN);
+      c.vis.sync(_mb, _m);
+    } else {
+      const hi = c.hiSlot >= 0;
+      const meshes = hi ? t.hiMesh : t.loMesh;
+      const slot = hi ? c.hiSlot : c.slot;
+      const wheels = hi ? t.hiWheels : this.wheels;
+      const wheelSlot = hi ? c.hiSlot * 4 : c.wheelSlot;
+      for (const m of meshes) m.setMatrixAt(slot, _mb);
+      // Räder: Geometrie hat Radius 1 und Breite 1 → pro Rad skalieren (vorne/hinten verschieden)
+      t.wheels.forEach((wh, i) => {
+        if (D && D.tire[i] === 2) { wheels.setMatrixAt(wheelSlot + i, HIDDEN); return; }
+        _e.set(c.spin, wh.front ? c.steer : 0, 0, 'YXZ');
+        _w.compose(_p.set(wh.x, wh.r, wh.z), _q.setFromEuler(_e), _s.set(wh.w, wh.r, wh.r));
+        _w.premultiply(_m);
+        wheels.setMatrixAt(wheelSlot + i, _w);
+      });
+    }
     // Fahrer
     const dslot = c.player ? MAX_TRAFFIC : c.poolIndex;
     if (dslot !== undefined) {
-      if (c.driver || c.player) {
+      if ((c.driver || c.player) && !(D && D.dead)) {
         _w.makeScale(DRIVER_SCALE, DRIVER_SCALE, DRIVER_SCALE).setPosition(t.seat.x, t.seat.y, t.seat.z).premultiply(_mb);
         this.writeDriver(dslot, _w);
       } else if (c.poolIndex !== undefined) {
@@ -339,7 +402,7 @@ export class Traffic {
   /** Auto bekommt das volle Modell (falls ein Platz frei ist). */
   takeHi(c) {
     const t = this.types[c.type];
-    if (t.hiCars.length >= HI_CAP) return false;
+    if (c.vis || t.hiCars.length >= HI_CAP) return false;
     c.hiSlot = t.hiCars.length;
     t.hiCars.push(c);
     t.hiMesh[0].setColorAt(c.hiSlot, c.color);
@@ -375,6 +438,7 @@ export class Traffic {
       const present = Traffic.present(c);
       const d = present ? Math.hypot(c.x - fx, c.z - fz) : Infinity;
       c.lodDist = d;
+      if (c.vis) continue; // hat ein eigenes Modell
       if (c.hiSlot >= 0) {
         if (d > LOD_OUT) { this.releaseHi(c); this.writeMatrices(c); }
       } else if (d < LOD_IN) want.push(c);
@@ -392,6 +456,7 @@ export class Traffic {
         this.takeHi(c);
       }
     }
+    this.damage.updateVisuals(focus);
   }
 
   writeDriver(slot, matrix) {
@@ -435,6 +500,7 @@ export class Traffic {
       if (d < (requireHidden ? SPAWN_MIN : 15) || d > SPAWN_MAX) continue;
       if (!this.laneFree(axis, line, dir, s, 16)) continue;
       if (requireHidden && this.frustum.containsPoint(_p.set(x, 1, z)) && tries < 15) continue;
+      this.resetDamage(car);
       Object.assign(car, {
         active: true, ai: true, driver: true, locked: false, broken: false, player: false, y: 0,
         pitch: 0, groll: 0, air: false, vy: 0, road: null,
@@ -464,6 +530,7 @@ export class Traffic {
       if (d < (requireHidden ? HW_SPAWN_MIN : 25) || d > HW_SPAWN_MAX) continue;
       if (!this.pathFree(R, pdir, ps, 30)) continue;
       if (requireHidden && this.frustum.containsPoint(_p.set(tmp.x, tmp.y + 1, tmp.z)) && tries < 9) continue;
+      this.resetDamage(car);
       const speedF = 0.82 + r() * 0.2 + (lane ? 0 : 0.08);
       Object.assign(car, tmp, {
         active: true, ai: true, driver: true, locked: false, broken: false, player: false,
@@ -534,6 +601,7 @@ export class Traffic {
     this.release(car);
     car.active = false;
     car.ai = false;
+    this.resetDamage(car);
     this.writeMatrices(car);
   }
 
@@ -594,6 +662,8 @@ export class Traffic {
     const holder = this.reserved.get(plan.key);
     if (holder && holder !== car) return false;
     const stopAt = car.node - car.dir * APPROACH;
+    // Ampel: bei Rot (und Gelb, wenn man noch halten kann) warten
+    if (this.signals && !this.signals.canGo(plan.key, car.axis, (stopAt - car.s) * car.dir, car.speed)) return false;
     const nx = plan.next;
     if (nx.path && !this.pathFree(nx.road, nx.pdir, nx.ps, 18)) return false;
     for (const o of this.cars) {
@@ -615,6 +685,7 @@ export class Traffic {
   // ---------- Update ----------
 
   update(dt, player, npcs, camera, driving = false) {
+    this.camPos = camera.position;
     this.projScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.projScreen);
     const pp = player.position;
@@ -660,14 +731,21 @@ export class Traffic {
           car.stuck = 0;
           if (!this.trySpawn(car, pp, true)) { this.deactivate(car); continue; }
         }
-      } else if (Math.abs(car.speed) > 0.01) {
-        // verlassenes Auto rollt aus
-        this.physics(car, dt, 0, 0, true);
+      } else if (Math.abs(car.speed) > 0.01 || car.air || Math.abs(car.slip || 0) > 0.01 || Math.abs(car.yawRate || 0) > 0.01) {
+        // verlassenes / angefahrenes Auto rollt aus (in Teilschritten, damit es nicht durch Wände rutscht)
+        const v = Math.hypot(car.speed, car.slip || 0);
+        const steps = Math.min(4, Math.max(1, Math.ceil((v * dt) / 0.8)));
+        for (let i = 0; i < steps; i++) this.physics(car, dt / steps, 0, 0, true);
+        if (v > 2.5) this.hitPeople(car, npcs);
       }
       this.writeMatrices(car);
     }
+    this.damage.update(dt);
 
-    if (!driving) this.collidePlayer(pp);
+    if (!driving) {
+      const hit = this.collidePlayer(pp);
+      if (hit && this.onHitPerson) this.onHitPerson(pp, hit.car, hit.speed, true);
+    }
     if (this.playerCar) this.updateSkids(this.playerCar);
     else this.skidPrev[0] = this.skidPrev[1] = null;
     this.updateLights(pp);
@@ -712,7 +790,8 @@ export class Traffic {
       const y = pc.y || 0;
       this.headSpot.position.set(pc.x + fx * (t.length / 2 - 0.3), y + t.lamps.hy, pc.z + fz * (t.length / 2 - 0.3));
       this.headSpot.target.position.set(pc.x + fx * 16, y + Math.sin(pc.pitch || 0) * 16, pc.z + fz * 16);
-      this.headSpot.intensity = 70 * n;
+      const bl = pc.dmg ? pc.dmg.light : NO_BREAK;
+      this.headSpot.intensity = 70 * n * ((bl[0] ? 0 : 0.5) + (bl[1] ? 0 : 0.5)) * (pc.dmg && pc.dmg.dead ? 0 : 1);
     } else {
       this.headSpot.intensity = 0;
     }
@@ -736,15 +815,17 @@ export class Traffic {
       if (k > pos.count - 4) break;
       const L = this.types[c.type].lamps;
       const brake = c.braking ? 1 : 0;
+      const bl = c.dmg ? c.dmg.light : NO_BREAK;
+      if (c.dmg && c.dmg.dead) continue;
       if (n > 0.02) {
         const hb = 0.9 * n;
-        add(c, L.hx, L.hy, L.hz, hb, hb * 0.92, hb * 0.78);
-        add(c, -L.hx, L.hy, L.hz, hb, hb * 0.92, hb * 0.78);
+        if (!bl[0]) add(c, L.hx, L.hy, L.hz, hb, hb * 0.92, hb * 0.78);
+        if (!bl[1]) add(c, -L.hx, L.hy, L.hz, hb, hb * 0.92, hb * 0.78);
       }
       const tb = Math.max(n * 0.45, brake * (0.35 + n * 0.55));
       if (tb > 0.01) {
-        add(c, L.tx, L.ty, L.tz, tb, tb * 0.08, tb * 0.08);
-        add(c, -L.tx, L.ty, L.tz, tb, tb * 0.08, tb * 0.08);
+        if (!bl[2]) add(c, L.tx, L.ty, L.tz, tb, tb * 0.08, tb * 0.08);
+        if (!bl[3]) add(c, -L.tx, L.ty, L.tz, tb, tb * 0.08, tb * 0.08);
       }
     }
     this.glows.geometry.setDrawRange(0, k);
@@ -776,6 +857,7 @@ export class Traffic {
     const p = { x: 0, z: 0 };
     const check = (c) => {
       if (!Traffic.present(c) || c.player) return;
+      if (c.dmg && (c.dmg.dead || c.dmg.fire > 0)) return;
       if (Math.abs(c.x - pos.x) > 6 || Math.abs(c.z - pos.z) > 6) return;
       if (Math.abs(c.speed) > 3) return;
       this.doorPoint(c, p);
@@ -845,21 +927,34 @@ export class Traffic {
     if (!Number.isFinite(throttle)) throttle = 0;
     const safe = { x: c.x, z: c.z, heading: c.heading };
     const air = !!c.air;
+    // Schaden: Wrack fährt nicht mehr, stotternder Motor setzt aus
+    const D = c.dmg;
+    if (D) {
+      if (D.dead) { throttle = 0; steerIn = 0; coast = true; handbrake = false; }
+      else if (D.cut > 0 && throttle > 0) throttle *= 0.1;
+    }
+    const powerF = D ? D.powerF : 1;
+    const gripF = D ? D.gripF : 1;
+    const rollRes = D ? D.rollRes : 0;
     let sp = c.speed;
     let slip = c.slip || 0;
     let drift = c.drift || 0;
     const hb = handbrake && !coast;
+    // nach einem harten Seitentreffer dreht sich das Auto frei weiter (Reifen verlieren den Halt)
+    const spinK = c.spinOut > 0 ? Math.min(1, c.spinOut / 0.5) : 0;
+    if (c.spinOut > 0) c.spinOut -= dt;
 
     const P = t.perf;
     const H = t.handling;
-    const vmax = P.vmax / 3.6 / SPEED_DISPLAY; // Höchstgeschwindigkeit in der Spielwelt (m/s)
+    const vmax = (P.vmax / 3.6 / SPEED_DISPLAY) * (D ? D.vmaxF : 1); // Höchstgeschwindigkeit in der Spielwelt (m/s)
+    const spStart = sp;
     // Beschleunigung aus echtem Modell: Traktionsgrenze, dann Leistungsgrenze, Luftwiderstand
     // (berechnet in "Tacho-Geschwindigkeit", umgerechnet auf die Spielwelt)
     const vdMax3 = (P.vmax / 3.6) ** 3;
     const drag = (v) => (P.Pw * (v * SPEED_DISPLAY) ** 2) / vdMax3 / ACCEL_SCALE;
     const accel = (v) => {
       const vd = Math.max(v * SPEED_DISPLAY, 0.5);
-      return Math.max(0, Math.min(P.aT, P.Pw / vd) / ACCEL_SCALE - drag(v));
+      return Math.max(0, (Math.min(P.aT, P.Pw / vd) / ACCEL_SCALE) * powerF - drag(v));
     };
 
     // --- Längs: Gas, Bremse, Handbremse, Ausrollen (in der Luft nur Luftwiderstand)
@@ -885,13 +980,16 @@ export class Traffic {
       sp -= Math.sign(sp) * Math.min(Math.abs(sp), (3.0 + drag(Math.abs(sp))) * dt);
     }
     if (!air) {
+      // platter Reifen / fehlendes Rad bremst
+      if (rollRes) sp -= Math.sign(sp) * Math.min(Math.abs(sp), rollRes * dt);
       // Hangabtrieb (bergauf langsamer, bergab schneller)
       sp -= GRAV * 0.8 * Math.sin(c.pitch || 0) * dt;
       // flaches Wasser bremst stark
       const wet = this.world.waterDepthAt ? this.world.waterDepthAt(c.x, c.z) : 0;
       if (wet > 0.15) sp *= Math.exp(-dt * wet * 2.2);
     }
-    sp = THREE.MathUtils.clamp(sp, -MAX_REV, vmax * 1.01);
+    // Begrenzung nur für den Antrieb: wer durch einen Stoß schneller ist, wird nicht abrupt gebremst
+    sp = THREE.MathUtils.clamp(sp, Math.min(-MAX_REV, spStart), Math.max(vmax * 1.01, spStart));
 
     // --- Driftzustand: Handbremse lässt das Heck sofort los, danach greifen die Reifen
     //     langsam wieder (mit Gas hält der Drift länger). Heckantrieb: bei Vollgas und
@@ -906,9 +1004,11 @@ export class Traffic {
     // --- Lenkung: Radeinschlag durch Reifenhaftung begrenzt; im Drift mehr erlaubt (Gegenlenken)
     const v = Math.max(Math.abs(sp), 0.1);
     // (Einstellung „Lenkbegrenzung bei Tempo“: weniger Begrenzung = mehr Einschlag bei hoher Geschwindigkeit)
-    const gripLimit = Math.min(H.maxSteer, Math.atan((H.grip * this.steerGripScale * t.base) / (v * v)));
+    const gripLimit = Math.min(H.maxSteer, Math.atan((H.grip * gripF * this.steerGripScale * t.base) / (v * v)));
     const maxSteer = Math.max(gripLimit, gripLimit + (H.maxSteer * 0.7 - gripLimit) * drift);
-    c.steer += (-steerIn * maxSteer - c.steer) * Math.min(1, dt * H.steerRate);
+    // verzogene Lenkung / platter Reifen: das Auto zieht zu einer Seite
+    const pull = D && !coast && Math.abs(sp) > 1 ? (D.pull + D.tirePull) * Math.min(0.07, 0.35 * gripLimit) : 0;
+    c.steer += (-steerIn * maxSteer + pull - c.steer) * Math.min(1, dt * H.steerRate);
 
     // --- Drehung: mit Grip direkt aus dem Einschlag; im Drift lenkt man die Drehrate
     //     (Heck schwenkt aus, Gegenlenken dreht zurück), begrenzt auf driftYaw
@@ -916,7 +1016,7 @@ export class Traffic {
     const steerNorm = THREE.MathUtils.clamp(c.steer / (H.maxSteer * 0.7), -1, 1);
     const yawDrift = steerNorm * H.driftYaw * Math.min(1, moving / 8) * (sp < 0 ? -1 : 1);
     const yawTarget = yawGrip + (yawDrift - yawGrip) * drift;
-    const yawResp = H.yawResp - (H.yawResp - 5) * drift;     // mit Grip direkt, im Drift träge
+    const yawResp = (H.yawResp - (H.yawResp - 5) * drift) * (1 - 0.88 * spinK); // mit Grip direkt, im Drift träge
     if (air) c.yawRate = (c.yawRate || 0) * Math.exp(-dt * 0.6); // in der Luft dreht nur der Schwung weiter
     else c.yawRate = (c.yawRate || 0) + (yawTarget - (c.yawRate || 0)) * Math.min(1, dt * yawResp);
     const dTheta = c.yawRate * dt;
@@ -932,7 +1032,7 @@ export class Traffic {
       sp = nsp;
     }
     // Querhaftung baut das Rutschen ab (mit Grip schnell, im Drift langsam)
-    const latGrip = air ? 0 : 12 - (12 - H.slideGrip) * drift;
+    const latGrip = air ? 0 : (12 - (12 - H.slideGrip) * drift) * gripF * (1 - 0.75 * spinK);
     slip *= Math.exp(-latGrip * dt);
     if (Math.abs(slip) < 0.02) slip = 0;
 
@@ -949,9 +1049,9 @@ export class Traffic {
     const rollTarget = THREE.MathUtils.clamp(H.roll * 0.25 * sp * c.yawRate, -0.07, 0.07);
     c.roll = (c.roll || 0) + (rollTarget - (c.roll || 0)) * Math.min(1, dt * 6);
     // Boden: Hügel, Brücken, Bordsteine – über Kuppen hebt das Auto ab
-    this.vertical(c, dt);
+    const land = this.vertical(c, dt);
+    if (land > 7.5) this.landed(c, land);
     const impact = this.collideCar(c);
-    if (impact > 0) { c.slip *= 0.4; c.yawRate *= 0.5; }
     if (!Number.isFinite(c.x + c.z + c.heading + c.y)) {
       Object.assign(c, safe, { y: this.world.groundHeightAt(safe.x, safe.z, (c.y || 0) + 1), speed: 0, slip: 0, yawRate: 0, drift: 0, steer: 0, vy: 0, air: false, pitch: 0, groll: 0 });
       return 0;
@@ -959,47 +1059,211 @@ export class Traffic {
     return impact;
   }
 
-  /** Auto (als drei Kreise) aus Gebäuden, Palmen und anderen Autos schieben. */
+  /**
+   * Auto (als drei Kreise) aus Gebäuden, Palmen und anderen Autos schieben.
+   * Bei Kontakt: Stoß mit Masse und Hebelarm (das Auto prallt ab, dreht sich, schiebt andere Autos an)
+   * und Schaden an beiden Beteiligten.
+   * @returns stärkster Aufprall (Geschwindigkeitsänderung, m/s)
+   */
   collideCar(c) {
     const t = this.types[c.type];
     const r = t.width * 0.48;
     const fx = Math.sin(c.heading);
     const fz = Math.cos(c.heading);
-    let dxSum = 0;
-    let dzSum = 0;
+    let worst = 0;
     for (const off of [t.length / 2 - r, 0, -(t.length / 2 - r)]) {
       _p.set(c.x + fx * off, (c.y || 0) + 0.5, c.z + fz * off);
-      const ox = _p.x;
-      const oz = _p.z;
+      // zerbrechliche Dinge (Laternen, Zäune, ...) geben bei genug Tempo nach
+      if (this.breakables) this.breakables.sweepCar(c, _p, r, this);
+      let ox = _p.x;
+      let oz = _p.z;
       this.world.resolveCollisions(_p, r);
-      const others = (o) => {
-        if (o === c || !Traffic.present(o)) return;
-        if (Math.abs(o.x - _p.x) > 7 || Math.abs(o.z - _p.z) > 7) return;
-        if (Math.abs((o.y || 0) - (c.y || 0)) > 3) return;
-        this.pushOut(o, _p, r);
-      };
-      for (const o of this.parked) others(o);
-      for (const o of this.cars) others(o);
-      const dx = _p.x - ox;
-      const dz = _p.z - oz;
+      let dx = _p.x - ox;
+      let dz = _p.z - oz;
       if (dx || dz) {
         c.x += dx;
         c.z += dz;
-        dxSum += dx;
-        dzSum += dz;
+        const len = Math.hypot(dx, dz);
+        const nx = dx / len;
+        const nz = dz / len;
+        worst = Math.max(worst, this.contact(c, null, _p.x - nx * r, _p.z - nz * r, nx, nz));
+      }
+      for (const list of [this.parked, this.cars]) {
+        for (const o of list) {
+          if (o === c || !Traffic.present(o)) continue;
+          if (Math.abs(o.x - _p.x) > 7 || Math.abs(o.z - _p.z) > 7) continue;
+          if (Math.abs((o.y || 0) - (c.y || 0)) > 3) continue;
+          ox = _p.x;
+          oz = _p.z;
+          if (!this.pushOut(o, _p, r)) continue;
+          dx = _p.x - ox;
+          dz = _p.z - oz;
+          const len = Math.hypot(dx, dz);
+          if (len < 1e-6) continue;
+          c.x += dx;
+          c.z += dz;
+          const nx = dx / len;
+          const nz = dz / len;
+          worst = Math.max(worst, this.contact(c, o, _p.x - nx * r, _p.z - nz * r, nx, nz));
+        }
       }
     }
-    const len = Math.hypot(dxSum, dzSum);
-    if (len < 1e-4) return 0;
-    // wie frontal war der Aufprall?
-    const dirSign = Math.sign(c.speed) || 1;
-    const into = -(dxSum * fx + dzSum * fz) * dirSign / len;
-    // seitlich in etwas hineinrutschen zählt auch als Aufprall
-    const side = c.slip ? Math.max(0, -(dxSum * fz - dzSum * fx) * Math.sign(c.slip) / len) * Math.abs(c.slip) : 0;
-    const impact = Math.max(Math.abs(c.speed) * Math.max(0, into), side);
-    if (into > 0.5) c.speed = -c.speed * 0.15;   // abprallen
-    else c.speed *= 0.97;                         // entlangschrammen
-    return impact;
+    return worst;
+  }
+
+  /** Masse und Trägheitsmoment um die Hochachse */
+  massOf(c) {
+    const t = this.types[c.type];
+    const m = t.mass;
+    return { m, I: (m * (t.length * t.length + t.width * t.width)) / 12 };
+  }
+
+  /** Geschwindigkeit eines Punktes (Welt) am Auto: Fahrt + Rutschen + Drehung. */
+  pointVel(c, rx, rz, out) {
+    const fx = Math.sin(c.heading);
+    const fz = Math.cos(c.heading);
+    const sp = c.ai ? c.speed : c.speed || 0;
+    const sl = c.ai ? 0 : c.slip || 0;
+    const w = c.ai ? 0 : c.yawRate || 0;
+    out.x = fx * sp + fz * sl + w * rz;
+    out.z = fz * sp - fx * sl - w * rx;
+    return out;
+  }
+
+  /** Kraftstoß J (Welt) am Hebelarm r auf das Auto anwenden. */
+  applyImpulse(c, rx, rz, jx, jz, m, I) {
+    const fx = Math.sin(c.heading);
+    const fz = Math.cos(c.heading);
+    const dvx = jx / m;
+    const dvz = jz / m;
+    c.speed = (c.speed || 0) + dvx * fx + dvz * fz;
+    c.slip = (c.slip || 0) + dvx * fz - dvz * fx;
+    const dw = (rz * jx - rx * jz) / I;
+    c.yawRate = (c.yawRate || 0) + dw;
+    return dw;
+  }
+
+  /** Angefahrenes Verkehrs- oder Parkauto: KI aus, ab jetzt rollt es frei. */
+  freeCar(o) {
+    if (o.player) return;
+    if (o.ai) {
+      this.release(o);
+      o.ai = false;
+      o.mode = 'free';
+      o.plan = null;
+      o.slip = 0;
+      o.yawRate = 0;
+      o.drift = 0;
+      o.vy = 0;
+      o.braking = false;
+    }
+    if (o.parked && !this.dynamic.includes(o)) this.dynamic.push(o);
+  }
+
+  /** Auto von außen anstoßen (Druckwelle): Weltgeschwindigkeit dazu, evtl. kurz in die Luft. */
+  pushCar(o, vx, vz, vy = 0) {
+    this.freeCar(o);
+    const fx = Math.sin(o.heading);
+    const fz = Math.cos(o.heading);
+    o.speed = (o.speed || 0) + vx * fx + vz * fz;
+    o.slip = (o.slip || 0) + vx * fz - vz * fx;
+    o.yawRate = (o.yawRate || 0) + (Math.random() - 0.5) * Math.hypot(vx, vz) * 0.5;
+    o.spinOut = Math.max(o.spinOut || 0, 1);
+    if (vy > 0) {
+      o.air = true;
+      o.vy = Math.max(o.vy || 0, vy);
+    }
+    if (o.parked) this.writeMatrices(o);
+  }
+
+  /**
+   * Stoß zwischen Auto c und Hindernis (o = anderes Auto, null = Wand) am Kontaktpunkt (px, pz).
+   * n zeigt vom Hindernis zum Auto c.
+   */
+  contact(c, o, px, pz, nx, nz) {
+    const { m: m1, I: I1 } = this.massOf(c);
+    const r1x = px - c.x;
+    const r1z = pz - c.z;
+    const v1 = this.pointVel(c, r1x, r1z, _v1);
+    let v2x = 0;
+    let v2z = 0;
+    let m2 = Infinity;
+    let I2 = Infinity;
+    let r2x = 0;
+    let r2z = 0;
+    if (o) {
+      ({ m: m2, I: I2 } = this.massOf(o));
+      r2x = px - o.x;
+      r2z = pz - o.z;
+      const v2 = this.pointVel(o, r2x, r2z, _v2);
+      v2x = v2.x;
+      v2z = v2.z;
+    }
+    const rvx = v1.x - v2x;
+    const rvz = v1.z - v2z;
+    const vrel = rvx * nx + rvz * nz;
+    if (vrel >= -0.3) return 0; // trennt sich schon / liegt nur an
+    const e = o ? 0.12 : 0.18;
+    const rn1 = r1z * nx - r1x * nz;
+    const rn2 = r2z * nx - r2x * nz;
+    const k = 1 / m1 + (rn1 * rn1) / I1 + (o ? 1 / m2 + (rn2 * rn2) / I2 : 0);
+    const j = (-(1 + e) * vrel) / k;
+    // Reibung entlang der Kontaktfläche
+    const tvx = rvx - vrel * nx;
+    const tvz = rvz - vrel * nz;
+    const vt = Math.hypot(tvx, tvz);
+    let jt = 0;
+    let tx = 0;
+    let tz = 0;
+    if (vt > 0.05) {
+      tx = -tvx / vt;
+      tz = -tvz / vt;
+      const rt1 = r1z * tx - r1x * tz;
+      const rt2 = r2z * tx - r2x * tz;
+      const kt = 1 / m1 + (rt1 * rt1) / I1 + (o ? 1 / m2 + (rt2 * rt2) / I2 : 0);
+      jt = Math.min(0.35 * j, vt / kt);
+    }
+    const Jx = j * nx + jt * tx;
+    const Jz = j * nz + jt * tz;
+    const dw1 = this.applyImpulse(c, r1x, r1z, Jx, Jz, m1, I1);
+    // harter Treffer: Reifen verlieren kurz den Halt, das Auto dreht sich weiter
+    const sev1 = j / (m1 * (1 + e));
+    if (Math.abs(dw1) > 0.6 || sev1 > 6) {
+      c.spinOut = Math.max(c.spinOut || 0, Math.min(1.4, Math.abs(dw1) * 0.35 + sev1 * 0.04));
+      c.drift = Math.max(c.drift || 0, Math.min(0.8, Math.abs(dw1) * 0.2));
+    }
+    const ev = { speed: sev1, x: px, z: pz, nx, nz, scrape: vt, tx: vt > 0.05 ? tvx / vt : 0, tz: vt > 0.05 ? tvz / vt : 0, source: o ? 'car' : 'wall', other: o };
+    this.damage.impact(c, ev);
+    this.onImpact?.(c, ev);
+    if (o) {
+      this.freeCar(o);
+      const dw2 = o.ai ? 0 : this.applyImpulse(o, r2x, r2z, -Jx, -Jz, m2, I2);
+      const sev2 = j / (m2 * (1 + e));
+      if (Math.abs(dw2) > 0.6 || sev2 > 6) o.spinOut = Math.max(o.spinOut || 0, Math.min(1.4, Math.abs(dw2) * 0.35 + sev2 * 0.04));
+      const ev2 = { speed: sev2, x: px, z: pz, nx: -nx, nz: -nz, scrape: vt, tx: -ev.tx, tz: -ev.tz, source: 'car', other: c };
+      this.damage.impact(o, ev2);
+      this.onImpact?.(o, ev2);
+      if (o.parked) this.writeMatrices(o);
+    }
+    return sev1;
+  }
+
+  /** Harte Landung nach einem Sprung: Fahrwerk und Reifen leiden. */
+  landed(c, v) {
+    const ev = { speed: v - 4, x: c.x, z: c.z, nx: 0, nz: 0, scrape: 0, source: 'ground' };
+    this.damage.impact(c, ev);
+    this.onImpact?.(c, ev);
+  }
+
+  /** Rollendes Auto ohne Fahrer erfasst Passanten (und den Spieler zu Fuß). */
+  hitPeople(car, npcs) {
+    const sp = Math.hypot(car.speed, car.slip || 0);
+    for (const npc of npcs.npcs) {
+      const rd = npc.obj.userData.rd;
+      const pos = rd && rd.phase !== 'getup' ? _p2.copy(rd.c) : npc.obj.position;
+      if (Math.abs(pos.x - car.x) > 4 || Math.abs(pos.z - car.z) > 4) continue;
+      if (this.pushOut(car, pos, 0.32) && this.onHitPerson) this.onHitPerson(pos, car, sp, false, npc);
+    }
   }
 
   /** Schiebt einen Kreis aus dem gedrehten Rechteck eines Autos. Gibt true bei Kontakt zurück. */
@@ -1268,8 +1532,15 @@ export class Traffic {
   /** Schiebt den Spieler aus allen Autos heraus (gedrehte Rechtecke). */
   collidePlayer(pos) {
     const near = (c) => Math.abs(c.x - pos.x) < 6 && Math.abs(c.z - pos.z) < 6 && Math.abs((c.y || 0) - pos.y) < 3;
-    for (const c of this.parked) if (near(c)) this.pushOut(c, pos, 0.35);
-    for (const c of this.cars) if (c.active && near(c)) this.pushOut(c, pos, 0.35);
+    let hit = null;
+    const check = (c) => {
+      if (!near(c) || !this.pushOut(c, pos, 0.35)) return;
+      const sp = Math.hypot(c.speed || 0, c.slip || 0);
+      if (sp > 3 && (!hit || sp > hit.speed)) hit = { car: c, speed: sp };
+    };
+    for (const c of this.parked) check(c);
+    for (const c of this.cars) if (c.active) check(c);
+    return hit;
   }
 }
 

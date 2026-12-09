@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SITES, AIRFIELD, TURBINES, POND, GORGE, WORLD_HALF } from './layout.js';
 import { fbm, vnoise, cityDistance, waterLevelAt, gorgeBed } from './terrain.js';
 import * as TX from './textures.js';
+import { PROP_GEOS } from './breakables.js';
 import { buildLightPlane, PLANE_LIVERIES, PLANE_BOXES } from './aircraft.js';
 
 // Umland im Westen: Vorstadt (Übergang zur Stadt), Tankstelle, Diner, Bauernhof mit Feldern,
@@ -331,7 +332,26 @@ export function planOutskirts(net) {
 // ---------------------------------------------------------------- Bauen
 
 export function buildOutskirts(scene, renderer, ctx) {
-  const { net, plan, heightFn, put, colliders, palmSpots, nightLights, mats } = ctx;
+  const { net, plan, heightFn, put, colliders, palmSpots, nightLights, mats, brk } = ctx;
+  const _m4 = new THREE.Matrix4();
+  const _q4 = new THREE.Quaternion();
+  const _p4 = new THREE.Vector3();
+  const _s4 = new THREE.Vector3();
+  const UPV = new THREE.Vector3(0, 1, 0);
+  /** Instanz für Zerbrechliches: Fußpunkt, Drehung um y, Skalierung */
+  const instAt = (kind, x, y, z, rot, sx = 1, sy = 1, sz = 1) => {
+    _q4.setFromAxisAngle(UPV, rot);
+    return brk.inst(kind, _m4.compose(_p4.set(x, y, z), _q4, _s4.set(sx, sy, sz)));
+  };
+  // Hecken (in Abschnitten), Briefkästen, Zaun, Zapfsäulen
+  brk.kind('hedge', box(0.9, 1.1, 1, '#3f6a2e'));
+  const mailboxColors = ['#2b4b7a', '#b33a2c', '#3a3a3a'];
+  const mailboxGeos = mailboxColors.map((c) => mergeGeometries([box(0.08, 1.05, 0.08, '#444444'), box(0.32, 0.25, 0.5, c).translate(0, 1.05, 0)]));
+  mailboxGeos.forEach((g, i) => brk.kind(`mailbox${i}`, g));
+  brk.kind('fencePost', box(0.15, 1.2, 0.15, '#7a5f44'));
+  brk.kind('fenceRails', mergeGeometries([box(1, 0.1, 0.06, '#8b6e50').translate(0.5, 0.9, 0), box(1, 0.1, 0.06, '#8b6e50').translate(0.5, 0.5, 0)]));
+  const pumpGeo = PROP_GEOS.pump();
+  brk.kind('pump', pumpGeo);
   const rand = TX.mulberry32(99);
   const parking = [];   // { x, z, heading }
   const walks = [];     // Linienzüge für Passanten
@@ -402,8 +422,18 @@ export function buildOutskirts(scene, renderer, ctx) {
     const hs = rand() < 0.5 ? -1 : 1;
     const hx = h.roadX + h.rx * h.side * (h.near + h.lotD / 2) + h.tx * hs * (h.lotW / 2 - 0.5);
     const hz = h.roadZ + h.rz * h.side * (h.near + h.lotD / 2) + h.tz * hs * (h.lotW / 2 - 0.5);
-    put(hx, hz, 'props', propMat, place(box(0.9, 1.1, h.lotD - 1.5, '#3f6a2e'), hx, y, hz, rot));
-    obb(hx, hz, h.fx, h.fz, (h.lotD - 1.5) / 2, 0.45, y - 1, y + 1.1, false);
+    {
+      // in Abschnitten, damit ein Auto nur ein Stück herausreißt
+      const len = h.lotD - 1.5;
+      const n = Math.max(1, Math.round(len / 2.4));
+      const L = len / n;
+      for (let k = 0; k < n; k++) {
+        const o = -len / 2 + (k + 0.5) * L;
+        const sx = hx + h.fx * o;
+        const sz = hz + h.fz * o;
+        brk.add({ type: 'hedge', x: sx, z: sz, y, rot, ux: h.fx, uz: h.fz, hl: L / 2, hw: 0.45, h: 1.1, thr: 5, mass: 60, refs: [instAt('hedge', sx, y, sz, rot, 1, 1, L)], piece: null }, colliders);
+      }
+    }
     for (let k = 0; k < 2; k++) {
       if (rand() < 0.35) continue;
       const bx = x - h.fx * (d / 2 + 3.5) + lx * (rand() - 0.5) * w;
@@ -414,8 +444,11 @@ export function buildOutskirts(scene, renderer, ctx) {
     // Briefkasten
     const mx = x + lx * (driveOff + 2.2 * Math.sign(driveOff || 1)) + h.fx * (d / 2 + h.setback - 0.2);
     const mz = z + lz * (driveOff + 2.2 * Math.sign(driveOff || 1)) + h.fz * (d / 2 + h.setback - 0.2);
-    put(mx, mz, 'props', propMat, place(box(0.08, 1.05, 0.08, '#444'), mx, y, mz, rot));
-    put(mx, mz, 'props', propMat, place(box(0.32, 0.25, 0.5, ['#2b4b7a', '#b33a2c', '#3a3a3a'][(rand() * 3) | 0]), mx, y + 1.05, mz, rot));
+    const mc = (rand() * 3) | 0;
+    brk.add({
+      type: 'mailbox', x: mx, z: mz, y, rot, ux: Math.cos(rot), uz: -Math.sin(rot), hl: 0.2, hw: 0.27, h: 1.3, thr: 3, mass: 12, metal: true,
+      refs: [instAt(`mailbox${mc}`, mx, y, mz, rot)], piece: mailboxGeos[mc],
+    }, colliders);
   }
   for (const h of plan.houses) addHouse(h);
 
@@ -449,11 +482,15 @@ export function buildOutskirts(scene, renderer, ctx) {
       const [px, pz] = P(lx, -3);
       put(px, pz, 'props', propMat, place(box(1.4, 0.22, 4.6, '#b9b5ab'), px, y, pz, rot));
       for (const o of [-1.2, 1.2]) {
+        // Zapfsäule: zerbrechlich – fliegt in die Luft
         const [qx, qz] = P(lx, -3 + o);
-        put(qx, qz, 'props', propMat, place(box(0.75, 1.75, 0.5, '#e8e8e4'), qx, y + 0.22, qz, rot));
-        put(qx, qz, 'props', propMat, place(box(0.78, 0.35, 0.53, '#c8302c'), qx, y + 1.6, qz, rot));
+        brk.add({
+          type: 'pump', x: qx, z: qz, y: y + 0.22, rot, ux: Math.cos(rot), uz: -Math.sin(rot), hl: 0.4, hw: 0.28, h: 1.95, thr: 5, mass: 250, metal: true,
+          refs: [instAt('pump', qx, y + 0.22, qz, rot)], piece: pumpGeo,
+        }, colliders);
       }
-      obb(px, pz, s.dx, s.dz, 2.3, 0.7, y - 1, y + 2);
+      // Insel: nur eine niedrige Kante (Autos fahren drauf, die Säulen darauf brechen)
+      obb(px, pz, s.dx, s.dz, 2.3, 0.7, y - 1, y + 0.3);
     }
     // Shop
     const [sx, sz] = P(0, 10);
@@ -558,28 +595,46 @@ export function buildOutskirts(scene, renderer, ctx) {
       put(hx, hz, 'props', propMat, place(g, hx, y + 0.75 + (k > 2 ? 0 : 0), hz));
     }
     aabb(f.cx - 0.7, f.cz - 21.2, 2.2, y - 1, y + 1.5, false);
-    // Zaun um den Hof (Einfahrt im Norden zum Feldweg)
-    const fence = [];
+    // Zaun um den Hof (Einfahrt im Norden zum Feldweg): Felder zu je höchstens 3 m, das letzte
+    // Feld einer Seite passend gekürzt; Pfosten an jedem Feldanfang und an der Einfahrt.
     const fx0 = f.cx - f.hw + 3;
     const fx1 = f.cx + f.hw - 3;
     const fz0 = f.cz - f.hd + 3;
     const fz1 = f.cz + f.hd - 3;
     const lines = [[fx0, fz0, fx1, fz0], [fx1, fz0, fx1, fz1], [fx1, fz1, fx0, fz1], [fx0, fz1, fx0, fz0]];
+    const gate = (x, z) => Math.abs(x - SITES.farm.x) < 6 && z > f.cz + f.hd - 6;
     for (const [ax, az, cx2, cz2] of lines) {
       const len = Math.hypot(cx2 - ax, cz2 - az);
       const ux = (cx2 - ax) / len;
       const uz = (cz2 - az) / len;
-      for (let t = 0; t < len; t += 3) {
-        const px = ax + ux * t;
-        const pz = az + uz * t;
-        if (Math.abs(px - SITES.farm.x) < 6 && pz > f.cz + f.hd - 6) continue; // Einfahrt
-        fence.push(place(box(0.15, 1.2, 0.15, '#7a5f44'), px, y, pz));
-        const r = place(box(3, 0.1, 0.06, '#8b6e50').translate(1.5, 0.95, 0), px, y, pz, Math.atan2(-uz, ux));
-        const r2 = place(box(3, 0.1, 0.06, '#8b6e50').translate(1.5, 0.55, 0), px, y, pz, Math.atan2(-uz, ux));
-        fence.push(r, r2);
-      }
+      const rot = Math.atan2(-uz, ux);
+      const segs = [];
+      for (let t = 0; t < len - 0.05; t += 3) segs.push([t, Math.min(len, t + 3)]);
+      segs.forEach(([t0, t1], k) => {
+        const L = t1 - t0;
+        const mx = ax + ux * (t0 + L / 2);
+        const mz = az + uz * (t0 + L / 2);
+        if (gate(mx, mz)) return;
+        const px = ax + ux * t0;
+        const pz = az + uz * t0;
+        const refs = [instAt('fenceRails', px, y, pz, rot, L, 1, 1), instAt('fencePost', px, y, pz, rot)];
+        const nxt = segs[k + 1];
+        const endPost = nxt && gate(ax + ux * (nxt[0] + (nxt[1] - nxt[0]) / 2), az + uz * (nxt[0] + (nxt[1] - nxt[0]) / 2));
+        if (endPost) refs.push(instAt('fencePost', ax + ux * t1, y, az + uz * t1, rot));
+        brk.add({
+          type: 'fence', x: mx, z: mz, y, rot, ux, uz, hl: L / 2, hw: 0.12, h: 1.2, thr: 4, mass: 25,
+          refs,
+          piece: () => {
+            const parts = [
+              box(L, 0.1, 0.06, '#8b6e50').translate(0, 0.9, 0), box(L, 0.1, 0.06, '#8b6e50').translate(0, 0.5, 0),
+              box(0.15, 1.2, 0.15, '#7a5f44').translate(-L / 2, 0, 0),
+            ];
+            if (endPost) parts.push(box(0.15, 1.2, 0.15, '#7a5f44').translate(L / 2, 0, 0));
+            return mergeGeometries(parts);
+          },
+        }, colliders);
+      });
     }
-    put(f.cx, f.cz, 'props', propMat, mergeGeometries(fence));
     parking.push({ x: f.cx + 8, z: f.cz + 18, heading: Math.PI / 2 });
     walks.push([[f.cx - 12, f.cz + 8], [f.cx + 12, f.cz + 8], [f.cx + 12, f.cz - 10], [f.cx - 12, f.cz - 10], [f.cx - 12, f.cz + 8]]);
   }
