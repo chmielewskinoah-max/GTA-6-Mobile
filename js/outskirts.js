@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SITES, AIRFIELD, TURBINES, POND, GORGE, WORLD_HALF } from './layout.js';
 import { fbm, vnoise, cityDistance, waterLevelAt, gorgeBed } from './terrain.js';
 import * as TX from './textures.js';
+import { buildLightPlane, PLANE_LIVERIES, PLANE_BOXES } from './aircraft.js';
 
 // Umland im Westen: Vorstadt (Übergang zur Stadt), Tankstelle, Diner, Bauernhof mit Feldern,
 // Flugplatz, Windräder, Teich und Bach, Wälder. Zuerst wird geplant (Grundstücke, die das
@@ -715,11 +716,23 @@ export function buildOutskirts(scene, renderer, ctx) {
     put(-1058, -230, 'props', propMat, place(sock, -1058, y, -230, 0.5));
     aabb(-1058, -230, 0.2, y - 1, y + 7);
     // Kleinflugzeuge auf dem Vorfeld
-    const planeColors = ['#c8302c', '#1f4e79', '#2f6b43', '#e3a21a', '#5b2c6f', '#222'];
+    // eigenes Glas ohne Nachtleuchten (Cockpitscheiben sollen nachts nicht glühen)
+    const planeGlassMat = new THREE.MeshStandardMaterial({ color: 0x1d2b37, roughness: 0.12, metalness: 0.6, side: THREE.DoubleSide });
     for (const [k, pz] of [-130, -95, -45, 45, 95, 130].entries()) {
       const px = -1017;
-      put(px, pz, 'props', propMat, place(planeGeometry(planeColors[k]), px, y, pz, -Math.PI / 2 + (rand() - 0.5) * 0.2));
-      obb(px, pz, 1, 0, 3.6, 0.9, y - 1, y + 2.4);
+      const rot = -Math.PI / 2 + (rand() - 0.5) * 0.2;
+      const { body, glass } = buildLightPlane(PLANE_LIVERIES[k % PLANE_LIVERIES.length]);
+      put(px, pz, 'props', propMat, place(body, px, y + 0.05, pz, rot));
+      put(px, pz, 'planeGlass', planeGlassMat, place(glass, px, y + 0.05, pz, rot));
+      // Kollision: Kästen in Flugzeug-Koordinaten drehen (lokal x → (cos, −sin), lokal z → (sin, cos))
+      const cs = Math.cos(rot);
+      const sn = Math.sin(rot);
+      for (const [lx, lz, hx, hz, minY, maxY] of PLANE_BOXES) {
+        const cx = px + lx * cs + lz * sn;
+        const cz = pz - lx * sn + lz * cs;
+        if (hz >= hx) obb(cx, cz, sn, cs, hz, hx, y + minY, y + maxY, true);
+        else obb(cx, cz, cs, -sn, hx, hz, y + minY, y + maxY, true);
+      }
     }
     // Pistenbefeuerung (nachts)
     for (let z = -L; z <= L; z += 60) for (const s of [-1, 1]) glows.push({ x: rx + s * (A.runwayHalfW + 1.5), y: y + 0.4, z, c: [1, 0.92, 0.75] });
@@ -835,32 +848,6 @@ export function buildOutskirts(scene, renderer, ctx) {
       for (const u of updaters) u(dt);
     },
   };
-}
-
-/** Kleines Hochdecker-Flugzeug (Nase zeigt nach +z). */
-function planeGeometry(color) {
-  const parts = [];
-  const body = new THREE.CylinderGeometry(0.62, 0.62, 4.2, 14).rotateX(Math.PI / 2).translate(0, 1.25, 0.3);
-  parts.push(paint(body, '#f2f2ef'));
-  parts.push(paint(new THREE.ConeGeometry(0.62, 1.2, 14).rotateX(Math.PI / 2).translate(0, 1.25, 3.0), '#f2f2ef'));
-  const tail = new THREE.CylinderGeometry(0.62, 0.18, 3.2, 14).rotateX(-Math.PI / 2).translate(0, 1.35, -3.4);
-  parts.push(paint(tail, '#f2f2ef'));
-  parts.push(paint(new THREE.BoxGeometry(1.28, 0.22, 4.4).translate(0, 1.15, 0.2), color));
-  parts.push(paint(new THREE.BoxGeometry(10.4, 0.14, 1.5).translate(0, 2.0, 0.6), '#f4f4f1'));
-  parts.push(paint(new THREE.BoxGeometry(10.42, 0.15, 0.3).translate(0, 2.0, 0.0), color));
-  parts.push(paint(new THREE.BoxGeometry(3.6, 0.1, 0.9).translate(0, 1.45, -4.6), '#f4f4f1'));
-  parts.push(paint(new THREE.BoxGeometry(0.1, 1.4, 1.1).translate(0, 2.1, -4.65), color));
-  parts.push(paint(new THREE.BoxGeometry(1.15, 0.55, 1.3).translate(0, 1.75, 1.2), '#3a4c5c'));
-  for (const s of [-1, 1]) {
-    const strut = new THREE.BoxGeometry(0.06, 1.15, 0.06).rotateZ(s * 0.85).translate(s * 1.1, 1.5, 0.7);
-    parts.push(paint(strut, '#cfcfcf'));
-    parts.push(paint(new THREE.CylinderGeometry(0.28, 0.28, 0.16, 12).rotateZ(Math.PI / 2).translate(s * 1.0, 0.28, 0.1), '#222'));
-    parts.push(paint(new THREE.BoxGeometry(0.06, 0.7, 0.06).rotateZ(s * 0.5).translate(s * 0.75, 0.6, 0.1), '#bdbdbd'));
-  }
-  parts.push(paint(new THREE.CylinderGeometry(0.22, 0.22, 0.14, 10).rotateZ(Math.PI / 2).translate(0, 0.22, 2.6), '#222'));
-  parts.push(paint(new THREE.ConeGeometry(0.2, 0.45, 10).rotateX(Math.PI / 2).translate(0, 1.25, 3.8), color));
-  parts.push(paint(new THREE.BoxGeometry(2.0, 0.16, 0.06).translate(0, 1.25, 3.62), '#2a2a2a'));
-  return mergeGeometries(parts);
 }
 
 // ---------------------------------------------------------------- Bäume im Umland

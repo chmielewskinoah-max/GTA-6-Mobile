@@ -722,7 +722,7 @@ export function buildWorld(scene, renderer) {
   const EMPTY = [];
   const nearby = (x, z) => grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) || EMPTY;
 
-  function pushOutOfBox(c, pos, radius) {
+  function pushOutOfBox(c, pos, radius, overhead = false) {
     if (pos.x < c.minX - radius || pos.x > c.maxX + radius || pos.z < c.minZ - radius || pos.z > c.maxZ + radius) return false;
     const nx = Math.max(c.minX, Math.min(pos.x, c.maxX));
     const nz = Math.max(c.minZ, Math.min(pos.z, c.maxZ));
@@ -736,6 +736,8 @@ export function buildWorld(scene, renderer) {
       pos.z = nz + (dz / d) * radius;
       return true;
     }
+    // schon darunter (z. B. beim Hochspringen unter einem Flügel): nicht seitlich wegteleportieren
+    if (overhead) return false;
     const pushes = [
       [c.minX - radius - pos.x, 0],
       [c.maxX + radius - pos.x, 0],
@@ -751,27 +753,32 @@ export function buildWorld(scene, renderer) {
   // gedrehte Kästen (Häuser an Kurven, Leitplanken, Brüstungen): in lokale Koordinaten umrechnen
   const local = { x: 0, z: 0 };
   const obbBox = { minX: 0, maxX: 0, minZ: 0, maxZ: 0 };
-  function pushOut(c, pos, radius) {
-    if (!c.obb) return pushOutOfBox(c, pos, radius);
+  function pushOut(c, pos, radius, overhead = false) {
+    if (!c.obb) return pushOutOfBox(c, pos, radius, overhead);
     if (pos.x < c.minX - radius || pos.x > c.maxX + radius || pos.z < c.minZ - radius || pos.z > c.maxZ + radius) return false;
     const dx = pos.x - c.cx;
     const dz = pos.z - c.cz;
     local.x = dx * c.ux + dz * c.uz;
     local.z = -dx * c.uz + dz * c.ux;
     obbBox.minX = -c.hl; obbBox.maxX = c.hl; obbBox.minZ = -c.hw; obbBox.maxZ = c.hw;
-    if (!pushOutOfBox(obbBox, local, radius)) return false;
+    if (!pushOutOfBox(obbBox, local, radius, overhead)) return false;
     pos.x = c.cx + local.x * c.ux - local.z * c.uz;
     pos.z = c.cz + local.x * c.uz + local.z * c.ux;
     return true;
   }
 
-  /** Schiebt einen Kreis (Spieler, Passant, Auto-Teil) aus allen festen Hindernissen heraus. */
-  function resolveCollisions(pos, radius) {
+  /**
+   * Schiebt einen Kreis (Spieler, Passant, Auto-Teil) aus allen festen Hindernissen heraus.
+   * height = wie weit der Körper über pos.y reicht (Spieler: bis zum Kopf). Hindernisse, die erst
+   * oberhalb von pos.y + 1 beginnen (Flügel, Leitwerk), stoßen nur an ihren Kanten.
+   */
+  function resolveCollisions(pos, radius, height = 1) {
     let hit = false;
+    const top = pos.y + height;
     for (let iter = 0; iter < 2; iter++) {
       for (const c of nearby(pos.x, pos.z)) {
-        if (c.solid === false || pos.y >= c.maxY - 0.05 || pos.y < c.minY - 1) continue;
-        if (pushOut(c, pos, radius)) hit = true;
+        if (c.solid === false || pos.y >= c.maxY - 0.05 || top < c.minY) continue;
+        if (pushOut(c, pos, radius, c.minY > pos.y + 1)) hit = true;
       }
     }
     // Kartenrand

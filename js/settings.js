@@ -36,6 +36,17 @@ export const SETTINGS = [
     format: (v) => `${v} m`,
   },
   {
+    id: 'steerLimit',
+    label: 'Lenkbegrenzung bei Tempo',
+    hint: 'Wie stark der Lenkeinschlag bei hoher Geschwindigkeit begrenzt wird. Weniger = schärfer lenken bei Tempo, 100 % = sehr stabil.',
+    type: 'range',
+    min: 30,
+    max: 100,
+    step: 5,
+    default: 80,
+    format: (v) => `${v} %`,
+  },
+  {
     id: 'dayCycle',
     label: 'Tageszyklus',
     hint: 'An: 24 Stunden vergehen in 10 Minuten. Aus: die Uhrzeit bleibt stehen.',

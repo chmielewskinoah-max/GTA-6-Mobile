@@ -58,6 +58,7 @@ settings.watch('trafficDensity', (v) => traffic.setDensity(v / 100));
 settings.watch('uiScale', (v) => controls.setScale(v / 100));
 settings.watch('driveControls', (v) => document.body.classList.toggle('drive-sliders', v === 'sliders'));
 settings.watch('dayCycle', (v) => { dayNight.running = v; });
+settings.watch('steerLimit', (v) => { traffic.steerGripScale = 100 / Math.max(10, v); });
 // Sichtweite: Kamera-Fernebene, Nebel, Himmelskugel und Detailstufen des Umlands
 settings.watch('viewDistance', (v) => {
   world.setViewDistance(v);
@@ -75,7 +76,7 @@ todDef.current = () => {
 todDef.status = () => dayNight.clock;
 
 // Versionsanzeige im Menü – bei jedem Update hochzählen, damit man sieht, ob es angekommen ist
-const VERSION = '0.13.0 · Highway & Land';
+const VERSION = '0.13.1 · Flugzeuge & Feinschliff';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 // Als PWA gibt es keinen Neu-laden-Knopf vom Browser
 document.getElementById('btn-reload').addEventListener('click', () => location.reload());

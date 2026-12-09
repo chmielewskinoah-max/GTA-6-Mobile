@@ -415,7 +415,7 @@ function ribbon(road, i0, i1, offA, offB, yOff, uvScale = 4) {
 }
 
 /** Querschnitt (Punkte [seitlich, Höhe]) entlang der Straße ziehen. */
-function sweep(road, i0, i1, profile, off, yOff = 0) {
+function sweep(road, i0, i1, profile, off, yOff = 0, hScale = null) {
   const pos = [];
   const uv = [];
   const index = [];
@@ -424,11 +424,12 @@ function sweep(road, i0, i1, profile, off, yOff = 0) {
     const rx = -road.tz[i];
     const rz = road.tx[i];
     const o = typeof off === 'function' ? off(i) : off;
+    const hs = hScale ? hScale(i) : 1;
     let acc = 0;
     for (let p = 0; p < m; p++) {
       const [lat, h] = profile[p];
       if (p > 0) acc += Math.hypot(lat - profile[p - 1][0], h - profile[p - 1][1]);
-      pos.push(road.x[i] + rx * (o + lat), road.y[i] + yOff + h, road.z[i] + rz * (o + lat));
+      pos.push(road.x[i] + rx * (o + lat), road.y[i] + yOff + h * hs, road.z[i] + rz * (o + lat));
       uv.push(acc / 2, (i * road.ds) / 2);
     }
     if (i < i1) {
@@ -636,11 +637,57 @@ export function buildRoadMeshes(net, mats, put, heightAt) {
     // ---------- Highway: Mittelleitwand, Leitplanken ----------
     if (def.kind === 'highway') {
       const barrier = [[-0.3, -0.05], [-0.28, 0.08], [-0.15, 0.3], [-0.1, 0.82], [0.1, 0.82], [0.15, 0.3], [0.28, 0.08], [0.3, -0.05]];
+      // Mittelleitwand mit gelegentlichen Durchlässen (alle 450–600 m, nicht auf Brücken)
+      const wall = new Uint8Array(road.n);
+      const gapN = Math.round(26 / road.ds);
+      const near = (i, r) => {
+        for (let q = Math.max(0, i - r); q <= Math.min(road.n - 1, i + r); q++) if (road.bridge[q]) return true;
+        return false;
+      };
       for (const [a, b] of runs(road.n, (i) => road.wide[i] > 0.85)) {
-        for (const [c, d] of pieces(a, b)) put(...mid(road, c, d), 'concrete', mats.concrete, sweep(road, c, d, barrier, 0, ly));
+        for (let i = a; i <= b; i++) wall[i] = 1;
+        let i = a + Math.round(240 / road.ds);
+        let k = 0;
+        while (i + gapN < b - Math.round(140 / road.ds)) {
+          if (near(i + (gapN >> 1), gapN + 15)) {
+            i += Math.round(30 / road.ds);
+            continue;
+          }
+          for (let q = i; q < i + gapN; q++) wall[q] = 0;
+          i += Math.round((450 + ((k * 89) % 150)) / road.ds);
+          k++;
+        }
+      }
+      const TAPER = 4; // Stützpunkte, über die das Ende schräg abfällt
+      for (const [a, b] of runs(road.n, (i) => wall[i] === 1)) {
+        // an Durchlässen schräg auslaufen lassen (nicht dort, wo die Fahrbahn ohnehin schmal wird)
+        const ta = a > 0 && road.wide[a - 1] > 0.85;
+        const tb = b < road.n - 1 && road.wide[b + 1] > 0.85;
+        const hs = (i) => {
+          let f = 1;
+          if (ta) f = Math.min(f, 0.18 + 0.82 * Math.min(1, (i - a) / TAPER));
+          if (tb) f = Math.min(f, 0.18 + 0.82 * Math.min(1, (b - i) / TAPER));
+          return f;
+        };
+        for (const [c, d] of pieces(a, b)) put(...mid(road, c, d), 'concrete', mats.concrete, sweep(road, c, d, barrier, 0, ly, hs));
+        for (const [e, dir] of [[a, -1], [b, 1]]) {
+          if (!(dir < 0 ? ta : tb)) continue;
+          // Stirnfläche schließen
+          const f = hs(e);
+          const rx = -road.tz[e];
+          const rz = road.tx[e];
+          const pts = barrier.map(([lat, h]) => [road.x[e] + rx * lat, road.y[e] + ly + h * f, road.z[e] + rz * lat]);
+          const pos = [];
+          for (let q = 1; q < pts.length - 1; q++) pos.push(...pts[0], ...pts[q], ...pts[q + 1]);
+          const g = new THREE.BufferGeometry();
+          g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+          g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
+          g.computeVertexNormals();
+          put(road.x[e], road.z[e], 'concrete', mats.concrete, g);
+        }
         for (let i = a; i < b; i += 2) {
           const j = Math.min(b, i + 2);
-          seg(road.x[i], road.z[i], road.x[j], road.z[j], 0.3, road.y[i] - 1, Math.max(road.y[i], road.y[j]) + 0.82);
+          seg(road.x[i], road.z[i], road.x[j], road.z[j], 0.3, road.y[i] - 1, Math.max(road.y[i], road.y[j]) + 0.82 * Math.min(hs(i), hs(j)));
         }
       }
       // Leitplanken, wo die Böschung hoch ist (nicht auf Brücken – dort Brüstungen)

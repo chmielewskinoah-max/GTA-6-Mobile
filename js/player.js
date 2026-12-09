@@ -7,6 +7,7 @@ const GRAVITY = 28;
 const JUMP_VELOCITY = 8.5;
 const RADIUS = 0.35;
 const STEP_HEIGHT = 0.3;
+const BODY_HEIGHT = 1.95;  // Kopfhöhe für Kollisionen (Flügel, Leitwerke)
 
 function lerpAngle(a, b, t) {
   let d = (b - a) % (Math.PI * 2);
@@ -59,7 +60,7 @@ export class Player {
     // horizontale Bewegung + Kollision
     this.position.x += this.velocity.x * dt;
     this.position.z += this.velocity.z * dt;
-    world.resolveCollisions(this.position, RADIUS);
+    world.resolveCollisions(this.position, RADIUS, BODY_HEIGHT);
 
     // vertikale Bewegung + Boden
     this.position.y += this.velocity.y * dt;

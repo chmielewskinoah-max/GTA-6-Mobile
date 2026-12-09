@@ -14,6 +14,9 @@ const SPAWN_MIN = 28;
 const SPAWN_MAX = 85;
 const DESPAWN = 115;
 const NPC_RADIUS = 0.3;
+const ROUTE_STEP = 4;      // Wege im Umland werden in höchstens so lange Stücke geteilt
+const ROUTE_SPACING = 22;  // im Umland höchstens ein Passant pro so viel Meter Weg in der Nähe
+const MIN_GAP = 3.5;       // Mindestabstand beim Einsetzen
 
 // Ecken eines Blocks (Vorzeichen), im Uhrzeigersinn von oben gesehen
 const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
@@ -36,12 +39,21 @@ export class NpcManager {
     this.projScreen = new THREE.Matrix4();
     this.firstFill = true;
     // Wege im Umland: geschlossene Runden laufen sie im Kreis, offene hin und zurück
-    this.routes = (world.walkRoutes || []).map((pts) => {
-      const a = pts[0];
-      const b = pts[pts.length - 1];
+    this.routes = (world.walkRoutes || []).map((raw) => {
+      const a = raw[0];
+      const b = raw[raw.length - 1];
+      // fein unterteilen, damit Passanten überall auf dem Weg starten können (nicht nur an Ecken)
+      const pts = [raw[0]];
+      for (let k = 1; k < raw.length; k++) {
+        const [x0, z0] = raw[k - 1];
+        const [x1, z1] = raw[k];
+        const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / ROUTE_STEP));
+        for (let q = 1; q <= steps; q++) pts.push([x0 + ((x1 - x0) * q) / steps, z0 + ((z1 - z0) * q) / steps]);
+      }
       return { pts, closed: Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.5 };
     });
     this.nearRoute = [];
+    this.nearLen = 0;
     this.nearTimer = 0;
   }
 
@@ -52,14 +64,34 @@ export class NpcManager {
     this.nearTimer = 1;
     const list = [];
     const R2 = (SPAWN_MAX + 10) ** 2;
+    let len = 0;
     for (const route of this.routes) {
-      route.pts.forEach(([x, z], i) => {
-        const dx = x - pp.x;
-        const dz = z - pp.z;
-        if (dx * dx + dz * dz < R2) list.push({ route, i });
-      });
+      const P = route.pts;
+      for (let i = 0; i < P.length - 1; i++) {
+        const dx = P[i][0] - pp.x;
+        const dz = P[i][1] - pp.z;
+        if (dx * dx + dz * dz >= R2) continue;
+        list.push({ route, i });
+        len += Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]);
+      }
     }
     this.nearRoute = list;
+    this.nearLen = len;
+  }
+
+  /** Steht dort schon jemand? */
+  crowded(x, z) {
+    for (const n of this.npcs) {
+      const p = n.obj.position;
+      if (Math.abs(p.x - x) < MIN_GAP && Math.abs(p.z - z) < MIN_GAP && Math.hypot(p.x - x, p.z - z) < MIN_GAP) return true;
+    }
+    return false;
+  }
+
+  /** Wie viele Passanten gerade sinnvoll sind (im Umland nach Weglänge in der Nähe begrenzt). */
+  capFor(pp) {
+    if (!outsideCity(pp.x, pp.z)) return this.target;
+    return Math.min(this.target, Math.floor(this.nearLen / ROUTE_SPACING));
   }
 
   /** Startpunkt auf einem Weg im Umland. */
@@ -70,22 +102,38 @@ export class NpcManager {
     let best = null;
     for (let tries = 0; tries < 16; tries++) {
       const { route, i } = list[(r() * list.length) | 0];
-      const [x, z] = route.pts[i];
+      // zufällige Stelle auf dem Wegstück i → i+1
+      const [x0, z0] = route.pts[i];
+      const [x1, z1] = route.pts[i + 1];
+      const u = r();
+      const x = x0 + (x1 - x0) * u;
+      const z = z0 + (z1 - z0) * u;
       const d = Math.hypot(x - playerPos.x, z - playerPos.z);
       if (d < (requireHidden ? SPAWN_MIN : 6) || d > SPAWN_MAX) continue;
-      const cand = { route, i, x, z };
+      if (this.crowded(x, z)) continue;
+      const cand = { route, i, x, z, between: true };
       if (!requireHidden || !this.frustum.containsPoint(new THREE.Vector3(x, this.world.groundHeightAt(x, z) + 1, z))) return cand;
       best = best || cand;
     }
     return best;
   }
 
-  /** Passant auf einen Weg setzen (Richtung zufällig, leicht seitlich versetzt). */
-  joinRoute(npc, route, i) {
+  /**
+   * Passant auf einen Weg setzen (Richtung zufällig, leicht seitlich versetzt).
+   * between = Startpunkt liegt zwischen Wegpunkt i und i+1.
+   */
+  joinRoute(npc, route, i, between = false) {
     const n = route.pts.length;
     npc.route = route;
     npc.ro = (this.rand() - 0.5) * 0.9;
     npc.rdir = this.rand() < 0.5 ? 1 : -1;
+    if (between) {
+      const next = npc.rdir > 0 ? i + 1 : i;
+      npc.ri = route.closed ? next % (n - 1) : next;
+      npc.state = 'walk';
+      this.setRouteTarget(npc);
+      return;
+    }
     if (!route.closed && (i + npc.rdir < 0 || i + npc.rdir >= n)) npc.rdir = -npc.rdir;
     npc.ri = route.closed ? (i + npc.rdir + n - 1) % (n - 1) : i + npc.rdir;
     npc.state = 'walk';
@@ -172,6 +220,7 @@ export class NpcManager {
       const d = Math.hypot(x - playerPos.x, z - playerPos.z);
       const min = requireHidden ? SPAWN_MIN : 6;
       if (d < min || d > SPAWN_MAX) continue;
+      if (this.crowded(x, z)) continue;
       const candidate = { bi, bj, e, x, z, side };
       if (!requireHidden) return candidate;
       const visible = this.frustum.containsPoint(new THREE.Vector3(x, 1, z));
@@ -205,7 +254,7 @@ export class NpcManager {
       curSpeed: 0,
       heading: 0,
     };
-    if (spot.route) this.joinRoute(npc, spot.route, spot.i);
+    if (spot.route) this.joinRoute(npc, spot.route, spot.i, spot.between);
     else this.setTargetToCorner(npc);
     npc.obj.position.set(spot.x, this.world.groundHeightAt(spot.x, spot.z), spot.z);
     npc.heading = Math.atan2(npc.tx - spot.x, npc.tz - spot.z);
@@ -222,7 +271,7 @@ export class NpcManager {
     npc.getUp = false;
     npc.obj.rotation.x = 0;
     if (spot.route) {
-      this.joinRoute(npc, spot.route, spot.i);
+      this.joinRoute(npc, spot.route, spot.i, spot.between);
     } else {
       npc.route = null;
       npc.bi = spot.bi;
@@ -370,11 +419,12 @@ export class NpcManager {
     this.updateNearRoutes(pp, dt);
 
     // Anzahl an Zielwert anpassen (pro Frame nur wenige, um Ruckler zu vermeiden)
+    const cap = this.capFor(pp);
     let budget = this.firstFill ? MAX_NPCS : 2;
-    while (this.npcs.length < this.target && budget-- > 0) {
+    while (this.npcs.length < cap && budget-- > 0) {
       if (!this.spawn(pp, camera, !this.firstFill)) break;
     }
-    if (this.npcs.length >= this.target) this.firstFill = false;
+    if (this.npcs.length >= cap) this.firstFill = false;
     while (this.npcs.length > this.target) {
       // die am weitesten entfernten zuerst entfernen
       let far = this.npcs[0];
@@ -386,11 +436,19 @@ export class NpcManager {
       this.remove(far);
     }
 
+    let excess = this.npcs.length - cap;
+    let gone = null;
     for (const npc of this.npcs) {
       const pos = npc.obj.position;
       const dist = Math.hypot(pos.x - pp.x, pos.z - pp.z);
       if (dist > DESPAWN || (npc.stranded && dist > SPAWN_MIN && !this.frustum.containsPoint(pos))) {
         npc.stranded = false;
+        // im Umland zu viele: nicht neu einsetzen, sondern still entfernen
+        if (excess > 0) {
+          excess--;
+          (gone ||= []).push(npc);
+          continue;
+        }
         if (!this.relocate(npc, pp, camera) && dist > DESPAWN) npc.stranded = true;
         continue;
       }
@@ -453,7 +511,7 @@ export class NpcManager {
       // nicht in Gebäude, Palmen oder Laternen geschoben werden
       if (dist < 60) {
         pos.y += 0.3;
-        this.world.resolveCollisions(pos, NPC_RADIUS);
+        this.world.resolveCollisions(pos, NPC_RADIUS, 1.6);
         pos.y -= 0.3;
       }
       const g = this.world.groundHeightAt(pos.x, pos.z, pos.y + 0.5);
@@ -463,6 +521,7 @@ export class NpcManager {
       // weit entfernte Figuren nicht animieren (spart Rechenzeit)
       if (dist < 70) animateRig(npc.rig, dt, npc.curSpeed, true);
     }
+    if (gone) for (const npc of gone) this.remove(npc);
   }
 
   updateDown(npc, dt, dist) {
@@ -477,7 +536,7 @@ export class NpcManager {
     pos.x += npc.vx * dt;
     pos.z += npc.vz * dt;
     pos.y += 0.3;
-    this.world.resolveCollisions(pos, NPC_RADIUS);
+    this.world.resolveCollisions(pos, NPC_RADIUS, 1.6);
     pos.y -= 0.3;
     const g = this.world.groundHeightAt(pos.x, pos.z, pos.y + 0.5) + (lying ? 0.12 : 0);
     pos.y += (g - pos.y) * Math.min(1, dt * 20);

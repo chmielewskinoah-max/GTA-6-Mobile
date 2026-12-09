@@ -72,6 +72,7 @@ export class Traffic {
     this.world = world;
     this.scene = scene;
     this.rand = mulberry32(777);
+    this.steerGripScale = 1.25; // aus der Einstellung „Lenkbegrenzung bei Tempo“ (80 % → 1,25)
     const rand = this.rand;
     this.types = buildCarTypes();
     const mats = carMaterials();
@@ -904,7 +905,8 @@ export class Traffic {
 
     // --- Lenkung: Radeinschlag durch Reifenhaftung begrenzt; im Drift mehr erlaubt (Gegenlenken)
     const v = Math.max(Math.abs(sp), 0.1);
-    const gripLimit = Math.min(H.maxSteer, Math.atan((H.grip * t.base) / (v * v)));
+    // (Einstellung „Lenkbegrenzung bei Tempo“: weniger Begrenzung = mehr Einschlag bei hoher Geschwindigkeit)
+    const gripLimit = Math.min(H.maxSteer, Math.atan((H.grip * this.steerGripScale * t.base) / (v * v)));
     const maxSteer = Math.max(gripLimit, gripLimit + (H.maxSteer * 0.7 - gripLimit) * drift);
     c.steer += (-steerIn * maxSteer - c.steer) * Math.min(1, dt * H.steerRate);
 

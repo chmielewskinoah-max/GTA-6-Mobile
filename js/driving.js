@@ -277,7 +277,7 @@ export class CarController {
       p.position.z = a.seat.z + (a.door.z - a.seat.z) * k;
       p.position.y = this.world.groundHeightAt(p.position.x, p.position.z, p.position.y + 1);
       if (k >= 1) {
-        this.world.resolveCollisions(p.position, 0.35);
+        this.world.resolveCollisions(p.position, 0.35, 1.95);
         this.traffic.collidePlayer(p.position);
         this.state = 'foot';
         this.action = null;
