@@ -8,6 +8,7 @@ const JUMP_VELOCITY = 8.5;
 const RADIUS = 0.35;
 const STEP_HEIGHT = 0.3;
 const LEDGE = 0.6;        // im Sprung: so weit unter den Füßen darf eine Kante sein, um noch draufzukommen
+const LAND_SNAP = 0.15;   // beim Herunterfallen so knapp über einer Fläche: schon aufsetzen (schmale Mauern)
 const BODY_HEIGHT = 1.95;  // Kopfhöhe für Kollisionen (Flügel, Leitwerke)
 
 function lerpAngle(a, b, t) {
@@ -39,6 +40,14 @@ export class Player {
   /**
    * @param mx,mz  gewünschte Bewegungsrichtung in Weltkoordinaten (Länge 0..1)
    */
+  /** Höchste Standfläche (Gelände, Mauern, Autos, Ballen) an (x,z) bis yMax. */
+  supportBelow(world, x, z, yMax) {
+    let y = world.groundHeightAt(x, z, yMax);
+    if (world.supportAt) y = Math.max(y, world.supportAt(x, z, yMax));
+    const c = world.carSupport ? world.carSupport(x, z, yMax) : null;
+    return c ? Math.max(y, c.y) : y;
+  }
+
   update(dt, mx, mz, sprint, jump, world) {
     // auf einem Auto: mit ihm mitfahren (Position und Drehung)
     const sc = this.standCar;
@@ -67,6 +76,12 @@ export class Player {
     const accel = this.onGround ? 12 : 2.5;
     this.velocity.x = damp(this.velocity.x, tvx, accel, dt);
     this.velocity.z = damp(this.velocity.z, tvz, accel, dt);
+    // oben auf einer Mauer / einem Auto: ohne Eingabe nicht über die Kante rutschen
+    if (this.raised && this.onGround && mag < 0.05 && (this.velocity.x || this.velocity.z)) {
+      const nx = this.position.x + this.velocity.x * dt * 2;
+      const nz = this.position.z + this.velocity.z * dt * 2;
+      if (this.supportBelow(world, nx, nz, this.position.y + STEP_HEIGHT) < this.position.y - 0.05) this.velocity.x = this.velocity.z = 0;
+    }
 
     if (jump && this.onGround) {
       this.velocity.y = JUMP_VELOCITY;
@@ -94,6 +109,7 @@ export class Player {
     const pz = this.position.z;
     const yMax = Math.max(y0, this.position.y) + reach;
     let ground = world.groundHeightAt(px, pz, this.position.y + STEP_HEIGHT);
+    const terrain = ground;
     if (world.supportAt) ground = Math.max(ground, world.supportAt(px, pz, yMax));
     let car = null;
     const cs = world.carSupport ? world.carSupport(px, pz, yMax) : null;
@@ -108,10 +124,18 @@ export class Player {
         this.velocity.y = 0;
       }
     }
-    if (this.position.y <= ground) {
+    const wasGround = this.onGround;
+    // knapp über einer schmalen Mauer: aufsetzen, wenn man im nächsten Schritt schon darüber hinaus wäre
+    let snap = false;
+    if (!wasGround && this.velocity.y <= 0 && ground > terrain + 0.3 && this.position.y - ground < LAND_SNAP) {
+      snap = this.supportBelow(world, px + this.velocity.x * dt * 2, pz + this.velocity.z * dt * 2, yMax) < ground - 0.05;
+    }
+    if (this.position.y <= ground || snap) {
       this.position.y = ground;
       this.velocity.y = 0;
       this.onGround = true;
+      // gerade noch an der Kante erwischt: Schwung abfangen, sonst fällt man gleich wieder herunter
+      if (snap) this.velocity.x = this.velocity.z = 0;
     } else if (this.onGround && this.velocity.y <= 0 && this.position.y - ground < STEP_HEIGHT) {
       // Bordsteinkante runter: am Boden kleben bleiben
       this.position.y = ground;
@@ -119,6 +143,7 @@ export class Player {
     } else {
       this.onGround = false;
     }
+    this.raised = this.onGround && ground > terrain + 0.3;
     // Auto unter den Füßen merken (fährt mit); beim Abspringen/Runterlaufen Schwung mitnehmen
     const was = this.standCar;
     this.standCar = this.onGround && car ? car : null;

@@ -92,6 +92,13 @@ class Shards {
   }
 }
 
+/** Beschriftung der Kontext-Aktion an einem Auto (kurz: für die kleinen Buttons). */
+function actionLabel(car, short = false) {
+  if (car.driver) return 'Rausziehen';
+  if (car.locked) return short ? 'Einschlagen' : 'Scheibe einschlagen';
+  return 'Einsteigen';
+}
+
 export class CarController {
   constructor({ scene, world, player, traffic, npcs, tpCam, controls }) {
     this.world = world;
@@ -127,6 +134,22 @@ export class CarController {
     window.addEventListener('keydown', (e) => {
       if (e.code === 'KeyE' || e.code === 'KeyF') this.pressed = true;
     });
+    // zwischen zwei Autos: zwei kleine Buttons (links / rechts)
+    this.pairEl = document.getElementById('enter-pair');
+    this.pairBtns = [...this.pairEl.querySelectorAll('.btn-enter')];
+    this.pairLabels = this.pairBtns.map((b) => b.querySelector('span'));
+    this.pairKey = '';
+    this.pick = -1;
+    this.pairBtns.forEach((b, i) => {
+      b.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.pick = i;
+        b.classList.add('pressed');
+      });
+      const rel = () => b.classList.remove('pressed');
+      for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, rel);
+    });
     this.label = '';
     this.tmp = { x: 0, z: 0 };
     this.hitNpc = null; // (npc, car, speed) – setzt main.js (Schaden, Ragdoll)
@@ -142,6 +165,22 @@ export class CarController {
   }
 
   // ---------- UI ----------
+
+  /** Zwei kleine Buttons für das linke und rechte Auto (oder ausblenden mit null). */
+  setPair(a, b) {
+    const la = a ? actionLabel(a.car, true) : '';
+    const lb = b ? actionLabel(b.car, true) : '';
+    const key = a ? `${la}|${lb}` : '';
+    if (key === this.pairKey) return;
+    this.pairKey = key;
+    if (!a) {
+      this.pairEl.classList.add('hidden');
+      return;
+    }
+    this.pairLabels[0].textContent = la;
+    this.pairLabels[1].textContent = lb;
+    this.pairEl.classList.remove('hidden');
+  }
 
   setButton(label) {
     if (label === this.label) return;
@@ -162,6 +201,9 @@ export class CarController {
   update(dt, input) {
     const pressed = this.pressed && !this.frozen;
     this.pressed = false;
+    const pick = this.frozen ? -1 : this.pick;
+    this.pick = -1;
+    if (this.state !== 'foot' || this.frozen) this.setPair(null);
     if (this.frozen) {
       // tot: keine Aktionen; ein gefahrenes Auto rollt ohne Eingaben aus
       this.setButton('');
@@ -171,16 +213,25 @@ export class CarController {
     }
 
     if (this.state === 'foot') {
-      const car = this.traffic.carAtDoor(this.player.position);
-      this.candidate = car;
-      let label = '';
-      if (car && this.player.onGround) {
-        if (car.driver) label = 'Rausziehen';
-        else if (car.locked) label = 'Scheibe einschlagen';
-        else label = 'Einsteigen';
+      // Fahrer- oder Beifahrertür; stehen zwei Autos in Reichweite, gibt es je einen Button
+      const near = this.player.onGround ? this.traffic.doorsNear(this.player.position) : [];
+      this.candidate = near.length ? near[0].car : null;
+      if (near.length >= 2) {
+        this.setButton('');
+        // links / rechts aus Sicht der Kamera
+        const { rx, rz } = this.tpCam.basis();
+        const p = this.player.position;
+        const lat = (e) => (e.car.x - p.x) * rx + (e.car.z - p.z) * rz;
+        const [l, r] = lat(near[0]) <= lat(near[1]) ? [near[0], near[1]] : [near[1], near[0]];
+        this.setPair(l, r);
+        const sel = pick === 0 ? l : pick === 1 ? r : pressed ? near[0] : null;
+        if (sel) this.startAction(sel.car, sel.side);
+      } else {
+        this.setPair(null);
+        const e = near[0];
+        this.setButton(e ? actionLabel(e.car) : '');
+        if ((pressed || pick >= 0) && e) this.startAction(e.car, e.side);
       }
-      this.setButton(label);
-      if (pressed && label) this.startAction(car);
     } else if (this.state === 'action') {
       this.setButton('');
       this.updateAction(dt);
@@ -194,19 +245,21 @@ export class CarController {
 
   // ---------- Einbrechen / Rausziehen / Einsteigen ----------
 
-  startAction(car) {
+  /** side: 1 = Fahrertür, -1 = Beifahrertür (man rutscht dann über den Beifahrersitz hinüber). */
+  startAction(car, side = 1) {
     const kind = car.driver ? 'pull' : car.locked ? 'smash' : 'enter';
     this.traffic.takeOver(car); // Auto bleibt stehen, KI aus
-    const door = this.traffic.doorPoint(car, { x: 0, z: 0 });
+    const door = this.traffic.doorPoint(car, { x: 0, z: 0 }, side);
     this.action = {
       kind,
       car,
+      side,
       t: 0,
       fromX: this.player.position.x,
       fromZ: this.player.position.z,
       door,
-      // zur Tür schauen (Auto liegt in lokaler -X-Richtung der Tür)
-      face: Math.atan2(-Math.cos(car.heading), Math.sin(car.heading)),
+      // zur Tür schauen (das Auto liegt auf der Seite der Tür in lokaler -side·X-Richtung)
+      face: Math.atan2(-side * Math.cos(car.heading), side * Math.sin(car.heading)),
       done: false,
     };
     this.state = 'action';
@@ -246,7 +299,7 @@ export class CarController {
       }
       if (!a.done && a.t >= SMASH_HIT) {
         a.done = true;
-        this.smashWindow(a.car);
+        this.smashWindow(a.car, a.side);
       }
       if (a.t >= SMASH_TIME) this.beginEnter(a.car);
     } else if (a.kind === 'pull') {
@@ -262,7 +315,7 @@ export class CarController {
       }
       if (!a.done && a.t >= PULL_YANK) {
         a.done = true;
-        this.pullDriver(a.car);
+        this.pullDriver(a.car, a.side);
       }
       if (a.t >= PULL_TIME) this.beginEnter(a.car);
     } else if (a.kind === 'enter') {
@@ -302,25 +355,32 @@ export class CarController {
     car.locked = false;
   }
 
-  smashWindow(car) {
+  smashWindow(car, side = 1) {
     const t = this.traffic.types[car.type];
-    const w = this.traffic.toWorld(car, t.windowPos.x, t.windowPos.z, { x: 0, z: 0 });
-    // Fensterseite zeigt in lokale +X-Richtung
-    const outX = Math.cos(car.heading);
-    const outZ = -Math.sin(car.heading);
+    const w = this.traffic.toWorld(car, side * t.windowPos.x, t.windowPos.z, { x: 0, z: 0 });
+    // Fensterseite zeigt in lokale ±X-Richtung
+    const outX = side * Math.cos(car.heading);
+    const outZ = -side * Math.sin(car.heading);
     this.shards.burst(w.x, (car.y || 0) + t.windowPos.y, w.z, outX, outZ);
     car.locked = false;
     car.broken = true;
   }
 
-  pullDriver(car) {
+  pullDriver(car, side = 1) {
     car.driver = false;
     this.traffic.writeMatrices(car);
-    // Fahrer landet neben dem Spieler auf dem Boden
     const t = this.traffic.types[car.type];
-    const out = this.traffic.toWorld(car, t.door.x + 0.9, t.door.z - 0.6, { x: 0, z: 0 });
-    const npc = this.npcs.spawnAt(out.x, out.z, car.heading, (car.y || 0) + 1);
-    this.npcs.knock(npc, this.player.position.x, this.player.position.z, 4);
+    if (side > 0) {
+      // Fahrer landet neben dem Spieler auf dem Boden
+      const out = this.traffic.toWorld(car, t.door.x + 0.9, t.door.z - 0.6, { x: 0, z: 0 });
+      const npc = this.npcs.spawnAt(out.x, out.z, car.heading, (car.y || 0) + 1);
+      this.npcs.knock(npc, this.player.position.x, this.player.position.z, 4);
+    } else {
+      // von der Beifahrerseite: der Fahrer wird zur eigenen Tür hinausgestoßen
+      const out = this.traffic.toWorld(car, t.door.x + 0.3, t.door.z, { x: 0, z: 0 });
+      const npc = this.npcs.spawnAt(out.x, out.z, car.heading, (car.y || 0) + 1);
+      this.npcs.knock(npc, car.x, car.z, 3.5);
+    }
   }
 
   // ---------- Fahren ----------
@@ -442,11 +502,26 @@ export class CarController {
     this.player.object.visible = true;
   }
 
+  /** Aussteigen zur Fahrerseite – ist die zugestellt (Wand, Auto), zur Beifahrerseite. */
+  exitSide(c) {
+    const free = (side) => {
+      const d = this.traffic.doorPoint(c, { x: 0, z: 0 }, side);
+      const y = this.world.groundHeightAt(d.x, d.z, (c.y || 0) + 1);
+      if (Math.abs(y - (c.y || 0)) > 1.2) return false; // Abgrund / Böschung
+      _probe.set(d.x, y, d.z);
+      this.world.resolveCollisions(_probe, 0.35, 1.95);
+      this.traffic.collidePlayer(_probe);
+      return Math.hypot(_probe.x - d.x, _probe.z - d.z) < 0.15;
+    };
+    return free(1) || !free(-1) ? 1 : -1;
+  }
+
   startExit() {
     const c = this.car;
     const t = this.traffic.types[c.type];
     const seat = this.traffic.toWorld(c, t.seat.x, t.seat.z, { x: 0, z: 0 });
-    const door = this.traffic.doorPoint(c, { x: 0, z: 0 });
+    const side = this.exitSide(c);
+    const door = this.traffic.doorPoint(c, { x: 0, z: 0 }, side);
     this.traffic.leavePlayerCar();
     this.car = null;
     this.tpCam.setMode('foot');
@@ -458,7 +533,7 @@ export class CarController {
     clearTimeout(this.carNameTimer);
     this.carName.classList.add('hidden');
     const p = this.player;
-    p.heading = Math.atan2(Math.cos(c.heading), -Math.sin(c.heading)); // von der Tür weg
+    p.heading = Math.atan2(side * Math.cos(c.heading), -side * Math.sin(c.heading)); // von der Tür weg
     p.object.rotation.y = p.heading;
     p.velocity.set(0, 0, 0);
     p.onGround = true;

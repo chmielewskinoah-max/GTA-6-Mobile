@@ -118,6 +118,36 @@ html, body {
 .btn-action svg { width: calc(20px * var(--ui)); height: calc(20px * var(--ui)); color: #ffc400; }
 .btn-action.pressed { background: rgba(255, 196, 0, .55); }
 .btn-action.hidden { display: none; }
+/* zwei kleinere Einsteige-Buttons nebeneinander (links = linkes Auto, rechts = rechtes Auto) */
+.enter-pair {
+  position: fixed;
+  right: calc(20px * var(--ui) + env(safe-area-inset-right));
+  bottom: calc(132px * var(--ui) + env(safe-area-inset-bottom));
+  display: flex;
+  gap: calc(10px * var(--ui));
+  animation: action-pop .18s ease-out;
+}
+.enter-pair.hidden { display: none; }
+.btn-enter {
+  display: flex;
+  align-items: center;
+  gap: calc(5px * var(--ui));
+  height: calc(40px * var(--ui));
+  padding: 0 calc(12px * var(--ui)) 0 calc(9px * var(--ui));
+  border: 2px solid #ffc400;
+  border-radius: 999px;
+  background: rgba(20, 24, 32, .72);
+  color: #fff;
+  font: 800 calc(12.5px * var(--ui)) system-ui, -apple-system, sans-serif;
+  letter-spacing: .02em;
+  touch-action: none;
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+.btn-enter[data-dir="r"] { flex-direction: row-reverse; padding: 0 calc(9px * var(--ui)) 0 calc(12px * var(--ui)); }
+.btn-enter svg { width: calc(16px * var(--ui)); height: calc(16px * var(--ui)); color: #ffc400; flex: none; }
+.btn-enter svg.chev { width: calc(13px * var(--ui)); height: calc(13px * var(--ui)); }
+.btn-enter.pressed { background: rgba(255, 196, 0, .55); }
 @keyframes action-pop { from { transform: scale(.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
 /* Im Auto: Joystick, Springen und Sprinten ausblenden; Aussteigen sitzt über den Lenkpfeilen */
@@ -648,5 +678,5 @@ body.dying #game { filter: saturate(.25) contrast(1.08) brightness(.85); transit
 .death-btn.default { border-color: #ffd166; background: rgba(255, 209, 102, .16); }
 .death-btn:active { background: rgba(255,255,255,.2); }
 .death-auto { margin-top: 14px; font: 600 13px system-ui, -apple-system, sans-serif; opacity: .6; font-variant-numeric: tabular-nums; }
-body.dying #drive-ui, body.dying #drive-sliders, body.dying #joy-base, body.dying #btn-action,
+body.dying #drive-ui, body.dying #drive-sliders, body.dying #joy-base, body.dying #btn-action, body.dying #enter-pair,
 body.dying .btn:not(.btn-menu), body.dying #speedo, body.dying #hud-warn { opacity: 0; pointer-events: none; transition: opacity .4s; }

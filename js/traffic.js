@@ -894,28 +894,45 @@ export class Traffic {
     return out;
   }
 
-  doorPoint(c, out) {
+  /** Punkt vor der Tür: side 1 = Fahrerseite (links), -1 = Beifahrerseite. */
+  doorPoint(c, out, side = 1) {
     const t = this.types[c.type];
-    return this.toWorld(c, t.door.x, t.door.z, out);
+    return this.toWorld(c, side * t.door.x, t.door.z, out);
   }
 
-  /** Nächstes Auto, an dessen Fahrertür der Spieler steht (oder null). */
-  carAtDoor(pos, maxDist = 1.7) {
-    let best = null;
-    let bestD = maxDist;
+  /**
+   * Autos, an deren Tür (Fahrer- oder Beifahrerseite) der Spieler steht – je Auto die nähere Tür,
+   * nach Abstand sortiert, höchstens zwei. Gibt ein wiederverwendetes Array zurück.
+   */
+  doorsNear(pos, maxDist = 1.7) {
+    const list = (this._doors ||= []);
+    list.length = 0;
     const p = { x: 0, z: 0 };
     const check = (c) => {
       if (!Traffic.present(c) || c.player) return;
       if (c.dmg && (c.dmg.dead || c.dmg.fire > 0)) return;
       if (Math.abs(c.x - pos.x) > 6 || Math.abs(c.z - pos.z) > 6) return;
       if (Math.abs(c.speed) > 3) return;
-      this.doorPoint(c, p);
-      const d = Math.hypot(p.x - pos.x, p.z - pos.z);
-      if (d < bestD) { bestD = d; best = c; }
+      if (Math.abs(pos.y - (c.y || 0)) > 1) return; // z. B. auf dem Dach stehend
+      let best = null;
+      for (const side of [1, -1]) {
+        this.doorPoint(c, p, side);
+        const d = Math.hypot(p.x - pos.x, p.z - pos.z);
+        if (d < maxDist && (!best || d < best.d)) best = { car: c, side, d };
+      }
+      if (best) list.push(best);
     };
     for (const c of this.parked) check(c);
     for (const c of this.cars) check(c);
-    return best;
+    list.sort((a, b) => a.d - b.d);
+    if (list.length > 2) list.length = 2;
+    return list;
+  }
+
+  /** Nächstes Auto, an dessen Tür der Spieler steht (oder null). */
+  carAtDoor(pos, maxDist = 1.7) {
+    const l = this.doorsNear(pos, maxDist);
+    return l.length ? l[0].car : null;
   }
 
   /** KI abschalten: das Auto gehört ab jetzt dem Spieler (oder steht verlassen herum). */

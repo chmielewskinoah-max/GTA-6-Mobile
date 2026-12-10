@@ -445,6 +445,31 @@ function sweep(road, i0, i1, profile, off, yOff = 0, hScale = null) {
   return g.toNonIndexed();
 }
 
+/** Stirnfläche eines gezogenen Profils an Stützpunkt e (dir = -1 Anfang, +1 Ende), Normale nach außen. */
+function endCap(road, e, dir, profile, off, yOff = 0, hs = 1) {
+  const rx = -road.tz[e];
+  const rz = road.tx[e];
+  const pts = profile.map(([lat, h]) => [road.x[e] + rx * (off + lat), road.y[e] + yOff + h * hs, road.z[e] + rz * (off + lat)]);
+  const pos = [];
+  for (let q = 1; q < pts.length - 1; q++) {
+    const a = pts[0];
+    let b = pts[q];
+    let c = pts[q + 1];
+    // Wicklung so wählen, dass die Normale in Fahrtrichtung * dir zeigt
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+    const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    const nx = uy * vz - uz * vy;
+    const nz = ux * vy - uy * vx;
+    if ((nx * road.tx[e] + nz * road.tz[e]) * dir < 0) [b, c] = [c, b];
+    pos.push(...a, ...b, ...c);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
+  g.computeVertexNormals();
+  return g;
+}
+
 /** Gestrichelte Linie: Striche als einzelne Vierecke. */
 function dashes(road, i0, i1, off, width, dash, gap, yOff) {
   const pos = [];
@@ -673,17 +698,7 @@ export function buildRoadMeshes(net, mats, put, heightAt) {
         for (const [e, dir] of [[a, -1], [b, 1]]) {
           if (!(dir < 0 ? ta : tb)) continue;
           // Stirnfläche schließen
-          const f = hs(e);
-          const rx = -road.tz[e];
-          const rz = road.tx[e];
-          const pts = barrier.map(([lat, h]) => [road.x[e] + rx * lat, road.y[e] + ly + h * f, road.z[e] + rz * lat]);
-          const pos = [];
-          for (let q = 1; q < pts.length - 1; q++) pos.push(...pts[0], ...pts[q], ...pts[q + 1]);
-          const g = new THREE.BufferGeometry();
-          g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-          g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
-          g.computeVertexNormals();
-          put(road.x[e], road.z[e], 'concrete', mats.concrete, g);
+          put(road.x[e], road.z[e], 'concrete', mats.concrete, endCap(road, e, dir, barrier, 0, ly, hs(e)));
         }
         for (let i = a; i < b; i += 2) {
           const j = Math.min(b, i + 2);
@@ -742,6 +757,11 @@ export function buildRoadMeshes(net, mats, put, heightAt) {
           const prof = side < 0 ? [[0, 0], [0, 1.0], [0.38, 1.0], [0.38, 0]] : [[-0.38, 0], [-0.38, 1.0], [0, 1.0], [0, 0]];
           put(...mid(road, c, d), 'concrete', mats.concrete, sweep(road, c, d, prof, (i) => side * hwMax(i), ly));
         }
+      }
+      // Brüstungen an beiden Brückenenden schließen (sonst sieht man in die offene Wand hinein)
+      for (const side of [-1, 1]) {
+        const prof = side < 0 ? [[0, 0], [0, 1.0], [0.38, 1.0], [0.38, 0]] : [[-0.38, 0], [-0.38, 1.0], [0, 1.0], [0, 0]];
+        for (const [e, dir] of [[i0, -1], [i1, 1]]) put(road.x[e], road.z[e], 'concrete', mats.concrete, endCap(road, e, dir, prof, side * hwMax(e), ly));
       }
       for (const side of [-1, 1]) {
         for (let i = i0; i < i1; i += 2) {
