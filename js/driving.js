@@ -153,6 +153,7 @@ export class CarController {
     this.label = '';
     this.tmp = { x: 0, z: 0 };
     this.hitNpc = null; // (npc, car, speed) – setzt main.js (Schaden, Ragdoll)
+    this.onInteract = null; // (id) – Aktionspunkte in Gebäuden (Essen bestellen …), setzt main.js
   }
 
   get driving() {
@@ -182,9 +183,12 @@ export class CarController {
     this.pairEl.classList.remove('hidden');
   }
 
-  setButton(label) {
-    if (label === this.label) return;
+  /** use = Aktion in einem Gebäude (anderes Symbol als Einsteigen). */
+  setButton(label, use = false) {
+    if (label === this.label && use === this.useIcon) return;
     this.label = label;
+    this.useIcon = use;
+    this.btn.classList.toggle('use', use);
     if (label) {
       this.btnLabel.textContent = label;
       this.btn.classList.remove('hidden');
@@ -229,8 +233,11 @@ export class CarController {
       } else {
         this.setPair(null);
         const e = near[0];
-        this.setButton(e ? actionLabel(e.car) : '');
+        // ohne Auto in der Nähe: Aktionspunkt in einem Gebäude (Theke, Café …)
+        const it = !e && this.player.onGround && this.world.interactAt ? this.world.interactAt(this.player.position) : null;
+        this.setButton(e ? actionLabel(e.car) : it ? it.label : '', !e && !!it);
         if ((pressed || pick >= 0) && e) this.startAction(e.car, e.side);
+        else if (pressed && it && this.onInteract) this.onInteract(it.id);
       }
     } else if (this.state === 'action') {
       this.setButton('');

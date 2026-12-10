@@ -680,3 +680,8 @@ body.dying #game { filter: saturate(.25) contrast(1.08) brightness(.85); transit
 .death-auto { margin-top: 14px; font: 600 13px system-ui, -apple-system, sans-serif; opacity: .6; font-variant-numeric: tabular-nums; }
 body.dying #drive-ui, body.dying #drive-sliders, body.dying #joy-base, body.dying #btn-action, body.dying #enter-pair,
 body.dying .btn:not(.btn-menu), body.dying #speedo, body.dying #hud-warn { opacity: 0; pointer-events: none; transition: opacity .4s; }
+
+/* Aktions-Button: Auto-Symbol beim Einsteigen, Punkt-Symbol bei Aktionen in Gebäuden */
+.btn-action .ico-use { display: none; }
+.btn-action.use .ico-use { display: inline; }
+.btn-action.use .ico-car { display: none; }

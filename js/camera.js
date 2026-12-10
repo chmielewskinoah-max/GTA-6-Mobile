@@ -26,6 +26,7 @@ export class ThirdPersonCamera {
     this.initialized = false;
     this.idle = 0;         // Sekunden ohne Kamera-Wischen (für das Mitdrehen im Auto)
     this.follow = null;    // Blickrichtung, hinter der die Kamera im Auto einschwenkt
+    this.indoor = 0;       // > 0: in einem Gebäude – höchstens so weit weg (m)
   }
 
   setMode(name) {
@@ -72,7 +73,10 @@ export class ThirdPersonCamera {
     }
 
     const desiredX = focus.x;
-    const desiredY = focus.y + this.mode.height;
+    let desiredY = focus.y + this.mode.height;
+    // unter einer Brücke / in Räumen: Blickpunkt unter der Decke halten
+    const ceil0 = this.world.ceilingAt ? this.world.ceilingAt(focus.x, focus.z, focus.y) : Infinity;
+    if (desiredY > ceil0 - 0.3) desiredY = Math.max(focus.y + 0.6, ceil0 - 0.3);
     const desiredZ = focus.z;
 
     if (!this.initialized) {
@@ -89,8 +93,8 @@ export class ThirdPersonCamera {
     const cp = Math.cos(this.pitch);
     this.dir.set(Math.sin(this.yaw) * cp, Math.sin(this.pitch), Math.cos(this.yaw) * cp);
 
-    // Kollision: Strahl vom Spieler zur Kamera gegen Gebäude prüfen
-    const maxDist = this.distance + extraDist;
+    // Kollision: Strahl vom Spieler zur Kamera gegen Gebäude prüfen (in Räumen näher dran)
+    const maxDist = (this.indoor ? Math.min(this.distance, this.indoor) : this.distance) + extraDist;
     const hit = this.world.raycast(this.target, this.dir, maxDist + CAM_RADIUS);
     // Abstand zur Wand halten – auch wenn das sehr nah am Spieler bedeutet
     const wanted = hit === null ? maxDist : Math.max(Math.min(this.mode.minDist, maxDist), Math.min(maxDist, hit - CAM_RADIUS - 0.1));
@@ -106,6 +110,11 @@ export class ThirdPersonCamera {
     this.world.pushCamera(cam.position, CAM_RADIUS);
     const minY = this.world.groundHeightAt(cam.position.x, cam.position.z, cam.position.y) + 0.25;
     if (cam.position.y < minY) cam.position.y = minY;
+    // nicht durch Brückenunterseiten und Zimmerdecken nach oben
+    if (this.world.ceilingAt) {
+      const ceil = this.world.ceilingAt(cam.position.x, cam.position.z, focus.y);
+      if (cam.position.y > ceil - 0.25) cam.position.y = Math.max(minY, ceil - 0.25);
+    }
     cam.lookAt(this.target);
   }
 

@@ -5,71 +5,14 @@ import { fbm, vnoise, cityDistance, waterLevelAt, gorgeBed } from './terrain.js'
 import * as TX from './textures.js';
 import { PROP_GEOS } from './breakables.js';
 import { buildLightPlane, PLANE_LIVERIES, PLANE_BOXES } from './aircraft.js';
+import { paint, box, cyl, place, flatQuad } from './geom.js';
+import { createInteriorKit, buildDiner, buildAirfieldBuildings } from './interiors.js';
 
 // Umland im Westen: Vorstadt (Übergang zur Stadt), Tankstelle, Diner, Bauernhof mit Feldern,
 // Flugplatz, Windräder, Teich und Bach, Wälder. Zuerst wird geplant (Grundstücke, die das
 // Gelände ebnen), danach gebaut.
 
-const tmpColor = new THREE.Color();
 const lerp = (a, b, t) => a + (b - a) * t;
-
-// ---------------------------------------------------------------- Geometrie-Helfer
-
-/** Einfarbig (Vertexfarbe), nicht-indiziert, mit UV und Normalen. */
-function paint(geo, hex) {
-  const g = geo.index ? geo.toNonIndexed() : geo;
-  if (!g.attributes.normal) g.computeVertexNormals();
-  if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
-  tmpColor.set(hex);
-  const n = g.attributes.position.count;
-  const col = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) {
-    col[i * 3] = tmpColor.r;
-    col[i * 3 + 1] = tmpColor.g;
-    col[i * 3 + 2] = tmpColor.b;
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  return g;
-}
-const box = (w, h, d, hex) => paint(new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0), hex);
-const cyl = (rt, rb, h, seg, hex) => paint(new THREE.CylinderGeometry(rt, rb, h, seg).translate(0, h / 2, 0), hex);
-/** Drehen (um y), dann verschieben. */
-const place = (geo, x, y, z, rot = 0) => {
-  if (rot) geo.rotateY(rot);
-  return geo.translate(x, y, z);
-};
-
-/** Flaches Rechteck (Mittelpunkt, Richtung u, halbe Länge/Breite), UV in Metern / uvs. */
-function flatQuad(cx, cz, ux, uz, hl, hw, y, uvs = 8) {
-  const vx = -uz;
-  const vz = ux;
-  const P = [[-hl, -hw], [hl, -hw], [hl, hw], [-hl, hw]].map(([a, b]) => [cx + ux * a + vx * b, cz + uz * a + vz * b]);
-  const pos = [];
-  const uv = [];
-  for (const k of [0, 2, 1, 0, 3, 2]) {
-    pos.push(P[k][0], y, P[k][1]);
-    uv.push(P[k][0] / uvs, P[k][1] / uvs);
-  }
-  // Wicklung so, dass die Fläche nach oben zeigt
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.computeVertexNormals();
-  if (g.attributes.normal.getY(0) < 0) {
-    const p = g.attributes.position;
-    for (let i = 0; i < p.count; i += 3) {
-      const x = p.getX(i + 1); const yy = p.getY(i + 1); const z = p.getZ(i + 1);
-      p.setXYZ(i + 1, p.getX(i + 2), p.getY(i + 2), p.getZ(i + 2));
-      p.setXYZ(i + 2, x, yy, z);
-      const u = g.attributes.uv;
-      const a = u.getX(i + 1); const b = u.getY(i + 1);
-      u.setXY(i + 1, u.getX(i + 2), u.getY(i + 2));
-      u.setXY(i + 2, a, b);
-    }
-    g.computeVertexNormals();
-  }
-  return g;
-}
 
 /** Satteldach (First entlang x), Traufe an der Wandoberkante. */
 function gableRoof(w, d, rise, over, hex) {
@@ -381,6 +324,13 @@ export function buildOutskirts(scene, renderer, ctx) {
     colliders.push({ obb: true, cx, cz, ux, uz, hl, hw, minX: cx - ex, maxX: cx + ex, minZ: cz - ez, maxZ: cz + ez, minY, maxY, cam, camPush: !cam });
   };
   const aabb = (x, z, r, minY, maxY, cam = true) => colliders.push({ minX: x - r, maxX: x + r, minZ: z - r, maxZ: z + r, minY, maxY, cam, camPush: !cam });
+  // eigenes Glas ohne Nachtleuchten (Cockpitscheiben sollen nachts nicht glühen)
+  const planeGlassMat = new THREE.MeshStandardMaterial({ color: 0x1d2b37, roughness: 0.12, metalness: 0.6, side: THREE.DoubleSide });
+  // Bausatz für begehbare Gebäude (Diner, Flugplatz)
+  const K = createInteriorKit(renderer, {
+    put, colliders, nightLights, glows, parking, propMat, planeGlassMat,
+    keys: [[propMat, 'props'], [metalMat, 'metal'], [mats.concrete, 'concrete'], [mats.lot, 'lot'], [planeGlassMat, 'planeGlass']],
+  });
 
   // ---------- Häuser ----------
   function addHouse(h) {
@@ -518,28 +468,12 @@ export function buildOutskirts(scene, renderer, ctx) {
     const { P, rot } = frame(s);
     const y = s.y;
     put(s.cx, s.cz, 'lot', mats.lot, flatQuad(s.cx, s.cz, s.ux, s.uz, s.hw, s.hd, y + 0.045, 8));
+    // begehbar: Gastraum, Theke, Sitznischen, Küche, WCs, Hinterausgang
+    buildDiner(K, s, P, rot, { propMat, metalMat });
     const [bx, bz] = P(0, 7);
-    // Körper aus Edelstahl mit runden Enden
-    put(bx, bz, 'metal', metalMat, place(box(20, 3.6, 8, '#d7dade'), bx, y + 0.6, bz, rot));
-    for (const sgn of [-1, 1]) {
-      // halbe Zylinder (x >= 0) als runde Enden, oben mit halber Scheibe geschlossen
-      const g = paint(new THREE.CylinderGeometry(4, 4, 3.6, 18, 1, true, 0, Math.PI).translate(0, 1.8, 0), '#d7dade');
-      const top = paint(new THREE.CircleGeometry(4, 18, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2).translate(0, 3.6, 0), '#c9cdd2');
-      for (const part of [g, top]) {
-        if (sgn < 0) part.rotateY(Math.PI);
-        put(bx, bz, 'metal', metalMat, place(part.translate(sgn * 10, 0, 0), bx, y + 0.6, bz, rot));
-      }
-    }
-    put(bx, bz, 'props', propMat, place(box(28, 0.6, 8.4, '#3a3a3c'), bx, y, bz, rot));
-    put(bx, bz, 'props', propMat, place(box(20.1, 0.5, 8.1, '#b7262b'), bx, y + 1.1, bz, rot));
-    put(bx, bz, 'props', propMat, place(box(20.2, 0.3, 8.2, '#b7262b'), bx, y + 4.2, bz, rot));
-    put(bx, bz, 'glass', glassMat, place(paint(new THREE.PlaneGeometry(17, 1.5), '#fff').translate(0, 2.55, 0).rotateY(Math.PI), bx, y, bz, rot).translate(-s.dx * 4.03, 0, -s.dz * 4.03));
-    put(bx, bz, 'props', propMat, place(box(3, 3.4, 2.2, '#d7dade').translate(0, 0, -4.6), bx, y + 0.6, bz, rot));
-    put(bx, bz, 'props', propMat, place(box(1.4, 2.4, 0.08, '#2a3a46').translate(0, 0, -5.72), bx, y + 0.6, bz, rot));
     put(bx, bz, 'signDiner', sign('DINER', { bg: '#1b1b22', fg: '#ff5a6e', glow: '#ff4f7a', border: '#7fe8ff' }), place(new THREE.BoxGeometry(9, 2.2, 0.3).translate(0, 5.9, 0), bx, y, bz, rot));
     put(bx, bz, 'props', propMat, place(box(0.3, 1.2, 0.3, '#555').translate(-3, 4.5, 0), bx, y, bz, rot));
     put(bx, bz, 'props', propMat, place(box(0.3, 1.2, 0.3, '#555').translate(3, 4.5, 0), bx, y, bz, rot));
-    obb(bx, bz, s.ux, s.uz, 14, 4.2, y - 1, y + 4.6);
     // Parkplätze zwischen Straße und Diner
     for (let k = -4; k <= 4; k++) {
       const [px, pz] = P(k * 3.2 - 1.6, -10.5);
@@ -553,7 +487,7 @@ export function buildOutskirts(scene, renderer, ctx) {
       const [px, pz] = P(lx, lz);
       palmSpots.push([px, pz, 0.9 + rand() * 0.3, y]);
     }
-    walks.push([P(-15, 1.5), P(15, 1.5), P(15, -6), P(-15, -6), P(-15, 1.5)]);
+    walks.push([P(-15, -0.5), P(15, -0.5), P(15, -6), P(-15, -6), P(-15, -0.5)]);
   }
 
   // ---------- Bauernhof ----------
@@ -721,43 +655,11 @@ export function buildOutskirts(scene, renderer, ctx) {
     }
     const ap = A.apron;
     put((ap.x0 + ap.x1) / 2, 0, 'concrete', mats.concrete, flatQuad((ap.x0 + ap.x1) / 2, 0, 0, 1, (ap.z1 - ap.z0) / 2, (ap.x1 - ap.x0) / 2, y + 0.05, 4));
-    // Hangars (Tore Richtung Vorfeld/Westen)
-    for (const hz of [-118, -76]) {
-      const hx = -984;
-      const hw = 15;
-      const depth = 26;
-      put(hx, hz, 'metal', metalMat, place(box(depth, 4.5, hw * 2, '#a9aeb2'), hx, y, hz));
-      const arch = paint(new THREE.CylinderGeometry(hw, hw, depth, 24, 1, true, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2), '#8f969c');
-      arch.scale(1, 0.48, 1);
-      arch.rotateY(Math.PI / 2);
-      put(hx, hz, 'metal', metalMat, place(arch, hx, y + 4.5, hz));
-      const endCap = paint(new THREE.CircleGeometry(hw, 24, 0, Math.PI).scale(1, 0.48, 1).rotateY(Math.PI / 2), '#a9aeb2');
-      put(hx, hz, 'metal', metalMat, place(endCap.clone(), hx - depth / 2 - 0.01, y + 4.5, hz));
-      put(hx, hz, 'metal', metalMat, place(endCap, hx + depth / 2 + 0.01, y + 4.5, hz));
-      put(hx, hz, 'props', propMat, place(box(0.12, 4.2, hw * 1.6, '#6f777e'), hx - depth / 2 - 0.08, y, hz));
-      for (let k = -3; k <= 3; k++) put(hx, hz, 'props', propMat, place(box(0.14, 4.2, 0.12, '#4f565c'), hx - depth / 2 - 0.12, y, hz + k * 3.4));
-      obb(hx, hz, 1, 0, depth / 2, hw, y - 1, y + 11.7);
-    }
-    // Terminal mit Glasfront
-    const tx = -989;
-    const tz = 10;
-    put(tx, tz, 'props', propMat, place(box(16, 7, 38, '#d8d4cc'), tx, y, tz));
-    for (const s of [-1, 1]) put(tx, tz, 'glass', glassMat, place(paint(new THREE.PlaneGeometry(34, 3.4), '#fff').rotateY(s * Math.PI / 2).translate(s * 8.03, 2.3, 0), tx, y, tz));
-    put(tx, tz, 'props', propMat, place(box(16.6, 0.5, 38.6, '#7d8790'), tx, y + 7, tz));
-    put(tx, tz, 'signAir', sign('FLUGPLATZ', { bg: '#20456b', glow: '#bfe4ff', font: 'bold 64px sans-serif' }), place(new THREE.PlaneGeometry(12, 2.2).rotateY(Math.PI / 2).translate(8.1, 5.6, 0), tx, y, tz));
-    obb(tx, tz, 0, 1, 19, 8, y - 1, y + 7.5);
-    // Tower
-    const twx = -990;
-    const twz = 78;
-    put(twx, twz, 'props', propMat, place(cyl(2.2, 2.6, 17, 16, '#e2ded6'), twx, y, twz));
-    put(twx, twz, 'props', propMat, place(cyl(4.3, 3.2, 1, 8, '#7d8790'), twx, y + 17, twz));
-    put(twx, twz, 'glass', glassMat, place(paint(new THREE.CylinderGeometry(4.3, 3.9, 3.2, 8, 1, true), '#fff').translate(0, 1.6, 0), twx, y + 18, twz));
-    put(twx, twz, 'props', propMat, place(cyl(4.8, 4.6, 0.6, 8, '#5f6870'), twx, y + 21.2, twz));
-    put(twx, twz, 'props', propMat, place(box(0.12, 3, 0.12, '#777'), twx, y + 21.8, twz));
-    aabb(twx, twz, 2.6, y - 1, y + 21.8);
-    glows.push({ x: twx, y: y + 24.9, z: twz, c: [1, 0.25, 0.2] });
+    // Begehbar: Terminal (Café, Flugschule), Werkstatt + Autohaus, Tower mit Flugleitung, vier Hangars
+    buildAirfieldBuildings(K, A, { propMat, metalMat, concrete: mats.concrete, lot: mats.lot, sign, parking });
+    put(-989, 10, 'signAir', sign('FLUGPLATZ', { bg: '#20456b', glow: '#bfe4ff', font: 'bold 64px sans-serif' }), new THREE.PlaneGeometry(12, 2.2).rotateY(Math.PI / 2).translate(-989 + 8.1, y + 5.6, 10));
     // Parkplatz am Ende der Westallee
-    put(-964, 2, 'lot', mats.lot, flatQuad(-964, 2, 0, 1, 30, 13, y + 0.03, 8));
+    put(-964, 7, 'lot', mats.lot, flatQuad(-964, 7, 0, 1, 25, 13, y + 0.03, 8));
     for (let k = -4; k <= 4; k++) {
       put(-970, k * 3.2 + 2, 'markW', mats.markWhite, flatQuad(-970, k * 3.2 + 2, 1, 0, 2.6, 0.07, y + 0.045, 8));
       if (k < 4 && rand() < 0.6) parking.push({ x: -970, z: k * 3.2 + 3.6, heading: rand() < 0.5 ? Math.PI / 2 : -Math.PI / 2 });
@@ -768,8 +670,6 @@ export function buildOutskirts(scene, renderer, ctx) {
     put(-1058, -230, 'props', propMat, place(sock, -1058, y, -230, 0.5));
     aabb(-1058, -230, 0.2, y - 1, y + 7);
     // Kleinflugzeuge auf dem Vorfeld
-    // eigenes Glas ohne Nachtleuchten (Cockpitscheiben sollen nachts nicht glühen)
-    const planeGlassMat = new THREE.MeshStandardMaterial({ color: 0x1d2b37, roughness: 0.12, metalness: 0.6, side: THREE.DoubleSide });
     for (const [k, pz] of [-130, -95, -45, 45, 95, 130].entries()) {
       const px = -1017;
       const rot = -Math.PI / 2 + (rand() - 0.5) * 0.2;
@@ -789,7 +689,7 @@ export function buildOutskirts(scene, renderer, ctx) {
     // Pistenbefeuerung (nachts)
     for (let z = -L; z <= L; z += 60) for (const s of [-1, 1]) glows.push({ x: rx + s * (A.runwayHalfW + 1.5), y: y + 0.4, z, c: [1, 0.92, 0.75] });
     for (const end of [-1, 1]) for (let x = -14; x <= 14; x += 4) glows.push({ x: rx + x, y: y + 0.4, z: end * (L + 2), c: end < 0 ? [0.3, 1, 0.45] : [1, 0.2, 0.15] });
-    walks.push([[-979, -22], [-979, 42], [-952, 42], [-952, -22], [-979, -22]]);
+    walks.push([[-979, -16], [-979, 42], [-952, 42], [-952, -16], [-979, -16]]);
   }
 
   // ---------- Windräder ----------
@@ -896,6 +796,7 @@ export function buildOutskirts(scene, renderer, ctx) {
   return {
     parking,
     walks,
+    interiors: { zones: K.zones, interactions: K.interactions, repairZones: K.repairZones },
     update(dt) {
       for (const u of updaters) u(dt);
     },

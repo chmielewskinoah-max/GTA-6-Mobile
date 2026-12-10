@@ -758,6 +758,16 @@ export function buildRoadMeshes(net, mats, put, heightAt) {
           put(...mid(road, c, d), 'concrete', mats.concrete, sweep(road, c, d, prof, (i) => side * hwMax(i), ly));
         }
       }
+      // Überbau als Hindernis nur für die Kamera (Autos und Figuren stoßen über die Deckenhöhe an)
+      for (let i = i0; i < i1; i += 2) {
+        const j = Math.min(i1, i + 2);
+        const l = Math.hypot(road.x[j] - road.x[i], road.z[j] - road.z[i]) || 1e-3;
+        obb((road.x[i] + road.x[j]) / 2, (road.z[i] + road.z[j]) / 2, (road.x[j] - road.x[i]) / l, (road.z[j] - road.z[i]) / l, l / 2 + 0.05,
+          Math.max(hwMax(i), hwMax(j)), Math.min(road.y[i], road.y[j]) - 1.75, Math.max(road.y[i], road.y[j]) + 0.02, true);
+        const c = colliders[colliders.length - 1];
+        c.solid = false;
+        c.noPush = true;
+      }
       // Brüstungen an beiden Brückenenden schließen (sonst sieht man in die offene Wand hinein)
       for (const side of [-1, 1]) {
         const prof = side < 0 ? [[0, 0], [0, 1.0], [0.38, 1.0], [0.38, 0]] : [[-0.38, 0], [-0.38, 1.0], [0, 1.0], [0, 0]];

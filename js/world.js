@@ -600,7 +600,7 @@ export function buildWorld(scene, renderer) {
       },
     });
 
-    const FLAT = /^(road|mark|sidewalk|curb|lot|dirtLot|field|reeds)/; // werfen keine Schatten
+    const FLAT = /^(road|mark|sidewalk|curb|lot|dirtLot|field|reeds|glassIn)/; // werfen keine Schatten
     const meshes = [];
     for (const b of ob.values()) {
       const geo = mergeGeometries(b.geos);
@@ -613,7 +613,7 @@ export function buildWorld(scene, renderer) {
       scene.add(m);
       meshes.push({ m, x0: b.ci * OCELL, z0: b.cj * OCELL });
     }
-    return { net, plan, terrain, heightFn, trees, meshes, lamps: roadParts.lamps, walks: [...roadParts.walks, ...out.walks], parking: out.parking, update: out.update };
+    return { net, plan, terrain, heightFn, trees, meshes, lamps: roadParts.lamps, walks: [...roadParts.walks, ...out.walks], parking: out.parking, interiors: out.interiors, update: out.update };
   }
 
   // zusammengeführte Gebäude-Meshes
@@ -963,16 +963,28 @@ export function buildWorld(scene, renderer) {
    */
   function ceilingAt(x, z, y) {
     if (Math.abs(x) <= CITY_EDGE && Math.abs(z) <= CITY_EDGE) return Infinity;
+    let ceil = Infinity;
     const deck = net.deckAt(x, z);
-    if (deck === null || y >= deck - 1.5) return Infinity;
-    return deck - 1.75;
+    if (deck !== null && y < deck - 1.5) ceil = deck - 1.75;
+    // Decken in Gebäuden: Zwischendecken, Treppenstufen darüber, Galerien
+    for (const c of nearby(x, z)) {
+      if (!c.ceil || c.minY <= y + 0.5 || c.minY >= ceil) continue;
+      if (x < c.minX || x > c.maxX || z < c.minZ || z > c.maxZ) continue;
+      if (c.obb) {
+        const dx = x - c.cx;
+        const dz = z - c.cz;
+        if (Math.abs(dx * c.ux + dz * c.uz) > c.hl || Math.abs(-dx * c.uz + dz * c.ux) > c.hw) continue;
+      }
+      ceil = c.minY;
+    }
+    return ceil;
   }
 
   /** Hält die Kamera (als kleine Kugel) aus Gebäuden, Stämmen und Baumkronen heraus. */
   function pushCamera(pos, radius) {
     for (let iter = 0; iter < 2; iter++) {
       for (const c of nearby(pos.x, pos.z)) {
-        if (!(c.cam || c.camPush)) continue;
+        if (!(c.cam || c.camPush) || c.noPush) continue;
         if (pos.y > c.maxY + radius || pos.y < c.minY - radius) continue;
         pushOut(c, pos, radius);
       }
@@ -1038,6 +1050,32 @@ export function buildWorld(scene, renderer) {
     return best;
   }
 
+  // ---------- Innenräume ----------
+  const interiors = outer.interiors || { zones: [], interactions: [], repairZones: [] };
+  /** Kameraabstand in einem Innenraum (0 = draußen). */
+  function interiorAt(x, z, y) {
+    let best = 0;
+    for (const zn of interiors.zones) {
+      if (y < zn.minY || y > zn.maxY) continue;
+      const dx = x - zn.cx;
+      const dz = z - zn.cz;
+      if (Math.abs(dx * zn.ux + dz * zn.uz) > zn.hl || Math.abs(-dx * zn.uz + dz * zn.ux) > zn.hw) continue;
+      if (!best || zn.dist < best) best = zn.dist;
+    }
+    return best;
+  }
+  /** Nächster Aktionspunkt (Essen bestellen …) in Reichweite oder null. */
+  function interactAt(pos) {
+    let best = null;
+    let bd = Infinity;
+    for (const it of interiors.interactions) {
+      if (Math.abs(pos.y - it.y) > 1.2) continue;
+      const d = Math.hypot(pos.x - it.x, pos.z - it.z);
+      if (d < it.r && d < bd) { bd = d; best = it; }
+    }
+    return best;
+  }
+
   // ---------- Sichtweite & Detailstufen ----------
   let viewDist = 600;
   let visTimer = 0;
@@ -1085,6 +1123,9 @@ export function buildWorld(scene, renderer) {
     signals,
     workshop,
     sites: outer.plan.sites,
+    interiorAt,
+    interactAt,
+    repairZones: interiors.repairZones,
     /** Kein Parken vor der Werkstatt-Einfahrt */
     noParking: (x, z) => !!workshop && x > workshop.x0 - 3 && x < workshop.x1 + 3 && Math.abs(z - workshop.frontZ) < 7,
   };

@@ -11,6 +11,7 @@ import { DayNight, TIMES } from './daynight.js';
 import { Menu } from './menu.js';
 import { Effects } from './effects.js';
 import { Survival } from './survival.js';
+import { setRoomLight } from './character.js';
 
 // ---------- Renderer & Szene ----------
 const canvas = document.getElementById('game');
@@ -84,6 +85,15 @@ settings.watch('steerLimit', (v) => { traffic.steerGripScale = 100 / Math.max(10
 settings.watch('damageLevel', (v) => traffic.damage.setLevel(v));
 settings.watch('swipeButtons', (v) => controls.setSwipe(v));
 const survival = new Survival({ player, traffic, npcs, carCtl, world, fx, tpCam, settings, breakables });
+// Aktionspunkte in Gebäuden: Essen im Diner, Kaffee im Terminal-Café
+carCtl.onInteract = (id) => {
+  if (id === 'eat' || id === 'coffee') {
+    const full = survival.hp >= 100;
+    survival.hp = 100;
+    survival.sinceHurt = 999;
+    survival.flash(id === 'eat' ? (full ? '🍔 Lecker!' : '🍔 Satt – Leben voll') : (full ? '☕ Frisch gebrüht!' : '☕ Gestärkt – Leben voll'));
+  }
+};
 // Sichtweite: Kamera-Fernebene, Nebel, Himmelskugel und Detailstufen des Umlands
 settings.watch('viewDistance', (v) => {
   world.setViewDistance(v);
@@ -101,7 +111,7 @@ todDef.current = () => {
 todDef.status = () => dayNight.clock;
 
 // Versionsanzeige im Menü – bei jedem Update hochzählen, damit man sieht, ob es angekommen ist
-const VERSION = '0.14.3 · Beifahrertür';
+const VERSION = '0.15.0 · Innenräume';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 // Als PWA gibt es keinen Neu-laden-Knopf vom Browser
 document.getElementById('btn-reload').addEventListener('click', () => location.reload());
@@ -163,6 +173,7 @@ let lastClock = '';
 
 let camFollow = 0; // 0..1, wie stark die Kamera im Auto mitschwenkt
 
+let roomLightV = 0;
 function frame() {
   requestAnimationFrame(frame);
   const realDt = Math.min(clock.getDelta(), 0.05);
@@ -192,6 +203,13 @@ function frame() {
   // Heuballen: rollen/fliegen (Autos stoßen sie in traffic.update an, die Figur schiebt sie)
   bales.update(dt, player, carCtl.state === 'foot' && !survival.ragdolled && !survival.dead);
 
+  // in Gebäuden rückt die Kamera näher heran (zu Fuß enger als im Auto)
+  const roomDist = world.interiorAt(player.position.x, player.position.z, player.position.y);
+  tpCam.indoor = roomDist ? (carCtl.driving ? roomDist + 2.5 : roomDist) : 0;
+  // Raumlicht für Figuren (sonst wären sie nachts in hellen Räumen fast schwarz)
+  const roomT = roomDist ? 0.1 + (dayNight.night ?? 0) * 0.4 : 0;
+  roomLightV += (roomT - roomLightV) * Math.min(1, dt * 3);
+  setRoomLight(roomLightV);
   if (carCtl.driving) {
     const car = carCtl.car;
     // Kamera schwenkt nur beim Fahren hinter das Auto – und setzt dabei langsam ein.
@@ -243,4 +261,4 @@ function frame() {
 requestAnimationFrame(frame);
 
 // für Debugging / Tests
-window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales };
+window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight };

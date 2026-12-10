@@ -52,6 +52,7 @@ export class Survival {
     this.zones = [];
     const ws = world.workshop;
     if (ws) this.zones.push({ name: 'Werkstatt', inside: (x, z) => x > ws.x0 && x < ws.x1 && z > ws.z0 && z < ws.z1 });
+    for (const z of world.repairZones || []) this.zones.push(z);
     const gas = world.sites?.gas;
     if (gas) {
       this.zones.push({

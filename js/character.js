@@ -353,6 +353,20 @@ export function buildTemplate(spec) {
 }
 
 const SHARED_MATERIAL = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78 });
+// Raumlicht: in beleuchteten Innenräumen (nachts) hellen Figuren in ihrer eigenen Farbe auf
+const roomFill = { value: 0 };
+SHARED_MATERIAL.onBeforeCompile = (sh) => {
+  sh.uniforms.uRoom = roomFill;
+  sh.fragmentShader = 'uniform float uRoom;\n' + sh.fragmentShader.replace(
+    '#include <emissivemap_fragment>',
+    '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * uRoom * vec3(1.0, 0.94, 0.84);',
+  );
+};
+/** Stärke des Raumlichts für Figuren (0 = draußen). */
+export function setRoomLight(v) {
+  roomFill.value = v;
+}
+export const roomLight = () => roomFill.value;
 
 /** Erzeugt eine animierbare Figur aus einer Vorlage. */
 export function instantiate(template) {

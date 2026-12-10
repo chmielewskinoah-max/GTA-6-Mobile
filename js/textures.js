@@ -647,3 +647,12 @@ export function signTexture(renderer, text, { w = 512, h = 128, bg = '#1d2a3a', 
   map.wrapS = map.wrapT = emit.wrapS = emit.wrapT = THREE.ClampToEdgeWrapping;
   return { map, emit };
 }
+
+/** Freie Canvas-Textur (Tafeln, Bildschirme, Böden): draw(g, w, h) malt hinein. */
+export function canvasTexture(renderer, w, h, draw, { repeat = false, seed = 1 } = {}) {
+  const [c, g] = makeCanvas(w, h);
+  draw(g, w, h, mulberry32(seed));
+  const t = toTexture(c, renderer);
+  if (!repeat) t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  return t;
+}
