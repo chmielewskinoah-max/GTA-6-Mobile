@@ -340,6 +340,7 @@ function getUp(obj, rig, rd, dt, world) {
 /** Ragdoll sofort beenden (Respawn usw.). */
 export function clear(obj, rig) {
   obj.userData.rd = null;
+  obj.rotation.set(0, obj.rotation.y, 0);
   rig.legL.thigh.rotation.z = 0;
   rig.legR.thigh.rotation.z = 0;
   rig.head.rotation.x = 0;

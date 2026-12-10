@@ -79,6 +79,7 @@ export class Traffic {
     this.fx = fx;
     this.camPos = null;
     this.breakables = world.breakables || null; // zerbrechliche Objekte (Laternen, Zäune, ...)
+    this.bales = world.bales || null;           // lose Heuballen
     this.signals = world.signals || null;       // Ampeln
     this.onImpact = null;     // (car, { speed, source, other }) – für Spieler-Leben
     this.onHitPerson = null;  // (pos, car, speed) – Auto erfasst Passanten (pos = npc.obj.position)
@@ -1075,6 +1076,7 @@ export class Traffic {
       _p.set(c.x + fx * off, (c.y || 0) + 0.5, c.z + fz * off);
       // zerbrechliche Dinge (Laternen, Zäune, ...) geben bei genug Tempo nach
       if (this.breakables) this.breakables.sweepCar(c, _p, r, this);
+      if (this.bales) this.bales.sweepCar(c, _p, r, this);
       let ox = _p.x;
       let oz = _p.z;
       this.world.resolveCollisions(_p, r);

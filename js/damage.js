@@ -30,7 +30,8 @@ const MAX_DENTS = 48;
 const VIS_CAP = 6;           // eigene Modelle gleichzeitig
 const VIS_IN = 55;
 const VIS_OUT = 70;
-const FIRE_TIME = 5;         // Sekunden Brand bis zur Explosion
+const FIRE_TIME = 20;        // Sekunden Brand bis zur Explosion
+const FIRE_GROW = 8;         // so lange wachsen die Flammen bis zur vollen Größe
 const WRECK_BURN = 22;       // so lange brennt das Wrack noch
 const WRECK_SMOKE = 70;
 
@@ -866,7 +867,8 @@ export class CarDamage {
     }
     const ly = ev.source === 'ground' ? 0.25 : (ev.y ?? 0.5);
 
-    let loss = 0.8 * Math.pow(Math.max(0, v - 2.5), 1.5) * mult + Math.max(0, scrape - 4.5) * 0.12 * mult;
+    // kleine Rempler kosten kaum etwas, schwere Unfälle dafür richtig
+    let loss = 0.7 * Math.pow(Math.max(0, v - 3.5), 1.5) * mult + Math.max(0, scrape - 5) * 0.1 * mult;
     if (ev.source === 'ground') loss *= 0.5;
     D.hp = Math.max(0, D.hp - loss);
     D.changed = true;
@@ -935,20 +937,20 @@ export class CarDamage {
       if (D.tire[i] === 2) return;
       const d = Math.hypot(lx - wh.x, lz - wh.z);
       let burst = 0;
-      if (ev.source === 'ground') burst = v > 9 ? (v - 9) * 0.06 : 0;
-      else if (d < 0.95) burst = v > 8 ? (v - 8) / 7 : 0;
-      if (ev.source === 'blast') burst = Math.max(burst, v > 10 ? 0.5 : 0);
+      if (ev.source === 'ground') burst = v > 13 ? (v - 13) * 0.05 : 0;
+      else if (d < 0.8) burst = v > 13 ? ((v - 13) / 10) * Math.sqrt(mult) : 0;
+      if (ev.source === 'blast') burst = Math.max(burst, v > 12 ? 0.5 : 0);
       if (burst > 0 && rnd() < burst) {
-        const gone = D.tire[i] === 1 ? v > 10 : v > 17 && rnd() < 0.6;
+        const gone = D.tire[i] === 1 ? v > 15 : v > 20 && rnd() < 0.5;
         this.setTire(c, i, gone ? 2 : 1);
       }
     });
     // Motor
     const ed = hit.distanceTo(info.engine);
-    D.eng = Math.max(0, D.eng - (loss / 100) * (ed < 1.4 ? 1.5 : 0.45));
+    D.eng = Math.max(0, D.eng - (loss / 100) * (ed < 1.4 ? 1.1 : 0.3));
     // Lenkung verzogen (Treffer vorne an der Seite)
     if (lz > L * 0.12 && Math.abs(lx) > 0.25 && ev.source !== 'ground') {
-      D.pull = THREE.MathUtils.clamp(D.pull + Math.sign(lx) * loss * 0.006, -0.8, 0.8);
+      D.pull = THREE.MathUtils.clamp(D.pull + Math.sign(lx) * loss * 0.005, -0.45, 0.45);
     }
     this.derive(c);
 
@@ -1067,19 +1069,21 @@ export class CarDamage {
   derive(c) {
     const D = c.dmg;
     const t = this.traffic.types[c.type];
-    D.powerF = (0.3 + 0.7 * Math.pow(D.eng, 0.8)) * (D.fire || D.dead ? 0.25 : 1);
-    D.vmaxF = 0.55 + 0.45 * D.eng;
+    // Der Motor steckt einiges weg: erst unter 50 % Motorzustand fehlt spürbar Leistung
+    const e = Math.min(1, D.eng / 0.5);
+    D.powerF = (0.45 + 0.55 * Math.pow(e, 0.8)) * (D.dead ? 0 : D.fire ? 0.7 : 1);
+    D.vmaxF = 0.65 + 0.35 * e;
     let roll = 0; let grip = 1; let tpull = 0;
     const drops = [0, 0, 0, 0];
     t.wheels.forEach((wh, i) => {
       const st = D.tire[i];
       if (!st) return;
       const side = Math.sign(wh.x); // + = links
-      roll += st === 1 ? 1.2 : 4.5;
-      grip *= st === 1 ? 0.88 : 0.7;
-      tpull += side * (st === 1 ? 0.25 : 0.6) * (wh.front ? 1 : 0.6);
+      roll += st === 1 ? 0.8 : 4.5;
+      grip *= st === 1 ? 0.92 : 0.7;
+      tpull += side * (st === 1 ? 0.18 : 0.6) * (wh.front ? 1 : 0.6);
       drops[i] = st === 1 ? 0.07 : wh.r * 0.8;
-      D.vmaxF *= st === 1 ? 0.85 : 0.55;
+      D.vmaxF *= st === 1 ? 0.92 : 0.55;
     });
     D.rollRes = roll;
     D.gripF = grip;
@@ -1241,7 +1245,7 @@ export class CarDamage {
 
       // Motor stottert bei schwerem Schaden
       if (D.cut > 0) D.cut -= dt;
-      else if (!D.dead && (D.eng < 0.35 || D.hp < 20) && c.player && rnd() < dt * (D.eng < 0.2 ? 1.6 : 0.7)) D.cut = 0.12 + rnd() * 0.35;
+      else if (!D.dead && !D.fire && D.eng < 0.25 && c.player && rnd() < dt * (D.eng < 0.12 ? 1.2 : 0.5)) D.cut = 0.1 + rnd() * 0.25;
 
       // Rauch, Feuer
       if (near) {
@@ -1280,7 +1284,7 @@ export class CarDamage {
           D.flip = THREE.MathUtils.clamp(D.flip, -0.5, 0.5);
         } else if (D.fire > 0) {
           D.fire += dt;
-          const k = Math.min(1, D.fire / FIRE_TIME);
+          const k = Math.min(1, D.fire / FIRE_GROW);
           D.fireAcc += dt * (12 + k * 26);
           while (D.fireAcc > 1) {
             D.fireAcc--;

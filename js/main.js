@@ -57,6 +57,9 @@ const dayNight = new DayNight({ renderer, scene, sun, hemi, world, traffic });
 const breakables = world.breakables;
 breakables.fx = fx;
 breakables.traffic = traffic;
+const bales = world.bales;
+bales.fx = fx;
+bales.traffic = traffic;
 npcs.fx = fx;
 
 // ---------- Einstellungen & Pause ----------
@@ -87,7 +90,7 @@ todDef.current = () => {
 todDef.status = () => dayNight.clock;
 
 // Versionsanzeige im Menü – bei jedem Update hochzählen, damit man sieht, ob es angekommen ist
-const VERSION = '0.14.0 · Schaden, Leben & Chaos';
+const VERSION = '0.14.1 · Heuballen & Feinschliff';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 // Als PWA gibt es keinen Neu-laden-Knopf vom Browser
 document.getElementById('btn-reload').addEventListener('click', () => location.reload());
@@ -175,6 +178,8 @@ function frame() {
   carCtl.update(dt, input);
   const busy = carCtl.state !== 'foot';
   traffic.update(dt, player, npcs, camera, busy);
+  // Heuballen: rollen/fliegen (Autos stoßen sie in traffic.update an, die Figur schiebt sie)
+  bales.update(dt, player, carCtl.state === 'foot' && !survival.ragdolled && !survival.dead);
 
   if (carCtl.driving) {
     const car = carCtl.car;
@@ -227,4 +232,4 @@ function frame() {
 requestAnimationFrame(frame);
 
 // für Debugging / Tests
-window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, dayNight, menu, settings, scene, camera, fx, survival, breakables };
+window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales };

@@ -83,7 +83,8 @@ export class Player {
       const desired = Math.atan2(mx, mz);
       this.heading = lerpAngle(this.heading, desired, 1 - Math.exp(-14 * dt));
     }
-    this.object.rotation.y = this.heading;
+    // ganz setzen (nicht nur y): nach dem Hinfallen dürfen keine Kipp-Winkel übrig bleiben
+    this.object.rotation.set(0, this.heading, 0);
 
     this.animate(dt, hSpeed);
   }

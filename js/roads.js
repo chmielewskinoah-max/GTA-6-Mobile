@@ -772,6 +772,24 @@ export function buildRoadMeshes(net, mats, put, heightAt) {
         cap.translate(road.x[i], 0, road.z[i]);
         put(road.x[i], road.z[i], 'concrete', mats.concrete, cap.toNonIndexed());
       }
+      // Unter dem Überbau: wo das Gelände (Böschung zum Widerlager hin) so nah an die
+      // Unterseite kommt, dass kein Auto mehr darunter passt, ist "Decke" – sonst könnte man
+      // die Böschung hochfahren und durch die Fahrbahn nach oben rutschen.
+      for (let i = i0; i <= i1; i++) {
+        const under = road.y[i] + ly - 1.75;
+        const w = hwMax(i) + 0.4;
+        let hMax = -Infinity;
+        let hMin = Infinity;
+        for (let o = -w; o <= w + 0.01; o += w / 4) {
+          for (const f of [-road.ds / 2, 0, road.ds / 2]) {
+            const h = heightAt(road.x[i] - road.tz[i] * o + road.tx[i] * f, road.z[i] + road.tx[i] * o + road.tz[i] * f);
+            hMax = Math.max(hMax, h);
+            hMin = Math.min(hMin, h);
+          }
+        }
+        if (under - hMax > 2.7) continue;
+        obb(road.x[i], road.z[i], road.tx[i], road.tz[i], road.ds / 2 + 0.35, w, hMin - 2, under, true);
+      }
       // Widerlager an beiden Enden
       for (const i of [i0, i1]) {
         const rot = Math.atan2(road.tx[i], road.tz[i]);

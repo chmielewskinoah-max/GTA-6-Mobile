@@ -332,7 +332,7 @@ export function planOutskirts(net) {
 // ---------------------------------------------------------------- Bauen
 
 export function buildOutskirts(scene, renderer, ctx) {
-  const { net, plan, heightFn, put, colliders, palmSpots, nightLights, mats, brk } = ctx;
+  const { net, plan, heightFn, put, colliders, palmSpots, nightLights, mats, brk, bales } = ctx;
   const _m4 = new THREE.Matrix4();
   const _q4 = new THREE.Quaternion();
   const _p4 = new THREE.Vector3();
@@ -588,13 +588,12 @@ export function buildOutskirts(scene, renderer, ctx) {
     put(f.cx + 22, f.cz - 18, 'props', propMat, place(box(12.6, 0.25, 8.8, '#56524d').rotateX(-0.12), f.cx + 22, y + 3.9, f.cz - 18));
     obb(f.cx + 22, f.cz - 18, 1, 0, 6, 4, y - 1, y + 4.2);
     // Strohballen im Hof
+    // (lose: rollen beim Anschieben, fliegen bei schnellen Treffern – siehe bales.js)
     for (let k = 0; k < 6; k++) {
-      const g = paint(new THREE.CylinderGeometry(0.75, 0.75, 1.2, 14).rotateZ(Math.PI / 2), '#d4b25c');
       const hx = f.cx - 2 + (k % 3) * 1.3;
       const hz = f.cz - 22 + (k > 2 ? 1.6 : 0);
-      put(hx, hz, 'props', propMat, place(g, hx, y + 0.75 + (k > 2 ? 0 : 0), hz));
+      bales.add(hx, y, hz, 0, 0.75, 0.6);
     }
-    aabb(f.cx - 0.7, f.cz - 21.2, 2.2, y - 1, y + 1.5, false);
     // Zaun um den Hof (Einfahrt im Norden zum Feldweg): Felder zu je höchstens 3 m, das letzte
     // Feld einer Seite passend gekürzt; Pfosten an jedem Feldanfang und an der Einfahrt.
     const fx0 = f.cx - f.hw + 3;
@@ -671,9 +670,7 @@ export function buildOutskirts(scene, renderer, ctx) {
       for (let k = 0; k < 9; k++) {
         const hx = lerp(fd.x0 + 6, fd.x1 - 6, rand());
         const hz = lerp(fd.z0 + 6, fd.z1 - 6, rand());
-        const b = paint(new THREE.CylinderGeometry(0.8, 0.8, 1.25, 14).rotateZ(Math.PI / 2), '#cfae57');
-        put(hx, hz, 'props', propMat, place(b, hx, heightFn(hx, hz) + 0.7, hz, rand() * Math.PI));
-        aabb(hx, hz, 0.8, heightFn(hx, hz) - 1, heightFn(hx, hz) + 1.5, false);
+        bales.add(hx, heightFn(hx, hz), hz, rand() * Math.PI, 0.8, 0.625);
       }
     }
   }

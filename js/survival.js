@@ -254,6 +254,7 @@ export class Survival {
       }
     }
     this.breakables?.blast(x, z, R * 0.8, power);
+    this.world.bales?.blast(x, y, z, R, power);
   }
 
   // ---------------------------------------------------------------- Tod
@@ -299,7 +300,9 @@ export class Survival {
     if (this.carCtl.state !== 'foot') this.carCtl.forceExit();
     const p = this.player;
     Rag.clear(p.object, p.rig);
-    p.object.quaternion.setFromAxisAngle(_v.set(0, 1, 0), spot.heading);
+    // als Euler setzen: über die Quaternion käme bei Blick nach hinten x = z = 180° heraus,
+    // und das spätere rotation.y = heading drehte die Figur dann spiegelverkehrt
+    p.object.rotation.set(0, spot.heading, 0);
     p.heading = spot.heading;
     p.position.set(spot.x, this.world.groundHeightAt(spot.x, spot.z, spot.y + 2), spot.z);
     p.velocity.set(0, 0, 0);
@@ -444,10 +447,9 @@ export class Survival {
     const D = car?.dmg;
     let warn = '';
     if (car && D && D.fire > 0 && !this.dead) {
-      this.hurt(3 * dt, 'explosion', 'Im brennenden Auto geblieben');
-      warn = `Auto brennt! Sofort aussteigen · ${Math.max(0, Math.ceil(5 - D.fire))}`;
-    } else if (car && D && D.hp < 25 && !D.dead && !this.dead) {
-      warn = '';
+      // Hitze wird mit der Zeit schlimmer
+      this.hurt((1.2 + Math.min(1, D.fire / 15) * 2.3) * dt, 'explosion', 'Im brennenden Auto geblieben');
+      warn = 'Auto brennt! Schnell aussteigen';
     }
     if (warn !== this.warnText) {
       this.warnText = warn;

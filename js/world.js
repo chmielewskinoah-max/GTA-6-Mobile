@@ -6,6 +6,7 @@ import { Terrain, baseHeight, carveWater, waterLevelAt, vnoise, fbm, smooth, cit
 import { buildRoadNetwork, buildRoadMeshes } from './roads.js';
 import { planOutskirts, buildOutskirts, buildTrees } from './outskirts.js';
 import { Breakables, PROP_GEOS, paintGeo } from './breakables.js';
+import { Bales } from './bales.js';
 import { TrafficSignals } from './signals.js';
 
 // Stadt (flaches Straßenraster mit Blöcken) in der Mitte, rundherum Gelände mit Hügeln,
@@ -157,6 +158,7 @@ export function buildWorld(scene, renderer) {
   };
   const addCollider = (c) => { if (!sink) colliders.push(c); };
   const brk = new Breakables(scene);
+  const bales = new Bales(scene);
 
   // ---------- Boden ----------
   const grassTex = TX.grassTexture(renderer);
@@ -580,7 +582,7 @@ export function buildWorld(scene, renderer) {
     colliders.push(...roadParts.colliders);
 
     const treeSpots = [];
-    const out = buildOutskirts(scene, renderer, { net, plan, heightFn, put, colliders, palmSpots, nightLights, mats, treeSpots, brk });
+    const out = buildOutskirts(scene, renderer, { net, plan, heightFn, put, colliders, palmSpots, nightLights, mats, treeSpots, brk, bales });
 
     const fields = plan.fields;
     const trees = buildTrees(scene, treeSpots, {
@@ -847,6 +849,8 @@ export function buildWorld(scene, renderer) {
   }
 
   brk.build();
+  bales.init({ groundHeightAt, waterDepthAt, resolveCollisions });
+  bales.build();
 
   // Raster für schnelle Nachbarschaftsabfragen (Spieler, Passanten, Autos, Kamera)
   const CELL = 10;
@@ -1042,6 +1046,7 @@ export function buildWorld(scene, renderer) {
     setViewDistance,
     spawn: new THREE.Vector3(0, 0, 8),
     breakables: brk,
+    bales,
     signals,
     workshop,
     sites: outer.plan.sites,
