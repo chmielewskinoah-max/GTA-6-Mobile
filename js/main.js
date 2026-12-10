@@ -58,6 +58,17 @@ const breakables = world.breakables;
 breakables.fx = fx;
 breakables.traffic = traffic;
 const bales = world.bales;
+// auf Autos (Dach, Haube) und Heuballen stehen
+const balesTop = { y: 0, car: null };
+world.carSupport = (x, z, yMax) => {
+  const c = traffic.carSupportAt(x, z, yMax);
+  const b = bales.supportAt(x, z, yMax);
+  if (b > -Infinity && (!c || b > c.y)) {
+    balesTop.y = b;
+    return balesTop;
+  }
+  return c;
+};
 bales.fx = fx;
 bales.traffic = traffic;
 npcs.fx = fx;
@@ -90,7 +101,7 @@ todDef.current = () => {
 todDef.status = () => dayNight.clock;
 
 // Versionsanzeige im Menü – bei jedem Update hochzählen, damit man sieht, ob es angekommen ist
-const VERSION = '0.14.1 · Heuballen & Feinschliff';
+const VERSION = '0.14.2 · Burnout & Klettern';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 // Als PWA gibt es keinen Neu-laden-Knopf vom Browser
 document.getElementById('btn-reload').addEventListener('click', () => location.reload());
@@ -172,7 +183,7 @@ function frame() {
     const grounded = player.onGround;
     player.update(dt, mx, mz, input.sprint, input.jump, world);
     survival.landed(vy, grounded);
-  }
+  } else player.standCar = null;
   survival.update(dt, realDt);
   // Einbrechen / Einsteigen / Fahren (im Auto steuert der Joystick das Auto)
   carCtl.update(dt, input);

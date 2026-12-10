@@ -716,7 +716,7 @@ class DamageVisual {
       if (st === 2) { m.visible = false; return; }
       m.visible = true;
       const squash = st === 1 ? 0.84 : 1;
-      _e.set(c.spin * (st === 1 ? 0.97 : 1), wh.front ? c.steer : 0, 0, 'YXZ');
+      _e.set((c.spin + (wh.front ? 0 : c.spinR || 0)) * (st === 1 ? 0.97 : 1), wh.front ? c.steer : 0, 0, 'YXZ');
       _q.setFromEuler(_e);
       m.matrix.compose(_v.set(0, 0, 0), _q, _v2.set(wh.w, wh.r, wh.r));
       if (squash !== 1) m.matrix.premultiply(_m2.makeScale(1, squash, 1));

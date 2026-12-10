@@ -45,6 +45,38 @@ const MAX_SKIDS = 700;     // Bremsspur-Segmente (Ringpuffer)
 const SKIN_TONES = ['#f2cdb0', '#e5b48f', '#d09a72', '#b57d56', '#8d5b3c', '#634029'];
 const SHIRTS = ['#c0392b', '#2c6fbb', '#f2f2f0', '#222326', '#e3b23c', '#5b8c5a', '#8e44ad', '#16a085', '#7f8c8d', '#1f3a5f'];
 
+const TOP_STEP = 0.2;       // Auflösung des Dachprofils (m)
+const DONUT_W = 2.4;       // Drehrate beim Donut (rad/s, Vollgas + voller Einschlag)
+
+/**
+ * Oberkante der Karosserie entlang der Länge (Mitte des Autos): Haube, Scheibe, Dach, Heck.
+ * Daraus ergibt sich, wo man auf einem Auto steht.
+ */
+function topProfile(t) {
+  const n = Math.ceil(t.length / TOP_STEP) + 1;
+  const prof = new Float32Array(n).fill(-1);
+  const z0 = -t.length / 2;
+  for (const part of ['paint', 'glass', 'trim']) {
+    const pos = t.hi[part]?.attributes.position;
+    if (!pos) continue;
+    for (let i = 0; i < pos.count; i++) {
+      if (Math.abs(pos.getX(i)) > t.width * 0.3) continue;
+      const k = Math.round((pos.getZ(i) - z0) / TOP_STEP);
+      if (k >= 0 && k < n && pos.getY(i) > prof[k]) prof[k] = pos.getY(i);
+    }
+  }
+  // Abschnitte ohne eigene Ecke zwischen den Nachbarn auffüllen
+  let last = -1;
+  for (let k = 0; k < n; k++) {
+    if (prof[k] < 0) continue;
+    if (last < 0) for (let q = 0; q < k; q++) prof[q] = prof[k];
+    else for (let q = last + 1; q < k; q++) prof[q] = prof[last] + ((prof[k] - prof[last]) * (q - last)) / (k - last);
+    last = k;
+  }
+  for (let q = last + 1; q < n; q++) prof[q] = last >= 0 ? prof[last] : 1.2;
+  return prof;
+}
+
 const _m = new THREE.Matrix4();
 const _w = new THREE.Matrix4();
 const _mb = new THREE.Matrix4();
@@ -193,6 +225,8 @@ export class Traffic {
     };
     const white = new THREE.Color(1, 1, 1);
     this.types.forEach((t, ti) => {
+      t.top = topProfile(t);
+      t.topMax = Math.max(...t.top);
       const n = Math.max(1, perType[ti]);
       t.loMesh = PARTS.map((part) => mk(t.lo[part], mats[part], n, false));
       t.hiMesh = PARTS.map((part) => mk(t.hi[part], mats[part], HI_CAP, part !== 'lights'));
@@ -373,7 +407,7 @@ export class Traffic {
       // Räder: Geometrie hat Radius 1 und Breite 1 → pro Rad skalieren (vorne/hinten verschieden)
       t.wheels.forEach((wh, i) => {
         if (D && D.tire[i] === 2) { wheels.setMatrixAt(wheelSlot + i, HIDDEN); return; }
-        _e.set(c.spin, wh.front ? c.steer : 0, 0, 'YXZ');
+        _e.set(wh.front ? c.spin : c.spin + (c.spinR || 0), wh.front ? c.steer : 0, 0, 'YXZ');
         _w.compose(_p.set(wh.x, wh.r, wh.z), _q.setFromEuler(_e), _s.set(wh.w, wh.r, wh.r));
         _w.premultiply(_m);
         wheels.setMatrixAt(wheelSlot + i, _w);
@@ -744,18 +778,32 @@ export class Traffic {
     this.damage.update(dt);
 
     if (!driving) {
-      const hit = this.collidePlayer(pp);
+      const hit = this.collidePlayer(pp, player.onGround ? 0.3 : 0.6);
       if (hit && this.onHitPerson) this.onHitPerson(pp, hit.car, hit.speed, true);
     }
-    if (this.playerCar) this.updateSkids(this.playerCar);
+    if (this.playerCar) this.updateSkids(this.playerCar, dt);
     else this.skidPrev[0] = this.skidPrev[1] = null;
     this.updateLights(pp);
     this.flush();
   }
 
-  /** Bremsspuren hinter den Hinterrädern, solange das Spielerauto rutscht. */
-  updateSkids(c) {
+  /** Bremsspuren hinter den Hinterrädern, solange das Spielerauto rutscht; Qualm beim Burnout. */
+  updateSkids(c, dt = 0) {
     const t = this.types[c.type];
+    if (c.burn > 0.05 && !c.air && this.fx) {
+      c.smokeAcc = (c.smokeAcc || 0) + dt * 30 * c.burn;
+      const fx = Math.sin(c.heading);
+      const fz = Math.cos(c.heading);
+      while (c.smokeAcc > 1) {
+        c.smokeAcc--;
+        const rw = t.rearW || (t.rearW = t.wheels.filter((wh) => !wh.front));
+        const w = rw[Math.floor(Math.random() * rw.length)];
+        const p = this.toWorld(c, w.x, w.z - w.r * 0.6, { x: 0, z: 0 });
+        const gy = this.world.groundHeightAt(p.x, p.z, (c.y || 0) + 1);
+        // Qualm quillt nach hinten und zur Seite weg
+        this.fx.smoke(p.x, gy + 0.25, p.z, { dark: 0.08, s0: 0.45, s1: 3.2 + c.burn, life: 2.4, a: 0.5, vy: 0.45, spread: 0.5, vx: -fx * 1.6, vz: -fz * 1.6, drag: 1.4, acc: 0.25 });
+      }
+    }
     const skidding = !c.air && (c.handbrake ? Math.abs(c.speed) > 1.5 || Math.abs(c.slip) > 1 : Math.abs(c.slip || 0) > 2.2);
     const rear = t.wheels.filter((w) => !w.front);
     rear.forEach((w, i) => {
@@ -926,7 +974,7 @@ export class Traffic {
     if (!Number.isFinite(c.speed)) c.speed = 0;
     if (!Number.isFinite(steerIn)) steerIn = 0;
     if (!Number.isFinite(throttle)) throttle = 0;
-    const safe = { x: c.x, z: c.z, heading: c.heading };
+    const safe = { x: c.x, z: c.z, heading: c.heading, y: c.y || 0 };
     const air = !!c.air;
     // Schaden: Wrack fährt nicht mehr, stotternder Motor setzt aus
     const D = c.dmg;
@@ -941,6 +989,10 @@ export class Traffic {
     let slip = c.slip || 0;
     let drift = c.drift || 0;
     const hb = handbrake && !coast;
+    // Burnout: Handbremse + Gas im Stand (oder ganz langsam) – die Hinterräder drehen qualmend
+    // durch; mit Einschlag dreht sich das Auto um die Vorderachse (Donut in Lenkrichtung)
+    const burn = hb && !air && throttle > 0.3 && Math.hypot(c.speed || 0, c.slip || 0) < 7;
+    const burnK = burn ? Math.min(1, 0.45 + (throttle - 0.3) * 0.8) * Math.max(0.35, powerF) : 0;
     // nach einem harten Seitentreffer dreht sich das Auto frei weiter (Reifen verlieren den Halt)
     const spinK = c.spinOut > 0 ? Math.min(1, c.spinOut / 0.5) : 0;
     if (c.spinOut > 0) c.spinOut -= dt;
@@ -963,6 +1015,10 @@ export class Traffic {
       sp -= Math.sign(sp) * Math.min(Math.abs(sp), drag(Math.abs(sp)) * 0.5 * dt);
     } else if (coast) {
       sp -= Math.sign(sp) * Math.min(Math.abs(sp), 6 * dt);
+    } else if (burn) {
+      // langsames Vorwärtskriechen auf dem Kreis (mit Einschlag), sonst auf der Stelle
+      const creep = 1.2 * burnK * Math.min(1, Math.abs(c.steer || 0) / (H.maxSteer * 0.6));
+      sp += (creep - sp) * Math.min(1, dt * 3);
     } else if (hb) {
       sp -= Math.sign(sp) * Math.min(Math.abs(sp), HB_DECEL * dt);
     } else if (throttle > 0.05) {
@@ -1011,37 +1067,50 @@ export class Traffic {
     const pull = D && !coast && Math.abs(sp) > 1 ? (D.pull + D.tirePull) * Math.min(0.07, 0.35 * gripLimit) : 0;
     c.steer += (-steerIn * maxSteer + pull - c.steer) * Math.min(1, dt * H.steerRate);
 
-    // --- Drehung: mit Grip direkt aus dem Einschlag; im Drift lenkt man die Drehrate
-    //     (Heck schwenkt aus, Gegenlenken dreht zurück), begrenzt auf driftYaw
-    const yawGrip = (sp / t.base) * Math.tan(c.steer);
-    const steerNorm = THREE.MathUtils.clamp(c.steer / (H.maxSteer * 0.7), -1, 1);
-    const yawDrift = steerNorm * H.driftYaw * Math.min(1, moving / 8) * (sp < 0 ? -1 : 1);
-    const yawTarget = yawGrip + (yawDrift - yawGrip) * drift;
-    const yawResp = (H.yawResp - (H.yawResp - 5) * drift) * (1 - 0.88 * spinK); // mit Grip direkt, im Drift träge
-    if (air) c.yawRate = (c.yawRate || 0) * Math.exp(-dt * 0.6); // in der Luft dreht nur der Schwung weiter
-    else c.yawRate = (c.yawRate || 0) + (yawTarget - (c.yawRate || 0)) * Math.min(1, dt * yawResp);
-    const dTheta = c.yawRate * dt;
-    c.heading += dTheta;
+    if (burn) {
+      // Donut: Drehrate folgt dem Einschlag, Drehpunkt nahe der Vorderachse – das Heck schwenkt aus
+      const steerK = THREE.MathUtils.clamp(c.steer / (H.maxSteer * 0.8), -1, 1);
+      const wT = steerK * DONUT_W * burnK;
+      c.yawRate = (c.yawRate || 0) + (wT - (c.yawRate || 0)) * Math.min(1, dt * 2.2);
+      c.heading += c.yawRate * dt;
+      slip += (-t.base * 0.45 * c.yawRate - slip) * Math.min(1, dt * 6);
+      drift = 1;
+    } else {
+      // --- Drehung: mit Grip direkt aus dem Einschlag; im Drift lenkt man die Drehrate
+      //     (Heck schwenkt aus, Gegenlenken dreht zurück), begrenzt auf driftYaw
+      const yawGrip = (sp / t.base) * Math.tan(c.steer);
+      const steerNorm = THREE.MathUtils.clamp(c.steer / (H.maxSteer * 0.7), -1, 1);
+      const yawDrift = steerNorm * H.driftYaw * Math.min(1, moving / 8) * (sp < 0 ? -1 : 1);
+      const yawTarget = yawGrip + (yawDrift - yawGrip) * drift;
+      const yawResp = (H.yawResp - (H.yawResp - 5) * drift) * (1 - 0.88 * spinK); // mit Grip direkt, im Drift träge
+      if (air) c.yawRate = (c.yawRate || 0) * Math.exp(-dt * 0.6); // in der Luft dreht nur der Schwung weiter
+      else c.yawRate = (c.yawRate || 0) + (yawTarget - (c.yawRate || 0)) * Math.min(1, dt * yawResp);
+      const dTheta = c.yawRate * dt;
+      c.heading += dTheta;
 
-    // --- Bewegungsrichtung: mit Grip dreht sie mit der Nase, im Drift bleibt sie zurück
-    const lag = dTheta * drift * 0.88;
-    if (lag) {
-      const cs = Math.cos(lag);
-      const sn = Math.sin(lag);
-      const nsp = sp * cs + slip * sn;
-      slip = -sp * sn + slip * cs;
-      sp = nsp;
+      // --- Bewegungsrichtung: mit Grip dreht sie mit der Nase, im Drift bleibt sie zurück
+      const lag = dTheta * drift * 0.88;
+      if (lag) {
+        const cs = Math.cos(lag);
+        const sn = Math.sin(lag);
+        const nsp = sp * cs + slip * sn;
+        slip = -sp * sn + slip * cs;
+        sp = nsp;
+      }
+      // Querhaftung baut das Rutschen ab (mit Grip schnell, im Drift langsam)
+      const latGrip = air ? 0 : (12 - (12 - H.slideGrip) * drift) * gripF * (1 - 0.75 * spinK);
+      slip *= Math.exp(-latGrip * dt);
+      if (Math.abs(slip) < 0.02) slip = 0;
     }
-    // Querhaftung baut das Rutschen ab (mit Grip schnell, im Drift langsam)
-    const latGrip = air ? 0 : (12 - (12 - H.slideGrip) * drift) * gripF * (1 - 0.75 * spinK);
-    slip *= Math.exp(-latGrip * dt);
-    if (Math.abs(slip) < 0.02) slip = 0;
 
     const fx = Math.sin(c.heading);
     const fz = Math.cos(c.heading);
     c.x += (fx * sp + fz * slip) * dt;
     c.z += (fz * sp - fx * slip) * dt;
     c.spin += hb && !air ? 0 : (sp * dt) / t.wheelR;
+    // Hinterräder drehen beim Burnout durch
+    if (burn) c.spinR = ((c.spinR || 0) + dt * 38 * burnK) % (Math.PI * 2);
+    c.burn = burn ? Math.min(1, (c.burn || 0) + dt * 2.5) : Math.max(0, (c.burn || 0) - dt * 3);
     c.speed = sp;
     c.slip = slip;
     c.drift = drift;
@@ -1052,6 +1121,20 @@ export class Traffic {
     // Boden: Hügel, Brücken, Bordsteine – über Kuppen hebt das Auto ab
     const land = this.vertical(c, dt);
     if (land > 7.5) this.landed(c, land);
+    // unter einer Brücke: wo das Dach nicht mehr unter den Überbau passt, ist Schluss
+    // (erst direkt darunter – an der Böschung kann man bis knapp unter die Fahrbahn fahren)
+    if (this.ceilingHit(c, t)) {
+      const mx = c.x - safe.x;
+      const mz = c.z - safe.z;
+      const ml = Math.hypot(mx, mz);
+      c.x = safe.x;
+      c.z = safe.z;
+      c.y = safe.y;
+      c.vy = Math.min(0, c.vy || 0);
+      const nx = ml > 1e-4 ? -mx / ml : -fx * Math.sign(c.speed || 1);
+      const nz = ml > 1e-4 ? -mz / ml : -fz * Math.sign(c.speed || 1);
+      this.contact(c, null, c.x - nx * t.length * 0.45, c.z - nz * t.length * 0.45, nx, nz);
+    }
     const impact = this.collideCar(c);
     if (!Number.isFinite(c.x + c.z + c.heading + c.y)) {
       Object.assign(c, safe, { y: this.world.groundHeightAt(safe.x, safe.z, (c.y || 0) + 1), speed: 0, slip: 0, yawRate: 0, drift: 0, steer: 0, vy: 0, air: false, pitch: 0, groll: 0 });
@@ -1111,6 +1194,69 @@ export class Traffic {
       }
     }
     return worst;
+  }
+
+  /** Dach/Haube berührt die Unterseite einer Brücke (vorne, Mitte oder hinten)? */
+  ceilingHit(c, t) {
+    const W = this.world;
+    if (!W.ceilingAt) return false;
+    const fx = Math.sin(c.heading);
+    const fz = Math.cos(c.heading);
+    const y = c.y || 0;
+    // vorne/hinten zählt die Höhe der Haube bzw. des Hecks, in der Mitte das Dach (+ etwas Luft)
+    for (const off of [t.length / 2 - 0.3, t.length / 4, 0, -t.length / 4, -(t.length / 2 - 0.3)]) {
+      const px = c.x + fx * off;
+      const pz = c.z + fz * off;
+      const ceil = W.ceilingAt(px, pz, y);
+      if (ceil === Infinity) continue;
+      if (Math.max(y, W.groundHeightAt(px, pz, y + 1)) + this.carTopAt(t, off) + 0.25 > ceil) return true;
+    }
+    return false;
+  }
+
+  /** Höhe der Karosserie über dem Boden an der Längsposition lz (lokal, vorne +). */
+  carTopAt(t, lz) {
+    const k = THREE.MathUtils.clamp((lz + t.length / 2) / TOP_STEP, 0, t.top.length - 1.001);
+    const i = Math.floor(k);
+    return t.top[i] + (t.top[i + 1] - t.top[i]) * (k - i);
+  }
+
+  /**
+   * Auto unter den Füßen: höchste Karosseriestelle unter (x, z), die nicht höher als yMax liegt.
+   * Gibt { y, car } zurück (wiederverwendetes Objekt) oder null.
+   */
+  carSupportAt(x, z, yMax) {
+    let best = null;
+    const out = this._sup || (this._sup = { y: 0, car: null });
+    const check = (c) => {
+      const dx = x - c.x;
+      const dz = z - c.z;
+      if (Math.abs(dx) > 6 || Math.abs(dz) > 6) return;
+      const t = this.types[c.type];
+      const sn = Math.sin(c.heading);
+      const cs = Math.cos(c.heading);
+      const lx = dx * cs - dz * sn;
+      const lz = dx * sn + dz * cs;
+      if (Math.abs(lx) > t.width / 2 - 0.12 || Math.abs(lz) > t.length / 2 - 0.08) return;
+      const y = (c.y || 0) + this.carTopAt(t, lz);
+      if (y > yMax || (best && y <= best.y)) return;
+      out.y = y;
+      out.car = c;
+      best = out;
+    };
+    for (const c of this.parked) check(c);
+    for (const c of this.cars) if (c.active) check(c);
+    return best;
+  }
+
+  /**
+   * Steht/schwebt die Figur über der Karosserie an ihrer Stelle (dann nicht seitlich wegschieben)?
+   * slack: so weit darf die Karosserie über den Füßen liegen (im Sprung mehr – man kommt noch hinauf).
+   */
+  aboveCar(c, pos, slack = 0.3) {
+    const t = this.types[c.type];
+    const lz = (pos.x - c.x) * Math.sin(c.heading) + (pos.z - c.z) * Math.cos(c.heading);
+    return pos.y >= (c.y || 0) + this.carTopAt(t, lz) - slack;
   }
 
   /** Masse und Trägheitsmoment um die Hochachse */
@@ -1532,11 +1678,11 @@ export class Traffic {
   }
 
   /** Schiebt den Spieler aus allen Autos heraus (gedrehte Rechtecke). */
-  collidePlayer(pos) {
+  collidePlayer(pos, slack = 0.3) {
     const near = (c) => Math.abs(c.x - pos.x) < 6 && Math.abs(c.z - pos.z) < 6 && Math.abs((c.y || 0) - pos.y) < 3;
     let hit = null;
     const check = (c) => {
-      if (!near(c) || !this.pushOut(c, pos, 0.35)) return;
+      if (!near(c) || this.aboveCar(c, pos, slack) || !this.pushOut(c, pos, 0.35)) return;
       const sp = Math.hypot(c.speed || 0, c.slip || 0);
       if (sp > 3 && (!hit || sp > hit.speed)) hit = { car: c, speed: sp };
     };

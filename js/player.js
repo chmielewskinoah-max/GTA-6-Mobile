@@ -7,6 +7,7 @@ const GRAVITY = 28;
 const JUMP_VELOCITY = 8.5;
 const RADIUS = 0.35;
 const STEP_HEIGHT = 0.3;
+const LEDGE = 0.6;        // im Sprung: so weit unter den Füßen darf eine Kante sein, um noch draufzukommen
 const BODY_HEIGHT = 1.95;  // Kopfhöhe für Kollisionen (Flügel, Leitwerke)
 
 function lerpAngle(a, b, t) {
@@ -27,6 +28,8 @@ export class Player {
     this.velocity = new THREE.Vector3();
     this.heading = Math.PI; // Modell schaut nach +Z, PI = nach -Z
     this.onGround = true;
+    this.standCar = null;  // Auto, auf dem die Figur steht (fährt mit)
+    this.standLocal = { x: 0, z: 0, y: 0, h: 0 };
 
     this.rig = instantiate(buildTemplate(spec));
     this.object.add(this.rig.root);
@@ -37,6 +40,20 @@ export class Player {
    * @param mx,mz  gewünschte Bewegungsrichtung in Weltkoordinaten (Länge 0..1)
    */
   update(dt, mx, mz, sprint, jump, world) {
+    // auf einem Auto: mit ihm mitfahren (Position und Drehung)
+    const sc = this.standCar;
+    if (sc) {
+      if (!(sc.parked || sc.active)) this.standCar = null;
+      else {
+        const L = this.standLocal;
+        const sn = Math.sin(sc.heading);
+        const cs = Math.cos(sc.heading);
+        this.position.x = sc.x + L.x * cs + L.z * sn;
+        this.position.z = sc.z - L.x * sn + L.z * cs;
+        this.position.y += (sc.y || 0) - L.y;
+        this.heading += sc.heading - L.h;
+      }
+    }
     let mag = Math.hypot(mx, mz);
     if (mag > 1) { mx /= mag; mz /= mag; mag = 1; }
 
@@ -57,14 +74,40 @@ export class Player {
     }
     this.velocity.y -= GRAVITY * dt;
 
-    // horizontale Bewegung + Kollision
+    // horizontale Bewegung + Kollision (niedrige Kanten bis STEP_HEIGHT steigt man hinauf)
+    const x0 = this.position.x;
+    const z0 = this.position.z;
     this.position.x += this.velocity.x * dt;
     this.position.z += this.velocity.z * dt;
-    world.resolveCollisions(this.position, RADIUS, BODY_HEIGHT);
+    const reach = this.onGround ? STEP_HEIGHT : LEDGE;
+    world.resolveCollisions(this.position, RADIUS, BODY_HEIGHT, reach);
+    // unter einer Brücke: mit dem Kopf an der Unterseite – nicht weiter
+    if (world.ceilingAt && this.position.y + BODY_HEIGHT > world.ceilingAt(this.position.x, this.position.z, this.position.y)) {
+      this.position.x = x0;
+      this.position.z = z0;
+    }
 
-    // vertikale Bewegung + Boden
+    // vertikale Bewegung + Boden (auch Oberkanten von Mauern, Leitwänden, Zäunen und Autos)
+    const y0 = this.position.y;
     this.position.y += this.velocity.y * dt;
-    const ground = world.groundHeightAt(this.position.x, this.position.z, this.position.y + STEP_HEIGHT);
+    const px = this.position.x;
+    const pz = this.position.z;
+    const yMax = Math.max(y0, this.position.y) + reach;
+    let ground = world.groundHeightAt(px, pz, this.position.y + STEP_HEIGHT);
+    if (world.supportAt) ground = Math.max(ground, world.supportAt(px, pz, yMax));
+    let car = null;
+    const cs = world.carSupport ? world.carSupport(px, pz, yMax) : null;
+    if (cs && cs.y > ground) {
+      ground = cs.y;
+      car = cs.car;
+    }
+    if (world.ceilingAt && this.velocity.y > 0) {
+      const ceil = world.ceilingAt(px, pz, y0);
+      if (this.position.y + BODY_HEIGHT > ceil) {
+        this.position.y = Math.max(y0, ceil - BODY_HEIGHT);
+        this.velocity.y = 0;
+      }
+    }
     if (this.position.y <= ground) {
       this.position.y = ground;
       this.velocity.y = 0;
@@ -75,6 +118,24 @@ export class Player {
       this.velocity.y = 0;
     } else {
       this.onGround = false;
+    }
+    // Auto unter den Füßen merken (fährt mit); beim Abspringen/Runterlaufen Schwung mitnehmen
+    const was = this.standCar;
+    this.standCar = this.onGround && car ? car : null;
+    if (this.standCar) {
+      const c = this.standCar;
+      const dx = this.position.x - c.x;
+      const dz = this.position.z - c.z;
+      const sn = Math.sin(c.heading);
+      const cs2 = Math.cos(c.heading);
+      Object.assign(this.standLocal, { x: dx * cs2 - dz * sn, z: dx * sn + dz * cs2, y: c.y || 0, h: c.heading });
+    } else if (was && (was.parked || was.active)) {
+      const fx = Math.sin(was.heading);
+      const fz = Math.cos(was.heading);
+      const sp = was.speed || 0;
+      const sl = was.slip || 0;
+      this.velocity.x += fx * sp + fz * sl;
+      this.velocity.z += fz * sp - fx * sl;
     }
 
     // Blickrichtung

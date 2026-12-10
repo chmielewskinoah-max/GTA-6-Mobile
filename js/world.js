@@ -921,12 +921,13 @@ export function buildWorld(scene, renderer) {
    * height = wie weit der Körper über pos.y reicht (Spieler: bis zum Kopf). Hindernisse, die erst
    * oberhalb von pos.y + 1 beginnen (Flügel, Leitwerk), stoßen nur an ihren Kanten.
    */
-  function resolveCollisions(pos, radius, height = 1) {
+  function resolveCollisions(pos, radius, height = 1, step = 0) {
     let hit = false;
     const top = pos.y + height;
+    const foot = pos.y + step; // niedrige Kanten (bis step hoch) kann man hinaufsteigen
     for (let iter = 0; iter < 2; iter++) {
       for (const c of nearby(pos.x, pos.z)) {
-        if (c.solid === false || pos.y >= c.maxY - 0.05 || top < c.minY) continue;
+        if (c.solid === false || foot >= c.maxY - 0.05 || top < c.minY) continue;
         if (pushOut(c, pos, radius, c.minY > pos.y + 1)) hit = true;
       }
     }
@@ -934,6 +935,37 @@ export function buildWorld(scene, renderer) {
     if (Math.abs(pos.x) > PLAY_LIMIT) { pos.x = Math.sign(pos.x) * PLAY_LIMIT; hit = true; }
     if (Math.abs(pos.z) > PLAY_LIMIT) { pos.z = Math.sign(pos.z) * PLAY_LIMIT; hit = true; }
     return hit;
+  }
+
+  /**
+   * Oberkante eines festen Hindernisses unter den Füßen (Mittelleitwand, Mauer, Zaun, Hecke …),
+   * auf der man stehen kann; nur Oberkanten bis yMax zählen. r = wie weit man über die Kante
+   * hinausstehen darf. Ohne Treffer -Infinity.
+   */
+  function supportAt(x, z, yMax, r = 0.12) {
+    let best = -Infinity;
+    for (const c of nearby(x, z)) {
+      if (c.solid === false || c.maxY > yMax || c.maxY <= best) continue;
+      if (x < c.minX - r || x > c.maxX + r || z < c.minZ - r || z > c.maxZ + r) continue;
+      if (c.obb) {
+        const dx = x - c.cx;
+        const dz = z - c.cz;
+        if (Math.abs(dx * c.ux + dz * c.uz) > c.hl + r || Math.abs(-dx * c.uz + dz * c.ux) > c.hw + r) continue;
+      }
+      best = c.maxY;
+    }
+    return best;
+  }
+
+  /**
+   * Unterseite einer Brücke über (x, z) für jemanden auf Höhe y darunter (sonst Infinity).
+   * Autos und Figuren stoßen erst dort an – direkt unter dem Überbau, nicht schon an der Böschung.
+   */
+  function ceilingAt(x, z, y) {
+    if (Math.abs(x) <= CITY_EDGE && Math.abs(z) <= CITY_EDGE) return Infinity;
+    const deck = net.deckAt(x, z);
+    if (deck === null || y >= deck - 1.5) return Infinity;
+    return deck - 1.75;
   }
 
   /** Hält die Kamera (als kleine Kugel) aus Gebäuden, Stämmen und Baumkronen heraus. */
@@ -1035,6 +1067,9 @@ export function buildWorld(scene, renderer) {
     groundHeightAt,
     waterDepthAt,
     resolveCollisions,
+    supportAt,
+    ceilingAt,
+    carSupport: null, // (x, z, yMax) → { y, car } – Autodächer (setzt main.js)
     pushCamera,
     raycast,
     nightLights,

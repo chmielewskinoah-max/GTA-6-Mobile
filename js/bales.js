@@ -324,6 +324,19 @@ export class Bales {
     }
   }
 
+  /** Oberseite eines Ballens unter den Füßen (draufstehen), höchstens yMax; sonst -Infinity. */
+  supportAt(x, z, yMax) {
+    let best = -Infinity;
+    for (const b of this.near(x, z, 1, _near2)) {
+      const a = this.axis(b, _a);
+      const top = b.p.y + this.ext(b, a.y);
+      if (top > yMax || top <= best) continue;
+      if (this.dist2D(b, a, x, z) > -0.1) continue;
+      best = top;
+    }
+    return best;
+  }
+
   // ---------------------------------------------------------------- Explosion
 
   blast(x, y, z, R, power = 1) {
