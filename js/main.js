@@ -111,7 +111,7 @@ todDef.current = () => {
 todDef.status = () => dayNight.clock;
 
 // Versionsanzeige im Menü – bei jedem Update hochzählen, damit man sieht, ob es angekommen ist
-const VERSION = '0.15.0 · Innenräume';
+const VERSION = '0.15.1 · Fixes Innenräume';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 // Als PWA gibt es keinen Neu-laden-Knopf vom Browser
 document.getElementById('btn-reload').addEventListener('click', () => location.reload());

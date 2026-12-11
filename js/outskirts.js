@@ -472,8 +472,8 @@ export function buildOutskirts(scene, renderer, ctx) {
     buildDiner(K, s, P, rot, { propMat, metalMat });
     const [bx, bz] = P(0, 7);
     put(bx, bz, 'signDiner', sign('DINER', { bg: '#1b1b22', fg: '#ff5a6e', glow: '#ff4f7a', border: '#7fe8ff' }), place(new THREE.BoxGeometry(9, 2.2, 0.3).translate(0, 5.9, 0), bx, y, bz, rot));
-    put(bx, bz, 'props', propMat, place(box(0.3, 1.2, 0.3, '#555').translate(-3, 4.5, 0), bx, y, bz, rot));
-    put(bx, bz, 'props', propMat, place(box(0.3, 1.2, 0.3, '#555').translate(3, 4.5, 0), bx, y, bz, rot));
+    put(bx, bz, 'props', propMat, place(box(0.3, 1.2, 0.24, '#555').translate(-3, 4.5, 0), bx, y, bz, rot));
+    put(bx, bz, 'props', propMat, place(box(0.3, 1.2, 0.24, '#555').translate(3, 4.5, 0), bx, y, bz, rot));
     // Parkplätze zwischen Straße und Diner
     for (let k = -4; k <= 4; k++) {
       const [px, pz] = P(k * 3.2 - 1.6, -10.5);

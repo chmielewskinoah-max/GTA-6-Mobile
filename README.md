@@ -33,6 +33,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Werkstatt + Autohaus** am Parkplatz: Werkstatt mit offenem Rolltor, Hebebühne, Werkzeugwand und Reparatur-Zone (reinfahren und kurz anhalten); daneben das Autohaus mit Glasfront und zwei ausgestellten Autos
   - **Tower**: unten das Flugleitungs-Büro (Empfang, Funk-Arbeitsplätze, Wetterkarte, Kaffeeküche), dahinter eine Wendeltreppe (72 Stufen) hinauf in die verglaste Kanzel mit Radar, Funkgeräten und Pulten; eine Tür führt auf den Außenbalkon rundherum
   - **Hangars**: vier Stück, zwei offen und zwei geschlossen (Tore lassen sich später öffnen), alle eingerichtet: Flugzeuge, Werkbänke, Werkzeugwand, Regale, Schlepper bzw. kleiner Tankwagen, Büro mit Treppe hinauf auf eine Galerie
+  - Treppen gehen in beide Richtungen ohne Anstoßen (Terminal-Treppe mit genug Kopffreiheit); auf der Wendeltreppe im Tower kann man nicht mehr durch die Außenwand rutschen – auch nicht beim Sprinten oder Springen. Übereinanderliegende Flächen (Flimmern an Karte, Schild, Kanzelboden, Hangar-Torpfosten, Jukebox, WC-Türen, Tankwagen, Diner-Schild) sind beseitigt
 - **Leben**: dünne Lebensleiste (füllt sich nach einer Weile wieder auf) und Zustandsanzeige des Autos. Schaden durch Unfälle, Stürze, angefahren werden und Explosionen. Todesbildschirm mit kurzer Zeitlupe; Wiedereinstieg wählbar: in der Stadt, am Unfallort oder an einem zufälligen Ort (Voreinstellung im Menü, sonst automatisch nach ein paar Sekunden)
 - **Passanten** werden angefahren und durch die Luft geschleudert, bleiben kurz liegen und stehen mit einer Animation wieder auf. Bei starkem Überfahren sterben sie und verschwinden nach ein paar Sekunden
 - **Zerstörbare Requisiten**: Laternen, Ampeln, Zäune, Hecken, Briefkästen, Schilder, Bänke, Mülleimer und Hydranten (mit Wasserfontäne) brechen bei genug Wucht ab und verschwinden nach ein paar Sekunden – bis zum Neuladen. Zapfsäulen fangen Feuer und explodieren. Palmen, Bäume und Leitplanken bleiben stehen
@@ -51,7 +52,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 | Rechte Bildschirmhälfte wischen: umsehen | Maus ziehen (rechte Hälfte) |
 | ⚡-Button: Sprint an/aus | Shift halten |
 | ⬆-Button: springen | Leertaste |
-| Im Auto: Gas / Bremse, Lenkpfeile (Finger darf zum Nachbar-Button gleiten, abschaltbar) | W/S, A/D, Leertaste = Handbremse |
+| Im Auto: Gas / Bremse, Lenkpfeile (Finger darf zum Nachbar-Button gleiten, abschaltbar). Verschluckt das System das Loslassen eines Fingers, wird die Taste trotzdem freigegeben – keine hängende Lenkung mehr | W/S, A/D, Leertaste = Handbremse |
 
 ## Starten
 

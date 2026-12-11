@@ -70,7 +70,20 @@ export class Controls {
       if (e.code === 'Space') { this.jumpQueued = true; e.preventDefault(); }
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
-    window.addEventListener('blur', () => this.keys.clear());
+    window.addEventListener('blur', () => { this.keys.clear(); this.releaseAll(); });
+
+    // Sicherheitsnetz gegen "hängende" Tasten: iOS verschluckt gelegentlich das Loslassen eines
+    // Fingers (Systemgeste, Mitteilung, zweiter Finger …). Dann darf nichts gedrückt bleiben.
+    this.ptrs = new Map(); // pointerId -> { x, y, touch } aller Finger/Mäuse, die gerade unten sind
+    window.addEventListener('pointerdown', (e) => this.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, touch: e.pointerType !== 'mouse' }), true);
+    window.addEventListener('pointermove', (e) => {
+      const p = this.ptrs.get(e.pointerId);
+      if (p) { p.x = e.clientX; p.y = e.clientY; }
+    }, true);
+    for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, (e) => this.releasePointer(e.pointerId), true);
+    for (const ev of ['touchstart', 'touchend', 'touchcancel']) window.addEventListener(ev, (e) => this.syncTouches(e.touches), true);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.releaseAll(); });
+    window.addEventListener('pagehide', () => this.releaseAll());
     window.addEventListener('contextmenu', (e) => e.preventDefault());
     window.addEventListener('resize', () => {
       this.updateRestPosition();
@@ -111,9 +124,9 @@ export class Controls {
     btn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      btn.setPointerCapture?.(e.pointerId);
       this.holdPtrs[key].add(e.pointerId);
       sync(key);
+      try { btn.setPointerCapture?.(e.pointerId); } catch { /* Finger schon weg */ }
     });
     // Durch die Pointer-Capture landen alle Bewegungen beim Button, auf dem der Finger aufgesetzt hat
     btn.addEventListener('pointermove', (e) => {
@@ -147,6 +160,7 @@ export class Controls {
     }
     btn.addEventListener('contextmenu', (e) => e.preventDefault());
     (this.holdResets ||= []).push(() => { this.holdPtrs[key].clear(); sync(key); });
+    (this.ptrReleases ||= []).push((id) => { if (this.holdPtrs[key].delete(id)) sync(key); });
   }
 
   /** Wischen zwischen Gas/Bremse und links/rechts erlauben. */
@@ -185,7 +199,7 @@ export class Controls {
       e.stopPropagation();
       if (id !== null) return;
       id = e.pointerId;
-      track.setPointerCapture?.(e.pointerId);
+      try { track.setPointerCapture?.(e.pointerId); } catch { /* Finger schon weg */ }
       start = vertical ? e.clientY : e.clientX;
       set(0);
     });
@@ -194,6 +208,7 @@ export class Controls {
     for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) track.addEventListener(ev, end);
     track.addEventListener('contextmenu', (e) => e.preventDefault());
     (this.holdResets ||= []).push(() => { id = null; set(0); });
+    (this.ptrReleases ||= []).push((pid) => { if (pid === id) { id = null; set(0); } });
     track.setLift = (px) => { lift = px; set(cur); };
   }
 
@@ -219,11 +234,55 @@ export class Controls {
       onChange(0, false);
     };
     for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, end);
+    this.ptrReleases.push((id) => end({ pointerId: id }));
     this.holdResets.push(() => {
       for (const id of starts.keys()) this.hbPointers.delete(id);
       starts.clear();
       onChange(0, false);
     });
+  }
+
+  /** Ein Finger ist weg: alles loslassen, was er gehalten hat. */
+  releasePointer(id) {
+    this.ptrs.delete(id);
+    for (const r of this.ptrReleases) r(id);
+    if (id === this.joyId || id === this.lookId) this.onUp({ pointerId: id });
+  }
+
+  /** Alle Finger los (App im Hintergrund, Fokus weg). */
+  releaseAll() {
+    for (const id of [...this.ptrs.keys()]) this.releasePointer(id);
+    for (const r of this.holdResets) r();
+    if (this.joyId !== null) this.onUp({ pointerId: this.joyId });
+    this.lookId = null;
+  }
+
+  /**
+   * Abgleich mit den Fingern, die laut Touch-Events wirklich auf dem Glas liegen. Merken wir uns
+   * mehr Finger als da sind, wurde ein Loslassen verschluckt: Die Finger, zu denen kein echter
+   * Finger mehr passt (Zuordnung nach Abstand), werden freigegeben.
+   */
+  syncTouches(touches) {
+    const mine = [...this.ptrs].filter(([, p]) => p.touch);
+    if (mine.length <= touches.length) return;
+    if (touches.length === 0) {
+      for (const [id] of mine) this.releasePointer(id);
+      if (![...this.ptrs.values()].some((p) => !p.touch)) for (const r of this.holdResets) r();
+      return;
+    }
+    const pairs = [];
+    for (const [id, p] of mine) {
+      for (let i = 0; i < touches.length; i++) pairs.push([Math.hypot(touches[i].clientX - p.x, touches[i].clientY - p.y), id, i]);
+    }
+    pairs.sort((a, b) => a[0] - b[0]);
+    const keep = new Set();
+    const used = new Set();
+    for (const [, id, i] of pairs) {
+      if (keep.has(id) || used.has(i)) continue;
+      keep.add(id);
+      used.add(i);
+    }
+    for (const [id] of mine) if (!keep.has(id)) this.releasePointer(id);
   }
 
   /** Im Auto: Joystick aus, die linke Bildschirmhälfte dreht dann ebenfalls die Kamera. */
@@ -271,13 +330,13 @@ export class Controls {
 
     if (isJoySide && this.joyId === null) {
       this.joyId = e.pointerId;
-      this.layer.setPointerCapture(e.pointerId);
+      try { this.layer.setPointerCapture(e.pointerId); } catch { /* Finger schon weg */ }
       this.placeBase(e.clientX, e.clientY);
       this.placeKnob(0, 0);
       this.base.classList.add('active');
     } else if (!isJoySide && this.lookId === null) {
       this.lookId = e.pointerId;
-      this.layer.setPointerCapture(e.pointerId);
+      try { this.layer.setPointerCapture(e.pointerId); } catch { /* Finger schon weg */ }
       this.lastLook.x = e.clientX;
       this.lastLook.y = e.clientY;
     }

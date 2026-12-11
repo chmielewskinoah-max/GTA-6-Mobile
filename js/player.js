@@ -96,6 +96,14 @@ export class Player {
     this.position.z += this.velocity.z * dt;
     const reach = this.onGround ? STEP_HEIGHT : LEDGE;
     world.resolveCollisions(this.position, RADIUS, BODY_HEIGHT, reach);
+    // Wendeltreppe: nicht in eine Stufe hineinlaufen, die zu hoch ist (außer man steckt schon drin)
+    if (world.blockedAt) {
+      const y = this.position.y;
+      if (world.blockedAt(this.position.x, this.position.z, y + reach, y + BODY_HEIGHT) && !world.blockedAt(x0, z0, y + reach, y + BODY_HEIGHT)) {
+        this.position.x = x0;
+        this.position.z = z0;
+      }
+    }
     // unter einer Brücke: mit dem Kopf an der Unterseite – nicht weiter
     if (world.ceilingAt && this.position.y + BODY_HEIGHT > world.ceilingAt(this.position.x, this.position.z, this.position.y)) {
       this.position.x = x0;

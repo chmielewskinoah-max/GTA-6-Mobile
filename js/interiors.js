@@ -220,6 +220,7 @@ export function createInteriorKit(renderer, ctx) {
         };
         if (o.ceil) col.ceil = true;
         if (o.noPush) col.noPush = true;
+        if (o.soft) col.soft = true;
         colliders.push(col);
         return col;
       },
@@ -530,7 +531,7 @@ export function buildDiner(K, s, P, rot, ext) {
 
   // Jukebox
   F.box(-6.1, FL, -1.6, 0.6, 1.25, 0.95, '#7a2230', { mat: M.gloss });
-  F.geo(paint(new THREE.CylinderGeometry(0.475, 0.475, 0.6, 16).rotateZ(Math.PI / 2).translate(-6.1, FL + 1.25, -1.6), '#8e2b3a'), M.gloss);
+  F.geo(paint(new THREE.CylinderGeometry(0.475, 0.475, 0.58, 16).rotateZ(Math.PI / 2).translate(-6.1, FL + 1.25, -1.6), '#8e2b3a'), M.gloss);
   F.box(-5.79, FL + 0.3, -1.6, 0.02, 0.75, 0.62, '#ffb347', { mat: M.glow });
   F.box(-5.785, FL + 1.12, -1.6, 0.02, 0.12, 0.86, '#ff4f9a', { mat: M.glow });
   F.box(-5.785, FL + 0.12, -1.6, 0.02, 0.1, 0.86, '#59e1ff', { mat: M.glow });
@@ -557,7 +558,7 @@ export function buildDiner(K, s, P, rot, ext) {
     F.box(-11.0, FL + 1.35, sd * 3.48, 0.5, 0.6, 0.02, '#cfe3ec', { mat: M.steel });
     F.lamp(-11.8, CE, sd * 1.8, 0.6, 0.6);
     // Tür offen nach innen, Schild über der Tür (rosa / blau)
-    F.box(-10.45, FL, sd * 2.0 - sd * 0.45, 0.85, 2.05, 0.04, sd < 0 ? '#e8579b' : '#3d7bd9', { mat: M.gloss });
+    F.box(-10.53, FL, sd * 2.0 - sd * 0.45, 0.85, 2.05, 0.04, sd < 0 ? '#e8579b' : '#3d7bd9', { mat: M.gloss });
     F.box(-9.88, FL + 2.25, sd * 2.0, 0.02, 0.28, 0.42, sd < 0 ? '#ff7ab8' : '#6fb2ff', { mat: M.glow });
   }
   F.box(-8.25, FL + 2.35, 3.77, 0.6, 0.2, 0.02, '#2ecc71', { mat: M.glow });
@@ -605,8 +606,8 @@ function buildTerminal(K, A, ext) {
   T.wall(-8, -18.9, 8, -18.9, { h: 7, color: inner, skin: sk(-1) });
   T.wall(-8, 18.9, 8, 18.9, { h: UP, color: inner, skin: sk(1), holes: [{ s: 2.5, w: 4, y0: 0.8, y1: 2.8, glass: true }] });
   T.wall(-8, 18.9, 8, 18.9, { y: UP, h: 7 - UP, color: inner, skin: sk(1), holes: [{ s: 8, w: 12, y0: 0.6, y1: 2.6, glass: true }] });
-  // Zwischendecke mit Treppenloch (x -2.6..0.7, z -1.25..0.25), Dach
-  for (const [xa, za, xb, zb] of [[-7.8, -18.8, 7.8, -1.25], [-7.8, 0.25, 7.8, 18.8], [-7.8, -1.25, -2.6, 0.25], [0.7, -1.25, 7.8, 0.25]]) {
+  // Zwischendecke mit Treppenloch (x -2.6..1.3, z -1.25..0.25 – lang genug für die Kopffreiheit), Dach
+  for (const [xa, za, xb, zb] of [[-7.8, -18.8, 7.8, -1.25], [-7.8, 0.25, 7.8, 18.8], [-7.8, -1.25, -2.6, 0.25], [1.3, -1.25, 7.8, 0.25]]) {
     T.slab(xa, za, xb, zb, UP, 0.2, '#f4f2ee');
     T.floor(xa, za, xb, zb, UP + 0.005, M.wood, 2);
   }
@@ -638,9 +639,9 @@ function buildTerminal(K, A, ext) {
     T.geo(paint(new THREE.BoxGeometry(l, 0.05, 0.07), '#9aa1a8').rotateY(ang).translate((xa + xb) / 2, UP + 1.0, (za + zb) / 2), M.steel);
     T.colDir((xa + xb) / 2, (za + zb) / 2, dx, dz, l / 2, 0.06, UP, UP + 1.05, FURN);
   };
-  rail(-2.6, -1.3, 0.75, -1.3);
-  rail(-2.6, 0.3, 0.75, 0.3);
-  rail(0.75, -1.3, 0.75, 0.3);
+  rail(-2.6, -1.3, 1.35, -1.3);
+  rail(-2.6, 0.3, 1.35, 0.3);
+  rail(1.35, -1.3, 1.35, 0.3);
 
   // ---- Erdgeschoss: Check-in, Abflugtafel, Wartebereich, Pflanzen
   const ci = K.panel(512, 96, (g, w, h) => {
@@ -786,8 +787,8 @@ function buildTerminal(K, A, ext) {
     g.fillText('SICHTFLUGKARTE', 14, 24);
     for (let k = 0; k < 14; k++) g.fillRect(rand() * w, rand() * h * 0.7, 4, 4);
   });
-  T.box(0, UP + 0.75, -18.82, 6.2, 2.3, 0.04, '#5b6770');
-  T.panel(chart, 0, UP + 0.8, -18.78, 6.0, 2.2, 0);
+  T.box(0, UP + 0.75, -18.75, 6.2, 2.3, 0.05, '#5b6770');
+  T.panel(chart, 0, UP + 0.8, -18.7, 6.0, 2.2, 0);
   const wb = K.panel(256, 128, (g, w, h) => {
     g.fillStyle = '#fbfbfb';
     g.fillRect(0, 0, w, h);
@@ -802,7 +803,8 @@ function buildTerminal(K, A, ext) {
     g.fillStyle = '#d63031';
     g.fillText('Wind 270/08', 140, 110);
   });
-  T.panel(wb, 5.4, UP + 1.0, -18.79, 2.2, 1.1, 0);
+  T.box(5.4, UP + 0.96, -18.76, 2.3, 1.18, 0.04, '#c8ccd0', { mat: M.steel });
+  T.panel(wb, 5.4, UP + 1.0, -18.72, 2.2, 1.1, 0);
   for (const z of [-14.6, -12.2, -9.8]) {
     for (const x of [-4.4, 0, 4.4]) {
       T.box(x, UP + 0.72, z, 1.8, 0.04, 0.6, '#d8cfc4', { mat: M.gloss });
@@ -1000,6 +1002,7 @@ function buildTower(K, A, ext) {
   const NSEG = 20;
   const BAL = 6.6;        // Außenkante des Balkons (Apothema)
   const shaftCol = '#e2ded6';
+  const WALL_OUT = 3.8;   // Außenkante der Schaft-Kollision
 
   // ---- Schaft: Wandsegmente, Tür nach Osten, schmale Fenster
   const slits = { 5: [5, 6.6], 8: [7.2, 8.8], 10: [9.5, 11.1], 13: [11.8, 13.4], 15: [13.6, 15.2], 18: [15.4, 16.6] };
@@ -1013,7 +1016,14 @@ function buildTower(K, A, ext) {
     const holes = [];
     if (k === 0) holes.push({ s: hw, w: hw * 2, y1: 2.4 });
     if (slits[k]) holes.push({ s: hw, w: 0.5, y0: slits[k][0], y1: slits[k][1], glass: true });
-    T.wall(cx - tx * hw, cz - tz * hw, cx + tx * hw, cz + tz * hw, { h: SH, t: 0.3, color: '#ece7de', holes, skin: { side: -1, color: shaftCol, mat: prop } });
+    // Optik endet unter dem Kanzelboden (sonst flimmern Wand- und Bodenoberkante übereinander)
+    T.wall(cx - tx * hw, cz - tz * hw, cx + tx * hw, cz + tz * hw, { h: SH - 0.3, t: 0.3, color: '#ece7de', holes, skin: { side: -1, color: shaftCol, mat: prop }, col: false });
+    // Kollision: innen bündig (r 3.2), nach außen dick (bis 3.8). Wer von einer Stufe nach außen
+    // gedrückt wird, landet so immer noch auf der Innenseite der Wandmitte und wird zurückgeschoben.
+    const rc = (3.2 + WALL_OUT) / 2;
+    // (neben der Tür etwas kürzer, damit die Kästen nicht in die Türöffnung ragen)
+    const hl = k === 1 || k === NSEG - 1 ? 0.52 : 0.6;
+    T.colDir(rc * Math.cos(phi), rc * Math.sin(phi), tx, tz, hl, (WALL_OUT - 3.2) / 2, k === 0 ? 2.4 : 0, SH);
   }
   T.cyl(0, 0, 0, 3.2, 3.2, 0.02, 24, '#a59f95');
   T.cyl(0, 0, 0, 0.35, 0.35, SH, 12, '#d0cbc2', { col: FURN });
@@ -1025,12 +1035,14 @@ function buildTower(K, A, ext) {
   const RISE = SH / N;
   const D = (Math.PI * 2) / 14;
   const T0 = 0.45;
+  // Stufen sind "weich": Wer schon drinsteckt, wird nicht herausteleportiert (das konnte nach außen
+  // durch die Wand führen) – man kommt nur nicht hinein, solange sie zu hoch sind.
   const bands = [[0.36, 1.2], [1.2, 2.2], [2.2, 3.19]];
   const stepCol = (a0, top, thick) => {
     const am = a0 + D / 2;
     for (const [ra, rb] of bands) {
       const rm = (ra + rb) / 2;
-      T.colDir(rm * Math.cos(am), rm * Math.sin(am), Math.cos(am), Math.sin(am), (rb - ra) / 2, rb * Math.tan(D / 2), top - thick, top, { cam: false, ceil: true });
+      T.colDir(rm * Math.cos(am), rm * Math.sin(am), Math.cos(am), Math.sin(am), (rb - ra) / 2, rb * Math.tan(D / 2), top - thick, top, { cam: false, ceil: true, soft: true });
     }
   };
   for (let k = 0; k < N; k++) {
@@ -1042,8 +1054,9 @@ function buildTower(K, A, ext) {
   // Absatz oben (über den Stufen 58..60) und Loch über dem letzten Umlauf
   const L0 = T0 + 72 * D;
   for (let i = 0; i < 3; i++) {
-    T.geo(paint(sectorGeo(0.35, 3.2, L0 + i * D, L0 + (i + 1) * D, SH - 0.3, SH), '#b0aaa0'));
-    stepCol(L0 + i * D, SH, 0.2);
+    // dünn, damit man von Stufe 62 darunter noch mit dem Kopf vorbeikommt
+    T.geo(paint(sectorGeo(0.35, 3.2, L0 + i * D, L0 + (i + 1) * D, SH - 0.14, SH), '#b0aaa0'));
+    stepCol(L0 + i * D, SH, 0.12);
   }
   // Kanzelboden + Balkon als Ring außerhalb des Schafts
   T.geo(paint(ringGeo(3.2, BAL, SH - 0.3, SH), '#b8b2a8'));
@@ -1159,7 +1172,7 @@ function buildTower(K, A, ext) {
   T.box(8.45, BH, 0, 10.3, 0.25, 8.3, '#7d8790', { mat: prop });
   T.ceiling(3.7, -3.8, 13.2, 3.8, 3.1, '#f5f3ee');
   T.floor(3.7, -3.8, 13.2, 3.8, 0.02, M.tile, 1.2);
-  T.panel(ext.sign('FLUGLEITUNG', { bg: '#20456b', fg: '#ffffff', glow: '#bfe4ff', font: 'bold 64px sans-serif' }), 13.45, 2.55, 0, 3.6, 0.6, Math.PI / 2);
+  T.panel(ext.sign('FLUGLEITUNG', { bg: '#20456b', fg: '#ffffff', glow: '#bfe4ff', font: 'bold 64px sans-serif' }), 13.5, 2.55, 0, 3.6, 0.6, Math.PI / 2);
   // Empfang, zwei Funk-Arbeitsplätze, Wetterkarte, Kaffeeküche, Wasserspender
   T.box(11.6, 0, -2.0, 0.7, 1.05, 2.2, '#34495e', { mat: M.gloss, col: FURN });
   T.box(11.6, 1.05, -2.0, 0.8, 0.04, 2.3, '#ecf0f1', { mat: M.gloss });
@@ -1237,9 +1250,9 @@ function buildHangar(K, A, ext, cfg) {
     H.col(0, (za + zb) / 2, 13, 1.5, y - 0.1, y + 0.6, { solid: false, ceil: true, noPush: true, cam: true });
   }
   // Torpfosten, Rolltor-Kasten, Tor (zu) oder offen; Seitentür (kommt später)
-  for (const sd of [-1, 1]) H.box(-12.85, 0, sd * 14.25, 0.3, 4.5, 1.5, wallC, { mat: metal, col: true });
-  H.box(-12.75, 4.0, 0, 0.5, 0.5, 27, '#6f777e', { mat: prop });
-  H.col(-12.75, 0, 0.25, 13.5, 4.0, 4.5);
+  for (const sd of [-1, 1]) H.box(-12.9, 0, sd * 14.29, 0.4, 4.5, 1.62, wallC, { mat: metal, col: true });
+  H.box(-12.8, 4.0, 0, 0.5, 0.5, 26.96, '#6f777e', { mat: prop });
+  H.col(-12.8, 0, 0.25, 13.5, 4.0, 4.5);
   if (!cfg.open) {
     H.box(-12.9, 0, 0, 0.12, 4.0, 27, '#7d858c', { mat: prop, col: true });
     for (let k = 1; k < 10; k++) H.box(-12.97, k * 0.4, 0, 0.03, 0.05, 27, '#6a7178', { mat: prop });
@@ -1323,7 +1336,7 @@ function buildHangar(K, A, ext, cfg) {
     H.box(x + 2.75, 1.3, z, 0.05, 0.7, 1.9, '#1d2b37', { mat: M.gloss });
     H.box(x - 0.7, 0.45, z, 4.0, 0.25, 1.9, '#555555', { mat: M.steel });
     H.geo(paint(new THREE.CylinderGeometry(0.95, 0.95, 3.6, 18).rotateZ(Math.PI / 2).translate(x - 0.7, 1.65, z), '#c0392b'), M.gloss);
-    for (const dx of [-2.2, -0.9, 2.1]) for (const dz of [-0.95, 0.95]) H.geo(paint(new THREE.CylinderGeometry(0.42, 0.42, 0.3, 14).rotateX(Math.PI / 2).translate(x + dx, 0.42, z + dz), '#1e1e1e'));
+    for (const dx of [-2.2, -0.9, 2.1]) for (const dz of [-1.0, 1.0]) H.geo(paint(new THREE.CylinderGeometry(0.42, 0.42, 0.3, 14).rotateX(Math.PI / 2).translate(x + dx, 0.42, z + dz), '#1e1e1e'));
     H.col(x + 0.1, z, 2.9, 1.1, 0, 2.7, FURN);
   }
   // Hängelampen

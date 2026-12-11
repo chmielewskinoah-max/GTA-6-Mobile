@@ -928,7 +928,7 @@ export function buildWorld(scene, renderer) {
     for (let iter = 0; iter < 2; iter++) {
       for (const c of nearby(pos.x, pos.z)) {
         if (c.solid === false || foot >= c.maxY - 0.05 || top < c.minY) continue;
-        if (pushOut(c, pos, radius, c.minY > pos.y + 1)) hit = true;
+        if (pushOut(c, pos, radius, c.soft || c.minY > pos.y + 1)) hit = true;
       }
     }
     // Kartenrand
@@ -978,6 +978,23 @@ export function buildWorld(scene, renderer) {
       ceil = c.minY;
     }
     return ceil;
+  }
+
+  /**
+   * Steckt der Punkt in einem "weichen" Hindernis (Wendeltreppen-Stufe), das für den Körper
+   * zu hoch ist? foot = Fußhöhe + Steighöhe, top = Kopfhöhe. Solche Hindernisse schieben nicht
+   * heraus, man darf nur nicht hineinlaufen.
+   */
+  function blockedAt(x, z, foot, top) {
+    for (const c of nearby(x, z)) {
+      if (!c.soft || foot >= c.maxY - 0.05 || top < c.minY) continue;
+      if (x < c.minX || x > c.maxX || z < c.minZ || z > c.maxZ) continue;
+      const dx = x - c.cx;
+      const dz = z - c.cz;
+      if (Math.abs(dx * c.ux + dz * c.uz) > c.hl || Math.abs(-dx * c.uz + dz * c.ux) > c.hw) continue;
+      return true;
+    }
+    return false;
   }
 
   /** Hält die Kamera (als kleine Kugel) aus Gebäuden, Stämmen und Baumkronen heraus. */
@@ -1105,6 +1122,7 @@ export function buildWorld(scene, renderer) {
     groundHeightAt,
     waterDepthAt,
     resolveCollisions,
+    blockedAt,
     supportAt,
     ceilingAt,
     carSupport: null, // (x, z, yMax) → { y, car } – Autodächer (setzt main.js)
