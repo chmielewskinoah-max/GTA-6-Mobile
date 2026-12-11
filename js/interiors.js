@@ -282,7 +282,9 @@ export function createInteriorKit(renderer, ctx) {
           piece(s0, h.a, y, y + H);
           piece(h.a, h.b, y, y + h.y0);
           piece(h.a, h.b, y + h.y1, y + H);
-          if (h.glass) piece(h.a, h.b, y + h.y0, y + h.y1, true);
+          // Scheibe ringsum 3 mm kleiner: sonst liegen ihre Kanten (Glas ist beidseitig) genau auf
+          // Sturz, Brüstung und Laibung und flimmern
+          if (h.glass) piece(h.a + 0.003, h.b - 0.003, y + h.y0 + 0.003, y + h.y1 - 0.003, true);
           s0 = h.b;
         }
         piece(s0, L, y, y + H);
@@ -507,7 +509,7 @@ export function buildDiner(K, s, P, rot, ext) {
   }
   F.cyl(0.6, FL + 0.99, 3.5, 0.3, 0.3, 0.03, 16, chrome, { mat: M.steel });
   F.cyl(0.6, FL + 1.02, 3.5, 0.22, 0.22, 0.07, 16, '#d9a35a');
-  F.cyl(0.6, FL + 1.02, 3.5, 0.15, 0.28, 0.34, 16, '#ffffff', { mat: M.glass });
+  F.cyl(0.6, FL + 1.03, 3.5, 0.15, 0.28, 0.33, 16, '#ffffff', { mat: M.glass });
   for (const [x, col] of [[3.6, '#7fd1c1'], [4.1, '#f4a6c0']]) F.box(x, FL + 0.99, 3.6, 0.22, 0.5, 0.22, col, { mat: M.gloss });
   const rand = TX.mulberry32(5);
   const goods = ['#f4f4f4', '#e74c3c', '#f1c40f', '#3498db', '#2ecc71', '#e67e22'];
@@ -616,8 +618,8 @@ function buildTerminal(K, A, ext) {
   T.box(0, 7, 0, 16.6, 0.5, 38.6, '#7d8790', { mat: prop });
   T.floor(-7.8, -18.8, 7.8, 18.8, 0.02, M.tile, 1.2);
   // Eingangstüren (aufgeschoben) und Gate-Tür
-  for (const sd of [-1, 1]) T.box(7.9, 0, 0.9 + sd * 1.35, 0.06, 2.55, 0.9, '#ffffff', { mat: M.glass });
-  T.box(-7.95, 0, -12 + 1.35, 0.06, 2.55, 0.9, '#ffffff', { mat: M.glass });
+  for (const sd of [-1, 1]) T.box(7.9, 0.03, 0.9 + sd * 1.35, 0.06, 2.51, 0.89, '#ffffff', { mat: M.glass });
+  T.box(-7.95, 0.03, -12 + 1.35, 0.06, 2.51, 0.89, '#ffffff', { mat: M.glass });
 
   // ---- Treppe ins Obergeschoss (16 Stufen, Geländer), Geländer um das Treppenloch
   T.stairs(2.2, -0.5, -1, 0, 1.4, 16, UP / 16, 0.3, 0, '#cfd3d6');
@@ -635,7 +637,7 @@ function buildTerminal(K, A, ext) {
     const dx = (xb - xa) / l;
     const dz = (zb - za) / l;
     const ang = Math.atan2(-dz, dx);
-    T.geo(paint(new THREE.BoxGeometry(l, 0.95, 0.03), '#ffffff').rotateY(ang).translate((xa + xb) / 2, UP + 0.475, (za + zb) / 2), M.glass);
+    T.geo(paint(new THREE.BoxGeometry(l, 0.93, 0.03), '#ffffff').rotateY(ang).translate((xa + xb) / 2, UP + 0.485, (za + zb) / 2), M.glass);
     T.geo(paint(new THREE.BoxGeometry(l, 0.05, 0.07), '#9aa1a8').rotateY(ang).translate((xa + xb) / 2, UP + 1.0, (za + zb) / 2), M.steel);
     T.colDir((xa + xb) / 2, (za + zb) / 2, dx, dz, l / 2, 0.06, UP, UP + 1.05, FURN);
   };
@@ -706,7 +708,7 @@ function buildTerminal(K, A, ext) {
   T.box(2, 0, 15.6, 8, 1.05, 0.7, '#6b4a35', { mat: M.gloss });
   T.box(2, 1.05, 15.6, 8.1, 0.04, 0.8, '#ece6dc', { mat: M.gloss });
   T.col(2, 15.6, 4.05, 0.42, 0, 1.1, FURN);
-  T.box(-1.2, 1.09, 15.6, 1.4, 0.5, 0.6, '#ffffff', { mat: M.glass });
+  T.box(-1.2, 1.1, 15.6, 1.4, 0.49, 0.6, '#ffffff', { mat: M.glass }); // 1 cm über der Theke (Boden flimmerte)
   for (let i = 0; i < 4; i++) T.cyl(-1.65 + i * 0.3, 1.12, 15.6, 0.11, 0.11, 0.1, 10, ['#d9a35a', '#7b4a2e', '#f2d3e0', '#e9c46a'][i]);
   T.box(2, 0, 18.4, 8, 0.95, 0.6, '#6b4a35', { mat: M.gloss, col: FURN });
   T.box(1.0, 0.95, 18.4, 0.8, 0.5, 0.5, '#b8bec4', { mat: M.steel });
@@ -1203,7 +1205,7 @@ function buildTower(K, A, ext) {
   T.box(5.0, 0, 3.45, 2.4, 0.92, 0.6, '#ecf0f1', { mat: M.gloss, col: FURN });
   T.box(4.4, 0.92, 3.5, 0.35, 0.42, 0.3, '#2b2d30', { mat: M.gloss });
   T.cyl(7.0, 0, 3.4, 0.18, 0.18, 1.0, 10, '#ecf0f1', { col: FURN });
-  T.cyl(7.0, 1.0, 3.4, 0.16, 0.16, 0.4, 12, '#8fd3fe', { mat: M.glass });
+  T.cyl(7.0, 1.01, 3.4, 0.16, 0.16, 0.39, 12, '#8fd3fe', { mat: M.glass });
   for (const x of [6, 9, 12]) T.lamp(x, 3.1, 0, 1.2, 0.3);
   T.zone(3.6, -4, 13.4, 4, -0.5, BH, 2.8);
   T.zone(-3.3, -3.3, 3.3, 3.3, -0.5, SH - 0.4, 2.0);

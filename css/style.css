@@ -513,31 +513,98 @@ body.hb-on .hb-hint { color: #ff5a5a; transform: scale(1.12); }
 }
 #hint.hidden { opacity: 0; }
 
+/* ---------- Ladebildschirm ---------- */
 #overlay {
   z-index: 20;
   position: fixed;
   inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  background: linear-gradient(160deg, rgba(255,90,140,.55), rgba(40,20,80,.75));
-  transition: opacity .4s;
+  overflow: hidden;
+  background: #0d0f14;
+  transition: opacity .6s;
 }
 #overlay.hidden { opacity: 0; pointer-events: none; }
+#overlay.gone { display: none; }
+.ls-slides, .ls-slide, .ls-shade { position: absolute; inset: 0; }
+/* Ken-Burns: jedes Bild zoomt/fährt langsam, dann Überblendung zum nächsten */
+.ls-slide {
+  background: center / cover no-repeat;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: ls-show 18s ease-in-out infinite, ls-pan1 18s linear infinite;
+}
+.ls-slide.s1 { background-image: url(../img/loading-1.jpg); }
+.ls-slide.s2 {
+  background-image: url(../img/loading-2.jpg);
+  animation-name: ls-show, ls-pan2;
+  animation-delay: 9s, 9s;
+}
+@keyframes ls-show { 0% { opacity: 0; } 8% { opacity: 1; } 50% { opacity: 1; } 58% { opacity: 0; } 100% { opacity: 0; } }
+@keyframes ls-pan1 {
+  0% { transform: scale(1.05) translate(-2%, 1%); }
+  58%, 100% { transform: scale(1.17) translate(2%, -1%); }
+}
+@keyframes ls-pan2 {
+  0% { transform: scale(1.17) translate(2.5%, 0); }
+  58%, 100% { transform: scale(1.05) translate(-1.5%, 1%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ls-slide { animation-name: ls-show; }
+  .ls-slide.s2 { animation-name: ls-show; }
+}
+.ls-shade {
+  background:
+    linear-gradient(to top, rgba(8,10,16,.88) 0%, rgba(8,10,16,.55) 22%, rgba(8,10,16,0) 50%),
+    linear-gradient(to bottom, rgba(8,10,16,.35) 0%, rgba(8,10,16,0) 18%);
+}
+.ls-content {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 0 max(28px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(28px, env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
 #overlay .title {
-  font-size: clamp(40px, 10vw, 84px);
+  font-size: clamp(34px, min(8vw, 13vh), 80px);
+  line-height: 1;
   font-weight: 900;
   letter-spacing: .06em;
   font-style: italic;
   text-shadow: 0 4px 0 #000, 0 0 30px rgba(255,120,180,.8);
 }
-#overlay .sub {
-  font-size: 18px;
-  opacity: .9;
-  animation: pulse 1.4s ease-in-out infinite;
+.ls-bar {
+  width: min(420px, 70vw);
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255,255,255,.18);
+  overflow: hidden;
+  transition: opacity .4s;
 }
+#load-fill {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #ff5a8c, #ffb347);
+  transform: scaleX(.02);
+  transform-origin: left;
+  transition: transform .5s ease-out;
+}
+.ls-row {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+}
+#overlay .sub { white-space: nowrap; font-size: 16px; opacity: .9; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+#overlay .sub.err { color: #ff8a8a; opacity: 1; }
+#load-version { font-size: 12px; opacity: .55; white-space: nowrap; }
+/* fertig geladen: Balken weg, "Tippen zum Starten" pulsiert */
+#overlay.ready .ls-bar { opacity: 0; }
+#overlay.ready .sub { font-size: 18px; font-weight: 600; animation: pulse 1.4s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .35; } }
 
 #safe-probe {

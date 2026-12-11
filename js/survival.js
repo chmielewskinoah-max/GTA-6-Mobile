@@ -371,14 +371,23 @@ export class Survival {
           if (g !== null) return { x, y: g, z, heading: Math.atan2(d.x - x, d.z - z) };
         }
       }
-      // nächster freier Punkt um den Unfallort (lieber etwas abseits der Fahrbahn)
-      for (const r of [7, 11, 16, 22, 30, 40]) {
-        for (let k = 0; k < 16; k++) {
-          const a = (k / 16) * Math.PI * 2 + r;
-          const x = d.x + Math.cos(a) * r;
-          const z = d.z + Math.sin(a) * r;
-          const g = free(x, z, d.y);
-          if (g !== null && Math.abs(g - d.y) < 6) return { x, y: g, z, heading: Math.atan2(d.x - x, d.z - z) };
+      // nächster freier Punkt um den Unfallort (lieber etwas abseits der Fahrbahn). Erst auf
+      // ähnlicher Höhe (Brücke, Galerie), sonst unten am Boden – z. B. nach einem Sturz vom Dach
+      // oder einem Crash in der Luft. Erst wenn auch im weiten Umkreis nichts frei ist: Stadt.
+      const ground = this.world.groundHeightAt(d.x, d.z, -Infinity);
+      for (const sameLevel of [true, false]) {
+        for (const r of [7, 11, 16, 22, 30, 40, 55, 75, 100, 140]) {
+          if (sameLevel && r > 40) break;
+          const n = r > 40 ? 24 : 16;
+          for (let k = 0; k < n; k++) {
+            const a = (k / n) * Math.PI * 2 + r;
+            const x = d.x + Math.cos(a) * r;
+            const z = d.z + Math.sin(a) * r;
+            const g = free(x, z, sameLevel ? d.y : Math.min(d.y, (Number.isFinite(ground) ? ground : d.y) + 2));
+            // nicht in Gebäuden (sonst womöglich im geschlossenen Hangar eingesperrt)
+            if (g === null || (this.world.interiorAt && this.world.interiorAt(x, z, g + 0.5))) continue;
+            if (sameLevel ? Math.abs(g - d.y) < 6 : g < d.y + 3) return { x, y: g, z, heading: Math.atan2(d.x - x, d.z - z) };
+          }
         }
       }
     } else if (mode === 'random') {

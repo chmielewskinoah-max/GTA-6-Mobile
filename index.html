@@ -10,6 +10,8 @@
   <link rel="manifest" href="manifest.webmanifest">
   <title>Open City</title>
   <link rel="stylesheet" href="css/style.css">
+  <link rel="preload" as="image" href="img/loading-1.jpg">
+  <link rel="preload" as="image" href="img/loading-2.jpg">
   <script type="importmap">
     {
       "imports": {
@@ -137,13 +139,38 @@
 
   <div id="hint">Links ziehen: laufen &middot; Rechts wischen: umsehen &middot; Neben ein Auto stellen: einsteigen</div>
 
+  <!-- Ladebildschirm: Bilder aus dem Spiel wandern langsam durch, während im Hintergrund geladen wird -->
   <div id="overlay">
-    <div class="title">OPEN CITY</div>
-    <div class="sub">Tippen zum Starten</div>
+    <div class="ls-slides" aria-hidden="true">
+      <div class="ls-slide s1"></div>
+      <div class="ls-slide s2"></div>
+    </div>
+    <div class="ls-shade"></div>
+    <div class="ls-content">
+      <div class="title">OPEN CITY</div>
+      <div class="ls-bar"><div id="load-fill"></div></div>
+      <div class="ls-row">
+        <span id="load-text" class="sub">Lädt …</span>
+        <span id="load-version"></span>
+      </div>
+    </div>
   </div>
 
   <div id="safe-probe"></div>
 
+  <script>
+    // Fehler beim Laden sichtbar machen statt endlos "Lädt …" (z. B. keine Verbindung zum Server)
+    (function () {
+      function fail(e) {
+        var el = e && e.target;
+        if (el && (el.tagName === 'LINK' || el.tagName === 'IMG')) return;
+        var t = document.getElementById('load-text');
+        if (t && !window.__game) { t.textContent = 'Fehler beim Laden – bitte neu laden'; t.classList.add('err'); }
+      }
+      window.addEventListener('error', fail, true);
+      window.addEventListener('unhandledrejection', fail);
+    })();
+  </script>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>

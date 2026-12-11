@@ -13,6 +13,39 @@ import { Effects } from './effects.js';
 import { Survival } from './survival.js';
 import { setRoomLight } from './character.js';
 
+// Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
+// damit man sieht, ob es angekommen ist
+const VERSION = '0.16.0 · Ladebildschirm';
+document.getElementById('game-version').textContent = `Version ${VERSION}`;
+document.getElementById('load-version').textContent = `Version ${VERSION}`;
+
+// ---------- Ladebildschirm ----------
+// Der Aufbau läuft in Etappen; dazwischen darf der Browser zeichnen (Ladebalken, Bilder).
+const overlay = document.getElementById('overlay');
+const loadFill = document.getElementById('load-fill');
+const loadText = document.getElementById('load-text');
+function breathe() {
+  return new Promise((resolve) => {
+    let done = false;
+    const go = () => {
+      if (done) return;
+      done = true;
+      setTimeout(resolve, 0);
+    };
+    requestAnimationFrame(go);
+    setTimeout(go, 150); // im Hintergrund gibt es keine Bildwechsel – trotzdem weiterladen
+  });
+}
+const loadLog = (window.__loadLog = []); // Zeiten der Etappen (zum Nachmessen)
+async function loadStage(p, text) {
+  loadLog.push([Math.round(performance.now()), p, text || '']);
+  loadFill.style.transform = `scaleX(${p})`;
+  if (text) loadText.textContent = text;
+  await breathe();
+  await breathe(); // zweimal: sicher, dass der neue Stand auch gezeichnet ist
+}
+await loadStage(0.06, 'Stadt und Umland werden gebaut …');
+
 // ---------- Renderer & Szene ----------
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -43,6 +76,7 @@ scene.add(sun, sun.target);
 
 // ---------- Spielobjekte ----------
 const world = buildWorld(scene, renderer);
+await loadStage(0.45, 'Figuren und Verkehr …');
 const player = new Player();
 player.position.copy(world.spawn);
 scene.add(player.object);
@@ -110,9 +144,6 @@ todDef.current = () => {
 };
 todDef.status = () => dayNight.clock;
 
-// Versionsanzeige im Menü – bei jedem Update hochzählen, damit man sieht, ob es angekommen ist
-const VERSION = '0.15.1 · Fixes Innenräume';
-document.getElementById('game-version').textContent = `Version ${VERSION}`;
 // Als PWA gibt es keinen Neu-laden-Knopf vom Browser
 document.getElementById('btn-reload').addEventListener('click', () => location.reload());
 
@@ -151,11 +182,11 @@ window.addEventListener('resize', onResize);
 window.visualViewport?.addEventListener('resize', onResize);
 onResize();
 
-// ---------- Startbildschirm ----------
-const overlay = document.getElementById('overlay');
+// ---------- Start (Tippen auf den Ladebildschirm, sobald alles bereit ist) ----------
 const hint = document.getElementById('hint');
-overlay.addEventListener('pointerdown', async () => {
+async function startGame() {
   overlay.classList.add('hidden');
+  setTimeout(() => overlay.classList.add('gone'), 700); // Bilder-Animation danach ganz abschalten
   setTimeout(() => hint.classList.add('hidden'), 6000);
   const el = document.documentElement;
   try {
@@ -164,7 +195,7 @@ overlay.addEventListener('pointerdown', async () => {
   } catch {
     // iOS Safari & Desktop unterstützen das teilweise nicht – egal
   }
-}, { once: true });
+}
 
 // ---------- Game Loop ----------
 const clock = new THREE.Clock();
@@ -258,7 +289,56 @@ function frame() {
 
   renderer.render(scene, camera);
 }
+
+// ---------- Aufwärmen (hinter dem Ladebildschirm) ----------
+// Alle Shader vorab übersetzen – auch für Dinge, die gerade unsichtbar sind (Innenräume, Effekte,
+// ferne Detailstufen). Sonst ruckelt es, wenn sie zum ersten Mal ins Bild kommen.
+async function compileShaders(p0, p1) {
+  let mats;
+  try {
+    mats = [...renderer.compile(scene, camera)];
+  } catch {
+    return; // nicht schlimm – dann wird eben beim ersten Anblick übersetzt
+  }
+  // Die eigentliche Arbeit macht der Grafiktreiber erst beim ersten Gebrauch – hier gezielt anstoßen,
+  // in Häppchen, damit der Ladebalken weiterläuft
+  let t = performance.now();
+  for (let i = 0; i < mats.length; i++) {
+    try {
+      renderer.properties.get(mats[i]).currentProgram?.getUniforms();
+    } catch {
+      // egal
+    }
+    if (performance.now() - t > 60) {
+      loadFill.style.transform = `scaleX(${p0 + ((p1 - p0) * i) / mats.length})`;
+      await breathe();
+      t = performance.now();
+    }
+  }
+}
+// Geometrie und Texturen rund um den Startpunkt in die Grafikkarte laden: einmal rundum schauen
+function primeAround() {
+  const p = player.position;
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2;
+    camera.position.set(p.x, p.y + 2.5, p.z);
+    camera.lookAt(p.x + Math.sin(a), p.y + 2.3, p.z + Math.cos(a));
+    world.update(0, camera.position);
+    renderer.render(scene, camera);
+  }
+}
+await loadStage(0.55, 'Grafik wird vorbereitet …');
+await compileShaders(0.55, 0.8);
+await loadStage(0.8);
+primeAround();
+await loadStage(0.9, 'Letzte Vorbereitungen …');
+// das Spiel läuft kurz hinter dem Ladebildschirm an (Verkehr, Passanten, Gelände um den Startpunkt)
 requestAnimationFrame(frame);
+await new Promise((r) => setTimeout(r, 1200));
+loadFill.style.transform = 'scaleX(1)';
+loadText.textContent = 'Tippen zum Starten';
+overlay.classList.add('ready');
+overlay.addEventListener('pointerdown', startGame, { once: true });
 
 // für Debugging / Tests
 window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight };
