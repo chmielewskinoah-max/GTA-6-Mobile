@@ -838,6 +838,30 @@ export function buildWorld(scene, renderer) {
     const h = terrain.heightAt(x, z);
     const deck = net.deckAt(x, z);
     if (deck !== null && deck > h && y >= deck - 1.5) return deck;
+    return fieldTop(x, z, h);
+  }
+
+  // Felder liegen etwas über dem Gelände: dort zählt ihre Oberfläche (gleiche Dreiecke wie das Mesh)
+  const fields = outer.plan.fields.filter((f) => f.h);
+  const fieldBox = fields.reduce((b, f) => [Math.min(b[0], f.x0), Math.max(b[1], f.x1), Math.min(b[2], f.z0), Math.max(b[3], f.z1)], [Infinity, -Infinity, Infinity, -Infinity]);
+  function fieldTop(x, z, h) {
+    if (x < fieldBox[0] || x > fieldBox[1] || z < fieldBox[2] || z > fieldBox[3]) return h;
+    for (const f of fields) {
+      if (x < f.x0 || x > f.x1 || z < f.z0 || z > f.z1) continue;
+      const gx = ((x - f.x0) / (f.x1 - f.x0)) * f.nx;
+      const gz = ((z - f.z0) / (f.z1 - f.z0)) * f.nz;
+      const i = Math.min(f.nx - 1, Math.floor(gx));
+      const j = Math.min(f.nz - 1, Math.floor(gz));
+      const fx = gx - i;
+      const fz = gz - j;
+      const r = f.nx + 1;
+      const H = f.h;
+      // Dreiecke wie im Mesh: Diagonale von (i+1, j) nach (i, j+1)
+      const top = fx + fz <= 1
+        ? H[j * r + i] + (H[j * r + i + 1] - H[j * r + i]) * fx + (H[(j + 1) * r + i] - H[j * r + i]) * fz
+        : H[(j + 1) * r + i + 1] + (H[(j + 1) * r + i] - H[(j + 1) * r + i + 1]) * (1 - fx) + (H[j * r + i + 1] - H[(j + 1) * r + i + 1]) * (1 - fz);
+      return Math.max(h, top);
+    }
     return h;
   }
 
@@ -1141,6 +1165,7 @@ export function buildWorld(scene, renderer) {
     signals,
     workshop,
     sites: outer.plan.sites,
+    fields,
     interiorAt,
     interactAt,
     repairZones: interiors.repairZones,

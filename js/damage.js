@@ -12,10 +12,12 @@ import * as THREE from 'three';
 // beschädigte Autos sichtbar sind) zeigt das normale Modell – der Zustand bleibt erhalten und
 // das eigene Modell wird beim Näherkommen aus der Liste der Dellen wieder aufgebaut.
 
+// mult: wie viel Zustand ein Aufprall kostet · lethal: Aufprall, der den Fahrer sofort tötet (m/s)
+// (Anbauteile, Reifen, Spiegel, Lichter und Scheiben halten entsprechend mehr aus)
 export const DAMAGE_LEVELS = {
-  robust: { mult: 0.55, lethal: 31.5 },     // tödlich ab ca. 170 km/h (Anzeige)
-  medium: { mult: 1, lethal: 22.2 },        // ab ca. 120 km/h
-  realistic: { mult: 1.7, lethal: 16.7 },   // ab ca. 90 km/h
+  robust: { mult: 0.28, lethal: 40 },       // tödlich ab ca. 215 km/h (Anzeige)
+  medium: { mult: 0.55, lethal: 31.5 },     // ab ca. 170 km/h
+  realistic: { mult: 1, lethal: 22.2 },     // ab ca. 120 km/h
 };
 
 export const PART_NAMES = ['body', 'bumperF', 'bumperR', 'hood', 'trunk', 'doorL', 'doorR', 'mirrorL', 'mirrorR'];
@@ -848,6 +850,8 @@ export class CarDamage {
     const t = this.traffic.types[c.type];
     const info = analyseType(t);
     const mult = this.level.mult;
+    // Schwellen für Reifen, Spiegel, Lichter und Scheiben: auf robusten Stufen braucht es mehr Tempo
+    const tough = 1 / Math.sqrt(mult);
     const L = t.length;
     const W = t.width;
     // Kontaktpunkt und Kraftrichtung im Auto
@@ -904,7 +908,7 @@ export class CarDamage {
       const d = hit.distanceTo(ctr);
       if (d > reach) continue;
       const k = 1 - d / reach;
-      D.part[p] += (isMirror ? (v + scrape * 0.6) * 1.2 : loss * 1.1 + scrape * 0.4) * k;
+      D.part[p] += (isMirror ? (v + scrape * 0.6) * 1.2 * mult : loss * 1.1 + scrape * 0.4 * mult) * k;
       if (ev.source === 'blast') D.part[p] += loss * 0.8;
       this.checkPart(c, p, lx);
     }
@@ -916,7 +920,7 @@ export class CarDamage {
       lx < -W / 2 + 0.3 ? 0.9 : 0.1,
     ];
     for (let i = 0; i < 4; i++) {
-      D.paneDmg[i] += loss * paneHits[i] * (ev.source === 'blast' ? 3 : 1) + (v > 10 ? (v - 10) * 0.6 * paneHits[i] : 0);
+      D.paneDmg[i] += loss * paneHits[i] * (ev.source === 'blast' ? 3 : 1) + (v > 10 * tough ? (v - 10 * tough) * 0.6 * paneHits[i] : 0);
       this.checkPane(c, i);
     }
     // Lichter
@@ -925,7 +929,7 @@ export class CarDamage {
     lightPos.forEach(([x, z], i) => {
       if (D.light[i]) return;
       const d = Math.hypot(lx - x, lz - z);
-      if ((d < 0.8 && v > 3.5) || (d < 1.3 && v > 8) || ev.source === 'blast') {
+      if ((d < 0.8 && v > 3.5 * tough) || (d < 1.3 && v > 8 * tough) || ev.source === 'blast') {
         D.light[i] = 1;
         const w = this.localToWorld(c, x, i < 2 ? lamps.hy : lamps.ty, z);
         this.fx.glass(w.x, w.y, w.z, 6, 0, 0, null);
@@ -937,11 +941,12 @@ export class CarDamage {
       if (D.tire[i] === 2) return;
       const d = Math.hypot(lx - wh.x, lz - wh.z);
       let burst = 0;
-      if (ev.source === 'ground') burst = v > 13 ? (v - 13) * 0.05 : 0;
-      else if (d < 0.8) burst = v > 13 ? ((v - 13) / 10) * Math.sqrt(mult) : 0;
+      const vb = 13 * tough; // ab hier kann ein Reifen platzen
+      if (ev.source === 'ground') burst = v > vb ? (v - vb) * 0.05 : 0;
+      else if (d < 0.8) burst = v > vb ? (v - vb) / 10 : 0;
       if (ev.source === 'blast') burst = Math.max(burst, v > 12 ? 0.5 : 0);
       if (burst > 0 && rnd() < burst) {
-        const gone = D.tire[i] === 1 ? v > 15 : v > 20 && rnd() < 0.5;
+        const gone = D.tire[i] === 1 ? v > 15 * tough : v > 20 * tough && rnd() < 0.5;
         this.setTire(c, i, gone ? 2 : 1);
       }
     });
@@ -1088,15 +1093,28 @@ export class CarDamage {
     D.rollRes = roll;
     D.gripF = grip;
     D.tirePull = tpull;
-    // Absenkung: Ebene durch die vier Ecken
+    // Absenkung: Ebene durch die vier Ecken – die betroffene Ecke/Seite hängt herunter.
+    // (Vorzeichen wie beim Zeichnen: Längsneigung negativ = Nase tiefer, Querneigung negativ = links tiefer)
     const w = t.wheels;
     const front = (drops[0] + drops[2]) / 2;
     const rear = (drops[1] + drops[3]) / 2;
     const left = (drops[0] + drops[1]) / 2;
     const right = (drops[2] + drops[3]) / 2;
-    D.sag.y = -(front + rear) / 2;
-    D.sag.pitch = Math.atan2(rear - front, t.base) * -1;
-    D.sag.roll = Math.atan2(right - left, Math.abs(w[0].x - w[2].x) || 1.6) * -1;
+    const zF = w[0].z;
+    const base = zF - w[1].z || t.base;
+    const sp = (rear - front) / base;
+    const sr = (right - left) / (Math.abs(w[0].x - w[2].x) || 1.6);
+    let y = -front - zF * sp;
+    // danach so weit anheben, dass kein vorhandenes Rad im Boden verschwindet
+    let lift = 0;
+    w.forEach((wh, i) => {
+      if (D.tire[i] === 2) return;
+      lift = Math.max(lift, -drops[i] - (y + wh.z * sp + wh.x * sr));
+    });
+    y += lift;
+    D.sag.y = y;
+    D.sag.pitch = Math.asin(THREE.MathUtils.clamp(sp, -0.5, 0.5));
+    D.sag.roll = Math.asin(THREE.MathUtils.clamp(sr, -0.5, 0.5));
   }
 
   // ----- Feuer und Explosion

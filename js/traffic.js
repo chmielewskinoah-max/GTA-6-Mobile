@@ -1100,13 +1100,15 @@ export class Traffic {
       const yawDrift = steerNorm * H.driftYaw * Math.min(1, moving / 8) * (sp < 0 ? -1 : 1);
       const yawTarget = yawGrip + (yawDrift - yawGrip) * drift;
       const yawResp = (H.yawResp - (H.yawResp - 5) * drift) * (1 - 0.88 * spinK); // mit Grip direkt, im Drift träge
-      if (air) c.yawRate = (c.yawRate || 0) * Math.exp(-dt * 0.6); // in der Luft dreht nur der Schwung weiter
+      // in der Luft wirkt die Lenkung nicht: nur der Drehschwung vom Absprung klingt aus
+      if (air) c.yawRate = (c.yawRate || 0) * Math.exp(-dt * 6);
       else c.yawRate = (c.yawRate || 0) + (yawTarget - (c.yawRate || 0)) * Math.min(1, dt * yawResp);
       const dTheta = c.yawRate * dt;
       c.heading += dTheta;
 
-      // --- Bewegungsrichtung: mit Grip dreht sie mit der Nase, im Drift bleibt sie zurück
-      const lag = dTheta * drift * 0.88;
+      // --- Bewegungsrichtung: mit Grip dreht sie mit der Nase, im Drift bleibt sie zurück.
+      //     In der Luft fliegt das Auto geradeaus weiter (keine Kurve ohne Bodenkontakt).
+      const lag = air ? dTheta : dTheta * drift * 0.88;
       if (lag) {
         const cs = Math.cos(lag);
         const sn = Math.sin(lag);

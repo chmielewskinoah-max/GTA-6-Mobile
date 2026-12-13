@@ -580,11 +580,17 @@ export function buildOutskirts(scene, renderer, ctx) {
     const pos = [];
     const uv = [];
     const index = [];
+    // Höhen merken: der Boden für Räder, Füße und Reifenspuren ist hier die Feldoberfläche
+    fd.nx = nx;
+    fd.nz = nz;
+    fd.h = new Float32Array((nx + 1) * (nz + 1));
     for (let j = 0; j <= nz; j++) {
       for (let i = 0; i <= nx; i++) {
         const x = fd.x0 + ((fd.x1 - fd.x0) * i) / nx;
         const z = fd.z0 + ((fd.z1 - fd.z0) * j) / nz;
-        pos.push(x, heightFn(x, z) + 0.1, z);
+        const y = heightFn(x, z) + 0.1;
+        fd.h[j * (nx + 1) + i] = y;
+        pos.push(x, y, z);
         uv.push(x / 8, z / 8);
         if (i < nx && j < nz) {
           const a = j * (nx + 1) + i;
@@ -604,7 +610,7 @@ export function buildOutskirts(scene, renderer, ctx) {
       for (let k = 0; k < 9; k++) {
         const hx = lerp(fd.x0 + 6, fd.x1 - 6, rand());
         const hz = lerp(fd.z0 + 6, fd.z1 - 6, rand());
-        bales.add(hx, heightFn(hx, hz), hz, rand() * Math.PI, 0.8, 0.625);
+        bales.add(hx, heightFn(hx, hz) + 0.1, hz, rand() * Math.PI, 0.8, 0.625); // auf der Feldoberfläche
       }
     }
   }
