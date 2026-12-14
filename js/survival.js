@@ -11,7 +11,7 @@ const REGEN_DELAY = 8;      // s ohne Schaden, bis Leben nachwächst
 const REGEN_RATE = 1.5;     // Lebenspunkte pro Sekunde
 const REPAIR_TIME = 1.2;    // s stillstehen in der Werkstatt
 const AUTO_RESPAWN = 9;     // s bis zum automatischen Neustart
-const NEUTRAL = { moveX: 0, moveY: 0, lookX: 0, lookY: 0, sprint: false, jump: false, gas: false, brake: false, steer: 0, handbrake: false, throttleAxis: null, steerAxis: null };
+const NEUTRAL = { moveX: 0, moveY: 0, lookX: 0, lookY: 0, sprint: false, jump: false, gas: false, brake: false, steer: 0, handbrake: false, launch: false, throttleAxis: null, steerAxis: null };
 
 const _v = new THREE.Vector3();
 const _v2 = new THREE.Vector3();

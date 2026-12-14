@@ -12,8 +12,11 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 - Stadt mit Ladenzeilen, Markisen, Dachaufbauten, Türmen auf Sockelbauten, Palmen und Laubbäumen
 - Gebäude werden pro Material zu wenigen Meshes zusammengeführt (~100 Draw-Calls)
 - Passanten (Männer und Frauen, zufällige Outfits) laufen auf Gehwegen und queren an Zebrastreifen
-- Pause-/Optionsmenü (Button oben rechts, Esc/P am PC) mit Reglern für Fußgänger, Verkehr und Größe der Steuerung
+- Pause-/Optionsmenü (Button oben rechts, Esc/P am PC) mit Reglern für Lautstärke, Fußgänger, Verkehr und Größe der Steuerung
 - Autos knacken & fahren: an der Fahrertür eines parkenden Autos die Scheibe einschlagen, Fahrer aus Autos ziehen, einsteigen und fahren – an der Fahrer- oder an der Beifahrertür (man rutscht dann hinüber; ist die Fahrertür zugestellt, steigt man auch auf der Beifahrerseite wieder aus). Steht man zwischen zwei Autos, erscheinen zwei kleinere Buttons: der linke für das linke, der rechte für das rechte Auto (links Gas/Bremse, rechts Lenkpfeile; Bremse im Stand = rückwärts). Lenkung reagiert sofort und wird bei hohem Tempo feiner (Lenkwinkel durch Reifenhaftung begrenzt; wie stark, lässt sich unter „Lenkbegrenzung bei Tempo“ einstellen). In den Einstellungen alternativ Schieberegler: links vertikal Gas/Bremse, rechts horizontal lenken. Handbremse (Drift, Bremsspuren): Finger auf der Lenkung nach oben ziehen, am PC Leertaste. **Burnout / Donut**: im Stand Handbremse ziehen und Gas geben – die Hinterräder drehen durch und qualmen; zusätzlich lenken, und das Auto dreht sich in diese Richtung im Kreis. Handbremse loslassen = Start
+- **Launch Control**: Im Stand erscheint rechts über „Aussteigen“ die Taste **LAUNCH**. Halten (rechter Daumen) und mit links Gas geben: das Auto steht auf der Bremse (Bremslichter an), der Motor hängt am Launch-Drehzahlbegrenzer und stottert, das Heck geht etwas runter und die Nase leicht hoch. Nach einer knappen halben Sekunde wird die Taste grün („BEREIT“) – loslassen, Gas weiter halten: das Auto schießt los, die Hinterräder drehen kurz minimal durch (etwas Qualm, kurze Spuren), das Sichtfeld weitet sich kurz. Damit ist man etwa 13 % schneller auf 100 als bei einem normalen Start (der Vorteil läuft bis ca. 140 km/h aus). Geht auch mit Bremse + Gas gleichzeitig (PC: S + W, dann S loslassen; oder L halten)
+- **Drehzahl und Gänge**: Automatik mit 7 Gängen (SUV 8) – schaltet bei Vollgas spät und bei wenig Gas früh hoch, Kickdown bei Vollgas, beim Bremsen schaltet sie mit Zwischengas runter. Im Tacho oben ein Drehzahlband (rechts der rote Bereich, blinkt am Begrenzer) und daneben der Gang (R = rückwärts). Die Karosserie neigt sich mit: beim Gasgeben geht das Heck runter, beim Bremsen taucht die Nase ein (beim SUV deutlicher)
+- **Motorsound** (synthetisch erzeugt, keine Sounddateien): jedes Modell klingt anders – V8 (Fiamma, Apex R), V12 (Saetta), Sechszylinder-Boxer (Sprint RS), 16 Zylinder (Orage), blubbernder V8 (Vulcano). Leerlauf, Hochdrehen unter Last, kurze Schaltpausen, Begrenzer-Stottern bei der Launch Control und Patschen im Auspuff beim Gaswegnehmen. Lautstärke im Menü einstellbar (0 = aus); auf iPhone/iPad ist der Ton erst nach dem ersten Tippen zu hören (und nicht im Stumm-Modus). Im Menü/Pause ist der Ton aus. Nur das eigene Auto ist zu hören, nicht der Verkehr
 - Tag-Nacht-Zyklus (24 h = 10 min, abschaltbar, 4 Tageszeiten wählbar): Wolkenhimmel, pink-lila Sonnenuntergang, Sterne, beleuchtete Fenster, Neonschilder, Laternen und echte Scheinwerfer bei Nacht (Lichtkegel beleuchtet Straße und Umgebung, Rücklichter, Bremslichter)
 - Autos: parkende Wagen am Straßenrand und fließender Verkehr (Rechtsverkehr, Abbiegen an Kreuzungen, Bremsen vor Hindernissen)
 - Sechs eigene Sportwagen (frei erfundene Marken, jedes Modell mit eigener Karosserie und eigenen Erkennungsmerkmalen): Valtora Fiamma (Mittelmotor, S-Kanal in der Haube, runde Doppel-Rückleuchten), Ardenza Saetta (V12-Keil, Y-Leuchten, großer Flügel), Vossberg Sprint RS (Heckmotor, ovale Scheinwerfer, Leuchtband, Schwanenhals-Flügel), Ashcombe Apex R (Track-Hypercar, Tropfen-Kanzel, Glas in den Türen, Carbon-Flügel), Lamarque Orage (Hypercar, Hufeisen-Grill, Mittelgrat auf der Haube, Chrom-C-Linie, zweifarbig, fester Heckflügel), Ardenza Vulcano (Sport-SUV, hohe Front mit Trapez-Grill und Y-Scheinwerfern, abfallendes Dach mit Spoiler, kantige Radlauf-Verkleidungen). Gewölbte Hauben, spiegelnde Scheiben. Leistung, Höchstgeschwindigkeit und Fahrverhalten orientieren sich an echten Fahrzeugklassen; der Modellname erscheint beim Einsteigen
@@ -54,6 +57,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 | ⚡-Button: Sprint an/aus | Shift halten |
 | ⬆-Button: springen | Leertaste |
 | Im Auto: Gas / Bremse, Lenkpfeile (Finger darf zum Nachbar-Button gleiten, abschaltbar). Verschluckt das System das Loslassen eines Fingers, wird die Taste trotzdem freigegeben – keine hängende Lenkung mehr | W/S, A/D, Leertaste = Handbremse |
+| Im Stand: LAUNCH halten + Gas, LAUNCH loslassen = Launch-Start (oder Bremse + Gas, dann Bremse loslassen) | L (oder S) halten + W, dann loslassen |
 
 ## Starten
 
@@ -88,9 +92,11 @@ js/camera.js        Third-Person-Kamera
 js/controls.js      Touch-Joystick, Umsehen, Buttons, Tastatur
 js/npcs.js          Passanten: Spawnen, Laufwege, Dichte
 js/carkit.js        Baukasten für Automodelle (Flächen aus Profiltabellen, Aufsätze, Leuchten)
-js/cars.js          Automodelle (6 Sportwagen in zwei Detailstufen, Leistungs- und Fahrwerksdaten)
+js/cars.js          Automodelle (6 Sportwagen in zwei Detailstufen, Leistungs-, Fahrwerks- und Motordaten)
 js/traffic.js       Parkende Autos + Verkehr, Detailstufen, Kreuzungslogik, Fahrphysik
-js/driving.js       Einbrechen, Rausziehen, Ein-/Aussteigen, Fahren, Glassplitter
+js/driving.js       Einbrechen, Rausziehen, Ein-/Aussteigen, Fahren, Launch Control, Karosserieneigung, Glassplitter
+js/engine.js        Drehzahl und Automatik-Gänge des gefahrenen Autos (für Anzeige und Sound)
+js/audio.js         Motorsound (Web Audio, synthetisch): Zündtakt, Last, Schaltpausen, Begrenzer, Patschen
 js/damage.js        Schadensmodell der Autos: Beulen, lose Teile, Scheiben, Feuer, Explosion
 js/effects.js       Partikel (Rauch, Feuer, Funken, Wasser, Trümmer), Lichtblitze, Trümmerteile
 js/survival.js      Leben, Unfallschaden, Tod, Todesbildschirm, Wiedereinstieg, Reparatur

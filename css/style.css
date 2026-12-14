@@ -302,6 +302,70 @@ body.hb-on .hb-hint { color: #ff5a5a; transform: scale(1.12); }
 #speedo b { font: italic 900 32px system-ui, -apple-system, sans-serif; font-variant-numeric: tabular-nums; min-width: 2ch; text-align: right; }
 #speedo span { font-size: 13px; font-weight: 700; opacity: .7; }
 #speedo.hidden { display: none; }
+/* Gang + Drehzahlband (oben im Tacho, rechts der rote Bereich) */
+#speedo { padding-top: 11px; }
+#gear {
+  font: italic 900 19px system-ui, -apple-system, sans-serif;
+  color: #ffc400;
+  min-width: 1.3ch;
+  margin-left: 2px;
+  padding-left: 9px;
+  border-left: 1px solid rgba(255,255,255,.22);
+  text-align: center;
+}
+#speedo .rev {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: 5px;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgba(255,255,255,.14) 88%, rgba(255,70,70,.45) 88%);
+  overflow: hidden;
+}
+#rev-fill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #e8edf2 0%, #ffc400 66%, #ff3b3b 88%);
+  clip-path: inset(0 100% 0 0);
+}
+#speedo.limit #rev-fill { animation: rev-blink .14s steps(2, jump-none) infinite; }
+@keyframes rev-blink { from { opacity: 1; } to { opacity: .25; } }
+
+/* Launch Control: erscheint im Stand rechts über „Aussteigen“ */
+.btn-launch {
+  position: fixed;
+  right: calc(24px * var(--ui) + env(safe-area-inset-right));
+  bottom: calc(228px * var(--ui) + env(safe-area-inset-bottom));
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: calc(136px * var(--ui));
+  height: calc(54px * var(--ui));
+  padding: 0 calc(16px * var(--ui));
+  border: 2px solid rgba(90, 200, 255, .85);
+  border-radius: 999px;
+  background: rgba(20, 24, 32, .6);
+  color: #fff;
+  touch-action: none;
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  transition: background .12s, border-color .12s, box-shadow .12s;
+}
+.btn-launch b { font: italic 900 calc(16px * var(--ui)) system-ui, -apple-system, sans-serif; letter-spacing: .12em; }
+.btn-launch small { font: 700 calc(9px * var(--ui)) system-ui, -apple-system, sans-serif; letter-spacing: .06em; opacity: .75; text-transform: uppercase; }
+body.in-car.lc-avail .btn-launch, body.in-car.lc-armed .btn-launch { display: flex; }
+body.in-car.drive-sliders .btn-launch { bottom: calc(214px * var(--ui) + env(safe-area-inset-bottom)); }
+.btn-launch.pressed, body.lc-armed .btn-launch { background: rgba(90, 200, 255, .38); transform: scale(.97); }
+body.lc-ready .btn-launch {
+  border-color: #5dff8a;
+  background: rgba(50, 200, 100, .5);
+  box-shadow: 0 0 calc(18px * var(--ui)) rgba(93, 255, 138, .55);
+  animation: lc-pulse .3s ease-in-out infinite alternate;
+}
+@keyframes lc-pulse { from { box-shadow: 0 0 calc(8px * var(--ui)) rgba(93, 255, 138, .35); } to { box-shadow: 0 0 calc(22px * var(--ui)) rgba(93, 255, 138, .75); } }
 
 #car-name {
   position: fixed;
@@ -745,7 +809,7 @@ body.dying #game { filter: saturate(.25) contrast(1.08) brightness(.85); transit
 .death-btn.default { border-color: #ffd166; background: rgba(255, 209, 102, .16); }
 .death-btn:active { background: rgba(255,255,255,.2); }
 .death-auto { margin-top: 14px; font: 600 13px system-ui, -apple-system, sans-serif; opacity: .6; font-variant-numeric: tabular-nums; }
-body.dying #drive-ui, body.dying #drive-sliders, body.dying #joy-base, body.dying #btn-action, body.dying #enter-pair,
+body.dying #drive-ui, body.dying #drive-sliders, body.dying #joy-base, body.dying #btn-action, body.dying #enter-pair, body.dying #btn-launch,
 body.dying .btn:not(.btn-menu), body.dying #speedo, body.dying #hud-warn { opacity: 0; pointer-events: none; transition: opacity .4s; }
 
 /* Aktions-Button: Auto-Symbol beim Einsteigen, Punkt-Symbol bei Aktionen in Gebäuden */

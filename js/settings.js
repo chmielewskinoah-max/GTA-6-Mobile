@@ -3,6 +3,17 @@
 
 export const SETTINGS = [
   {
+    id: 'volume',
+    label: 'Lautstärke',
+    hint: 'Motorsound. Ganz links: aus. Auf iPhone/iPad erst nach dem ersten Tippen hörbar (und nicht im Stumm-Modus).',
+    type: 'range',
+    min: 0,
+    max: 100,
+    step: 5,
+    default: 70,
+    format: (v) => (v === 0 ? 'Aus' : `${v} %`),
+  },
+  {
     id: 'npcDensity',
     label: 'Fußgänger',
     hint: 'Ganz links: aus. Weniger Fußgänger = mehr FPS.',

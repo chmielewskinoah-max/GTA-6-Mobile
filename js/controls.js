@@ -39,7 +39,8 @@ export class Controls {
     // Fahr-Buttons (gedrückt halten): Gas, Bremse, links, rechts
     this.driveMode = false;
     this.swipe = true;
-    this.hold = { gas: false, brake: false, left: false, right: false };
+    // (+ Launch Control: Taste halten = Auto steht auf der Bremse, Gas = Drehzahl an den Begrenzer)
+    this.hold = { gas: false, brake: false, left: false, right: false, launch: false };
     for (const key of Object.keys(this.hold)) this.bindHold(document.getElementById(`btn-${key}`), key);
 
     // Alternative Fahrsteuerung: zwei Schieberegler (links Gas/Bremse vertikal, rechts Lenkung horizontal)
@@ -424,6 +425,7 @@ export class Controls {
       // Fahren: Buttons oder Tastatur (W/S/A/D, Pfeiltasten)
       gas: this.hold.gas || k.has('KeyW') || k.has('ArrowUp'),
       brake: this.hold.brake || k.has('KeyS') || k.has('ArrowDown'),
+      launch: this.hold.launch || (this.driveMode && k.has('KeyL')),
       steer: (this.hold.right || k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (this.hold.left || k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0),
       handbrake: this.hbPointers.size > 0 || (this.driveMode && k.has('Space')),
       throttleAxis: this.sliders.throttle,  // null = Regler nicht berührt

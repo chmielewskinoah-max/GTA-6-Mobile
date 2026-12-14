@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { SPEED_DISPLAY } from './traffic.js';
+import { SPEED_DISPLAY, ACCEL_SCALE } from './traffic.js';
+import { EngineSim } from './engine.js';
 
 // Auto übernehmen und fahren:
 //  - parkendes, abgeschlossenes Auto: Scheibe einschlagen -> einsteigen
@@ -16,6 +17,11 @@ const ENTER_TIME = 0.5;
 const EXIT_TIME = 0.35;
 
 const SHARD_COUNT = 48;
+// Launch Control
+const LC_ARM_KMH = 4;      // nur im Stand (bzw. ganz langsam) scharf schalten
+const LC_READY = 0.3;      // so lange (s) muss der Motor am Begrenzer hängen, dann ist der Start bereit
+const LC_FADE = [90, 140]; // Boost voll bis ..., ausgeblendet bei ... km/h
+const MOTOR_DEFAULT = { cyl: 8, idle: 900, red: 7500, launch: 4000, gears: 7, sub: 0.3, rasp: 0.5, bright: 1 };
 const _probe = new THREE.Vector3();
 
 /** Glassplitter, die beim Einschlagen der Scheibe herausfliegen. */
@@ -120,6 +126,18 @@ export class CarController {
     this.btnLabel = this.btn.querySelector('span');
     this.speedo = document.getElementById('speedo');
     this.carName = document.getElementById('car-name');
+    // Drehzahl/Gang (Anzeige + Sound), Launch Control
+    this.engine = new EngineSim();
+    this.audio = null;       // Motorsound (wird von main.js gesetzt)
+    this.gearEl = document.getElementById('gear');
+    this.revFill = document.getElementById('rev-fill');
+    this.lcBtn = document.getElementById('btn-launch');
+    this.lcTitle = this.lcBtn.querySelector('b');
+    this.lcSub = this.lcBtn.querySelector('small');
+    this.lc = { state: 'off', rev: 0, t: 0 }; // off | armed (steht auf der Bremse) | go (Start läuft)
+    this.kick = 0;           // 0..1: Kamera-Kick beim Launch (main.js weitet das Sichtfeld)
+    this.aF = 0;             // geglättete Längsbeschleunigung (für die Karosserieneigung)
+    this.ui = {};
     this.carNameTimer = 0;
     this.btn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -405,6 +423,14 @@ export class CarController {
     this.speedo.classList.remove('hidden');
     // Modellname kurz einblenden
     const t = this.traffic.types[car.type];
+    // Motor an
+    const motor = t.motor || MOTOR_DEFAULT;
+    this.engine.start(motor, t.perf.vmax);
+    this.audio?.start(motor);
+    this.lc.state = 'off';
+    this.kick = 0;
+    this.aF = 0;
+    this.ui = {};
     this.carName.innerHTML = '';
     const brand = document.createElement('small');
     brand.textContent = t.brand;
@@ -421,9 +447,49 @@ export class CarController {
 
   updateDrive(dt, input) {
     const c = this.car;
+    const t = this.traffic.types[c.type];
+    const dead = !!(c.dmg && c.dmg.dead);
     // Pedale: Gas / Bremse (steht das Auto, fährt Bremse rückwärts)
     let throttle = (input.gas ? 1 : 0) - (input.brake ? 1 : 0);
     if (input.throttleAxis !== null && !throttle) throttle = input.throttleAxis;
+    const gasIn = input.gas ? 1 : Math.max(0, input.throttleAxis || 0);
+
+    // --- Launch Control: LAUNCH halten (oder Bremse + Gas) im Stand = Auto steht auf der Bremse,
+    //     Gas dreht den Motor an den Launch-Begrenzer. Loslassen mit Gas = Start mit etwas mehr Vortrieb.
+    const lc = this.lc;
+    const kmh0 = Math.hypot(c.speed, c.slip || 0) * 3.6 * SPEED_DISPLAY;
+    const lcHold = !!input.launch || (input.gas && input.brake);
+    if (lc.state !== 'armed' && lcHold && !dead && !c.air && kmh0 < LC_ARM_KMH && !input.handbrake) {
+      lc.state = 'armed';
+      lc.rev = 0;
+    }
+    if (lc.state === 'armed') {
+      if (dead || c.air || input.handbrake || kmh0 > 8) lc.state = 'off';
+      else if (!lcHold) {
+        if (gasIn > 0.6 && lc.rev >= LC_READY) {
+          lc.state = 'go';
+          lc.t = 0;
+          c.lspin = 1;
+          this.kick = 1;
+        } else lc.state = 'off';
+      } else {
+        lc.rev = gasIn > 0.6 ? lc.rev + dt : 0;
+        throttle = 0;
+      }
+    }
+    if (lc.state === 'go') {
+      lc.t += dt;
+      const fade = THREE.MathUtils.clamp((LC_FADE[1] - kmh0) / (LC_FADE[1] - LC_FADE[0]), 0, 1);
+      // Gas weg, Bremse, Unfall oder schnell genug: Boost vorbei
+      if (gasIn < 0.5 || input.brake || input.handbrake || dead || lc.t > 6 || fade <= 0 || (lc.t > 0.6 && kmh0 < 3)) lc.state = 'off';
+      c.launchK = lc.state === 'go' ? fade : 0;
+    } else c.launchK = 0;
+    c.hold = lc.state === 'armed';
+    if (c.lspin > 0) c.lspin = c.lspin > 0.02 ? c.lspin * Math.exp(-dt * 2.6) : 0;
+    this.kick *= Math.exp(-dt * 2.4);
+    if (this.kick < 0.01) this.kick = 0;
+    const sp0 = c.speed;
+
     // Lenkpfeile sind digital – daraus wird eine stufenlose Lenkung:
     // Antippen = sofort ein kleiner Einschlag (feine Korrektur),
     // Halten = Einschlag wächst gleichmäßig weiter, bei Tempo langsamer.
@@ -446,7 +512,38 @@ export class CarController {
     // bei hohem Tempo in Teilschritten rechnen (sonst rutscht das Auto durch Wände)
     const steps = Math.min(6, Math.max(1, Math.ceil((Math.abs(c.speed) * dt) / 0.8)));
     for (let i = 0; i < steps; i++) this.traffic.physics(c, dt / steps, throttle, this.steerAxis, false, input.handbrake);
-    c.braking = (throttle < 0 && c.speed > 0.3) || (input.handbrake && Math.abs(c.speed) > 0.3);
+    c.braking = (throttle < 0 && c.speed > 0.3) || (input.handbrake && Math.abs(c.speed) > 0.3) || c.hold;
+
+    // Karosserie neigt sich mit der Längsbeschleunigung: Gas = Heck runter, Nase leicht hoch;
+    // Bremsen = Nase taucht ein. Launch Control: schon im Stand hinten runter, beim Start noch mehr.
+    const aLong = (c.speed - sp0) / Math.max(dt, 1e-3);
+    this.aF += (THREE.MathUtils.clamp(aLong, -40, 40) - this.aF) * Math.min(1, dt * 8);
+    let sqT = 0;
+    if (!c.air && !dead) {
+      const aRef = t.perf.aT / ACCEL_SCALE;
+      sqT = this.aF > 0 ? Math.min(1.3, this.aF / aRef) * 0.016 : Math.max(-1.2, this.aF / t.perf.brake) * 0.02;
+      if (c.hold) sqT = gasIn > 0.6 ? 0.022 : 0.005;
+      sqT += 0.014 * (c.lspin || 0);
+      sqT *= 1 + Math.max(0, (t.handling.roll - 0.004) * 90); // SUV federt weicher
+    }
+    c.squatV = (c.squatV || 0) + ((sqT - (c.squat || 0)) * 90 - (c.squatV || 0) * 11) * dt;
+    c.squat = (c.squat || 0) + c.squatV * dt;
+    if (!Number.isFinite(c.squat + c.squatV)) c.squat = c.squatV = 0;
+
+    // Drehzahl / Gang / Motorsound
+    this.engine.update(dt, {
+      kmh: c.speed * 3.6 * SPEED_DISPLAY,
+      gas: c.hold ? gasIn : Math.max(0, throttle),
+      brake: !!input.brake || (input.throttleAxis !== null && input.throttleAxis < -0.05),
+      armed: c.hold,
+      launch: lc.state === 'go',
+      burn: c.burn || 0,
+      air: !!c.air,
+      dead,
+      stutter: !!(c.dmg && c.dmg.cut > 0),
+    });
+    this.audio?.update(dt, this.engine);
+    this.updateDriveUi(dead, kmh0, c);
     if (input.handbrake !== this.hbShown) {
       this.hbShown = input.handbrake;
       document.body.classList.toggle('hb-on', input.handbrake);
@@ -491,11 +588,57 @@ export class CarController {
     }
   }
 
+  /** Gang, Drehzahlband und Launch-Taste aktualisieren (DOM nur bei Änderungen anfassen). */
+  updateDriveUi(dead, kmh, c) {
+    const ui = this.ui;
+    const e = this.engine;
+    const g = String(e.gear);
+    if (g !== ui.gear) {
+      ui.gear = g;
+      this.gearEl.textContent = g;
+    }
+    const f = Math.round(Math.min(1, e.frac) * 200) / 2;
+    if (f !== ui.rev) {
+      ui.rev = f;
+      this.revFill.style.clipPath = `inset(0 ${100 - f}% 0 0)`;
+    }
+    if (e.limiter !== ui.lim) {
+      ui.lim = e.limiter;
+      this.speedo.classList.toggle('limit', e.limiter);
+    }
+    const lc = this.lc;
+    let mode = 'none';
+    if (lc.state === 'armed') mode = lc.rev >= LC_READY ? 'ready' : 'armed';
+    else if (lc.state === 'off' && !dead && !c.air && kmh < LC_ARM_KMH) mode = 'avail';
+    this.setLaunchUi(mode);
+  }
+
+  setLaunchUi(mode) {
+    if (mode === this.ui.lc) return;
+    this.ui.lc = mode;
+    const b = document.body.classList;
+    b.toggle('lc-avail', mode === 'avail');
+    b.toggle('lc-armed', mode === 'armed' || mode === 'ready');
+    b.toggle('lc-ready', mode === 'ready');
+    this.lcTitle.textContent = mode === 'ready' ? 'BEREIT' : 'LAUNCH';
+    this.lcSub.textContent = mode === 'ready' ? 'loslassen = Start' : mode === 'armed' ? 'Gas geben' : 'halten + Gas';
+  }
+
+  /** Motor aus, Launch Control zurück (beim Aussteigen). */
+  stopEngine() {
+    this.audio?.stop();
+    this.lc.state = 'off';
+    this.kick = 0;
+    this.setLaunchUi('none');
+    this.speedo.classList.remove('limit');
+  }
+
   /** Sofort raus aus dem Auto (Wiedereinstieg nach dem Tod) – ohne Animation. */
   forceExit() {
     if (this.state === 'drive') {
       this.traffic.leavePlayerCar();
       this.car = null;
+      this.stopEngine();
     }
     this.action = null;
     this.state = 'foot';
@@ -531,6 +674,7 @@ export class CarController {
     const door = this.traffic.doorPoint(c, { x: 0, z: 0 }, side);
     this.traffic.leavePlayerCar();
     this.car = null;
+    this.stopEngine();
     this.tpCam.setMode('foot');
     document.body.classList.remove('in-car');
     document.body.classList.remove('hb-on');

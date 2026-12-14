@@ -12,10 +12,11 @@ import { Menu } from './menu.js';
 import { Effects } from './effects.js';
 import { Survival } from './survival.js';
 import { setRoomLight } from './character.js';
+import { EngineAudio } from './audio.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.16.1 · Flug, Felder, Schaden';
+const VERSION = '0.17.0 · Launch Control & Motorsound';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 
@@ -118,6 +119,10 @@ settings.watch('dayCycle', (v) => { dayNight.running = v; });
 settings.watch('steerLimit', (v) => { traffic.steerGripScale = 100 / Math.max(10, v); });
 settings.watch('damageLevel', (v) => traffic.damage.setLevel(v));
 settings.watch('swipeButtons', (v) => controls.setSwipe(v));
+// Motorsound (startet auf iPhone/iPad erst mit dem ersten Tippen)
+const engineAudio = new EngineAudio();
+carCtl.audio = engineAudio;
+settings.watch('volume', (v) => engineAudio.setVolume(v / 100));
 const survival = new Survival({ player, traffic, npcs, carCtl, world, fx, tpCam, settings, breakables });
 // Aktionspunkte in Gebäuden: Essen im Diner, Kaffee im Terminal-Café
 carCtl.onInteract = (id) => {
@@ -151,11 +156,13 @@ let paused = false;
 const menu = new Menu(settings, {
   onOpen() {
     paused = true;
+    engineAudio.setPaused(true);
     controls.reset();
     document.getElementById('hint').classList.add('hidden');
   },
   onClose() {
     paused = false;
+    engineAudio.setPaused(false);
     clock.getDelta(); // Pausenzeit nicht als Zeitsprung werten
   },
 });
@@ -169,13 +176,16 @@ window.addEventListener('keydown', (e) => {
 });
 
 // ---------- Resize ----------
+let baseFov = 62;
+let fovKick = 0; // Launch Control: Sichtfeld weitet sich kurz beim Start
 function onResize() {
   const w = window.innerWidth;
   const h = window.innerHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   // im Hochformat etwas weiteres Sichtfeld
-  camera.fov = w < h ? 78 : 62;
+  baseFov = w < h ? 78 : 62;
+  camera.fov = baseFov + fovKick;
   camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', onResize);
@@ -256,7 +266,7 @@ function frame() {
       want = Math.min(1, (-car.speed - 1) / 3);
     }
     camFollow = want === 0 ? 0 : camFollow + (want - camFollow) * Math.min(1, dt * 0.8);
-    tpCam.update(dt, player.position, followYaw, Math.min(3.5, Math.abs(car.speed) * 0.1), camFollow);
+    tpCam.update(dt, player.position, followYaw, Math.min(3.5, Math.abs(car.speed) * 0.1) + carCtl.kick * 0.6, camFollow);
   } else {
     tpCam.update(dt, survival.focus());
     // Kamera direkt am Kopf (enge Ecke): Figur ausblenden statt hineinzuschauen
@@ -276,6 +286,14 @@ function frame() {
   fx.update(dt);
   // Kamerawackeln bei Explosionen / harten Aufprallen
   if (fx.shakeAmp > 0.001) camera.position.add(fx.shakeOffset);
+  // Launch-Kick: Sichtfeld weitet sich beim Start und geht langsam zurück
+  const kickT = carCtl.driving ? carCtl.kick * 7 : 0;
+  if (kickT || fovKick) {
+    fovKick += (kickT - fovKick) * Math.min(1, dt * 9);
+    if (!kickT && fovKick < 0.02) fovKick = 0;
+    camera.fov = baseFov + fovKick;
+    camera.updateProjectionMatrix();
+  }
 
   // Tageszeit, Licht und Schattenkamera (folgt dem Spieler)
   dayNight.update(dt, player.position);
@@ -341,4 +359,4 @@ overlay.classList.add('ready');
 overlay.addEventListener('pointerdown', startGame, { once: true });
 
 // für Debugging / Tests
-window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight };
+window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio };

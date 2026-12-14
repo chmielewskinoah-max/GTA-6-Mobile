@@ -66,6 +66,9 @@
     </button>
   </div>
 
+  <!-- Launch Control: im Stand halten, Gas geben, loslassen = Start -->
+  <button id="btn-launch" class="btn-launch" aria-label="Launch Control"><b>LAUNCH</b><small>halten + Gas</small></button>
+
   <!-- Alternative Fahrsteuerung: Schieberegler -->
   <div id="drive-sliders">
     <div id="slider-throttle" class="slider slider-v" aria-label="Gas / Bremse">
@@ -114,7 +117,7 @@
   </div>
 
   <!-- Tacho -->
-  <div id="speedo" class="hidden"><b>0</b><span>km/h</span></div>
+  <div id="speedo" class="hidden"><b>0</b><span>km/h</span><i id="gear">1</i><div class="rev"><div id="rev-fill"></div></div></div>
 
   <!-- Modellname beim Einsteigen -->
   <div id="car-name" class="hidden"></div>

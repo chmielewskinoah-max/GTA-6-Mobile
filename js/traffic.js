@@ -38,7 +38,7 @@ const HW_ENTRY = 14;       // Einfädelpunkt hinter dem Stadtrand (m)
 export const SPEED_DISPLAY = 1.5;
 /** Beschleunigung: echte Zeiten × 0,7 auf dem Tacho (etwas kräftiger als in echt). */
 const TIME_SCALE = 0.7;
-const ACCEL_SCALE = TIME_SCALE * SPEED_DISPLAY;
+export const ACCEL_SCALE = TIME_SCALE * SPEED_DISPLAY;
 const MAX_REV = 8;
 const HB_DECEL = 5;        // Verzögerung mit blockierten Hinterrädern (m/s²)
 const MAX_SKIDS = 700;     // Bremsspur-Segmente (Ringpuffer)
@@ -47,6 +47,7 @@ const SHIRTS = ['#c0392b', '#2c6fbb', '#f2f2f0', '#222326', '#e3b23c', '#5b8c5a'
 
 const TOP_STEP = 0.2;       // Auflösung des Dachprofils (m)
 const DONUT_W = 2.4;       // Drehrate beim Donut (rad/s, Vollgas + voller Einschlag)
+const LAUNCH_GAIN = 0.15;  // Launch Control: so viel mehr Vortrieb bis ca. 100 km/h
 
 /**
  * Oberkante der Karosserie entlang der Länge (Mitte des Autos): Haube, Scheibe, Dach, Heck.
@@ -388,6 +389,12 @@ export class Traffic {
     _mb.copy(_m);
     const roll = (c.roll || 0) + (D ? D.flip : 0);
     if (roll) _mb.multiply(_r.makeTranslation(0, t.wheelR, 0)).multiply(_r.makeRotationZ(roll)).multiply(_r.makeTranslation(0, -t.wheelR, 0));
+    // Längsneigung der Karosserie (Spielerauto): beim Beschleunigen geht das Heck runter und die
+    // Nase leicht hoch, beim Bremsen taucht die Nase ein – Drehpunkt kurz vor der Wagenmitte
+    if (c.squat) {
+      const zp = t.wheels[0].z * 0.35;
+      _mb.multiply(_r.makeTranslation(0, t.wheelR, zp)).multiply(_r.makeRotationX(-c.squat)).multiply(_r.makeTranslation(0, -t.wheelR, -zp));
+    }
     // Licht an, wenn jemand fährt (Verkehr oder Spieler) – nicht bei zerstörten Scheinwerfern / Wracks
     const lit = (c.player || (c.active && c.driver)) && !(D && (D.dead || (D.light[0] && D.light[1])));
     this.beams.setMatrixAt(c.beamSlot, lit ? _w.copy(_m).setPosition(c.x + Math.sin(c.heading) * (t.length / 2 - 0.1), (c.y || 0) + Math.sin(c.pitch || 0) * (t.length / 2), c.z + Math.cos(c.heading) * (t.length / 2 - 0.1)) : HIDDEN);
@@ -790,8 +797,10 @@ export class Traffic {
   /** Bremsspuren hinter den Hinterrädern, solange das Spielerauto rutscht; Qualm beim Burnout. */
   updateSkids(c, dt = 0) {
     const t = this.types[c.type];
-    if (c.burn > 0.05 && !c.air && this.fx) {
-      c.smokeAcc = (c.smokeAcc || 0) + dt * 30 * c.burn;
+    // Qualm: Burnout kräftig, Launch-Start nur ein Hauch
+    const smokeK = Math.max(c.burn || 0, (c.lspin || 0) * 0.4);
+    if (smokeK > 0.05 && !c.air && this.fx) {
+      c.smokeAcc = (c.smokeAcc || 0) + dt * 30 * smokeK;
       const fx = Math.sin(c.heading);
       const fz = Math.cos(c.heading);
       while (c.smokeAcc > 1) {
@@ -801,10 +810,11 @@ export class Traffic {
         const p = this.toWorld(c, w.x, w.z - w.r * 0.6, { x: 0, z: 0 });
         const gy = this.world.groundHeightAt(p.x, p.z, (c.y || 0) + 1);
         // Qualm quillt nach hinten und zur Seite weg
-        this.fx.smoke(p.x, gy + 0.25, p.z, { dark: 0.08, s0: 0.45, s1: 3.2 + c.burn, life: 2.4, a: 0.5, vy: 0.45, spread: 0.5, vx: -fx * 1.6, vz: -fz * 1.6, drag: 1.4, acc: 0.25 });
+        const lite = c.burn < 0.05;
+        this.fx.smoke(p.x, gy + 0.25, p.z, { dark: 0.08, s0: 0.45, s1: lite ? 2.2 : 3.2 + c.burn, life: lite ? 1.6 : 2.4, a: lite ? 0.32 : 0.5, vy: 0.45, spread: 0.5, vx: -fx * 1.6, vz: -fz * 1.6, drag: 1.4, acc: 0.25 });
       }
     }
-    const skidding = !c.air && (c.handbrake ? Math.abs(c.speed) > 1.5 || Math.abs(c.slip) > 1 : Math.abs(c.slip || 0) > 2.2);
+    const skidding = !c.air && (c.handbrake ? Math.abs(c.speed) > 1.5 || Math.abs(c.slip) > 1 : Math.abs(c.slip || 0) > 2.2 || (c.lspin || 0) > 0.25);
     const rear = t.wheels.filter((w) => !w.front);
     rear.forEach((w, i) => {
       if (!skidding) { this.skidPrev[i] = null; return; }
@@ -963,6 +973,12 @@ export class Traffic {
     if (!c) return;
     c.player = false;
     this.playerCar = null;
+    // Launch Control / Karosserieneigung zurücksetzen
+    c.hold = false;
+    c.launchK = 0;
+    c.lspin = 0;
+    c.squat = 0;
+    c.squatV = 0;
     this.writeDriver(MAX_TRAFFIC, null);
     this.writeMatrices(c);
   }
@@ -1022,9 +1038,11 @@ export class Traffic {
     // (berechnet in "Tacho-Geschwindigkeit", umgerechnet auf die Spielwelt)
     const vdMax3 = (P.vmax / 3.6) ** 3;
     const drag = (v) => (P.Pw * (v * SPEED_DISPLAY) ** 2) / vdMax3 / ACCEL_SCALE;
+    // Launch Control (nur Spielerauto): optimaler Schlupf beim Start = etwas mehr Vortrieb
+    const boost = 1 + LAUNCH_GAIN * (c.launchK || 0);
     const accel = (v) => {
       const vd = Math.max(v * SPEED_DISPLAY, 0.5);
-      return Math.max(0, (Math.min(P.aT, P.Pw / vd) / ACCEL_SCALE) * powerF - drag(v));
+      return Math.max(0, (Math.min(P.aT, P.Pw / vd) / ACCEL_SCALE) * powerF * boost - drag(v));
     };
 
     // --- Längs: Gas, Bremse, Handbremse, Ausrollen (in der Luft nur Luftwiderstand)
@@ -1038,6 +1056,9 @@ export class Traffic {
       sp += (creep - sp) * Math.min(1, dt * 3);
     } else if (hb) {
       sp -= Math.sign(sp) * Math.min(Math.abs(sp), HB_DECEL * dt);
+    } else if (c.hold) {
+      // Launch Control scharf: das Auto steht auf der Bremse, Gas dreht nur den Motor hoch
+      sp -= Math.sign(sp) * Math.min(Math.abs(sp), P.brake * dt);
     } else if (throttle > 0.05) {
       if (sp < -0.3) sp += P.brake * throttle * dt;
       else {
@@ -1129,6 +1150,8 @@ export class Traffic {
     c.spin += hb && !air ? 0 : (sp * dt) / t.wheelR;
     // Hinterräder drehen beim Burnout durch
     if (burn) c.spinR = ((c.spinR || 0) + dt * 38 * burnK) % (Math.PI * 2);
+    // Launch: Hinterräder drehen beim Start kurz etwas durch
+    else if (c.lspin > 0.02 && !air) c.spinR = ((c.spinR || 0) + dt * 16 * c.lspin) % (Math.PI * 2);
     c.burn = burn ? Math.min(1, (c.burn || 0) + dt * 2.5) : Math.max(0, (c.burn || 0) - dt * 3);
     c.speed = sp;
     c.slip = slip;
