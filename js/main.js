@@ -16,7 +16,7 @@ import { EngineAudio } from './audio.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.18.0 · Skigebiet & stärkere Launch Control';
+const VERSION = '0.18.1 · Android-App & Gas/Bremse tauschen';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 
@@ -115,6 +115,7 @@ settings.watch('npcDensity', (v) => npcs.setDensity(v / 100));
 settings.watch('trafficDensity', (v) => traffic.setDensity(v / 100));
 settings.watch('uiScale', (v) => controls.setScale(v / 100));
 settings.watch('driveControls', (v) => document.body.classList.toggle('drive-sliders', v === 'sliders'));
+settings.watch('pedalLayout', (v) => document.body.classList.toggle('pedals-swapped', v === 'gasRight'));
 settings.watch('dayCycle', (v) => { dayNight.running = v; });
 settings.watch('steerLimit', (v) => { traffic.steerGripScale = 100 / Math.max(10, v); });
 settings.watch('damageLevel', (v) => traffic.damage.setLevel(v));

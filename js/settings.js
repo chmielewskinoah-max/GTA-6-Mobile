@@ -89,6 +89,17 @@ export const SETTINGS = [
     default: 'buttons',
   },
   {
+    id: 'pedalLayout',
+    label: 'Gas und Bremse',
+    hint: 'Nur bei Tasten-Steuerung: Reihenfolge der Pedale unten links. „Gas rechts“ = Bremse links, Gas rechts daneben – wie im echten Auto.',
+    type: 'choice',
+    options: [
+      { value: 'gasLeft', label: 'Gas links' },
+      { value: 'gasRight', label: 'Gas rechts' },
+    ],
+    default: 'gasLeft',
+  },
+  {
     id: 'swipeButtons',
     label: 'Tasten wechseln durch Wischen',
     hint: 'Nur bei Tasten-Steuerung: Finger von Gas zur Bremse (oder von links nach rechts) ziehen, ohne loszulassen – die Taste unter dem Finger gilt.',

@@ -182,6 +182,9 @@ body.in-car #drive-ui { display: block; }
   border-color: rgba(255,196,0,.8);
 }
 .pedal-brake { left: calc(128px * var(--ui) + env(safe-area-inset-left)); }
+/* Einstellung „Gas rechts“: Bremse außen links, Gas daneben (wie im echten Auto) */
+body.pedals-swapped .pedal-gas { left: calc(128px * var(--ui) + env(safe-area-inset-left)); }
+body.pedals-swapped .pedal-brake { left: calc(24px * var(--ui) + env(safe-area-inset-left)); }
 .pedal-gas svg { color: #ffc400; }
 .pedal-brake svg { color: #ff6b6b; }
 .steer {
@@ -561,6 +564,9 @@ body.lc-ready .btn-launch {
   touch-action: manipulation;
 }
 
+.menu-actions { display: flex; gap: 8px; }
+.menu-link.hidden { display: none; }
+
 /* ---------- Hinweis & Startbildschirm ---------- */
 #hint {
   position: fixed;
@@ -668,6 +674,26 @@ body.lc-ready .btn-launch {
 #load-version { font-size: 12px; opacity: .55; white-space: nowrap; }
 /* fertig geladen: Balken weg, "Tippen zum Starten" pulsiert */
 #overlay.ready .ls-bar { opacity: 0; }
+/* „Als App installieren“ (nur Android/Chrome, wenn der Browser es anbietet) */
+.ls-install {
+  position: absolute;
+  top: max(18px, env(safe-area-inset-top));
+  right: max(22px, env(safe-area-inset-right));
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border: 1px solid rgba(255,255,255,.55);
+  border-radius: 999px;
+  background: rgba(10,12,18,.55);
+  color: #fff;
+  font: 700 14px system-ui, -apple-system, sans-serif;
+  touch-action: manipulation;
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+.ls-install:active { background: rgba(255,196,0,.45); }
+.ls-install.hidden { display: none; }
 #overlay.ready .sub { font-size: 18px; font-weight: 600; animation: pulse 1.4s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .35; } }
 

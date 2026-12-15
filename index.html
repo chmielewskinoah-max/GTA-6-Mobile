@@ -7,7 +7,9 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <title>Open City</title>
   <link rel="stylesheet" href="css/style.css">
   <link rel="preload" as="image" href="img/loading-1.jpg">
@@ -135,7 +137,10 @@
       <div id="settings-list"></div>
       <div class="menu-footer">
         <span id="game-version"></span>
-        <button id="btn-reload" class="menu-link">Neu laden</button>
+        <div class="menu-actions">
+          <button id="btn-install" class="menu-link js-install hidden">App installieren</button>
+          <button id="btn-reload" class="menu-link">Neu laden</button>
+        </div>
       </div>
     </div>
   </div>
@@ -157,6 +162,11 @@
         <span id="load-version"></span>
       </div>
     </div>
+    <!-- Android/Chrome: als App auf den Startbildschirm (erscheint nur, wenn der Browser es anbietet) -->
+    <button id="btn-install-ls" class="ls-install js-install hidden" type="button">
+      <svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 3v11m0 0l-4.5-4.5M12 14l4.5-4.5M5 16v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Als App installieren
+    </button>
   </div>
 
   <div id="safe-probe"></div>
@@ -174,6 +184,7 @@
       window.addEventListener('unhandledrejection', fail);
     })();
   </script>
+  <script src="js/pwa.js"></script>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>
