@@ -16,10 +16,11 @@ import { EngineAudio } from './audio.js';
 import { Garage } from './garage.js';
 import { GarageMenu } from './garageui.js';
 import { CarThumbs } from './carthumbs.js';
+import { Minimap } from './minimap.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.19.0 · Eigene Fahrzeuge';
+const VERSION = '0.20.0 · Minimap';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 
@@ -146,6 +147,10 @@ carCtl.onInteract = (id) => {
 };
 // Eigene Fahrzeuge, Geld, Händler
 const garage = new Garage({ traffic, world, player, carCtl, npcs, survival, audio: engineAudio });
+// Minimap oben links (Form und Größe in den Einstellungen)
+const minimap = new Minimap({ world, player, carCtl, garage, camera });
+settings.watch('minimap', (v) => minimap.setShape(v));
+settings.watch('minimapSize', (v) => minimap.setSize(v));
 // Sichtweite: Kamera-Fernebene, Nebel, Himmelskugel und Detailstufen des Umlands
 settings.watch('viewDistance', (v) => {
   world.setViewDistance(v);
@@ -223,6 +228,7 @@ function onResize() {
   baseFov = w < h ? 78 : 62;
   camera.fov = baseFov + fovKick;
   camera.updateProjectionMatrix();
+  minimap.layout();
 }
 window.addEventListener('resize', onResize);
 window.visualViewport?.addEventListener('resize', onResize);
@@ -335,6 +341,7 @@ function frame() {
   // Tageszeit, Licht und Schattenkamera (folgt dem Spieler)
   dayNight.update(dt, player.position);
   dayNight.follow(camera.position);
+  minimap.update(realDt);
   const clockText = dayNight.clock;
   if (clockText !== lastClock) {
     lastClock = clockText;
@@ -387,6 +394,7 @@ await compileShaders(0.55, 0.8);
 await loadStage(0.8);
 primeAround();
 await loadStage(0.9, 'Letzte Vorbereitungen …');
+minimap.prime(player.position.x, player.position.z, 350); // Karte rund um den Startpunkt
 // das Spiel läuft kurz hinter dem Ladebildschirm an (Verkehr, Passanten, Gelände um den Startpunkt)
 requestAnimationFrame(frame);
 await new Promise((r) => setTimeout(r, 1200));
@@ -396,4 +404,4 @@ overlay.classList.add('ready');
 overlay.addEventListener('pointerdown', startGame, { once: true });
 
 // für Debugging / Tests
-window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs };
+window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap };

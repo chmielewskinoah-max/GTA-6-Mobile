@@ -288,6 +288,25 @@ body.hb-on .hb-hint { color: #ff5a5a; transform: scale(1.12); }
 #clock::before { content: '☀'; margin-right: 6px; color: #ffc400; font-style: normal; }
 #clock.night::before { content: '☾'; color: #c9b8ff; }
 
+/* ---------- Minimap ---------- */
+#minimap {
+  position: fixed;
+  top: calc(56px + env(safe-area-inset-top));
+  left: calc(16px + env(safe-area-inset-left));
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #1b2026;
+  box-shadow: 0 0 0 2px rgba(255,255,255,.88), 0 0 0 4px rgba(10,12,18,.45), 0 6px 18px rgba(0,0,0,.35);
+  pointer-events: none;
+  transition: opacity .4s;
+}
+#minimap.mm-square { border-radius: 12px; }
+#minimap.hidden { display: none; }
+#minimap canvas { display: block; width: 100%; height: 100%; }
+body.dying #minimap { opacity: 0; }
+
 #speedo {
   position: fixed;
   left: 50%;
@@ -709,7 +728,7 @@ body.lc-ready .btn-launch {
 /* ---------- Leben, Fahrzeugzustand, Warnungen ---------- */
 #hud-bars {
   position: fixed;
-  top: calc(58px + env(safe-area-inset-top));
+  top: calc(58px + var(--mm-h, 0px) + env(safe-area-inset-top));
   left: calc(16px + env(safe-area-inset-left));
   display: flex;
   flex-direction: column;

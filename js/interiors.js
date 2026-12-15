@@ -350,6 +350,8 @@ export function createInteriorKit(renderer, ctx) {
         const hw = (zb - za) / 2;
         repairZones.push({
           name,
+          cx,
+          cz,
           inside: (x, z) => {
             const dx = x - cx;
             const dz = z - cz;

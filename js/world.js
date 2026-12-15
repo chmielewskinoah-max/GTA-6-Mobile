@@ -575,10 +575,15 @@ export function buildWorld(scene, renderer) {
 
     // ---------- Gebündelte Meshes in 400-m-Kacheln (nur Sichtbares wird gezeichnet) ----------
     const OCELL = 400;
+    // flache Flächen (Parkplätze, Gehwege, Hofplatz) merkt sich die Minimap als 2D-Dreiecke
+    const MAP_SURF = { lot: 'lot', dirtLot: 'dirt', sidewalk: 'walk' };
+    const mapSurf = { lot: [], dirt: [], walk: [] };
     const ob = new Map();
     const put = (x, z, key, material, geo) => {
       if (!geo) return;
       if (geo.index) geo = geo.toNonIndexed();
+      const sk = MAP_SURF[key];
+      if (sk) captureSurface(mapSurf[sk], geo);
       const ci = Math.floor(x / OCELL);
       const cj = Math.floor(z / OCELL);
       const k = `${key}|${ci}|${cj}`;
@@ -642,7 +647,7 @@ export function buildWorld(scene, renderer) {
       scene.add(m);
       meshes.push({ m, x0: b.ci * OCELL, z0: b.cj * OCELL });
     }
-    return { net, plan, terrain, heightFn, trees, meshes, lamps: roadParts.lamps, walks: [...roadParts.walks, ...out.walks], parking: out.parking, interiors: out.interiors, update: out.update };
+    return { net, plan, terrain, heightFn, colorFn, mapSurf, trees, meshes, lamps: roadParts.lamps, walks: [...roadParts.walks, ...out.walks], parking: out.parking, interiors: out.interiors, update: out.update };
   }
 
   // zusammengeführte Gebäude-Meshes
@@ -1238,5 +1243,44 @@ export function buildWorld(scene, renderer) {
     dealer: interiors.dealer || null, // Autohaus am Flugplatz (Abholplätze für gekaufte Autos)
     /** Kein Parken vor der Werkstatt-Einfahrt */
     noParking: (x, z) => !!workshop && x > workshop.x0 - 3 && x < workshop.x1 + 3 && Math.abs(z - workshop.frontZ) < 7,
+    /** Daten für die Minimap (Bodenfarbe, Flächen, Felder, Häuser, Parks) */
+    map: {
+      heightFn: outer.heightFn,
+      colorFn: outer.colorFn,
+      surfaces: outer.mapSurf,
+      fields,
+      houses: outer.plan.houses,
+      lawns: parkLawns.map(([x, z, s]) => ({ x, z, s })),
+      zones: interiors.zones,
+      interactions: interiors.interactions,
+      cityHalf: CITY_HALF + ROAD / 2,
+      block: BLOCK,
+      lot: LOT,
+      halfBlocks: HALF_BLOCKS,
+    },
   };
+}
+
+/** Nach oben zeigende Dreiecke einer Weltraum-Geometrie als (x, z)-Liste mit Begrenzung ablegen. */
+function captureSurface(list, geo) {
+  const p = geo.attributes.position.array;
+  const out = [];
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (let i = 0; i + 8 < p.length; i += 9) {
+    const ax = p[i], ay = p[i + 1], az = p[i + 2];
+    const bx = p[i + 3], by = p[i + 4], bz = p[i + 5];
+    const cx = p[i + 6], cy = p[i + 7], cz = p[i + 8];
+    // Normale: nur Oberseiten (keine Bordsteinkanten, keine Unterseiten)
+    const ux = bx - ax, uy = by - ay, uz = bz - az;
+    const vx = cx - ax, vy = cy - ay, vz = cz - az;
+    const nx = uy * vz - uz * vy;
+    const ny = uz * vx - ux * vz;
+    const nz = ux * vy - uy * vx;
+    const nl = Math.hypot(nx, ny, nz);
+    if (nl < 1e-6 || Math.abs(ny) / nl < 0.6) continue;
+    out.push(ax, az, bx, bz, cx, cz);
+    minX = Math.min(minX, ax, bx, cx); maxX = Math.max(maxX, ax, bx, cx);
+    minZ = Math.min(minZ, az, bz, cz); maxZ = Math.max(maxZ, az, bz, cz);
+  }
+  if (out.length) list.push({ minX, maxX, minZ, maxZ, t: new Float32Array(out) });
 }
