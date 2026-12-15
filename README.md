@@ -72,6 +72,18 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 - **Ampeln** an allen Kreuzungen in der Stadt; der Verkehr hält bei Rot (eine abgefahrene Ampel ist aus)
 - **Sichtweite** in den Einstellungen (250–1500 m): weniger Sichtweite = flüssiger auf schwächeren Geräten. Gelände und Bäume werden je nach Abstand gröber gezeichnet
 
+## Geplant (spätere Updates)
+
+Noch nicht umgesetzt – kommt in den nächsten Updates:
+
+1. **Fahrverhalten am Berg prüfen**: Beim Hoch- und Runterfahren der Bergstraße hängt das Auto zeitweise und springt bzw. ruckelt hoch und runter. Ursache finden und glätten
+2. **Reparieren kostet Geld – mit Werkstatt-Besuch wie in GTA**: an eine Werkstatt heranfahren, kurze Animation (das Auto fährt hinein), drinnen ein Werkstatt-Menü mit „Reparieren“ und Preis (abhängig vom Schaden). Ersetzt die bisherige kostenlose Reparatur durch kurzes Anhalten
+3. **Upgrades in der Werkstatt** (im selben Werkstatt-Menü, kosten Geld, werden beim eigenen Fahrzeug gespeichert):
+   - zuerst: **Motor**, **Bremsen**, **Außenfarbe**
+   - danach: **Turbo** und **Details**
+4. **Skigebiet weiter ausbauen**: Lifte benutzen (Gondel, Sesselbahn, Schlepplift mitfahren), Skifahren auf den Pisten, Pistenraupen fahren
+5. **Fahrzeuge überarbeiten und „normale“ Autos hinzufügen**: die bestehenden Modelle nochmal überarbeiten. Dazu kommen einige Alltagsautos (z. B. Kleinwagen, Kompaktwagen, Limousine, Kombi, Van) – keine Sportwagen oder Sport-SUVs, wieder mit frei erfundenen Marken
+
 ## Steuerung
 
 | Handy | PC |
