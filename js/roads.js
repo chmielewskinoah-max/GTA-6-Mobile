@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ROADS, AIRFIELD, GORGE } from './layout.js';
-import { baseHeight, carveWater, smooth, nearestOnPolyline } from './terrain.js';
+import { baseHeight, carveWater, smooth, nearestOnPolyline, snowCover } from './terrain.js';
 
 // Straßen außerhalb des Rasters: weiche Kurven mit Höhenprofil (folgt geglättet dem Gelände,
 // begrenzte Steigung), Brücken, Markierungen, Leitplanken – und die Fahrwege für den Verkehr.
@@ -36,6 +36,10 @@ export const DEFS = {
   hofweg: {
     kind: 'dirt', priority: 0, layer: 1, shoulder: 1.5, blend: 8, smoothWin: 24, grade: 0.1,
     halfW: () => 2.8,
+  },
+  bergstrasse: {
+    kind: 'country', priority: 2.5, layer: 2, shoulder: 2.5, blend: 14, smoothWin: 36, grade: 0.1,
+    halfW: () => 3.8, mountain: true,
   },
 };
 
@@ -414,6 +418,50 @@ function ribbon(road, i0, i1, offA, offB, yOff, uvScale = 4) {
   return geometry(pos, nor, uv, index);
 }
 
+/**
+ * Festgefahrener Schnee auf der Fahrbahn (Bergstraße oberhalb der Schneegrenze): Band über die
+ * ganze Breite, Deckkraft je Stützpunkt aus snow[i], an den Rändern weich auslaufend.
+ */
+function snowRibbon(road, i0, i1, snow, yOff) {
+  const COLS = [-1.14, -0.92, -0.6, 0, 0.6, 0.92, 1.14];
+  const ALPHA = [0, 0.8, 1, 1, 1, 0.8, 0];
+  const m = COLS.length;
+  const pos = [];
+  const nor = [];
+  const uv = [];
+  const col = [];
+  const index = [];
+  for (let i = i0; i <= i1; i++) {
+    const rx = -road.tz[i];
+    const rz = road.tx[i];
+    const hw = road.hw[i];
+    const y = road.y[i] + yOff;
+    const ip = Math.min(road.n - 1, i + 1);
+    const im = Math.max(0, i - 1);
+    const g = (road.y[ip] - road.y[im]) / ((ip - im) * road.ds);
+    const l = Math.sqrt(1 + g * g);
+    const s = i * road.ds;
+    for (let c = 0; c < m; c++) {
+      const lat = COLS[c] * hw;
+      pos.push(road.x[i] + rx * lat, y, road.z[i] + rz * lat);
+      nor.push(-g * road.tx[i] / l, 1 / l, -g * road.tz[i] / l);
+      uv.push((COLS[c] + 1) / 2, s / 6);
+      col.push(1, 1, 1, Math.min(1, snow[i] * 1.1) * ALPHA[c]);
+    }
+    if (i < i1) {
+      const k = (i - i0) * m;
+      for (let c = 0; c < m - 1; c++) index.push(k + c, k + c + 1, k + m + c, k + c + 1, k + m + c + 1, k + m + c);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+  geo.setIndex(index);
+  return geo.toNonIndexed();
+}
+
 /** Querschnitt (Punkte [seitlich, Höhe]) entlang der Straße ziehen. */
 function sweep(road, i0, i1, profile, off, yOff = 0, hScale = null) {
   const pos = [];
@@ -565,6 +613,18 @@ export function buildRoadMeshes(net, mats, put, heightAt) {
     for (const [a, b] of pieces(0, last)) {
       put(...mid(road, a, b), `road${def.layer}${def.kind === 'dirt' ? 'd' : ''}`, surf, ribbon(road, a, b, (i) => -road.hw[i], (i) => road.hw[i], ly, 8));
     }
+    // Bergstraße: oben liegt festgefahrener Schnee auf der Fahrbahn (Markierungen darunter verschwinden)
+    let snow = null;
+    if (def.mountain && mats.roadSnow) {
+      snow = new Float32Array(road.n);
+      for (let i = 0; i < road.n; i++) snow[i] = snowCover(road.x[i], road.z[i], road.y[i]);
+      for (const [a, b] of pieces(0, last)) {
+        let mx = 0;
+        for (let i = a; i <= b; i++) mx = Math.max(mx, snow[i]);
+        if (mx > 0.03) put(...mid(road, a, b), 'roadSnow', mats.roadSnow, snowRibbon(road, a, b, snow, ly + 0.006));
+      }
+    }
+    const bare = (i) => !snow || snow[i] < 0.35;
     // Wendehammer
     if (def.culdesac) {
       for (const i of [0, last]) {
@@ -606,11 +666,11 @@ export function buildRoadMeshes(net, mats, put, heightAt) {
       }
     } else if (def.kind === 'country') {
       for (const [a, b] of pieces(0, last)) {
-        for (const [c, d] of runs(b - a + 1, (k) => junctionFree(a + k) && (a + k) * road.ds > 10)) {
+        for (const [c, d] of runs(b - a + 1, (k) => junctionFree(a + k) && (a + k) * road.ds > 10 && bare(a + k))) {
           mark(tag(dashes(road, a + c, a + d, 0, 0.16, 3, 5, my), a, b), true);
         }
         for (const sgn of [-1, 1]) {
-          for (const [c, d] of runs(b - a + 1, (k) => (a + k) * road.ds > 250 && L - (a + k) * road.ds > 40 && junctionFree(a + k))) {
+          for (const [c, d] of runs(b - a + 1, (k) => (a + k) * road.ds > 250 && L - (a + k) * road.ds > 40 && junctionFree(a + k) && bare(a + k))) {
             mark(tag(ribbon(road, a + c, a + d, (i) => sgn * (road.hw[i] - 0.45) - 0.08, (i) => sgn * (road.hw[i] - 0.45) + 0.08, my), a, b), false);
           }
         }

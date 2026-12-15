@@ -47,7 +47,10 @@ const SHIRTS = ['#c0392b', '#2c6fbb', '#f2f2f0', '#222326', '#e3b23c', '#5b8c5a'
 
 const TOP_STEP = 0.2;       // Auflösung des Dachprofils (m)
 const DONUT_W = 2.4;       // Drehrate beim Donut (rad/s, Vollgas + voller Einschlag)
-const LAUNCH_GAIN = 0.15;  // Launch Control: so viel mehr Vortrieb bis ca. 100 km/h
+const LAUNCH_GAIN = 0.33;  // Launch Control: so viel mehr Vortrieb (bis ca. 150 km/h voll, aus bei 210)
+const SNOW_GRIP = 0.42;    // Haftung im Schnee (1 = trockener Asphalt)
+const SNOW_GRIP_ROAD = 0.65; // geräumte, festgefahrene Schneefahrbahn
+const MAX_SNOW_TRACKS = 2000; // Reifenspuren im Schnee (Ringpuffer)
 
 /**
  * Oberkante der Karosserie entlang der Länge (Mitte des Autos): Haube, Scheibe, Dach, Heck.
@@ -88,6 +91,8 @@ const _p = new THREE.Vector3();
 const _p2 = new THREE.Vector3();
 const _s = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0);
+const _zAxis = new THREE.Vector3(0, 0, 1);
+const _dir = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
 const _pose = { y: 0, pitch: 0, roll: 0 };
@@ -288,6 +293,19 @@ export class Traffic {
     scene.add(this.skids);
     this.skidNext = 0;
     this.skidPrev = [null, null];
+    // Reifenspuren im Schnee: graublaue Rinnen hinter den Hinterrädern, folgen dem Hang
+    this.snowMat = new THREE.MeshBasicMaterial({
+      color: 0x8793a3, transparent: true, opacity: 0.42, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+    });
+    this.snowTracks = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.34, 1).rotateX(-Math.PI / 2), this.snowMat, MAX_SNOW_TRACKS);
+    this.snowTracks.frustumCulled = false;
+    this.snowTracks.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    for (let i = 0; i < MAX_SNOW_TRACKS; i++) this.snowTracks.setMatrixAt(i, HIDDEN);
+    this.snowTracks.renderOrder = 1;
+    scene.add(this.snowTracks);
+    this.snowNext = 0;
+    this.snowPrev = [null, null];
     all.forEach((c, i) => { c.beamSlot = i; });
 
     // Fahrer (Oberkörper + Kopf) – ein Platz pro Verkehrsauto + einer für das Spielerauto
@@ -788,8 +806,13 @@ export class Traffic {
       const hit = this.collidePlayer(pp, player.onGround ? 0.3 : 0.6);
       if (hit && this.onHitPerson) this.onHitPerson(pp, hit.car, hit.speed, true);
     }
-    if (this.playerCar) this.updateSkids(this.playerCar, dt);
-    else this.skidPrev[0] = this.skidPrev[1] = null;
+    if (this.playerCar) {
+      this.updateSkids(this.playerCar, dt);
+      this.updateSnowTracks(this.playerCar, dt);
+    } else {
+      this.skidPrev[0] = this.skidPrev[1] = null;
+      this.snowPrev[0] = this.snowPrev[1] = null;
+    }
     this.updateLights(pp);
     this.flush();
   }
@@ -798,7 +821,7 @@ export class Traffic {
   updateSkids(c, dt = 0) {
     const t = this.types[c.type];
     // Qualm: Burnout kräftig, Launch-Start nur ein Hauch
-    const smokeK = Math.max(c.burn || 0, (c.lspin || 0) * 0.4);
+    const smokeK = Math.max(c.burn || 0, (c.lspin || 0) * 0.75);
     if (smokeK > 0.05 && !c.air && this.fx) {
       c.smokeAcc = (c.smokeAcc || 0) + dt * 30 * smokeK;
       const fx = Math.sin(c.heading);
@@ -814,7 +837,8 @@ export class Traffic {
         this.fx.smoke(p.x, gy + 0.25, p.z, { dark: 0.08, s0: 0.45, s1: lite ? 2.2 : 3.2 + c.burn, life: lite ? 1.6 : 2.4, a: lite ? 0.32 : 0.5, vy: 0.45, spread: 0.5, vx: -fx * 1.6, vz: -fz * 1.6, drag: 1.4, acc: 0.25 });
       }
     }
-    const skidding = !c.air && (c.handbrake ? Math.abs(c.speed) > 1.5 || Math.abs(c.slip) > 1 : Math.abs(c.slip || 0) > 2.2 || (c.lspin || 0) > 0.25);
+    // im Schnee gibt es Rinnen statt schwarzer Striche (siehe updateSnowTracks)
+    const skidding = !c.air && (c.onSnow || 0) < 0.35 && (c.handbrake ? Math.abs(c.speed) > 1.5 || Math.abs(c.slip) > 1 : Math.abs(c.slip || 0) > 2.2 || (c.lspin || 0) > 0.2);
     const rear = t.wheels.filter((w) => !w.front);
     rear.forEach((w, i) => {
       if (!skidding) { this.skidPrev[i] = null; return; }
@@ -835,6 +859,51 @@ export class Traffic {
       prev.x = p.x;
       prev.z = p.z;
     });
+  }
+
+  /** Reifenspuren und Schneestaub, solange das Spielerauto auf Schnee fährt. */
+  updateSnowTracks(c, dt) {
+    const t = this.types[c.type];
+    const onSnow = !c.air && (c.onSnow || 0) > 0.35;
+    const rear = t.rearW || (t.rearW = t.wheels.filter((wh) => !wh.front));
+    const v = Math.hypot(c.speed || 0, c.slip || 0);
+    rear.forEach((w, i) => {
+      if (i > 1) return;
+      if (!onSnow) { this.snowPrev[i] = null; return; }
+      const p = this.toWorld(c, w.x, w.z, { x: 0, z: 0 });
+      const y = this.world.groundHeightAt(p.x, p.z, (c.y || 0) + 1) + 0.03;
+      const prev = this.snowPrev[i];
+      if (!prev) { this.snowPrev[i] = { x: p.x, y, z: p.z }; return; }
+      const dx = p.x - prev.x;
+      const dy = y - prev.y;
+      const dz = p.z - prev.z;
+      const len = Math.hypot(dx, dz);
+      if (len < 0.7) return;
+      if (len > 4) { this.snowPrev[i] = { x: p.x, y, z: p.z }; return; }
+      const l3 = Math.hypot(dx, dy, dz);
+      _q.setFromUnitVectors(_zAxis, _dir.set(dx / l3, dy / l3, dz / l3));
+      _w.compose(_p.set((p.x + prev.x) / 2, (y + prev.y) / 2, (p.z + prev.z) / 2), _q, _s.set(1, 1, l3 + 0.05));
+      this.snowTracks.setMatrixAt(this.snowNext, _w);
+      this.snowNext = (this.snowNext + 1) % MAX_SNOW_TRACKS;
+      this.snowTracks.instanceMatrix.needsUpdate = true;
+      prev.x = p.x;
+      prev.y = y;
+      prev.z = p.z;
+    });
+    // Schneestaub: beim Rutschen, Durchdrehen und bei schneller Fahrt im Tiefschnee
+    if (!onSnow || !this.fx) return;
+    const kick = Math.max(Math.abs(c.slip || 0) / 4, (c.burn || 0), (c.lspin || 0), c.snowDeep ? (v - 8) / 20 : 0);
+    if (kick <= 0.05) return;
+    c.snowAcc = (c.snowAcc || 0) + dt * 26 * Math.min(1.5, kick);
+    const fx = Math.sin(c.heading);
+    const fz = Math.cos(c.heading);
+    while (c.snowAcc > 1) {
+      c.snowAcc--;
+      const w = rear[Math.floor(Math.random() * rear.length)];
+      const p = this.toWorld(c, w.x, w.z - w.r * 0.8, { x: 0, z: 0 });
+      const gy = this.world.groundHeightAt(p.x, p.z, (c.y || 0) + 1);
+      this.fx.smoke(p.x, gy + 0.2, p.z, { dark: 0, s0: 0.35, s1: 1.6, life: 0.9, a: 0.5, vy: 0.9, spread: 0.6, vx: -fx * 2.2, vz: -fz * 2.2, drag: 1.8, acc: -0.4 });
+    }
   }
 
   /** Scheinwerfer des Spielerautos + Leuchtpunkte aller fahrenden Autos. */
@@ -1018,6 +1087,22 @@ export class Traffic {
     const powerF = D ? D.powerF : 1;
     const gripF = D ? D.gripF : 1;
     const rollRes = D ? D.rollRes : 0;
+    // Schnee unter den Rädern: weniger Haftung beim Lenken, Anfahren und Bremsen
+    // (geräumte Straße etwas besser als Tiefschnee); sanft überblendet
+    let snowG = 1;
+    if (this.world.snowAt) {
+      c.snowT = (c.snowT || 0) - dt;
+      if (c.snowT <= 0) {
+        c.snowT = 0.1;
+        const sn = this.world.snowAt(c.x, c.z);
+        c.onSnow = sn.snow;
+        c.snowDeep = sn.snow > 0.35 && !sn.plowed;
+        c.snowTarget = 1 - sn.snow * (1 - (sn.plowed ? SNOW_GRIP_ROAD : SNOW_GRIP));
+      }
+      c.snowG = c.snowG === undefined ? c.snowTarget : c.snowG + (c.snowTarget - c.snowG) * Math.min(1, dt * 5);
+      snowG = c.snowG;
+    }
+    const brakeG = Math.pow(snowG, 0.8);
     let sp = c.speed;
     let slip = c.slip || 0;
     let drift = c.drift || 0;
@@ -1042,7 +1127,7 @@ export class Traffic {
     const boost = 1 + LAUNCH_GAIN * (c.launchK || 0);
     const accel = (v) => {
       const vd = Math.max(v * SPEED_DISPLAY, 0.5);
-      return Math.max(0, (Math.min(P.aT, P.Pw / vd) / ACCEL_SCALE) * powerF * boost - drag(v));
+      return Math.max(0, (Math.min(P.aT * snowG, P.Pw / vd) / ACCEL_SCALE) * powerF * boost - drag(v));
     };
 
     // --- Längs: Gas, Bremse, Handbremse, Ausrollen (in der Luft nur Luftwiderstand)
@@ -1055,12 +1140,12 @@ export class Traffic {
       const creep = 1.2 * burnK * Math.min(1, Math.abs(c.steer || 0) / (H.maxSteer * 0.6));
       sp += (creep - sp) * Math.min(1, dt * 3);
     } else if (hb) {
-      sp -= Math.sign(sp) * Math.min(Math.abs(sp), HB_DECEL * dt);
+      sp -= Math.sign(sp) * Math.min(Math.abs(sp), HB_DECEL * brakeG * dt);
     } else if (c.hold) {
       // Launch Control scharf: das Auto steht auf der Bremse, Gas dreht nur den Motor hoch
       sp -= Math.sign(sp) * Math.min(Math.abs(sp), P.brake * dt);
     } else if (throttle > 0.05) {
-      if (sp < -0.3) sp += P.brake * throttle * dt;
+      if (sp < -0.3) sp += P.brake * brakeG * throttle * dt;
       else {
         // wenig Gas = niedrige Endgeschwindigkeit (halbes Gas ≈ halbe Höchstgeschwindigkeit)
         const limit = vmax * throttle;
@@ -1068,7 +1153,7 @@ export class Traffic {
         else sp -= Math.min(sp - limit, (1.4 + drag(sp)) * dt); // Motorbremse bis aufs Limit
       }
     } else if (throttle < -0.05) {
-      if (sp > 0.3) sp += P.brake * throttle * dt;
+      if (sp > 0.3) sp += P.brake * brakeG * throttle * dt;
       else sp = Math.max(sp + 6 * throttle * dt, Math.min(sp, -MAX_REV * -throttle));
     } else {
       // kein Gas: zügig ausrollen (Rollwiderstand + Luftwiderstand)
@@ -1093,13 +1178,13 @@ export class Traffic {
     const powerSlide = H.power > 0 && !hb && throttle > 0.9 && Math.abs(steerIn) > 0.8 && sp > 4 && sp < 14;
     if (hb && moving > 3) drift = Math.min(1, drift + dt * 7);
     else if (powerSlide && drift < 0.3) drift = Math.min(0.3, drift + dt * H.power);
-    else drift = Math.max(0, drift - dt * (throttle > 0.3 && moving > 6 ? H.driftHold : H.driftLose));
+    else drift = Math.max(0, drift - dt * (throttle > 0.3 && moving > 6 ? H.driftHold : H.driftLose) * (0.45 + 0.55 * snowG));
     if (moving < 1.5) drift = Math.max(0, drift - dt * 4);
 
     // --- Lenkung: Radeinschlag durch Reifenhaftung begrenzt; im Drift mehr erlaubt (Gegenlenken)
     const v = Math.max(Math.abs(sp), 0.1);
     // (Einstellung „Lenkbegrenzung bei Tempo“: weniger Begrenzung = mehr Einschlag bei hoher Geschwindigkeit)
-    const gripLimit = Math.min(H.maxSteer, Math.atan((H.grip * gripF * this.steerGripScale * t.base) / (v * v)));
+    const gripLimit = Math.min(H.maxSteer, Math.atan((H.grip * gripF * snowG * this.steerGripScale * t.base) / (v * v)));
     const maxSteer = Math.max(gripLimit, gripLimit + (H.maxSteer * 0.7 - gripLimit) * drift);
     // verzogene Lenkung / platter Reifen: das Auto zieht zu einer Seite
     const pull = D && !coast && Math.abs(sp) > 1 ? (D.pull + D.tirePull) * Math.min(0.07, 0.35 * gripLimit) : 0;
@@ -1138,7 +1223,7 @@ export class Traffic {
         sp = nsp;
       }
       // Querhaftung baut das Rutschen ab (mit Grip schnell, im Drift langsam)
-      const latGrip = air ? 0 : (12 - (12 - H.slideGrip) * drift) * gripF * (1 - 0.75 * spinK);
+      const latGrip = air ? 0 : (12 - (12 - H.slideGrip) * drift) * gripF * snowG * (1 - 0.75 * spinK);
       slip *= Math.exp(-latGrip * dt);
       if (Math.abs(slip) < 0.02) slip = 0;
     }
@@ -1151,7 +1236,7 @@ export class Traffic {
     // Hinterräder drehen beim Burnout durch
     if (burn) c.spinR = ((c.spinR || 0) + dt * 38 * burnK) % (Math.PI * 2);
     // Launch: Hinterräder drehen beim Start kurz etwas durch
-    else if (c.lspin > 0.02 && !air) c.spinR = ((c.spinR || 0) + dt * 16 * c.lspin) % (Math.PI * 2);
+    else if (c.lspin > 0.02 && !air) c.spinR = ((c.spinR || 0) + dt * 30 * c.lspin) % (Math.PI * 2);
     c.burn = burn ? Math.min(1, (c.burn || 0) + dt * 2.5) : Math.max(0, (c.burn || 0) - dt * 3);
     c.speed = sp;
     c.slip = slip;

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as TX from './textures.js';
-import { CITY_EDGE, AIRFIELD, TURBINES, POND, PLAY_LIMIT } from './layout.js';
-import { Terrain, baseHeight, carveWater, waterLevelAt, vnoise, fbm, smooth, cityDistance } from './terrain.js';
+import { CITY_EDGE, AIRFIELD, TURBINES, POND, PLAY } from './layout.js';
+import { Terrain, baseHeight, carveWater, waterLevelAt, vnoise, fbm, smooth, cityDistance, snowCover, pisteMask } from './terrain.js';
 import { buildRoadNetwork, buildRoadMeshes } from './roads.js';
 import { planOutskirts, buildOutskirts, buildTrees } from './outskirts.js';
 import { Breakables, PROP_GEOS, paintGeo } from './breakables.js';
@@ -526,7 +526,15 @@ export function buildWorld(scene, renderer) {
     const GRAVEL = C('#a59a81');
     const MUD = C('#75664c');
     const AIR = C('#7ca452');
+    // Schnee: etwas heller als 1, weil die Bodentextur im Mittel grau ist
+    const SNOW = C('#e9eef6').multiplyScalar(1.02);
+    const SNOW_STEEP = C('#c3cddc');
+    const SNOW_FOREST = C('#d3dbe6');
+    const PISTE = C('#f7f9fc').multiplyScalar(1.12);
+    const SNOW_ROCK = C('#6a676a');
+    const PLOWED = C('#c9ccd0');
     const tc = new THREE.Color();
+    const sc = new THREE.Color();
     const colorFn = (x, z, h, ny, out) => {
       tc.copy(LUSH).lerp(DRY, smooth(-0.15, 0.55, vnoise(x / 140, z / 140)) * 0.75);
       const f = fbm(x / 260 + 3, z / 260 - 7, 3);
@@ -534,8 +542,23 @@ export function buildWorld(scene, renderer) {
       if (x > AIRFIELD.x0 - 20 && x < AIRFIELD.x1 + 10 && Math.abs(z) < AIRFIELD.z1 + 20) tc.lerp(AIR, 0.7);
       if (h > 45) tc.lerp(ROCK, smooth(45, 110, h) * 0.8);
       tc.lerp(ROCK, 1 - smooth(0.66, 0.84, ny));
+      // Schnee mit der Höhe; auf steilen Felsen bleibt er nicht liegen
+      const sn = snowCover(x, z, h);
+      if (sn > 0) {
+        sc.copy(SNOW);
+        if (f > 0.05) sc.lerp(SNOW_FOREST, smooth(0.05, 0.2, f) * 0.7);
+        // Wind: leicht wellige Schneeoberfläche, steile Hänge bläulich-grau
+        sc.multiplyScalar(0.94 + 0.08 * vnoise(x / 23 + 7.7, z / 23 - 1.9));
+        sc.lerp(SNOW_STEEP, (1 - smooth(0.8, 0.96, ny)) * 0.55);
+        const pm = x < -1800 ? pisteMask(x, z) : 0;
+        if (pm > 0) sc.lerp(PISTE, pm);
+        // Fels schaut an steilen Stellen und auf den Graten heraus
+        const crag = smooth(0.25, 0.6, vnoise(x / 38 - 4.4, z / 38 + 6.1)) * smooth(330, 420, h);
+        sc.lerp(SNOW_ROCK, Math.min(1, (1 - smooth(0.7, 0.84, ny)) + crag * 0.8) * (1 - 0.8 * pm));
+        tc.lerp(sc, sn);
+      }
       const n = net.nearest(x, z, 6);
-      if (n && n.edge > -0.5) tc.lerp(GRAVEL, (1 - smooth(n.road.def.shoulder - 1.5, n.road.def.shoulder + 1.5, n.edge)) * 0.85);
+      if (n && n.edge > -0.5) tc.lerp(sn > 0.4 ? PLOWED : GRAVEL, (1 - smooth(n.road.def.shoulder - 1.5, n.road.def.shoulder + 1.5, n.edge)) * 0.85);
       const wl = waterLevelAt(x, z);
       if (wl !== null && h < wl + 0.8) tc.lerp(MUD, 1 - smooth(wl + 0.2, wl + 0.8, h));
       else if (Math.hypot(x - POND.x, z - POND.z) < POND.r * 1.35) tc.lerp(MUD, 0.5);
@@ -577,6 +600,11 @@ export function buildWorld(scene, renderer) {
       markWhite: new THREE.MeshStandardMaterial({ color: 0xe6e6e0, roughness: 0.7, ...po(-10) }),
       markYellow: new THREE.MeshStandardMaterial({ color: 0xe8b93a, roughness: 0.7, ...po(-10) }),
       rail: new THREE.MeshStandardMaterial({ color: 0xb9bec2, roughness: 0.4, metalness: 0.7, side: THREE.DoubleSide }),
+      // festgefahrener Schnee auf der Bergstraße (Deckkraft aus der Vertexfarbe)
+      roadSnow: new THREE.MeshStandardMaterial({
+        map: TX.canvasTexture(renderer, 128, 256, drawPackedSnow, { repeat: true, seed: 31 }),
+        vertexColors: true, transparent: true, depthWrite: false, roughness: 0.85, ...po(-6),
+      }),
     };
     const roadParts = buildRoadMeshes(net, mats, put, heightFn);
     colliders.push(...roadParts.colliders);
@@ -596,6 +624,7 @@ export function buildWorld(scene, renderer) {
         if (x > AIRFIELD.x0 - 15 && x < AIRFIELD.x1 + 15 && z > AIRFIELD.z0 - 15 && z < AIRFIELD.z1 + 15) return true;
         for (const f of fields) if (x > f.x0 - 3 && x < f.x1 + 3 && z > f.z0 - 3 && z < f.z1 + 3) return true;
         for (const [tx, tz] of TURBINES) if (Math.hypot(x - tx, z - tz) < 22) return true;
+        if (plan.ski.noTrees(x, z)) return true;
         return false;
       },
     });
@@ -820,8 +849,31 @@ export function buildWorld(scene, renderer) {
   nightLights.lampHeads = headMat;
   nightLights.pools = pools;
 
+  /** Festgefahrener Schnee: hell, mit vier dunkleren Fahrspuren (u quer über die Fahrbahn). */
+  function drawPackedSnow(g, w, h, rand) {
+    g.fillStyle = '#e4e8ee';
+    g.fillRect(0, 0, w, h);
+    for (let k = 0; k < 900; k++) {
+      const c = 205 + rand() * 45;
+      g.fillStyle = `rgba(${c},${c + 3},${c + 8},0.5)`;
+      g.fillRect(rand() * w, rand() * h, 1 + rand() * 3, 1 + rand() * 3);
+    }
+    for (const u of [0.14, 0.38, 0.62, 0.86]) {
+      for (let y = 0; y < h; y += 2) {
+        const x = u * w + Math.sin((y / h) * Math.PI * 2 * 2 + u * 9) * 1.5;
+        const grd = g.createLinearGradient(x - 6, 0, x + 6, 0);
+        grd.addColorStop(0, 'rgba(150,156,166,0)');
+        grd.addColorStop(0.5, 'rgba(150,156,166,0.55)');
+        grd.addColorStop(1, 'rgba(150,156,166,0)');
+        g.fillStyle = grd;
+        g.fillRect(x - 6, y, 12, 2);
+      }
+    }
+  }
+
   // ---------- Abfragen ----------
   const { terrain, net } = outer;
+  const skiPlan = outer.plan.ski; // Funpark: Schanzen und Halfpipe liegen auf dem Hang
   /**
    * Bodenhöhe. y = aktuelle Höhe des Objekts: Unter einer Brücke zählt das Gelände,
    * darauf die Fahrbahn (ohne y: die höchste Fläche).
@@ -838,7 +890,7 @@ export function buildWorld(scene, renderer) {
     const h = terrain.heightAt(x, z);
     const deck = net.deckAt(x, z);
     if (deck !== null && deck > h && y >= deck - 1.5) return deck;
-    return fieldTop(x, z, h);
+    return fieldTop(x, z, h + skiPlan.surfaceAt(x, z));
   }
 
   // Felder liegen etwas über dem Gelände: dort zählt ihre Oberfläche (gleiche Dreiecke wie das Mesh)
@@ -863,6 +915,19 @@ export function buildWorld(scene, renderer) {
       return Math.max(h, top);
     }
     return h;
+  }
+
+  /** Schnee unter den Rädern: snow 0..1, plowed = geräumte Straße oder Parkplatz. */
+  const _snow = { snow: 0, plowed: false };
+  function snowAt(x, z) {
+    _snow.snow = 0;
+    _snow.plowed = false;
+    if (x > -1100) return _snow;
+    const s = snowCover(x, z, terrain.heightAt(x, z));
+    if (s <= 0.02) return _snow;
+    _snow.snow = s;
+    _snow.plowed = !!net.nearest(x, z, 0.3) || skiPlan.plowed(x, z);
+    return _snow;
   }
 
   /** Wassertiefe an der Stelle (0 = trocken). */
@@ -956,8 +1021,8 @@ export function buildWorld(scene, renderer) {
       }
     }
     // Kartenrand
-    if (Math.abs(pos.x) > PLAY_LIMIT) { pos.x = Math.sign(pos.x) * PLAY_LIMIT; hit = true; }
-    if (Math.abs(pos.z) > PLAY_LIMIT) { pos.z = Math.sign(pos.z) * PLAY_LIMIT; hit = true; }
+    if (pos.x < PLAY.x0 || pos.x > PLAY.x1) { pos.x = Math.max(PLAY.x0, Math.min(PLAY.x1, pos.x)); hit = true; }
+    if (pos.z < PLAY.z0 || pos.z > PLAY.z1) { pos.z = Math.max(PLAY.z0, Math.min(PLAY.z1, pos.z)); hit = true; }
     return hit;
   }
 
@@ -1121,7 +1186,7 @@ export function buildWorld(scene, renderer) {
   let viewDist = 600;
   let visTimer = 0;
   function update(dt, cam) {
-    outer.update(dt);
+    outer.update(dt, cam);
     terrain.update(cam, viewDist, 2);
     visTimer -= dt;
     if (visTimer <= 0) {
@@ -1145,6 +1210,7 @@ export function buildWorld(scene, renderer) {
     colliders,
     groundHeightAt,
     waterDepthAt,
+    snowAt,
     resolveCollisions,
     blockedAt,
     supportAt,

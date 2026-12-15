@@ -16,7 +16,7 @@ import { EngineAudio } from './audio.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.17.0 · Launch Control & Motorsound';
+const VERSION = '0.18.0 · Skigebiet & stärkere Launch Control';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 
@@ -131,6 +131,11 @@ carCtl.onInteract = (id) => {
     survival.hp = 100;
     survival.sinceHurt = 999;
     survival.flash(id === 'eat' ? (full ? '🍔 Lecker!' : '🍔 Satt – Leben voll') : (full ? '☕ Frisch gebrüht!' : '☕ Gestärkt – Leben voll'));
+  } else if (id === 'hut') {
+    const full = survival.hp >= 100;
+    survival.hp = 100;
+    survival.sinceHurt = 999;
+    survival.flash(full ? '🍲 Kaiserschmarrn – köstlich!' : '🍲 Aufgewärmt – Leben voll');
   }
 };
 // Sichtweite: Kamera-Fernebene, Nebel, Himmelskugel und Detailstufen des Umlands
@@ -266,7 +271,7 @@ function frame() {
       want = Math.min(1, (-car.speed - 1) / 3);
     }
     camFollow = want === 0 ? 0 : camFollow + (want - camFollow) * Math.min(1, dt * 0.8);
-    tpCam.update(dt, player.position, followYaw, Math.min(3.5, Math.abs(car.speed) * 0.1) + carCtl.kick * 0.6, camFollow);
+    tpCam.update(dt, player.position, followYaw, Math.min(3.5, Math.abs(car.speed) * 0.1) + carCtl.kick * 1.1, camFollow);
   } else {
     tpCam.update(dt, survival.focus());
     // Kamera direkt am Kopf (enge Ecke): Figur ausblenden statt hineinzuschauen
@@ -287,7 +292,7 @@ function frame() {
   // Kamerawackeln bei Explosionen / harten Aufprallen
   if (fx.shakeAmp > 0.001) camera.position.add(fx.shakeOffset);
   // Launch-Kick: Sichtfeld weitet sich beim Start und geht langsam zurück
-  const kickT = carCtl.driving ? carCtl.kick * 7 : 0;
+  const kickT = carCtl.driving ? carCtl.kick * 10 : 0;
   if (kickT || fovKick) {
     fovKick += (kickT - fovKick) * Math.min(1, dt * 9);
     if (!kickT && fovKick < 0.02) fovKick = 0;

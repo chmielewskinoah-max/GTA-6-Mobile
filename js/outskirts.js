@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { SITES, AIRFIELD, TURBINES, POND, GORGE, WORLD_HALF } from './layout.js';
-import { fbm, vnoise, cityDistance, waterLevelAt, gorgeBed } from './terrain.js';
+import { SITES, AIRFIELD, TURBINES, POND, GORGE, WORLD } from './layout.js';
+import { fbm, vnoise, cityDistance, waterLevelAt, gorgeBed, snowCover, smooth } from './terrain.js';
 import * as TX from './textures.js';
 import { PROP_GEOS } from './breakables.js';
 import { buildLightPlane, PLANE_LIVERIES, PLANE_BOXES } from './aircraft.js';
 import { paint, box, cyl, place, flatQuad } from './geom.js';
 import { createInteriorKit, buildDiner, buildAirfieldBuildings } from './interiors.js';
+import { planSki, buildSki } from './ski.js';
 
 // Umland im Westen: Vorstadt (Übergang zur Stadt), Tankstelle, Diner, Bauernhof mit Feldern,
 // Flugplatz, Windräder, Teich und Bach, Wälder. Zuerst wird geplant (Grundstücke, die das
@@ -269,6 +270,8 @@ export function planOutskirts(net) {
     }
     if (ok) plan.fields.push({ x0, x1, z0, z1, kind: (rand() * 4) | 0 });
   }
+  // ---------- Skigebiet hinter dem Flugplatz ----------
+  plan.ski = planSki(net, pads);
   return plan;
 }
 
@@ -786,6 +789,9 @@ export function buildOutskirts(scene, renderer, ctx) {
     put(POND.x, POND.z, 'reeds', propMat, mergeGeometries(reeds));
   }
 
+  // ---------- Skigebiet: Lifte, Pisten, Dorf, Hütten, Funpark, Aussichtspunkt ----------
+  buildSki(scene, renderer, { plan: plan.ski, heightFn, put, colliders, K, propMat, metalMat, mats, parking, walks, updaters, glows, nightLights });
+
   // ---------- Leuchtpunkte (nachts) ----------
   const gGeo = new THREE.BufferGeometry();
   gGeo.setAttribute('position', new THREE.Float32BufferAttribute(glows.flatMap((g) => [g.x, g.y, g.z]), 3));
@@ -803,8 +809,8 @@ export function buildOutskirts(scene, renderer, ctx) {
     parking,
     walks,
     interiors: { zones: K.zones, interactions: K.interactions, repairZones: K.repairZones },
-    update(dt) {
-      for (const u of updaters) u(dt);
+    update(dt, cam) {
+      for (const u of updaters) u(dt, cam);
     },
   };
 }
@@ -827,7 +833,19 @@ function treeGeometries() {
     paint(new THREE.ConeGeometry(1.4, 3.0, 9).translate(0, 7.6, 0), '#46693c'),
   ]);
   const conLo = mergeGeometries([trunk(2.2, 3), paint(new THREE.ConeGeometry(2.5, 8, 6).translate(0, 5.2, 0), '#3f6137')]);
-  return [[decHi, decLo], [conHi, conLo]];
+  // verschneite Tanne: über jedem grünen Kegel eine etwas weitere weiße Haube, unten bleibt ein grüner Saum
+  const tier = (r, h, y, seg, green) => [
+    paint(new THREE.ConeGeometry(r, h, seg).translate(0, y, 0), green),
+    paint(new THREE.ConeGeometry(r * 0.86, h * 0.8, seg).translate(0, y + h * 0.1 + 0.04, 0), '#eef2f7'),
+  ];
+  const snowHi = mergeGeometries([
+    trunk(2.2, 6),
+    ...tier(2.6, 4.2, 3.6, 9, '#2f4b2c'),
+    ...tier(2.1, 3.6, 5.6, 9, '#33502f'),
+    ...tier(1.4, 3.0, 7.6, 9, '#375533'),
+  ]);
+  const snowLo = mergeGeometries([trunk(2.2, 3), ...tier(2.5, 8, 5.2, 6, '#2f4b2c')]);
+  return [[decHi, decLo], [conHi, conLo], [snowHi, snowLo]];
 }
 
 /**
@@ -840,19 +858,22 @@ export function buildTrees(scene, extraSpots, { heightFn, exclude, colliders }) 
   const cells = new Map();
   const add = (t) => {
     const k = `${Math.floor(t.x / CELL)},${Math.floor(t.z / CELL)}`;
-    if (!cells.has(k)) cells.set(k, { x0: Math.floor(t.x / CELL) * CELL, z0: Math.floor(t.z / CELL) * CELL, trees: [[], []] });
+    if (!cells.has(k)) cells.set(k, { x0: Math.floor(t.x / CELL) * CELL, z0: Math.floor(t.z / CELL) * CELL, trees: [[], [], []] });
     cells.get(k).trees[t.kind].push(t);
   };
   const STEP = 16;
-  for (let gx = -WORLD_HALF + 20; gx < WORLD_HALF - 20; gx += STEP) {
-    for (let gz = -WORLD_HALF + 20; gz < WORLD_HALF - 20; gz += STEP) {
+  for (let gx = WORLD.x0 + 20; gx < WORLD.x1 - 20; gx += STEP) {
+    for (let gz = WORLD.z0 + 20; gz < WORLD.z1 - 20; gz += STEP) {
       const x = gx + (rand() - 0.5) * STEP * 0.85;
       const z = gz + (rand() - 0.5) * STEP * 0.85;
       const r = rand();
       const dC = cityDistance(x, z);
       if (dC < 24) continue;
       const forest = fbm(x / 260 + 3, z / 260 - 7, 3);
-      let p = forest > 0.14 ? 0.62 : forest > 0.05 ? 0.16 : 0.035;
+      // in den Bergen (westlich des Flugplatzes) mehr Bergwald
+      const alp = smooth(-1180, -1400, x);
+      const f = forest + 0.12 * alp;
+      let p = f > 0.14 ? 0.62 + 0.2 * alp : f > 0.05 ? 0.16 + 0.12 * alp : 0.035;
       if (dC < 140) p *= 0.45;
       if (r > p) continue;
       if (exclude(x, z)) continue;
@@ -860,9 +881,14 @@ export function buildTrees(scene, extraSpots, { heightFn, exclude, colliders }) 
       const h = heightFn(x, z);
       const sl = Math.hypot(heightFn(x + e, z) - heightFn(x - e, z), heightFn(x, z + e) - heightFn(x, z - e)) / (2 * e);
       if (sl > 0.75) continue;
+      // Baumgrenze
+      if (h > 370 + 30 * vnoise(x / 120, z / 120)) continue;
       const north = z < -450 || Math.max(Math.abs(x), Math.abs(z)) > 1150 || h > 28;
-      const kind = rand() < (north ? 0.75 : 0.2) ? 1 : 0;
-      add({ x, z, y: h - 0.3, s: 0.8 + rand() * 0.55, kind });
+      let kind = rand() < (north || alp > 0.5 ? 0.75 + 0.2 * alp : 0.2) ? 1 : 0;
+      if (snowCover(x, z, h) > 0.45 + 0.3 * rand()) kind = 2;
+      // Bergfichten sind deutlich größer als die Bäume im Flachland
+      const big = kind ? 1 + 0.65 * alp : 1;
+      add({ x, z, y: h - 0.3, s: (0.8 + rand() * 0.55) * big, kind });
     }
   }
   for (const t of extraSpots) add({ ...t, y: t.y - 0.05 });
@@ -886,7 +912,8 @@ export function buildTrees(scene, extraSpots, { heightFn, exclude, colliders }) 
         dummy.updateMatrix();
         hi.setMatrixAt(i, dummy.matrix);
         lo.setMatrixAt(i, dummy.matrix);
-        col.setRGB(0.82 + rand() * 0.3, 0.85 + rand() * 0.25, 0.75 + rand() * 0.25);
+        if (kind === 2) { const v = 0.9 + rand() * 0.12; col.setRGB(v, v, v + 0.02); }
+        else col.setRGB(0.82 + rand() * 0.3, 0.85 + rand() * 0.25, 0.75 + rand() * 0.25);
         hi.setColorAt(i, col);
         lo.setColorAt(i, col);
         const r = 0.32 * t.s;

@@ -1,13 +1,14 @@
 import * as THREE from 'three';
-import { WORLD_HALF, CITY_EDGE, AIRFIELD, BUMPS, FARMLAND, GORGE, POND } from './layout.js';
+import { WORLD, CITY_EDGE, AIRFIELD, BUMPS, FARMLAND, GORGE, POND, ALPS } from './layout.js';
 
-// Gelände: Höhenfunktion (Hügel, Schlucht, Teich, Flugplatz-Ebene, Berge am Kartenrand),
+// Gelände: Höhenfunktion (Hügel, Schlucht, Teich, Flugplatz-Ebene, Skigebiet, Berge am Kartenrand),
 // ein 4-m-Höhenraster für Physik und Darstellung und Kacheln (200 m) mit drei Detailstufen.
 
 export const CHUNK = 200;
 export const CELL = 4;
 const N = CHUNK / CELL;                    // Zellen pro Kachel und Richtung
-const CHUNKS = (WORLD_HALF * 2) / CHUNK;   // Kacheln pro Richtung
+const CHUNKS_X = (WORLD.x1 - WORLD.x0) / CHUNK;
+const CHUNKS_Z = (WORLD.z1 - WORLD.z0) / CHUNK;
 const LOD_HI = 170;                        // bis zu diesem Abstand volle Auflösung (4 m)
 const LOD_MID = 480;                       // danach 8 m, weiter weg 20 m (Schritt muss 50 teilen)
 
@@ -134,10 +135,143 @@ export function baseHeight(x, z) {
   // Flugplatz-Hochebene
   const a = rectMask(x, z, AIRFIELD.x0, AIRFIELD.x1, AIRFIELD.z0, AIRFIELD.z1, AIRFIELD.blend);
   if (a > 0) h = lerp(h, AIRFIELD.y, a);
-  // Berge am Kartenrand
-  const e = Math.max(Math.abs(x), Math.abs(z));
-  if (e > 1230) h += Math.pow((e - 1230) / 270, 1.6) * 150 * (0.8 + 0.25 * vnoise(x / 120, z / 120));
+  // Skigebiet: Talboden, Talstufe, Hochtal, Bergkessel
+  if (x < ALPS.valley.x0 + 40) h = alpine(x, z, h);
+  // Berge am Kartenrand (im Westen höher)
+  const e = Math.min(x - WORLD.x0, WORLD.x1 - x, z - WORLD.z0, WORLD.z1 - z);
+  if (e < 270) {
+    const H = 150 + 150 * smooth(-1300, -1800, x);
+    h += Math.pow((270 - e) / 270, 1.6) * H * (0.8 + 0.25 * vnoise(x / 120, z / 120));
+  }
   return h;
+}
+
+// ---------------------------------------------------------------- Skigebiet
+
+/** Talstufe: gleichmäßig steil, oben und unten weich auslaufend (0..1 → 0..1). */
+function stepProfile(t) {
+  const A = 0.2;
+  const S = 1 / (1 - A);
+  if (t <= 0) return 0;
+  if (t >= 1) return 1;
+  if (t < A) return (S * t * t) / (2 * A);
+  if (t > 1 - A) return 1 - (S * (1 - t) * (1 - t)) / (2 * A);
+  return S * (A / 2 + t - A);
+}
+
+const RIDGE_SEGS = [];
+for (const r of ALPS.ridges) {
+  for (let i = 0; i < r.pts.length - 1; i++) {
+    const [ax, az, ah] = r.pts[i];
+    const [bx, bz, bh] = r.pts[i + 1];
+    RIDGE_SEGS.push({ ax, az, ah, vx: bx - ax, vz: bz - az, vh: bh - ah, l2: (bx - ax) ** 2 + (bz - az) ** 2, R: r.R, k: r.k || 1.6 });
+  }
+}
+
+/** Hangprofil 1 (Kamm) .. 0 (Fuß); oben abgerundet, unten flach auslaufend. */
+function ridgeProfile(q, k) {
+  const r = Math.sqrt(q * q + 0.01) - 0.1;
+  return r >= 0.905 ? 0 : Math.pow(1 - r / 0.905, k);
+}
+
+/** Höhe der Bergkämme über dem Hochtal an der Stelle (weiches Maximum über alle Kämme). */
+export function mountainHeight(x, z) {
+  let sum = 0;
+  let top = 0;
+  for (const s of RIDGE_SEGS) {
+    let t = ((x - s.ax) * s.vx + (z - s.az) * s.vz) / s.l2;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const d = Math.hypot(x - s.ax - s.vx * t, z - s.az - s.vz * t);
+    if (d >= s.R) continue;
+    const c = (s.ah + s.vh * t - ALPS.step.y) * ridgeProfile(d / s.R, s.k);
+    if (c > top) top = c;
+    sum += c;
+  }
+  if (top <= 0) return 0;
+  // Potenzmittel: wo sich zwei Kämme treffen, wird es nur wenig höher als der höhere
+  let p = 0;
+  for (const s of RIDGE_SEGS) {
+    let t = ((x - s.ax) * s.vx + (z - s.az) * s.vz) / s.l2;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const d = Math.hypot(x - s.ax - s.vx * t, z - s.az - s.vz * t);
+    if (d >= s.R) continue;
+    const c = (s.ah + s.vh * t - ALPS.step.y) * ridgeProfile(d / s.R, s.k);
+    p += (c / top) ** 8;
+  }
+  return top * Math.pow(p, 1 / 8);
+}
+
+/** Höhe des Talbodens / der Talstufe / des Hochtals ohne Berge. */
+export function alpineBase(x) {
+  const V = ALPS.valley;
+  const S = ALPS.step;
+  return V.y * smooth(V.x0, V.x1, x) + (S.y - V.y) * stepProfile((S.x0 - x) / (S.x0 - S.x1));
+}
+
+function alpine(x, z, low) {
+  const S = ALPS.step;
+  const V = ALPS.village;
+  // das Hügelland läuft am Fuß der Talstufe aus
+  const keep = 1 - smooth(S.x0 + 60, S.x0 - 120, x);
+  // im Skidorf und auf den Pisten bleibt es ruhig
+  const vm = rectMask(x, z, V.x0, V.x1, V.z0, V.z1, V.blend);
+  const calm = Math.max(vm, pisteCalm(x, z));
+  // Kämme leicht verbogen, damit die Hänge nicht wie Kegel aussehen
+  const wx = x + 110 * fbm(x / 620 - 4.1, z / 620 + 2.7, 3);
+  const wz = z + 110 * fbm(x / 620 + 8.3, z / 620 - 6.2, 3);
+  const m = mountainHeight(wx, wz) * (1 - 0.6 * vm);
+  let h = low * keep + alpineBase(x) + m;
+  // felsiges Rauschen in den Bergen (große Formen + Details), im Hochtal ruhig
+  const hi = smooth(40, 260, m);
+  const rough = (4 + 0.05 * m + 12 * hi) * (1 - 0.7 * calm);
+  h += fbm(x / 300 + 11, z / 300 - 5, 4) * rough * smooth(S.x0 + 40, S.x0 - 80, x);
+  // Grate und Rinnen (gefaltetes Rauschen) in den hohen Lagen
+  // (gedrehte Koordinaten, damit das Raster des Rauschens nicht als Kante zu sehen ist)
+  const r1 = 1 - Math.abs(vnoise((x * 0.87 + z * 0.5) / 150 + 5.5, (z * 0.87 - x * 0.5) / 150 - 1.7));
+  const r2 = 1 - Math.abs(vnoise((x * 0.57 - z * 0.82) / 70 - 2.2, (z * 0.57 + x * 0.82) / 70 + 4.4));
+  h += (r1 * r1 * 18 + r2 * r2 * 6 - 9) * hi * (1 - 0.8 * calm);
+  h += vnoise(x / 45 + 3.3, z / 45 - 8.1) * 2.2 * hi * (1 - 0.85 * calm);
+  return h;
+}
+
+/**
+ * Schneedecke 0..1: im Skigebiet ab etwa 70 m, auf den übrigen Randbergen weiter oben.
+ * (Gleiche Funktion für Bodenfarbe, Bäume, Straßenbelag und Reifenhaftung.)
+ */
+export function snowCover(x, z, h) {
+  const line = 72 + 48 * smooth(-1250, -900, x) + 16 * vnoise(x / 95 + 1.3, z / 95 - 2.9);
+  return smooth(line - 16, line + 18, h);
+}
+
+/** Präparierte Piste (1 = mitten drauf). */
+export function pisteMask(x, z) {
+  return pisteCalm(x, z);
+}
+
+/** Pisten: 1 = mitten auf der Piste (glatter), 0 = daneben. */
+function pisteCalm(x, z) {
+  let best = 0;
+  for (const p of PISTE_SEGS) {
+    if (x < p.x0 || x > p.x1 || z < p.z0 || z > p.z1) continue;
+    let t = ((x - p.ax) * p.vx + (z - p.az) * p.vz) / p.l2;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const d = Math.hypot(x - p.ax - p.vx * t, z - p.az - p.vz * t);
+    const c = 1 - smooth(p.w * 0.6, p.w + 25, d);
+    if (c > best) best = c;
+  }
+  return best;
+}
+const PISTE_SEGS = [];
+for (const p of ALPS.pistes || []) {
+  for (let i = 0; i < p.pts.length - 1; i++) {
+    const [ax, az] = p.pts[i];
+    const [bx, bz] = p.pts[i + 1];
+    const R = p.w + 25;
+    PISTE_SEGS.push({
+      ax, az, vx: bx - ax, vz: bz - az, l2: (bx - ax) ** 2 + (bz - az) ** 2 || 1, w: p.w,
+      x0: Math.min(ax, bx) - R, x1: Math.max(ax, bx) + R, z0: Math.min(az, bz) - R, z1: Math.max(az, bz) + R,
+    });
+  }
 }
 
 /** Wasserspiegel des Bachs an einer Stelle der Schlucht (t 0..1). */
@@ -195,10 +329,10 @@ export class Terrain {
     this.holeFn = holeFn;
     this.grids = new Map();
     this.chunks = [];
-    for (let cj = 0; cj < CHUNKS; cj++) {
-      for (let ci = 0; ci < CHUNKS; ci++) {
-        const x0 = -WORLD_HALF + ci * CHUNK;
-        const z0 = -WORLD_HALF + cj * CHUNK;
+    for (let cj = 0; cj < CHUNKS_Z; cj++) {
+      for (let ci = 0; ci < CHUNKS_X; ci++) {
+        const x0 = WORLD.x0 + ci * CHUNK;
+        const z0 = WORLD.z0 + cj * CHUNK;
         this.chunks.push({ ci, cj, x0, z0, meshes: {}, shown: null });
       }
     }
@@ -210,8 +344,8 @@ export class Terrain {
     let g = this.grids.get(k);
     if (!g) {
       g = new Float32Array((N + 1) * (N + 1));
-      const x0 = -WORLD_HALF + ci * CHUNK;
-      const z0 = -WORLD_HALF + cj * CHUNK;
+      const x0 = WORLD.x0 + ci * CHUNK;
+      const z0 = WORLD.z0 + cj * CHUNK;
       for (let j = 0; j <= N; j++) {
         for (let i = 0; i <= N; i++) g[j * (N + 1) + i] = this.heightFn(x0 + i * CELL, z0 + j * CELL);
       }
@@ -222,11 +356,10 @@ export class Terrain {
 
   /** Höhe auf der dargestellten Oberfläche (gleiche Dreiecke wie das Mesh). */
   heightAt(x, z) {
-    const lim = WORLD_HALF - 0.001;
-    x = Math.max(-lim, Math.min(lim, x));
-    z = Math.max(-lim, Math.min(lim, z));
-    const gx = (x + WORLD_HALF) / CELL;
-    const gz = (z + WORLD_HALF) / CELL;
+    x = Math.max(WORLD.x0 + 0.001, Math.min(WORLD.x1 - 0.001, x));
+    z = Math.max(WORLD.z0 + 0.001, Math.min(WORLD.z1 - 0.001, z));
+    const gx = (x - WORLD.x0) / CELL;
+    const gz = (z - WORLD.z0) / CELL;
     const ci = Math.floor(gx / N);
     const cj = Math.floor(gz / N);
     const lx = gx - ci * N;

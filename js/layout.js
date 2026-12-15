@@ -1,13 +1,17 @@
 // Lage der Gebiete rund um die Stadt. Koordinaten in Metern:
 // +x = Osten, -x = Westen, -z = Norden, +z = Süden. Die Stadt liegt in der Mitte (±206 m).
 //
-// Westen (dieses Update): Vorstadt als Übergang, Highway-Schleife mit Talbrücke über
-// eine Schlucht, Landstraße mit Tankstelle und Diner, Bauernhof mit Feldern, Windräder
-// und ein Flugplatz am Westrand. Die anderen Himmelsrichtungen folgen später.
+// Westen: Vorstadt als Übergang, Highway-Schleife mit Talbrücke über eine Schlucht,
+// Landstraße mit Tankstelle und Diner, Bauernhof mit Feldern, Windräder, Flugplatz –
+// und dahinter das Skigebiet in den Bergen. Die anderen Himmelsrichtungen folgen später.
 
-export const WORLD_HALF = 1500;   // Kartenrand (±)
+export const WORLD_HALF = 1500;   // Kartenrand im Osten, Norden und Süden (±)
 export const CITY_EDGE = 206;     // Rand des Stadt-Asphalts
-export const PLAY_LIMIT = WORLD_HALF - 70; // weiter kommt man nicht
+/** Kartenrand (das Skigebiet verlängert die Karte nach Westen) */
+export const WORLD = { x0: -3500, x1: WORLD_HALF, z0: -WORLD_HALF, z1: WORLD_HALF };
+const EDGE_PAD = 70;
+/** weiter kommt man nicht */
+export const PLAY = { x0: WORLD.x0 + EDGE_PAD, x1: WORLD.x1 - EDGE_PAD, z0: WORLD.z0 + EDGE_PAD, z1: WORLD.z1 - EDGE_PAD };
 
 // Flugplatz: Hochebene, Landebahn in Nord-Süd-Richtung
 export const AIRFIELD = {
@@ -56,7 +60,42 @@ export const ROADS = {
   ahornweg: [[-396, -72], [-396, -30], [-396, 0], [-396, 30], [-396, 72]],
   // Feldweg zum Bauernhof
   hofweg: [[-650, 6], [-654, -60], [-646, -128], [-650, -168]],
+  // Bergstraße: zweigt am Flugplatz von der Westallee ab, läuft östlich der Hangars nach Norden,
+  // um das Nordende des Flugplatzes herum ins Tal und in Serpentinen die Talstufe hinauf zum Skidorf
+  bergstrasse: [
+    [-932, 0], [-937, -24], [-947, -62], [-955, -120], [-958, -220], [-958, -340], [-959, -440], [-968, -500],
+    [-995, -537], [-1050, -556], [-1130, -562], [-1205, -560], [-1250, -560],
+    ...serpentine(-1290, -560, -250, [-1363, -1414, -1465, -1516, -1570], 13),
+    [-1578, -224], [-1594, -190], [-1622, -150], [-1656, -116], [-1690, -94], [-1712, -86],
+  ],
 };
+
+/**
+ * Serpentinen auf einem Osthang: Schenkel abwechselnd nach Süden und Norden zwischen zN und zS,
+ * jeder Schenkel endet bei xs[k]; dazwischen Kehren mit Radius R, die nach Westen (bergauf) versetzen.
+ */
+function serpentine(x0, zN, zS, xs, R) {
+  const pts = [[x0 + 6, zN + 22]];
+  let x = x0;
+  let south = true;
+  xs.forEach((xe, k) => {
+    const za = south ? zN : zS;
+    const zb = south ? zS : zN;
+    for (const t of [0.2, 0.5, 0.8]) pts.push([x + (xe - x) * t, za + (zb - za) * t]);
+    pts.push([xe, zb]);
+    if (k < xs.length - 1) {
+      const dir = south ? 1 : -1;
+      for (const a of [0.25, 0.5, 0.75]) {
+        const ang = a * Math.PI;
+        pts.push([xe - R + R * Math.cos(ang), zb + dir * R * Math.sin(ang)]);
+      }
+      pts.push([xe - 2 * R, zb]);
+    }
+    x = xe - 2 * R;
+    south = !south;
+  });
+  return pts;
+}
 
 // Gebäude-Grundstücke an der Landstraße. side = Seite rechts (+1) oder links (-1) in Fahrtrichtung
 // der Straße (die Westallee läuft nach Westen: +1 = Norden, -1 = Süden).
@@ -67,3 +106,39 @@ export const SITES = {
 };
 
 export const TURBINES = [[-575, -735], [-640, -800], [-835, -720], [-905, -800], [-1000, 700], [-930, 780]];
+
+// ---------------------------------------------------------------- Skigebiet
+// Hinter (westlich) dem Flugplatz: Talboden, eine steile Talstufe mit Serpentinen, darüber ein
+// Hochtal mit dem Skidorf (≈ 122 m) und ein Bergkessel, der im Westen bis zum Gipfel (≈ 505 m) steigt.
+export const ALPS = {
+  valley: { x0: -1150, x1: -1310, y: 16 },   // Talboden: steigt vom Flugplatz bis zum Fuß der Talstufe
+  step: { x0: -1310, x1: -1610, y: 122 },    // Talstufe bis zum Hochtal (Höhe oben)
+  // Bergkämme: Punkte [x, z, Höhe], R = wie weit die Hänge reichen
+  ridges: [
+    // Hauptkamm im Bogen: Nordgipfel – Gipfel – Südgipfel
+    { R: 1250, k: 2.5, pts: [[-2380, -1260, 330], [-2480, -840, 432], [-2720, -470, 398], [-2950, -60, 505], [-2800, 380, 392], [-2420, 790, 418], [-2330, 1230, 330]] },
+    // Seitenarme, die den Kessel einfassen (laufen zum Hochtal hin aus)
+    { R: 380, pts: [[-2480, -840, 432], [-2160, -780, 330], [-1920, -745, 215], [-1720, -720, 128]] },
+    { R: 380, pts: [[-2420, 790, 418], [-2100, 740, 310], [-1900, 720, 205], [-1700, 700, 126]] },
+  ],
+  // Pisten von oben nach unten (w = halbe Breite); der Funpark zählt mit (ruhiger Hang)
+  pistes: [
+    { n: 1, name: 'Gipfelabfahrt', c: 'red', w: 16, pts: [[-2868, -30], [-2862, 38], [-2838, 118], [-2820, 137], [-2795, 142], [-2731, 125], [-2651, 76], [-2636, 81], [-2590, 120], [-2562, 123], [-2547, 111], [-2517, 63], [-2491, 45], [-2463, 40], [-2402, 57], [-2367, 55], [-2342, 41], [-2275, -14], [-2220, -35], [-2124, -46], [-1892, -46]] },
+    { n: 2, name: 'Panorama', c: 'blue', w: 18, pts: [[-2908, 10], [-2883, 2], [-2872, 8], [-2871, 50], [-2841, 101], [-2838, 161], [-2846, 223], [-2834, 242], [-2803, 268], [-2689, 338], [-2656, 335], [-2616, 305], [-2603, 303], [-2494, 367], [-2384, 380], [-2309, 365], [-2267, 325], [-2242, 287], [-2219, 287], [-2151, 307], [-2125, 302], [-2117, 281], [-2131, 184], [-2125, 160], [-2110, 141], [-2053, 103], [-1962, 100], [-1892, 74]] },
+    { n: 3, name: 'Direttissima', c: 'black', w: 13, pts: [[-2876, -70], [-2843, -123], [-2825, -135], [-2803, -139], [-2691, -126], [-2616, -82], [-2578, -73], [-2476, -93], [-2172, -96], [-2044, -130], [-1892, -142]] },
+    { n: 4, name: 'Nordhang', c: 'red', w: 16, pts: [[-2316, -646], [-2298, -628], [-2247, -628], [-2165, -570], [-2151, -540], [-2143, -448], [-2134, -427], [-2112, -403], [-1892, -286]] },
+    { n: 5, name: 'Waldabfahrt', c: 'blue', w: 15, pts: [[-2348, -630], [-2337, -619], [-2325, -619], [-2242, -671], [-2221, -677], [-2206, -673], [-2200, -658], [-2230, -585], [-2230, -560], [-2214, -555], [-2141, -565], [-2113, -563], [-2048, -523], [-2025, -491], [-2012, -484], [-1922, -487], [-1881, -474], [-1869, -461], [-1865, -443], [-1876, -342]] },
+    { n: 6, name: 'Übungshang', c: 'blue', w: 24, pts: [[-2036, 186], [-1852, 160]] },
+    { n: 7, name: 'Kammweg', c: 'red', w: 13, pts: [[-2908, -78], [-2884, -112], [-2882, -162], [-2875, -180], [-2850, -200], [-2783, -225], [-2756, -247], [-2707, -313], [-2682, -379], [-2667, -404], [-2490, -534], [-2407, -610], [-2348, -654]] },
+    { name: 'Funpark', c: 'park', w: 24, pts: [[-2205, -212], [-1900, -208]] },
+  ],
+  // Lifte: Talstation a → Bergstation b
+  lifts: {
+    gondola: { a: [-1872, 10], b: [-2906, -32] },
+    chair: { a: [-1872, -262], b: [-2326, -641] },
+    tbar: { a: [-1856, 160], b: [-2030, 184] },
+  },
+  summit: { x: -2922, z: -35, hw: 30, hd: 30, y: 552 },
+  // Skidorf im Hochtal: hier bleibt das Gelände ruhig
+  village: { x0: -1850, x1: -1615, z0: -300, z1: 300, blend: 230 },
+};

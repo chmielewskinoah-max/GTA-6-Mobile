@@ -20,7 +20,8 @@ const SHARD_COUNT = 48;
 // Launch Control
 const LC_ARM_KMH = 4;      // nur im Stand (bzw. ganz langsam) scharf schalten
 const LC_READY = 0.3;      // so lange (s) muss der Motor am Begrenzer hängen, dann ist der Start bereit
-const LC_FADE = [90, 140]; // Boost voll bis ..., ausgeblendet bei ... km/h
+const LC_FADE = [150, 210]; // Boost voll bis ..., ausgeblendet bei ... km/h
+const LC_JOLT = 0.45;     // so lange (s) gibt es beim Loslassen einen extra Ruck
 const MOTOR_DEFAULT = { cyl: 8, idle: 900, red: 7500, launch: 4000, gears: 7, sub: 0.3, rasp: 0.5, bright: 1 };
 const _probe = new THREE.Vector3();
 
@@ -471,6 +472,7 @@ export class CarController {
           lc.t = 0;
           c.lspin = 1;
           this.kick = 1;
+          this.traffic.fx?.shake(0.3); // kurzer Ruck durchs Bild
         } else lc.state = 'off';
       } else {
         lc.rev = gasIn > 0.6 ? lc.rev + dt : 0;
@@ -482,11 +484,13 @@ export class CarController {
       const fade = THREE.MathUtils.clamp((LC_FADE[1] - kmh0) / (LC_FADE[1] - LC_FADE[0]), 0, 1);
       // Gas weg, Bremse, Unfall oder schnell genug: Boost vorbei
       if (gasIn < 0.5 || input.brake || input.handbrake || dead || lc.t > 6 || fade <= 0 || (lc.t > 0.6 && kmh0 < 3)) lc.state = 'off';
-      c.launchK = lc.state === 'go' ? fade : 0;
+      // in den ersten Sekundenbruchteilen ein zusätzlicher Ruck (der Wagen wird regelrecht nach vorn geworfen)
+      const jolt = Math.max(0, 1 - lc.t / LC_JOLT);
+      c.launchK = lc.state === 'go' ? fade + 1.1 * jolt : 0;
     } else c.launchK = 0;
     c.hold = lc.state === 'armed';
-    if (c.lspin > 0) c.lspin = c.lspin > 0.02 ? c.lspin * Math.exp(-dt * 2.6) : 0;
-    this.kick *= Math.exp(-dt * 2.4);
+    if (c.lspin > 0) c.lspin = c.lspin > 0.02 ? c.lspin * Math.exp(-dt * 1.6) : 0;
+    this.kick *= Math.exp(-dt * 1.8);
     if (this.kick < 0.01) this.kick = 0;
     const sp0 = c.speed;
 
@@ -522,8 +526,8 @@ export class CarController {
     if (!c.air && !dead) {
       const aRef = t.perf.aT / ACCEL_SCALE;
       sqT = this.aF > 0 ? Math.min(1.3, this.aF / aRef) * 0.016 : Math.max(-1.2, this.aF / t.perf.brake) * 0.02;
-      if (c.hold) sqT = gasIn > 0.6 ? 0.022 : 0.005;
-      sqT += 0.014 * (c.lspin || 0);
+      if (c.hold) sqT = gasIn > 0.6 ? 0.03 : 0.005;
+      sqT += 0.028 * (c.lspin || 0);
       sqT *= 1 + Math.max(0, (t.handling.roll - 0.004) * 90); // SUV federt weicher
     }
     c.squatV = (c.squatV || 0) + ((sqT - (c.squat || 0)) * 90 - (c.squatV || 0) * 11) * dt;
