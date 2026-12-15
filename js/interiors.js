@@ -968,6 +968,18 @@ function buildWorkshop(K, A, ext) {
   S.box(11.9, 0.8, 7.1, 0.55, 0.38, 0.05, '#111111');
   S.box(11.9, 0.84, 7.07, 0.48, 0.3, 0.02, '#58a6ff', { mat: M.glow });
   for (const [x, z] of [[11.0, 5.9], [12.2, 5.9], [11.6, 7.8]]) S.box(x, 0, z, 0.45, 0.46, 0.45, '#bdc3c7', { col: FURN });
+  // Verkaufstisch: hier kauft man Autos (garage.js); gekaufte Autos stehen danach vorne auf der Zufahrt
+  S.interact(11.6, 5.0, 0, 1.7, 'Autos kaufen', 'dealer');
+  const [dx, dz] = S.W(9.5, -10.5);
+  K.dealer = {
+    name: 'Autohaus am Flugplatz',
+    x: dx, z: dz,
+    // Abholplätze vor der Glasfront (Nase zur Zufahrt)
+    spots: [[6, -15], [10.5, -15], [2, -15], [6, -20.5], [10.5, -20.5], [2, -20.5]].map(([lx, lz]) => {
+      const [x, z] = S.W(lx, lz);
+      return { x, z, heading: Math.PI };
+    }),
+  };
   const ad = K.panel(256, 160, (g, w, h) => {
     const gr = g.createLinearGradient(0, 0, w, h);
     gr.addColorStop(0, '#1a1a2e');

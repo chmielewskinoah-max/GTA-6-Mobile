@@ -500,9 +500,9 @@ export class Survival {
     this.updateBars(car);
   }
 
-  flash(msg) {
+  flash(msg, time = 2.2) {
     this.toastMsg = msg;
-    this.toastT = 2.2;
+    this.toastT = time;
   }
 
   updateBars(car) {

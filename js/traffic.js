@@ -126,6 +126,7 @@ export class Traffic {
     const rand = this.rand;
     this.types = buildCarTypes();
     const mats = carMaterials();
+    this.mats = mats; // auch für die Vorschaubilder im Fahrzeug-Menü
     this.target = 0;
     this.reserved = new Map();
     this.frustum = new THREE.Frustum();
@@ -177,6 +178,18 @@ export class Traffic {
       this.parked.push(c);
     }
 
+    // ---------- Privatfahrzeuge (gekaufte Autos des Spielers, verwaltet von garage.js) ----------
+    // Je Modell ein fester Platz. Anfangs in der Garage (unsichtbar); draußen gelten sie als geparkt –
+    // sie verschwinden also nie von selbst. Nur diese Autos können je dem Spieler gehören.
+    this.personal = this.types.map((t, type) => {
+      const col = new THREE.Color(t.palette[0]);
+      return {
+        type, x: 0, y: 0, z: 0, heading: 0, color: col, baseColor: col, parked: false, active: false, locked: true,
+        ai: false, driver: false, speed: 0, spin: 0, steer: 0, personal: true, pvId: null, blinkT: 0,
+      };
+    });
+    this.parked.push(...this.personal);
+
     // ---------- Highway: Geschwindigkeitsprofil und Auffahrten am Stadtrand ----------
     this.highway = world.roads?.byName?.highway || null;
     this.hwEntries = new Map();
@@ -205,7 +218,7 @@ export class Traffic {
       });
     }
     // Autos, die sich bewegen können (Verkehr + vom Spieler bewegte Parker)
-    this.dynamic = [...this.cars];
+    this.dynamic = [...this.cars, ...this.personal];
     this.playerCar = null;
 
     // ---------- Instanced Meshes ----------
@@ -813,6 +826,7 @@ export class Traffic {
       this.skidPrev[0] = this.skidPrev[1] = null;
       this.snowPrev[0] = this.snowPrev[1] = null;
     }
+    for (const c of this.personal) if (c.blinkT > 0) c.blinkT = Math.max(0, c.blinkT - dt);
     this.updateLights(pp);
     this.flush();
   }
@@ -938,13 +952,24 @@ export class Traffic {
     for (const c of this.dynamic) {
       if (!Traffic.present(c)) continue;
       const lit = c.player || (c.active && c.driver);
-      if (!lit) continue;
+      const blink = c.blinkT > 0;
+      if (!lit && !blink) continue;
       if (Math.abs(c.x - pp.x) > 160 || Math.abs(c.z - pp.z) > 160) continue;
       if (k > pos.count - 4) break;
       const L = this.types[c.type].lamps;
       const brake = c.braking ? 1 : 0;
       const bl = c.dmg ? c.dmg.light : NO_BREAK;
       if (c.dmg && c.dmg.dead) continue;
+      if (blink) {
+        // Auf-/Zuschließen: Blinker vorne und hinten leuchten kurz orange auf
+        if (c.blinkT % 0.5 > 0.22) {
+          if (!bl[0]) add(c, L.hx, L.hy, L.hz, 1.3, 0.62, 0.05);
+          if (!bl[1]) add(c, -L.hx, L.hy, L.hz, 1.3, 0.62, 0.05);
+          if (!bl[2]) add(c, L.tx, L.ty, L.tz, 1.3, 0.55, 0.04);
+          if (!bl[3]) add(c, -L.tx, L.ty, L.tz, 1.3, 0.55, 0.04);
+        }
+        if (!lit || k > pos.count - 4) continue;
+      }
       if (n > 0.02) {
         const hb = 0.9 * n;
         if (!bl[0]) add(c, L.hx, L.hy, L.hz, hb, hb * 0.92, hb * 0.78);
@@ -1035,6 +1060,50 @@ export class Traffic {
       c.driver = false;
       c.locked = false;
     }
+  }
+
+  /**
+   * Privatfahrzeug abstellen: sichtbar, abgeschlossen, Motor aus, ohne Schwung. Lackfarbe nach Wahl.
+   * pose: { x, z, heading } – Höhe und Neigung kommen vom Gelände.
+   */
+  placePersonal(c, pose, color) {
+    if (!c.personal || c.player) return false;
+    if (c.hiSlot >= 0) this.releaseHi(c);
+    Object.assign(c, {
+      x: pose.x, z: pose.z, heading: pose.heading, parked: true, active: false, ai: false, driver: false, locked: true,
+      mode: 'free', plan: null, speed: 0, slip: 0, yawRate: 0, drift: 0, spinOut: 0, spin: 0, spinR: 0, steer: 0,
+      vy: 0, air: false, roll: 0, squat: 0, squatV: 0, hold: false, launchK: 0, lspin: 0, braking: false, stuck: 0,
+    });
+    if (color) {
+      c.color = new THREE.Color(color);
+      c.baseColor = c.color;
+      this.recolor(c);
+    }
+    const g = this.groundPose(c, pose.y ?? this.world.groundHeightAt(pose.x, pose.z, 1e4));
+    c.y = g.y;
+    c.pitch = g.pitch;
+    c.groll = g.roll;
+    if (c.vis) this.damage.dropVisual(c); // eigenes Modell wird am neuen Ort neu aufgebaut
+    this.writeMatrices(c);
+    this.lodTimer = 0;
+    return true;
+  }
+
+  /** Auto aus der Welt nehmen (Privatfahrzeug in die Garage, verkauftes Auto abgeholt). */
+  removeCar(c) {
+    if (c.player) return false;
+    this.release(c);
+    this.resetDamage(c);
+    c.parked = false;
+    c.active = false;
+    c.ai = false;
+    c.driver = false;
+    c.speed = 0;
+    c.slip = 0;
+    c.yawRate = 0;
+    c.blinkT = 0;
+    this.writeMatrices(c);
+    return true;
   }
 
   leavePlayerCar() {
@@ -1356,6 +1425,7 @@ export class Traffic {
     let best = null;
     const out = this._sup || (this._sup = { y: 0, car: null });
     const check = (c) => {
+      if (!Traffic.present(c)) return; // z. B. Privatfahrzeug in der Garage
       const dx = x - c.x;
       const dz = z - c.z;
       if (Math.abs(dx) > 6 || Math.abs(dz) > 6) return;
@@ -1806,7 +1876,7 @@ export class Traffic {
 
   /** Schiebt den Spieler aus allen Autos heraus (gedrehte Rechtecke). */
   collidePlayer(pos, slack = 0.3) {
-    const near = (c) => Math.abs(c.x - pos.x) < 6 && Math.abs(c.z - pos.z) < 6 && Math.abs((c.y || 0) - pos.y) < 3;
+    const near = (c) => Traffic.present(c) && Math.abs(c.x - pos.x) < 6 && Math.abs(c.z - pos.z) < 6 && Math.abs((c.y || 0) - pos.y) < 3;
     let hit = null;
     const check = (c) => {
       if (!near(c) || this.aboveCar(c, pos, slack) || !this.pushOut(c, pos, 0.35)) return;

@@ -1235,6 +1235,7 @@ export function buildWorld(scene, renderer) {
     interiorAt,
     interactAt,
     repairZones: interiors.repairZones,
+    dealer: interiors.dealer || null, // Autohaus am Flugplatz (Abholplätze für gekaufte Autos)
     /** Kein Parken vor der Werkstatt-Einfahrt */
     noParking: (x, z) => !!workshop && x > workshop.x0 - 3 && x < workshop.x1 + 3 && Math.abs(z - workshop.frontZ) < 7,
   };

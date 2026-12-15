@@ -44,6 +44,18 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Pistenraupen** (abgestellt): in der Garage, am Rand einer Piste, an der Bergstation der Sesselbahn und im Dorf
 - **Fahren auf Schnee**: Auf geräumter Schneefahrbahn haften die Reifen spürbar weniger (ca. 65 %), im Tiefschnee noch weniger (ca. 42 %): längeres Anfahren, doppelter Bremsweg, das Heck kommt leichter, Drifts halten länger. Hinter den Rädern bleiben graublaue Reifenspuren im Schnee (folgen auch steilen Hängen), beim Rutschen und Durchdrehen staubt Schnee auf
 - **Reparatur**: an der Tankstelle, in der Werkstatt in der Stadt oder in der Werkstatt am Flugplatz kurz anhalten
+- **Eigene Fahrzeuge (Privatfahrzeuge)** – Knopf mit dem Auto oben rechts neben der Pause (PC: Taste **V**). Das Menü pausiert das Spiel:
+  - **Geld**: Kontostand oben rechts unter den Knöpfen, Start mit $50.000. Geld verdient man, indem man **geklaute Autos in einer Werkstatt verkauft** (Stadt oder Flugplatz): mit dem Auto hineinfahren, anhalten, oben erscheint „Verkaufen · $…“. Der Preis richtet sich nach Modell und Zustand (bis zu 10 % vom Neupreis), danach hat der Ankäufer eine Minute keine Zeit. Man steigt aus, der Wagen wird abgeholt. Eigene Autos werden nicht angekauft
+  - **Händler** (online im Menü, Lieferung in die Garage) oder im **Autohaus am Flugplatz** am Verkaufstisch („Autos kaufen“, das Auto steht danach draußen vor der Tür): alle sechs Modelle mit Vorschaubild, Spitze, Motor und Preis ($120.000 bis $1.250.000), Farbe wählbar. Kaufen nur mit genug Geld („Es fehlen $…“) und mit Bestätigung. Jedes Modell gibt es einmal
+  - **Mein Fahrzeug**: Bild in der eigenen Farbe mit Kennzeichen, Status (in der Garage / unterwegs mit Entfernung und Himmelsrichtung / du fährst es / zerstört), Zustand, Farbe
+    - **Anfordern**: Steht das Auto in der Nähe (unter 60 m), sagt das Spiel, wo es steht, und es blinkt kurz. Sonst erscheint es auf einem freien Platz in der Nähe: auf einer Parkspur in der Stadt, am Straßenrand im Umland oder auf einem freien Parkplatz, in Fahrtrichtung ausgerichtet. Nie in Gebäuden, im Wasser, unter Decken, auf anderen Autos, Passanten oder dem Spieler. Bevorzugt etwa 25 m entfernt und nicht direkt vor der Kamera
+    - **Zurückrufen**: Das Auto verschwindet aus der Welt und steht wieder in der Garage, Schäden bleiben erhalten
+    - **Hier einparken**: im Auto (anhalten) oder daneben: abschließen, der Platz bleibt gespeichert – auch nach einem Neustart steht es dort
+    - **Neu lackieren** ($2.500)
+  - **Garage**: alle gekauften Autos, eines ist das aktive. Es ist immer nur ein eigenes Auto gleichzeitig unterwegs; ein anderes wird dafür automatisch in die Garage gebracht
+  - Das eigene Auto lässt sich **ohne Einschlagen** öffnen (Funkschlüssel: Blinker leuchten kurz, Piepton) und schließt sich nach dem Aussteigen selbst ab. Beim Einsteigen steht „Dein Fahrzeug“ unter dem Modellnamen. Zu Fuß zeigt eine blaue Markierung mit Entfernung, wo es steht. Fremde und geklaute Autos verhalten sich wie bisher und lassen sich nicht anfordern
+  - **Zerstört?** Die **Versicherung** ersetzt das Auto gegen eine kleine Gebühr (1,5 % vom Neupreis, mindestens $1.000). Nach 30 Sekunden steht es repariert in der Garage. Man verliert es nie
+  - **Gespeichert** im Browser (bleibt nach Neuladen/Neustart): Kontostand, gekaufte Autos mit Modell, Farbe, Kennzeichen, Schäden, Standort draußen und das aktive Fahrzeug
 - **Begehbare Gebäude** (in Räumen rückt die Kamera näher heran und bleibt unter der Decke; nachts sind die Räume beleuchtet):
   - **Diner**: Windfang, Gastraum mit Schachbrettboden, Theke mit Hockern, Sitznischen am Fenster, Jukebox, Rückbuffet mit Speisekarte und Neon, Küche hinter einer Durchreiche, Flur mit zwei WCs und Hinterausgang. An der Theke „Essen bestellen“ füllt das Leben wieder auf
   - **Flugplatz-Terminal** („FLUGPLATZ“): unten Check-in, Abflugtafel, Wartebereich und Café („Kaffee bestellen“ füllt ebenfalls das Leben auf), über eine Treppe nach oben zur Flugschule mit Briefingraum, Pilotenlounge (Spinde, Sofas, Küche) und Simulatorraum
@@ -71,6 +83,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 | ⬆-Button: springen | Leertaste |
 | Im Auto: Gas / Bremse, Lenkpfeile (Finger darf zum Nachbar-Button gleiten, abschaltbar). Verschluckt das System das Loslassen eines Fingers, wird die Taste trotzdem freigegeben – keine hängende Lenkung mehr | W/S, A/D, Leertaste = Handbremse |
 | Im Stand: LAUNCH halten + Gas, LAUNCH loslassen = Launch-Start (oder Bremse + Gas, dann Bremse loslassen) | L (oder S) halten + W, dann loslassen |
+| Auto-Knopf oben rechts: eigene Fahrzeuge, Händler | V |
 
 ## Starten
 
@@ -121,6 +134,9 @@ js/audio.js         Motorsound (Web Audio, synthetisch): Zündtakt, Last, Schalt
 js/damage.js        Schadensmodell der Autos: Beulen, lose Teile, Scheiben, Feuer, Explosion
 js/effects.js       Partikel (Rauch, Feuer, Funken, Wasser, Trümmer), Lichtblitze, Trümmerteile
 js/survival.js      Leben, Unfallschaden, Tod, Todesbildschirm, Wiedereinstieg, Reparatur
+js/garage.js        Eigene Fahrzeuge und Geld: Kaufen, Anfordern (freien Platz suchen), Zurückrufen, Einparken, Versicherung, Verkauf geklauter Autos, Speichern
+js/garageui.js      Fahrzeug-Menü (Mein Fahrzeug, Garage, Händler), Kontostand, Verkaufen-Knopf, Markierung über dem eigenen Auto
+js/carthumbs.js     Vorschaubilder der Automodelle für das Menü (Studio-Licht, in der Wunschfarbe)
 js/ragdoll.js       Geschleuderte Figuren: Flug, Liegen, Aufsteh-Animation
 js/breakables.js    Zerstörbare Requisiten (Laternen, Zäune, Hydranten, Zapfsäulen …)
 js/signals.js       Ampeln an den Kreuzungen

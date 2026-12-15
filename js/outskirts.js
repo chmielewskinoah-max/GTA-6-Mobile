@@ -808,7 +808,7 @@ export function buildOutskirts(scene, renderer, ctx) {
   return {
     parking,
     walks,
-    interiors: { zones: K.zones, interactions: K.interactions, repairZones: K.repairZones },
+    interiors: { zones: K.zones, interactions: K.interactions, repairZones: K.repairZones, dealer: K.dealer || null },
     update(dt, cam) {
       for (const u of updaters) u(dt, cam);
     },

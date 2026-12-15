@@ -6,6 +6,7 @@ import { EngineSim } from './engine.js';
 //  - parkendes, abgeschlossenes Auto: Scheibe einschlagen -> einsteigen
 //  - Auto mit Fahrer (steht oder fährt langsam): Fahrer rausziehen -> einsteigen
 //  - offenes, leeres Auto: direkt einsteigen
+//  - eigenes Auto (gekauft, garage.js): wird beim Herangehen entriegelt – einfach einsteigen
 // Im Auto: links Gas & Bremse (Bremse im Stand = rückwärts), rechts Pfeile zum Lenken.
 
 const WALK_TO_DOOR = 0.35;
@@ -102,6 +103,7 @@ class Shards {
 /** Beschriftung der Kontext-Aktion an einem Auto (kurz: für die kleinen Buttons). */
 function actionLabel(car, short = false) {
   if (car.driver) return 'Rausziehen';
+  if (car.personal) return 'Einsteigen'; // eigenes Auto: kein Einbrechen nötig
   if (car.locked) return short ? 'Einschlagen' : 'Scheibe einschlagen';
   return 'Einsteigen';
 }
@@ -173,6 +175,7 @@ export class CarController {
     this.tmp = { x: 0, z: 0 };
     this.hitNpc = null; // (npc, car, speed) – setzt main.js (Schaden, Ragdoll)
     this.onInteract = null; // (id) – Aktionspunkte in Gebäuden (Essen bestellen …), setzt main.js
+    this.onPersonal = null; // (event, car) – eigenes Auto: 'unlock' beim Einsteigen, 'exit' beim Aussteigen (garage.js)
   }
 
   get driving() {
@@ -251,9 +254,12 @@ export class CarController {
         if (sel) this.startAction(sel.car, sel.side);
       } else {
         this.setPair(null);
-        const e = near[0];
-        // ohne Auto in der Nähe: Aktionspunkt in einem Gebäude (Theke, Café …)
-        const it = !e && this.player.onGround && this.world.interactAt ? this.world.interactAt(this.player.position) : null;
+        let e = near[0];
+        // Aktionspunkt in einem Gebäude (Theke, Café, Verkaufstisch …) – gilt, wenn er näher ist als
+        // die nächste Autotür (z. B. Verkaufstisch neben einem ausgestellten Auto)
+        const pp = this.player.position;
+        const it = this.player.onGround && this.world.interactAt ? this.world.interactAt(pp) : null;
+        if (it && e && Math.hypot(pp.x - it.x, pp.z - it.z) < e.d) e = null;
         this.setButton(e ? actionLabel(e.car) : it ? it.label : '', !e && !!it);
         if ((pressed || pick >= 0) && e) this.startAction(e.car, e.side);
         else if (pressed && it && this.onInteract) this.onInteract(it.id);
@@ -273,7 +279,8 @@ export class CarController {
 
   /** side: 1 = Fahrertür, -1 = Beifahrertür (man rutscht dann über den Beifahrersitz hinüber). */
   startAction(car, side = 1) {
-    const kind = car.driver ? 'pull' : car.locked ? 'smash' : 'enter';
+    const kind = car.driver ? 'pull' : car.locked && !car.personal ? 'smash' : 'enter';
+    if (car.personal) this.onPersonal?.('unlock', car); // Funkschlüssel: blinkt, piept, Tür offen
     this.traffic.takeOver(car); // Auto bleibt stehen, KI aus
     const door = this.traffic.doorPoint(car, { x: 0, z: 0 }, side);
     this.action = {
@@ -434,7 +441,7 @@ export class CarController {
     this.ui = {};
     this.carName.innerHTML = '';
     const brand = document.createElement('small');
-    brand.textContent = t.brand;
+    brand.textContent = car.personal ? `${t.brand} · Dein Fahrzeug` : t.brand;
     const model = document.createElement('b');
     model.textContent = t.model;
     this.carName.append(brand, model);
@@ -640,6 +647,7 @@ export class CarController {
   /** Sofort raus aus dem Auto (Wiedereinstieg nach dem Tod) – ohne Animation. */
   forceExit() {
     if (this.state === 'drive') {
+      if (this.car?.personal) this.onPersonal?.('exit', this.car);
       this.traffic.leavePlayerCar();
       this.car = null;
       this.stopEngine();
@@ -676,6 +684,7 @@ export class CarController {
     const seat = this.traffic.toWorld(c, t.seat.x, t.seat.z, { x: 0, z: 0 });
     const side = this.exitSide(c);
     const door = this.traffic.doorPoint(c, { x: 0, z: 0 }, side);
+    if (c.personal) this.onPersonal?.('exit', c);
     this.traffic.leavePlayerCar();
     this.car = null;
     this.stopEngine();

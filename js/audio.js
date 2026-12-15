@@ -171,6 +171,37 @@ export class EngineAudio {
     else if (this.volume > 0) this.ctx.resume().catch(() => {});
   }
 
+  /** Kurze Töne direkt an den Ausgang (Funkschlüssel, Kasse) – unabhängig vom Motorsound. */
+  beep(freqs, len = 0.07, gap = 0.1, type = 'square', level = 0.07) {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running' || this.volume <= 0 || this.paused) return;
+    const t0 = ctx.currentTime + 0.01;
+    const v = level * this.volume;
+    freqs.forEach((f, i) => {
+      const t = t0 + i * gap;
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(f, t);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(v, t + 0.008);
+      g.gain.setTargetAtTime(0, t + len * 0.7, len * 0.25);
+      o.connect(g).connect(ctx.destination);
+      o.start(t);
+      o.stop(t + len + 0.15);
+    });
+  }
+
+  /** Funkschlüssel: einmal piepen = auf, zweimal = zu. */
+  chirp(n = 1) {
+    this.beep(n === 1 ? [2350] : [2350, 2350], 0.06, 0.13, 'square', 0.045);
+  }
+
+  /** Kasse: Kauf oder Verkauf. */
+  chime() {
+    this.beep([1046, 1568], 0.16, 0.09, 'sine', 0.12);
+  }
+
   /** Motor des Autos, in dem man gerade sitzt (spec = cars.js motor). */
   start(spec) {
     this.spec = spec;
