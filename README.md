@@ -84,6 +84,10 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - Symbole (Werkstatt, Autohaus, Tankstelle, Essen, Café) und Ortsnamen erscheinen erst, wenn du dort warst; dein eigenes Auto und du selbst sind immer zu sehen. Unten Legende und Maßstab
   - Der **Erkundungsstand wird im Browser gespeichert** und bleibt beim Neuladen erhalten
   - Drei Detailstufen (Übersicht, mittel, nah); Kacheln entstehen nach und nach im Hintergrund, das Sichtbare zuerst – das Bild bleibt dabei flüssig. Beim Schließen wird der Speicher der feinen Stufen wieder freigegeben
+- **Eigenes Auto bleibt beim Neuladen draußen (0.21.1)** – vorher landete es nach dem Neuladen oft in der Garage, weil die Prüfung des alten Platzes zu streng war (Hang, ein Passant daneben, ein zufällig dort parkendes Auto). Jetzt:
+  - Das Auto steht wieder **genau dort, wo du es abgestellt hast** – auch am Hang, auf der Wiese oder am Berg, mit seinen Schäden; ein Verkehrsauto, das zufällig auf dem Platz steht, weicht
+  - Hast du das Spiel **während der Fahrt** geschlossen oder neu geladen, steht das Auto am nächsten freien Platz am Straßenrand (statt mitten auf der Fahrbahn). Du selbst startest wie immer in der Stadt – Minimap und große Karte zeigen, wo dein Auto steht
+  - Nur wenn dort gar nichts mehr passt (z. B. nach einem Update ein Gebäude an der Stelle), kommt es in die Garage
 
 ## Geplant (spätere Updates)
 

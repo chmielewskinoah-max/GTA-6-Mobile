@@ -169,6 +169,7 @@ export class Garage {
       const c = this.carOf(v);
       if (!c || !c.parked) continue;
       v.pos = { x: +c.x.toFixed(2), y: +(c.y || 0).toFixed(2), z: +c.z.toFixed(2), heading: +c.heading.toFixed(4) };
+      if (c.player) v.pos.drive = 1; // gerade gefahren (steht vermutlich mitten auf der Straße)
       v.damage = packDamage(c.dmg);
       v.health = c.dmg ? Math.round(c.dmg.hp) : 100;
     }
@@ -179,7 +180,12 @@ export class Garage {
     }
   }
 
-  /** Nach dem Laden: Autos, die beim letzten Mal draußen standen, wieder hinstellen. */
+  /**
+   * Nach dem Laden: Autos, die beim letzten Mal draußen standen, wieder hinstellen –
+   * genau dort, wo sie standen (auch am Hang oder auf der Wiese). Zufällig dort stehende Autos des
+   * Verkehrs weichen. Wurde das Auto beim Beenden gerade gefahren, kommt es an den nächsten freien
+   * Platz am Straßenrand. Nur wenn es gar nicht anders geht, landet es in der Garage.
+   */
   restore() {
     const now = Date.now();
     let outSeen = false;
@@ -188,19 +194,37 @@ export class Garage {
       if (v.status !== 'out') continue;
       const c = this.carOf(v);
       const ok = v.pos && [v.pos.x, v.pos.z, v.pos.heading].every(Number.isFinite);
-      const yHint = Number.isFinite(v.pos?.y) ? v.pos.y + 2 : undefined;
-      const fit = !outSeen && c && ok ? this.fits(c.type, v.pos.x, v.pos.z, v.pos.heading, { self: c, ignorePlayer: true, yHint }) : null;
-      if (fit) {
+      const spot = !outSeen && c && ok ? this.restoreSpot(c, v.pos) : null;
+      if (spot) {
         unpackDamage(this.traffic, c, v.damage); // Dellen, Teile, Scheiben wie beim Abstellen
-        this.spawnAt(v, c, { x: v.pos.x, z: v.pos.z, heading: v.pos.heading, y: fit.y });
+        this.spawnAt(v, c, spot);
         outSeen = true;
       } else {
-        // Platz inzwischen belegt: in die Garage gebracht (Schaden bleibt gespeichert)
+        // kein Platz mehr (z. B. Welt verändert): in die Garage gebracht (Schaden bleibt gespeichert)
         v.status = 'garage';
         v.pos = null;
       }
     }
     this.save();
+  }
+
+  /** Platz für ein gespeichertes Auto: { x, z, heading, y } oder null. */
+  restoreSpot(c, p) {
+    const y = Number.isFinite(p.y) ? p.y : undefined;
+    // 1) beim Beenden gefahren: nächster freier Platz am Rand (nicht mitten auf der Fahrbahn)
+    if (p.drive) {
+      const s = this.findSpot(c, p.x, p.z, { minD: 0, rMax: 45, target: 0, noRing: true, noView: true, ignorePlayer: true, y });
+      if (s) return s;
+    }
+    // 2) genau dort, wo es stand – nur Gebäude, Wasser, Innenräume und Brücken zählen
+    const conflicts = [];
+    const fit = this.fits(c.type, p.x, p.z, p.heading, { self: c, ignorePlayer: true, yHint: y !== undefined ? y + 2 : undefined, restore: true, conflicts });
+    if (fit) {
+      for (const oc of conflicts) this.traffic.removeCar(oc); // Verkehr/Parker an dieser Stelle weichen
+      return { x: p.x, z: p.z, heading: p.heading, y: fit.y };
+    }
+    // 3) sonst ein freier Platz in der Nähe
+    return this.findSpot(c, p.x, p.z, { minD: 0, rMax: 80, target: 0, noView: true, ignorePlayer: true, y });
   }
 
   // ---------- Geld ----------
@@ -572,6 +596,8 @@ export class Garage {
   /**
    * Passt ein Auto dieses Modells an die Stelle? Geprüft: Boden (kein Wasser, nicht zu steil),
    * Gebäude/Mauern/Laternen, Innenräume, Brücken darüber, andere Autos, Passanten und der Spieler.
+   * opts.restore: gespeichertes Auto zurückstellen – Neigung egal, Passanten egal, andere Autos
+   *   werden nur in opts.conflicts gesammelt (sie weichen), Hindernisse ohne Sicherheitsabstand.
    * @returns { y } oder null
    */
   fits(type, x, z, heading, opts = {}) {
@@ -588,9 +614,9 @@ export class Garage {
     // Neigung
     _tmp.type = type; _tmp.x = x; _tmp.z = z; _tmp.heading = heading;
     const pose = T.groundPose(_tmp, g);
-    if (Math.abs(pose.pitch) > 0.2 || Math.abs(pose.roll) > 0.2) return null;
+    if (!opts.restore && (Math.abs(pose.pitch) > 0.2 || Math.abs(pose.roll) > 0.2)) return null;
     // Hindernisse: drei Kreise entlang des Autos
-    const r = t.width / 2 + 0.3;
+    const r = t.width / 2 + (opts.restore ? 0 : 0.3);
     const fx = Math.sin(heading);
     const fz = Math.cos(heading);
     const offs = [t.length / 2 - r + 0.2, 0, -(t.length / 2 - r + 0.2)];
@@ -616,9 +642,13 @@ export class Garage {
           for (const b of [ot.length / 2 - orr + 0.2, 0, -(ot.length / 2 - orr + 0.2)]) {
             const dx = x + fx * a - (oc.x + ofx * b);
             const dz = z + fz * a - (oc.z + ofz * b);
-            if (dx * dx + dz * dz < (r + orr + 0.4) ** 2) return null;
+            if (dx * dx + dz * dz < (r + orr + 0.4) ** 2) {
+              if (!opts.restore || oc.personal) return null;
+              if (!opts.conflicts.includes(oc)) opts.conflicts.push(oc);
+            }
           }
         }
+        if (opts.restore) continue;
         // fährt jemand gerade darauf zu? (Verkehr auf derselben Spur)
         if (oc.ai && Math.abs(oc.speed) > 1) {
           const dx = x - oc.x;
@@ -628,6 +658,7 @@ export class Garage {
         }
       }
     }
+    if (opts.restore) return { y: g };
     // Passanten nicht verdrängen
     const clear = t.length / 2 + 2.2;
     for (const n of this.npcs?.npcs || []) {
@@ -705,11 +736,11 @@ export class Garage {
     const minD = opts.minD ?? 9;
     const rMax = opts.rMax ?? 110;
     const target = opts.target ?? 26;
-    const py = this.player.position.y;
-    const frustum = this.traffic.frustum;
+    const py = opts.y ?? this.player.position.y;
+    const frustum = opts.noView ? null : this.traffic.frustum;
     const list = this.candidates(cx, cz, rMax);
     // Notlösung abseits der Straßen: Ringe um den Punkt (nur flach und frei)
-    for (const rr of [16, 24, 34, 48, 64]) {
+    for (const rr of opts.noRing ? [] : [16, 24, 34, 48, 64]) {
       for (let k = 0; k < 20; k++) {
         const a = (k / 20) * Math.PI * 2 + rr;
         list.push({ x: cx + Math.sin(a) * rr, z: cz + Math.cos(a) * rr, heading: a + Math.PI / 2, kind: 'ring' });
@@ -729,7 +760,7 @@ export class Garage {
     let tests = 0;
     for (const [, s] of scored) {
       if (++tests > 260) break;
-      const f = this.fits(c.type, s.x, s.z, s.heading, { self: c, yHint: (s.y ?? py) + 3, yRef: s.kind === 'ring' ? py : undefined });
+      const f = this.fits(c.type, s.x, s.z, s.heading, { self: c, ignorePlayer: opts.ignorePlayer, yHint: (s.y ?? py) + 3, yRef: s.kind === 'ring' ? py : undefined });
       if (f) return { x: s.x, z: s.z, heading: s.heading, y: f.y, kind: s.kind };
     }
     return null;
