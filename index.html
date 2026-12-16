@@ -89,7 +89,7 @@
   <!-- Uhrzeit im Spiel -->
   <div id="clock">--:--</div>
   <!-- Minimap (Form und Größe in den Einstellungen) -->
-  <div id="minimap" aria-hidden="true"><canvas></canvas></div>
+  <div id="minimap" role="button" aria-label="Große Karte öffnen" title="Karte öffnen (M)"><canvas></canvas></div>
 
   <!-- Lebensbalken und Fahrzeugzustand -->
   <div id="hud-bars">
@@ -125,6 +125,24 @@
 
   <!-- Modellname beim Einsteigen -->
   <div id="car-name" class="hidden"></div>
+
+  <!-- Große Karte (Minimap antippen oder Taste M) -->
+  <div id="bigmap" class="hidden" role="dialog" aria-label="Karte">
+    <canvas></canvas>
+    <div class="bm-top">
+      <div class="bm-title">Karte<small id="bm-explored"></small></div>
+      <button class="bm-btn bm-close" aria-label="Karte schließen">✕</button>
+    </div>
+    <div class="bm-side">
+      <div class="bm-north" aria-hidden="true">N</div>
+      <button class="bm-btn" data-bm="in" aria-label="Hineinzoomen">+</button>
+      <button class="bm-btn" data-bm="out" aria-label="Herauszoomen">−</button>
+      <button class="bm-btn" data-bm="me" aria-label="Zu mir">
+        <svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="bm-legend"></div>
+  </div>
 
   <!-- Pause / Optionen -->
   <button id="btn-menu" class="btn btn-menu" aria-label="Pause und Optionen">

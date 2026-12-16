@@ -17,11 +17,13 @@ import { Garage } from './garage.js';
 import { GarageMenu } from './garageui.js';
 import { CarThumbs } from './carthumbs.js';
 import { Minimap } from './minimap.js';
+import { BigMap } from './bigmap.js';
+import { Exploration } from './explore.js';
 import { analyseType } from './damage.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.20.1 · Flüssiger';
+const VERSION = '0.21.0 · Große Karte';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 
@@ -171,6 +173,8 @@ const garage = new Garage({ traffic, world, player, carCtl, npcs, survival, audi
 const minimap = new Minimap({ world, player, carCtl, garage, camera });
 settings.watch('minimap', (v) => minimap.setShape(v));
 settings.watch('minimapSize', (v) => minimap.setSize(v));
+// Erkundung (für die große Karte; bleibt beim Neuladen erhalten)
+const explore = new Exploration();
 // Sichtweite: Kamera-Fernebene, Nebel, Himmelskugel und Detailstufen des Umlands
 settings.watch('viewDistance', (v) => {
   world.setViewDistance(v);
@@ -191,6 +195,37 @@ todDef.status = () => dayNight.clock;
 document.getElementById('btn-reload').addEventListener('click', () => location.reload());
 
 let paused = false;
+// Große Karte: Minimap antippen oder Taste M (pausiert das Spiel)
+const bigMap = new BigMap({
+  minimap, explore, player, carCtl, garage,
+  onOpen() {
+    paused = true;
+    engineAudio.setPaused(true);
+    controls.reset();
+    document.getElementById('hint').classList.add('hidden');
+  },
+  onClose() {
+    if (menu.isOpen || garageMenu.isOpen) return;
+    paused = false;
+    engineAudio.setPaused(false);
+    clock.getDelta();
+  },
+});
+const canOpenMap = () => overlay.classList.contains('hidden') && !survival.dead && !menu.isOpen && !garageMenu.isOpen;
+{
+  // Antippen der Minimap (Tippen, nicht Wischen)
+  const mmEl = document.getElementById('minimap');
+  let down = null;
+  mmEl.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId }; });
+  mmEl.addEventListener('pointerup', (e) => {
+    const d = down;
+    down = null;
+    if (!d || d.id !== e.pointerId) return;
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 14 || performance.now() - d.t > 600) return;
+    if (canOpenMap()) bigMap.open();
+  });
+  mmEl.addEventListener('pointercancel', () => { down = null; });
+}
 const menu = new Menu(settings, {
   onOpen() {
     paused = true;
@@ -199,6 +234,7 @@ const menu = new Menu(settings, {
     document.getElementById('hint').classList.add('hidden');
   },
   onClose() {
+    if (bigMap.isOpen) return; // die große Karte bleibt offen und pausiert weiter
     paused = false;
     engineAudio.setPaused(false);
     clock.getDelta(); // Pausenzeit nicht als Zeitsprung werten
@@ -215,7 +251,7 @@ const garageMenu = new GarageMenu({
     document.getElementById('hint').classList.add('hidden');
   },
   onClose() {
-    if (menu.isOpen) return;
+    if (menu.isOpen || bigMap.isOpen) return;
     paused = false;
     engineAudio.setPaused(false);
     clock.getDelta();
@@ -224,9 +260,14 @@ const garageMenu = new GarageMenu({
 // App im Hintergrund -> automatisch pausieren
 document.addEventListener('visibilitychange', () => {
   const started = document.getElementById('overlay').classList.contains('hidden');
-  if (document.hidden && started && !garageMenu.isOpen) menu.open();
+  if (document.hidden && started && !garageMenu.isOpen && !bigMap.isOpen) menu.open();
 });
 window.addEventListener('keydown', (e) => {
+  if (bigMap.isOpen && !menu.isOpen) {
+    if (e.code === 'Escape' || e.code === 'KeyM') { if (!e.repeat) bigMap.close(); }
+    else bigMap.key(e.code);
+    return;
+  }
   if (e.repeat) return;
   if (garageMenu.isOpen) {
     if (e.code === 'Escape' || e.code === 'KeyV') garageMenu.close();
@@ -234,6 +275,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'Escape' || e.code === 'KeyP') (menu.isOpen ? menu.close() : menu.open());
   else if (e.code === 'KeyV' && !menu.isOpen && overlay.classList.contains('hidden') && !survival.dead) garageMenu.open();
+  else if (e.code === 'KeyM' && canOpenMap()) bigMap.open();
 });
 
 // ---------- Resize ----------
@@ -362,6 +404,8 @@ function frame() {
   dayNight.update(dt, player.position);
   dayNight.follow(camera.position);
   minimap.update(realDt);
+  // Erkundung: rund um die Figur aufdecken (in der Luft weiter)
+  explore.update(realDt, player.position.x, player.position.z, () => player.position.y - world.map.heightFn(player.position.x, player.position.z) - 4);
   const clockText = dayNight.clock;
   if (clockText !== lastClock) {
     lastClock = clockText;
@@ -431,4 +475,4 @@ overlay.classList.add('ready');
 overlay.addEventListener('pointerdown', startGame, { once: true });
 
 // für Debugging / Tests
-window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap };
+window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, explore };

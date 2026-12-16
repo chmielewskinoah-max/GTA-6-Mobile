@@ -12,7 +12,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 - Stadt mit Ladenzeilen, Markisen, Dachaufbauten, Türmen auf Sockelbauten, Palmen und Laubbäumen
 - Gebäude werden pro Material zu wenigen Meshes zusammengeführt (~100 Draw-Calls)
 - Passanten (Männer und Frauen, zufällige Outfits) laufen auf Gehwegen und queren an Zebrastreifen
-- Pause-/Optionsmenü (Button oben rechts, Esc/P am PC) mit Reglern für Lautstärke, Fußgänger, Verkehr, Minimap (Form und Größe) und Größe der Steuerung
+- Pause-/Optionsmenü (Button oben rechts, Esc/P am PC) mit Reglern für Lautstärke, Fußgänger, Verkehr, Minimap (Form und Größe) und Größe der Steuerung; Minimap antippen öffnet die große Karte
 - Autos knacken & fahren: an der Fahrertür eines parkenden Autos die Scheibe einschlagen, Fahrer aus Autos ziehen, einsteigen und fahren – an der Fahrer- oder an der Beifahrertür (man rutscht dann hinüber; ist die Fahrertür zugestellt, steigt man auch auf der Beifahrerseite wieder aus). Steht man zwischen zwei Autos, erscheinen zwei kleinere Buttons: der linke für das linke, der rechte für das rechte Auto (links Gas/Bremse, rechts Lenkpfeile; Bremse im Stand = rückwärts). Lenkung reagiert sofort und wird bei hohem Tempo feiner (Lenkwinkel durch Reifenhaftung begrenzt; wie stark, lässt sich unter „Lenkbegrenzung bei Tempo“ einstellen). In den Einstellungen lassen sich **Gas und Bremse tauschen** („Gas rechts“: Bremse außen links, Gas daneben – wie im echten Auto). Alternativ Schieberegler: links vertikal Gas/Bremse, rechts horizontal lenken. Handbremse (Drift, Bremsspuren): Finger auf der Lenkung nach oben ziehen, am PC Leertaste. **Burnout / Donut**: im Stand Handbremse ziehen und Gas geben – die Hinterräder drehen durch und qualmen; zusätzlich lenken, und das Auto dreht sich in diese Richtung im Kreis. Handbremse loslassen = Start
 - **Launch Control**: Im Stand erscheint rechts über „Aussteigen“ die Taste **LAUNCH**. Halten (rechter Daumen) und mit links Gas geben: das Auto steht auf der Bremse (Bremslichter an), der Motor hängt am Launch-Drehzahlbegrenzer und stottert, das Heck geht etwas runter und die Nase leicht hoch. Nach einer knappen halben Sekunde wird die Taste grün („BEREIT“) – loslassen, Gas weiter halten: das Auto schießt mit spürbarer Wucht los (kurzer Ruck, die Kamera wird nach hinten gedrückt, das Heck taucht tiefer ein), die Hinterräder drehen kurz durch (Qualm, Spuren), das Sichtfeld weitet sich. Damit ist man etwa 28 % schneller auf 100 als bei einem normalen Start; der Vorteil hält bis ca. 150 km/h voll an und läuft bis 210 km/h aus. Geht auch mit Bremse + Gas gleichzeitig (PC: S + W, dann S loslassen; oder L halten)
 - **Drehzahl und Gänge**: Automatik mit 7 Gängen (SUV 8) – schaltet bei Vollgas spät und bei wenig Gas früh hoch, Kickdown bei Vollgas, beim Bremsen schaltet sie mit Zwischengas runter. Im Tacho oben ein Drehzahlband (rechts der rote Bereich, blinkt am Begrenzer) und daneben der Gang (R = rückwärts). Die Karosserie neigt sich mit: beim Gasgeben geht das Heck runter, beim Bremsen taucht die Nase ein (beim SUV deutlicher)
@@ -78,6 +78,12 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - Keine unnötigen Shader-Wechsel mehr pro Bild (vorher 18–27 je Bild), u. a. durch eigene Tiefen-Materialien für den Schatten
   - Leere Effekte (Splitter, Trümmer, Flecken, Bremsspuren) und unsichtbare Aufwärm-Objekte werden nicht mehr gezeichnet; über 1000 stillstehende Objekte rechnen ihre Lage nicht mehr jedes Bild neu
   - Das Schadensmodell zerlegt die Automodelle schon im Ladebildschirm – kein Ruckler mehr beim ersten Unfall je Modell
+- **Große Karte (0.21.0)** – **Minimap antippen** (PC: Taste **M**) öffnet die ganze Welt als Vollbild-Karte, Norden oben. Das Spiel ist so lange pausiert:
+  - Mit einem Finger verschieben, mit zwei Fingern zoomen, doppelt tippen = näher heran (PC: Ziehen, Mausrad, +/−, Pfeiltasten); Knöpfe rechts: +, −, „zu mir“; ✕ oder M/Esc schließt
+  - **Unentdeckte Gebiete sind grau** (weicher Nebel). Aufgedeckt wird ein Kreis von ca. 140 m um dich herum – in der Luft (Flugzeug, Sprung) siehst du weiter. Oben steht, wie viel Prozent der Welt du schon entdeckt hast
+  - Symbole (Werkstatt, Autohaus, Tankstelle, Essen, Café) und Ortsnamen erscheinen erst, wenn du dort warst; dein eigenes Auto und du selbst sind immer zu sehen. Unten Legende und Maßstab
+  - Der **Erkundungsstand wird im Browser gespeichert** und bleibt beim Neuladen erhalten
+  - Drei Detailstufen (Übersicht, mittel, nah); Kacheln entstehen nach und nach im Hintergrund, das Sichtbare zuerst – das Bild bleibt dabei flüssig. Beim Schließen wird der Speicher der feinen Stufen wieder freigegeben
 
 ## Geplant (spätere Updates)
 
@@ -103,6 +109,7 @@ Noch nicht umgesetzt – kommt in den nächsten Updates:
 | Im Auto: Gas / Bremse, Lenkpfeile (Finger darf zum Nachbar-Button gleiten, abschaltbar). Verschluckt das System das Loslassen eines Fingers, wird die Taste trotzdem freigegeben – keine hängende Lenkung mehr | W/S, A/D, Leertaste = Handbremse |
 | Im Stand: LAUNCH halten + Gas, LAUNCH loslassen = Launch-Start (oder Bremse + Gas, dann Bremse loslassen) | L (oder S) halten + W, dann loslassen |
 | Auto-Knopf oben rechts: eigene Fahrzeuge, Händler | V |
+| Minimap antippen: große Karte (ziehen, zwei Finger zoomen, doppelt tippen) | M (Maus ziehen, Mausrad, +/−) |
 
 ## Starten
 
@@ -157,6 +164,8 @@ js/garage.js        Eigene Fahrzeuge und Geld: Kaufen, Anfordern (freien Platz s
 js/garageui.js      Fahrzeug-Menü (Mein Fahrzeug, Garage, Händler), Kontostand, Verkaufen-Knopf, Markierung über dem eigenen Auto
 js/carthumbs.js     Vorschaubilder der Automodelle für das Menü (Studio-Licht, in der Wunschfarbe)
 js/minimap.js       Minimap: Bodenfarbe im Hintergrund berechnen, Kartenkacheln (Straßen, Gebäude, Wasser, Pisten), Drehen/Zoomen, Symbole
+js/bigmap.js        Große Karte: Vollbild, verschieben/zoomen, drei Kachel-Detailstufen, grauer Nebel, Ortsnamen, Legende, Maßstab
+js/explore.js       Erkundung: welche 25-m-Zellen schon gesehen wurden, Speichern/Laden im Browser
 js/ragdoll.js       Geschleuderte Figuren: Flug, Liegen, Aufsteh-Animation
 js/breakables.js    Zerstörbare Requisiten (Laternen, Zäune, Hydranten, Zapfsäulen …)
 js/signals.js       Ampeln an den Kreuzungen

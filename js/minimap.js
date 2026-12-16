@@ -20,6 +20,8 @@ const PAD_M = 3;                                           // Überlappung (kein
 const TILES_X = Math.ceil((WORLD.x1 - WORLD.x0) / TILE_M);
 const MAX_TILES = 40;
 
+export const MAP_CONST = { BASE_M, BW, BH, TILE_M, PAD_M };
+
 const COL = {
   void: '#1b2026',
   road: '#e2e0d8',
@@ -251,6 +253,25 @@ export class Minimap {
     this.roads.sort((a, b) => (a.bridge - b.bridge) || (KIND_ORDER[a.kind] - KIND_ORDER[b.kind]));
   }
 
+  /** Kartendaten für ein größeres Rechteck (mehrere 200-m-Fächer zusammengefasst, ohne Doppelte). */
+  indexFor(x0, z0, size) {
+    const sets = { buildings: new Set(), lot: new Set(), dirt: new Set(), walk: new Set() };
+    const i0 = Math.max(0, Math.floor((x0 - PAD_M - WORLD.x0) / TILE_M));
+    const i1 = Math.floor((x0 + size + PAD_M - WORLD.x0) / TILE_M);
+    const j0 = Math.max(0, Math.floor((z0 - PAD_M - WORLD.z0) / TILE_M));
+    const j1 = Math.floor((z0 + size + PAD_M - WORLD.z0) / TILE_M);
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1 && i < TILES_X; i++) {
+        const e = this.index.get(j * TILES_X + i);
+        if (!e) continue;
+        for (const kind in sets) for (const item of e[kind]) sets[kind].add(item);
+      }
+    }
+    const out = {};
+    for (const kind in sets) out[kind] = [...sets[kind]];
+    return out;
+  }
+
   finishRun(run) {
     if (run.pts.length < 4) return;
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
@@ -303,19 +324,32 @@ export class Minimap {
     return this.H[k];
   }
 
-  /** Nächstes offenes Arbeitspaket: das dem Spieler am nächsten liegende. */
-  nextJob(px, pz) {
+  /**
+   * Nächstes offenes Arbeitspaket: das dem Spieler am nächsten liegende.
+   * prefer(x0, z0, x1, z1): Gebiete, die gerade wichtiger sind (z. B. entdeckte Teile auf der großen Karte).
+   */
+  nextJob(px, pz, prefer = null) {
     if (this.blocksLeft <= 0) return null;
     const ci = (px - WORLD.x0) / (BLK * BASE_M);
     const cj = (pz - WORLD.z0) / (BLK * BASE_M);
     let best = -1;
     let bd = Infinity;
-    for (let bj = 0; bj < BLK_Z; bj++) {
-      for (let bi = 0; bi < BLK_X; bi++) {
-        if (this.blockDone[bj * BLK_X + bi]) continue;
-        const d = (bi + 0.5 - ci) ** 2 + (bj + 0.5 - cj) ** 2;
-        if (d < bd) { bd = d; best = bj * BLK_X + bi; }
+    for (const pass of prefer ? [true, false] : [false]) {
+      for (let bj = 0; bj < BLK_Z; bj++) {
+        for (let bi = 0; bi < BLK_X; bi++) {
+          if (this.blockDone[bj * BLK_X + bi]) continue;
+          const d = (bi + 0.5 - ci) ** 2 + (bj + 0.5 - cj) ** 2;
+          if (d >= bd) continue;
+          if (pass) {
+            const x0 = WORLD.x0 + bi * BLK * BASE_M;
+            const z0 = WORLD.z0 + bj * BLK * BASE_M;
+            if (!prefer(x0, z0, x0 + BLK * BASE_M, z0 + BLK * BASE_M)) continue;
+          }
+          bd = d;
+          best = bj * BLK_X + bi;
+        }
       }
+      if (best >= 0) break;
     }
     if (best < 0) return null;
     const bi = best % BLK_X;
@@ -370,17 +404,18 @@ export class Minimap {
       for (const [k, t] of this.tiles) {
         if (t.x0 < x1 && t.x0 + TILE_M > x0 && t.z0 < z1 && t.z0 + TILE_M > z0) t.stale = true;
       }
+      this.onBaseBlock?.(x0, z0, x1, z1);
       return true;
     }
     return false;
   }
 
   /** Bodenfarbe weiterrechnen, höchstens budget ms (für ferne Gebiete weniger). */
-  work(budget, px, pz, farBudget = budget) {
+  work(budget, px, pz, farBudget = budget, prefer = null) {
     const t0 = performance.now();
     for (;;) {
       if (!this.job) {
-        this.job = this.nextJob(px, pz);
+        this.job = this.nextJob(px, pz, prefer);
         if (!this.job) return;
       }
       if (performance.now() - t0 >= (this.job.far ? farBudget : budget)) return;
@@ -428,12 +463,16 @@ export class Minimap {
     return t;
   }
 
+  /**
+   * Eine Kachel zeichnen. t: { canvas, x0, z0 } – optional size (Meter, sonst 200) und ppm
+   * (Pixel pro Meter, sonst die der Minimap); so zeichnet auch die große Karte ihre Kacheln.
+   */
   drawTile(t, idx) {
     const g = t.canvas.getContext('2d');
-    const s = this.ppm;
+    const s = t.ppm || this.ppm;
     const ox = t.x0 - PAD_M;
     const oz = t.z0 - PAD_M;
-    const ext = TILE_M + PAD_M * 2;
+    const ext = (t.size || TILE_M) + PAD_M * 2;
     const x1 = ox + ext;
     const z1 = oz + ext;
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -886,7 +925,7 @@ const GORGE_BOX = (() => {
 })();
 
 /** Rundes Symbol mit kleinem Bildchen. */
-function drawBlip(g, type, x, y, r) {
+export function drawBlip(g, type, x, y, r) {
   const bg = { repair: '#e2852a', dealer: '#2f9b58', gas: '#d24a3c', food: '#3f7fd1', coffee: '#8a5a3c', car: '#18a8e8' }[type] || '#555';
   g.beginPath();
   g.arc(x, y, r, 0, Math.PI * 2);
