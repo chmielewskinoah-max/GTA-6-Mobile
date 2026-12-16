@@ -164,6 +164,19 @@ export const SETTINGS = [
     default: 100,
     format: (v) => `${v} %`,
   },
+  {
+    id: 'fpsCounter',
+    section: 'Grafik / Performance',
+    label: 'FPS-Anzeige',
+    hint: 'Klein oben rechts unter dem Kontostand: Bilder pro Sekunde (grün ab 50, gelb ab 28, rot darunter). „Details“ zeigt zusätzlich die Bildzeit, das langsamste Bild und die Rechenzeit des Prozessors pro Bild (in ms). Kostet selbst praktisch nichts.',
+    type: 'choice',
+    options: [
+      { value: 'off', label: 'Aus' },
+      { value: 'fps', label: 'An' },
+      { value: 'detail', label: 'Details' },
+    ],
+    default: 'off',
+  },
 ];
 
 const STORAGE_KEY = 'opencity.settings.v1';

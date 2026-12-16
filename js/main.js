@@ -19,11 +19,12 @@ import { CarThumbs } from './carthumbs.js';
 import { Minimap } from './minimap.js';
 import { BigMap } from './bigmap.js';
 import { Exploration } from './explore.js';
+import { FpsMeter } from './fps.js';
 import { analyseType } from './damage.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.21.1 · Auto bleibt';
+const VERSION = '0.21.2 · FPS-Anzeige';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 
@@ -173,6 +174,9 @@ const garage = new Garage({ traffic, world, player, carCtl, npcs, survival, audi
 const minimap = new Minimap({ world, player, carCtl, garage, camera });
 settings.watch('minimap', (v) => minimap.setShape(v));
 settings.watch('minimapSize', (v) => minimap.setSize(v));
+// FPS-Anzeige neben der Uhr
+const fpsMeter = new FpsMeter();
+settings.watch('fpsCounter', (v) => fpsMeter.setMode(v));
 // Erkundung (für die große Karte; bleibt beim Neuladen erhalten)
 const explore = new Exploration();
 // Sichtweite: Kamera-Fernebene, Nebel, Himmelskugel und Detailstufen des Umlands
@@ -209,6 +213,7 @@ const bigMap = new BigMap({
     paused = false;
     engineAudio.setPaused(false);
     clock.getDelta();
+    fpsMeter.reset();
   },
 });
 const canOpenMap = () => overlay.classList.contains('hidden') && !survival.dead && !menu.isOpen && !garageMenu.isOpen;
@@ -238,6 +243,7 @@ const menu = new Menu(settings, {
     paused = false;
     engineAudio.setPaused(false);
     clock.getDelta(); // Pausenzeit nicht als Zeitsprung werten
+    fpsMeter.reset(); // Pause nicht als langsames Bild zählen
   },
 });
 // Fahrzeug-Menü (pausiert ebenfalls)
@@ -255,6 +261,7 @@ const garageMenu = new GarageMenu({
     paused = false;
     engineAudio.setPaused(false);
     clock.getDelta();
+    fpsMeter.reset();
   },
 });
 // App im Hintergrund -> automatisch pausieren
@@ -324,6 +331,7 @@ function frame() {
   const realDt = Math.min(clock.getDelta(), 0.05);
   // pausiert: nichts berechnen und nichts zeichnen (das letzte Bild bleibt stehen)
   if (paused) return;
+  const frameStart = performance.now();
   // beim Tod kurz Zeitlupe
   const dt = realDt * survival.timeScale;
   const input = survival.filter(controls.read());
@@ -415,6 +423,7 @@ function frame() {
 
   traffic.cull(camera); // nur Autos im Bild an die Grafikkarte
   renderer.render(scene, camera);
+  fpsMeter.frame(frameStart);
 }
 
 // ---------- Aufwärmen (hinter dem Ladebildschirm) ----------
@@ -475,4 +484,4 @@ overlay.classList.add('ready');
 overlay.addEventListener('pointerdown', startGame, { once: true });
 
 // für Debugging / Tests
-window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, explore };
+window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, explore, fpsMeter };

@@ -25,7 +25,16 @@ export class Menu {
       if (e.target === this.panel) this.close();
     });
 
-    for (const def of SETTINGS) this.list.appendChild(this.buildControl(def));
+    for (const def of SETTINGS) {
+      // Zwischenüberschrift, wenn ein neuer Abschnitt beginnt
+      if (def.section) {
+        const h = document.createElement('div');
+        h.className = 'menu-section';
+        h.textContent = def.section;
+        this.list.appendChild(h);
+      }
+      this.list.appendChild(this.buildControl(def));
+    }
   }
 
   buildControl(def) {
