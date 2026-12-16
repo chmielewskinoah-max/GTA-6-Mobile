@@ -3,8 +3,8 @@ import { buildWorld } from './world.js';
 import { Player } from './player.js';
 import { Controls } from './controls.js';
 import { ThirdPersonCamera } from './camera.js';
-import { NpcManager } from './npcs.js';
-import { Traffic } from './traffic.js';
+import { NpcManager, MAX_NPCS } from './npcs.js';
+import { Traffic, MAX_TRAFFIC } from './traffic.js';
 import { CarController } from './driving.js';
 import { Settings, SETTINGS } from './settings.js';
 import { DayNight, TIMES } from './daynight.js';
@@ -20,11 +20,12 @@ import { Minimap } from './minimap.js';
 import { BigMap } from './bigmap.js';
 import { Exploration } from './explore.js';
 import { FpsMeter } from './fps.js';
+import { Graphics, PRESETS } from './graphics.js';
 import { analyseType } from './damage.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.21.2 · FPS-Anzeige';
+const VERSION = '0.22.0 · Grafik-Menü';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 
@@ -55,9 +56,12 @@ async function loadStage(p, text) {
 }
 await loadStage(0.06, 'Stadt und Umland werden gebaut …');
 
+// Einstellungen (vor dem Renderer: die Kantenglättung lässt sich nur beim Anlegen wählen)
+const settings = new Settings();
+
 // ---------- Renderer & Szene ----------
 const canvas = document.getElementById('game');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: settings.get('antialias') !== false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.shadowMap.enabled = true;
@@ -137,7 +141,6 @@ bales.traffic = traffic;
 npcs.fx = fx;
 
 // ---------- Einstellungen & Pause ----------
-const settings = new Settings();
 settings.watch('npcDensity', (v) => npcs.setDensity(v / 100));
 settings.watch('trafficDensity', (v) => traffic.setDensity(v / 100));
 settings.watch('uiScale', (v) => controls.setScale(v / 100));
@@ -147,6 +150,32 @@ settings.watch('dayCycle', (v) => { dayNight.running = v; });
 settings.watch('steerLimit', (v) => { traffic.steerGripScale = 100 / Math.max(10, v); });
 settings.watch('damageLevel', (v) => traffic.damage.setLevel(v));
 settings.watch('swipeButtons', (v) => controls.setSwipe(v));
+// Grafik / Performance
+const gfx = new Graphics({ renderer, scene, camera, sun, world, traffic, fx });
+settings.watch('renderScale', (v) => gfx.setScale(v));
+settings.watch('shadows', (v) => gfx.setShadows(v));
+settings.watch('detail', (v) => gfx.setDetail(v));
+settings.watch('effects', (v) => gfx.setEffects(v));
+settings.watch('frameCap', (v) => gfx.setFrameCap(v === '30' ? 30 : v === '60' ? 60 : 0));
+{
+  // Voreinstellungen: setzen mehrere Regler; markiert ist die, die gerade genau passt
+  const def = SETTINGS.find((d) => d.id === 'gfxPreset');
+  def.apply = (name) => { for (const [k, v] of Object.entries(PRESETS[name] || {})) settings.set(k, v); };
+  def.current = () => Object.keys(PRESETS).find((n) => Object.entries(PRESETS[n]).every(([k, v]) => settings.get(k) === v)) || 'custom';
+  def.status = () => (def.current() === 'custom' ? 'Eigene' : '');
+  // Kantenglättung wirkt erst nach dem Neuladen
+  const aaOn = settings.get('antialias') !== false;
+  SETTINGS.find((d) => d.id === 'antialias').pending = (v) => ((v !== false) !== aaOn ? '→ Wird nach „Neu laden“ wirksam' : '');
+  // Info zur Auflösung: wie viele Bildpunkte gerade berechnet werden
+  SETTINGS.find((d) => d.id === 'renderScale').perfNow = (v) => {
+    const [w, h] = gfx.pixelsAt(v);
+    const [w0, h0] = gfx.pixelsAt(100);
+    const pct = Math.round((w * h * 100) / (w0 * h0));
+    return pct >= 100 ? `Jetzt ${w} × ${h} Bildpunkte (volle Auflösung)` : `Jetzt ${w} × ${h} Bildpunkte = ${pct} % der Pixel von 100 %`;
+  };
+  SETTINGS.find((d) => d.id === 'trafficDensity').perfNow = (v) => `Jetzt bis zu ${Math.round((v / 100) * MAX_TRAFFIC)} fahrende Autos`;
+  SETTINGS.find((d) => d.id === 'npcDensity').perfNow = (v) => `Jetzt bis zu ${Math.round((v / 100) * MAX_NPCS)} Passanten`;
+}
 // Motorsound (startet auf iPhone/iPad erst mit dem ersten Tippen)
 const engineAudio = new EngineAudio();
 carCtl.audio = engineAudio;
@@ -291,7 +320,7 @@ let fovKick = 0; // Launch Control: Sichtfeld weitet sich kurz beim Start
 function onResize() {
   const w = window.innerWidth;
   const h = window.innerHeight;
-  renderer.setSize(w, h, false);
+  gfx.resize();
   camera.aspect = w / h;
   // im Hochformat etwas weiteres Sichtfeld
   baseFov = w < h ? 78 : 62;
@@ -326,8 +355,10 @@ let lastClock = '';
 let camFollow = 0; // 0..1, wie stark die Kamera im Auto mitschwenkt
 
 let roomLightV = 0;
-function frame() {
+function frame(now) {
   requestAnimationFrame(frame);
+  // Bildrate begrenzen (Einstellung): dieses Bild auslassen
+  if (gfx.skip(now)) return;
   const realDt = Math.min(clock.getDelta(), 0.05);
   // pausiert: nichts berechnen und nichts zeichnen (das letzte Bild bleibt stehen)
   if (paused) return;
@@ -484,4 +515,4 @@ overlay.classList.add('ready');
 overlay.addEventListener('pointerdown', startGame, { once: true });
 
 // für Debugging / Tests
-window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, explore, fpsMeter };
+window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, explore, fpsMeter, gfx };

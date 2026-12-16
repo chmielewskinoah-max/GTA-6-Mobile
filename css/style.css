@@ -611,6 +611,48 @@ body.lc-ready .btn-launch {
 .setting-head { display: flex; justify-content: space-between; font-size: 16px; font-weight: 600; }
 .setting output { font-variant-numeric: tabular-nums; color: #ffc400; }
 .setting small { display: block; margin-top: 4px; font-size: 12px; opacity: .55; }
+/* Leistungsinfo unter den Grafik-Einstellungen */
+.perf {
+  margin-top: 7px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: rgba(255,255,255,.05);
+  font-size: 12px;
+}
+.perf-head { display: flex; align-items: center; gap: 7px; }
+.perf-head b { font-weight: 700; }
+.perf-load {
+  margin-left: auto;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(255,255,255,.1);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  white-space: nowrap;
+}
+.perf-meter { display: inline-flex; gap: 2px; }
+.perf-meter i { width: 5px; height: 11px; border-radius: 1.5px; background: rgba(255,255,255,.16); }
+.perf-meter.l1 i:nth-child(-n+1) { background: #6fe38a; }
+.perf-meter.l2 i:nth-child(-n+2) { background: #c9e05f; }
+.perf-meter.l3 i:nth-child(-n+3) { background: #ffc400; }
+.perf-meter.l4 i:nth-child(-n+4) { background: #ff7a45; }
+.perf p { margin: 4px 0 0; opacity: .62; line-height: 1.35; }
+.perf p.perf-now { opacity: .9; color: #ffc400; }
+.setting-pending { color: #ffc400; opacity: 1 !important; font-weight: 700; }
+.setting-pending[hidden] { display: none; }
+/* Sprungmarken zu den Abschnitten */
+.menu-nav { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 4px; }
+.menu-nav button {
+  padding: 6px 11px;
+  border: 1px solid rgba(255,255,255,.16);
+  border-radius: 999px;
+  background: rgba(255,255,255,.06);
+  color: #fff;
+  font: 600 13px system-ui, -apple-system, sans-serif;
+  touch-action: manipulation;
+}
+.menu-nav button:active { background: rgba(255,196,0,.25); }
 .setting input[type=range] {
   /* eigene Optik mit großer Trefferfläche (ca. 50 % größer als vorher) */
   --p: 50%;

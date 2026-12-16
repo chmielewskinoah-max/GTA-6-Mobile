@@ -939,12 +939,12 @@ export function buildTrees(scene, extraSpots, { heightFn, exclude, colliders }) 
   }
   return {
     count,
-    update(cam, viewDist) {
+    update(cam, viewDist, hiDist = 140) {
       for (const c of list) {
         const dx = Math.max(c.x0 - cam.x, 0, cam.x - c.x0 - CELL);
         const dz = Math.max(c.z0 - cam.z, 0, cam.z - c.z0 - CELL);
         const d = Math.hypot(dx, dz);
-        const want = d > viewDist ? 0 : d < 140 ? 1 : 2;
+        const want = d > viewDist ? 0 : d < hiDist ? 1 : 2;
         if (want === c.shown) continue;
         c.shown = want;
         for (const m of c.meshes) {

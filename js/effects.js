@@ -144,6 +144,9 @@ class ParticlePool {
   constructor(scene, cap, additive, map) {
     this.cap = cap;
     this.n = 0;
+    this.keep = 1;   // Anteil der Partikel, die wirklich entstehen (Einstellung „Effekte“)
+    this.grow = 1;
+    this.boost = 1;
     const g = new THREE.BufferGeometry();
     this.pos = new Float32Array(cap * 3);
     this.col = new Float32Array(cap * 4);
@@ -192,6 +195,8 @@ class ParticlePool {
    *      spin, fade (Anteil Einblenden), gy (Bodenhöhe für Abprallen, -Infinity = keiner) }
    */
   emit(o) {
+    // Effekte „Niedrig“: nur ein Teil der Partikel, dafür etwas größer und kräftiger
+    if (this.keep < 1 && rnd() > this.keep) return;
     let i = this.n;
     if (i >= this.cap) i = (rnd() * this.cap) | 0; // voll: zufälliges Partikel ersetzen
     else this.n++;
@@ -200,13 +205,13 @@ class ParticlePool {
     this.vel[i3] = o.vx || 0; this.vel[i3 + 1] = o.vy || 0; this.vel[i3 + 2] = o.vz || 0;
     this.life[i] = 0;
     this.max[i] = o.life;
-    this.s0[i] = o.s0;
-    this.s1[i] = o.s1 ?? o.s0;
+    this.s0[i] = o.s0 * this.grow;
+    this.s1[i] = (o.s1 ?? o.s0) * this.grow;
     const c0 = o.c0;
     const c1 = o.c1 || c0;
     this.c0[i3] = c0.r; this.c0[i3 + 1] = c0.g; this.c0[i3 + 2] = c0.b;
     this.c1[i3] = c1.r; this.c1[i3 + 1] = c1.g; this.c1[i3 + 2] = c1.b;
-    this.a0[i] = o.a ?? 1;
+    this.a0[i] = Math.min(1, (o.a ?? 1) * this.boost);
     this.drag[i] = o.drag ?? 1;
     this.acc[i] = o.acc ?? 0;
     this.spin[i] = o.spin ?? (rnd() - 0.5) * 1.5;
@@ -610,6 +615,22 @@ export class Effects {
     this.shakeT = 0;
     this.shakeOffset = new THREE.Vector3();
     this.night = 0; // 0 Tag … 1 Nacht (von main.js gesetzt)
+  }
+
+  /**
+   * Einstellung „Effekte“: 'low' = halb so viele Rauch-/Funkenpartikel (etwas größer, damit es
+   * ähnlich dicht aussieht) und kein Lichtschein von Feuer/Explosionen; 'high' = alles.
+   */
+  setQuality(q) {
+    const low = q === 'low';
+    for (const p of [this.soft, this.glow]) {
+      p.keep = low ? 0.5 : 1;
+      p.grow = low ? 1.22 : 1;
+      p.boost = low ? 1.2 : 1;
+    }
+    this.lightOn = !low;
+    if (low && this.light.parent) this.scene.remove(this.light);
+    else if (!low && !this.light.parent) this.scene.add(this.light);
   }
 
   /** Bodenhöhe (für Partikel, die aufschlagen). */

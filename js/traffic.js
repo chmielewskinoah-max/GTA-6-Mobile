@@ -138,6 +138,8 @@ export class Traffic {
     this.onHitPerson = null;  // (pos, car, speed) – Auto erfasst Passanten (pos = npc.obj.position)
     this.rand = mulberry32(777);
     this.steerGripScale = 1.25; // aus der Einstellung „Lenkbegrenzung bei Tempo“ (80 % → 1,25)
+    this.lodIn = LOD_IN;        // Detailgrad (Einstellung): ab hier detaillierte Modelle
+    this.lodOut = LOD_OUT;
     const rand = this.rand;
     this.types = buildCarTypes();
     const mats = carMaterials();
@@ -541,6 +543,13 @@ export class Traffic {
     this.setHiCount(t);
   }
 
+  /** Detailgrad: f = 1 Standard; kleiner = Autos früher vereinfacht. */
+  setLodScale(f) {
+    this.lodIn = LOD_IN * f;
+    this.lodOut = LOD_OUT * f;
+    this.lodTimer = 0;
+  }
+
   /** Verteilt die detaillierten Plätze an die Autos, die der Kamera am nächsten sind. */
   updateLod(focus) {
     const fx = focus.x, fz = focus.z;
@@ -551,8 +560,8 @@ export class Traffic {
       c.lodDist = d;
       if (c.vis) continue; // hat ein eigenes Modell
       if (c.hiSlot >= 0) {
-        if (d > LOD_OUT) { this.releaseHi(c); this.writeMatrices(c); }
-      } else if (d < LOD_IN) want.push(c);
+        if (d > this.lodOut) { this.releaseHi(c); this.writeMatrices(c); }
+      } else if (d < this.lodIn) want.push(c);
     }
     want.sort((a, b) => a.lodDist - b.lodDist);
     for (const c of want) {

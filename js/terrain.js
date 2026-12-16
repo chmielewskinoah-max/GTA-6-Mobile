@@ -327,6 +327,7 @@ export class Terrain {
     this.colorFn = colorFn;
     this.nearRoad = nearRoad;
     this.holeFn = holeFn;
+    this.lodScale = 1; // Detailgrad (Einstellung): kleiner = früher gröber
     this.grids = new Map();
     this.chunks = [];
     for (let cj = 0; cj < CHUNKS_Z; cj++) {
@@ -505,7 +506,7 @@ export class Terrain {
       const dx = Math.max(ch.x0 - cam.x, 0, cam.x - ch.x0 - CHUNK);
       const dz = Math.max(ch.z0 - cam.z, 0, cam.z - ch.z0 - CHUNK);
       const d = Math.hypot(dx, dz);
-      let want = d > viewDist ? 0 : d < LOD_HI ? 1 : d < LOD_MID ? 2 : 5;
+      let want = d > viewDist ? 0 : d < LOD_HI * this.lodScale ? 1 : d < LOD_MID * this.lodScale ? 2 : 5;
       if (want && !ch.meshes[want]) {
         if (budget > 0 || !ch.shown) {
           ch.meshes[want] = this.buildMesh(ch, want);
@@ -520,12 +521,12 @@ export class Terrain {
         ch.shown = want;
       }
       // weit entfernte Detailstufen wieder freigeben
-      if (ch.meshes[1] && d > LOD_HI + 260 && ch.shown !== 1) {
+      if (ch.meshes[1] && d > LOD_HI * this.lodScale + 260 && ch.shown !== 1) {
         this.scene.remove(ch.meshes[1]);
         ch.meshes[1].geometry.dispose();
         ch.meshes[1] = null;
       }
-      if (ch.meshes[2] && d > Math.max(LOD_MID, viewDist) + 400 && ch.shown !== 2) {
+      if (ch.meshes[2] && d > Math.max(LOD_MID * this.lodScale, viewDist) + 400 && ch.shown !== 2) {
         this.scene.remove(ch.meshes[2]);
         ch.meshes[2].geometry.dispose();
         ch.meshes[2] = null;

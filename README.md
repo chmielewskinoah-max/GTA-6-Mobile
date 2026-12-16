@@ -12,7 +12,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 - Stadt mit Ladenzeilen, Markisen, Dachaufbauten, Türmen auf Sockelbauten, Palmen und Laubbäumen
 - Gebäude werden pro Material zu wenigen Meshes zusammengeführt (~100 Draw-Calls)
 - Passanten (Männer und Frauen, zufällige Outfits) laufen auf Gehwegen und queren an Zebrastreifen
-- Pause-/Optionsmenü (Button oben rechts, Esc/P am PC) mit Reglern für Lautstärke, Fußgänger, Verkehr, Minimap (Form und Größe), Größe der Steuerung und FPS-Anzeige; Minimap antippen öffnet die große Karte
+- Pause-/Optionsmenü (Button oben rechts, Esc/P am PC) in vier Abschnitten (Ton & Spiel, Grafik / Performance, Steuerung, Anzeige) mit Sprungknöpfen oben; Minimap antippen öffnet die große Karte
 - Autos knacken & fahren: an der Fahrertür eines parkenden Autos die Scheibe einschlagen, Fahrer aus Autos ziehen, einsteigen und fahren – an der Fahrer- oder an der Beifahrertür (man rutscht dann hinüber; ist die Fahrertür zugestellt, steigt man auch auf der Beifahrerseite wieder aus). Steht man zwischen zwei Autos, erscheinen zwei kleinere Buttons: der linke für das linke, der rechte für das rechte Auto (links Gas/Bremse, rechts Lenkpfeile; Bremse im Stand = rückwärts). Lenkung reagiert sofort und wird bei hohem Tempo feiner (Lenkwinkel durch Reifenhaftung begrenzt; wie stark, lässt sich unter „Lenkbegrenzung bei Tempo“ einstellen). In den Einstellungen lassen sich **Gas und Bremse tauschen** („Gas rechts“: Bremse außen links, Gas daneben – wie im echten Auto). Alternativ Schieberegler: links vertikal Gas/Bremse, rechts horizontal lenken. Handbremse (Drift, Bremsspuren): Finger auf der Lenkung nach oben ziehen, am PC Leertaste. **Burnout / Donut**: im Stand Handbremse ziehen und Gas geben – die Hinterräder drehen durch und qualmen; zusätzlich lenken, und das Auto dreht sich in diese Richtung im Kreis. Handbremse loslassen = Start
 - **Launch Control**: Im Stand erscheint rechts über „Aussteigen“ die Taste **LAUNCH**. Halten (rechter Daumen) und mit links Gas geben: das Auto steht auf der Bremse (Bremslichter an), der Motor hängt am Launch-Drehzahlbegrenzer und stottert, das Heck geht etwas runter und die Nase leicht hoch. Nach einer knappen halben Sekunde wird die Taste grün („BEREIT“) – loslassen, Gas weiter halten: das Auto schießt mit spürbarer Wucht los (kurzer Ruck, die Kamera wird nach hinten gedrückt, das Heck taucht tiefer ein), die Hinterräder drehen kurz durch (Qualm, Spuren), das Sichtfeld weitet sich. Damit ist man etwa 28 % schneller auf 100 als bei einem normalen Start; der Vorteil hält bis ca. 150 km/h voll an und läuft bis 210 km/h aus. Geht auch mit Bremse + Gas gleichzeitig (PC: S + W, dann S loslassen; oder L halten)
 - **Drehzahl und Gänge**: Automatik mit 7 Gängen (SUV 8) – schaltet bei Vollgas spät und bei wenig Gas früh hoch, Kickdown bei Vollgas, beim Bremsen schaltet sie mit Zwischengas runter. Im Tacho oben ein Drehzahlband (rechts der rote Bereich, blinkt am Begrenzer) und daneben der Gang (R = rückwärts). Die Karosserie neigt sich mit: beim Gasgeben geht das Heck runter, beim Bremsen taucht die Nase ein (beim SUV deutlicher)
@@ -89,6 +89,16 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - Hast du das Spiel **während der Fahrt** geschlossen oder neu geladen, steht das Auto am nächsten freien Platz am Straßenrand (statt mitten auf der Fahrbahn). Du selbst startest wie immer in der Stadt – Minimap und große Karte zeigen, wo dein Auto steht
   - Nur wenn dort gar nichts mehr passt (z. B. nach einem Update ein Gebäude an der Stelle), kommt es in die Garage
 - **FPS-Anzeige (0.21.2)** – im Menü unter dem neuen Abschnitt **Grafik / Performance**: „An“ zeigt klein oben rechts unter dem Kontostand die Bilder pro Sekunde (grün ab 50, gelb ab 28, rot darunter, zweimal pro Sekunde gemittelt). „Details“ zeigt zusätzlich die Bildzeit, das langsamste Bild und die Rechenzeit des Prozessors pro Bild in Millisekunden – praktisch, um die Grafik-Einstellungen am eigenen Gerät zu vergleichen. Pausen (Menü, Karte) zählen nicht mit
+- **Grafik / Performance (0.22.0)** – alle Grafik- und Leistungsoptionen an einer Stelle im Menü. Unter jeder Option steht ein Kasten mit **Balken (1–4) für die Wirkung auf die Leistung**, wer die Arbeit hat (**CPU** = Prozessor, **GPU** = Grafikchip) und – wo es sich sinnvoll sagen lässt – **wie viel ungefähr** (gemessen im Spiel: Draw-Calls, Dreiecke, Grafikzeit):
+  - **Voreinstellung** Niedrig / Mittel / Hoch stellt alles auf einmal ein (Hoch = so wie bisher). Danach lässt sich jeder Regler einzeln ändern, dann steht dort „Eigene“. Niedrig braucht in Messungen nur ≈ 40 % der Grafikzeit von Hoch, Mittel ≈ 65–95 %
+  - **Bildrate begrenzen** (30 / 60 / Max, neu): 30 halbiert die Arbeit gegenüber 60 – gleichmäßiger, kühler, längere Akkulaufzeit
+  - **Auflösung** (50–100 %, neu): Bild wird mit weniger Bildpunkten berechnet und hochskaliert; zeigt an, wie viele Pixel gerade berechnet werden. Stärkster Hebel auf Handys mit hochauflösendem Display
+  - **Kantenglättung** (an/aus, neu, wirkt nach „Neu laden“)
+  - **Schatten** (Aus / Niedrig / Hoch, neu): Aus spart in der Stadt ≈ 35–40 % der Grafikzeit
+  - **Detailgrad** (Niedrig / Mittel / Hoch, neu): ab welcher Entfernung Autos, Bäume und Gelände vereinfacht werden (Niedrig ≈ 18–27 % weniger Dreiecke)
+  - **Effekte** (Niedrig / Hoch, neu): halb so viele Rauch-/Staub-/Funkenteilchen, kein Lichtschein von Feuer/Explosionen und kein Scheinwerfer-Lichtkegel bei Nacht
+  - **Sichtweite**, **Verkehr** (zeigt die Zahl der Autos) und **Fußgänger** (Zahl der Passanten) sind ebenfalls hier, jetzt mit Leistungs-Info
+  - Alles wirkt sofort (außer Kantenglättung) und wird gespeichert
 
 ## Geplant (spätere Updates)
 
@@ -172,6 +182,7 @@ js/minimap.js       Minimap: Bodenfarbe im Hintergrund berechnen, Kartenkacheln 
 js/bigmap.js        Große Karte: Vollbild, verschieben/zoomen, drei Kachel-Detailstufen, grauer Nebel, Ortsnamen, Legende, Maßstab
 js/explore.js       Erkundung: welche 25-m-Zellen schon gesehen wurden, Speichern/Laden im Browser
 js/fps.js           FPS-Anzeige (Bilder pro Sekunde, auf Wunsch mit Bildzeit und Prozessorzeit)
+js/graphics.js      Grafik-Einstellungen: Auflösung, Schatten, Detailgrad, Effekte, Bildratenbegrenzung, Voreinstellungen
 js/ragdoll.js       Geschleuderte Figuren: Flug, Liegen, Aufsteh-Animation
 js/breakables.js    Zerstörbare Requisiten (Laternen, Zäune, Hydranten, Zapfsäulen …)
 js/signals.js       Ampeln an den Kreuzungen

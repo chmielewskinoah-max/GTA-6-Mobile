@@ -1190,6 +1190,7 @@ export function buildWorld(scene, renderer) {
 
   // ---------- Sichtweite & Detailstufen ----------
   let viewDist = 600;
+  let detail = 1; // Detailgrad (Einstellung): 1 = Standard
   let visTimer = 0;
   function update(dt, cam) {
     outer.update(dt, cam);
@@ -1197,7 +1198,7 @@ export function buildWorld(scene, renderer) {
     visTimer -= dt;
     if (visTimer <= 0) {
       visTimer = 0.25;
-      outer.trees.update(cam, viewDist);
+      outer.trees.update(cam, viewDist, 140 * detail);
       for (const o of outer.meshes) {
         const dx = Math.max(o.x0 - cam.x, 0, cam.x - o.x0 - 400);
         const dz = Math.max(o.z0 - cam.z, 0, cam.z - o.z0 - 400);
@@ -1207,6 +1208,12 @@ export function buildWorld(scene, renderer) {
   }
   function setViewDistance(d) {
     viewDist = d;
+    visTimer = 0;
+  }
+  /** Detailgrad: ab welcher Entfernung Bäume und Gelände vereinfacht werden (1 = Standard). */
+  function setDetail(f) {
+    detail = f;
+    terrain.lodScale = f;
     visTimer = 0;
   }
   // Startzustand ohne Baubudget (alles in Sichtweite sofort)
@@ -1231,6 +1238,7 @@ export function buildWorld(scene, renderer) {
     walkRoutes: outer.walks,
     update,
     setViewDistance,
+    setDetail,
     spawn: new THREE.Vector3(0, 0, 8),
     breakables: brk,
     bales,

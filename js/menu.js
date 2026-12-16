@@ -25,6 +25,10 @@ export class Menu {
       if (e.target === this.panel) this.close();
     });
 
+    // Sprungmarken zu den Abschnitten (die Liste ist lang)
+    const nav = document.createElement('div');
+    nav.className = 'menu-nav';
+    this.list.before(nav);
     for (const def of SETTINGS) {
       // Zwischenüberschrift, wenn ein neuer Abschnitt beginnt
       if (def.section) {
@@ -32,9 +36,16 @@ export class Menu {
         h.className = 'menu-section';
         h.textContent = def.section;
         this.list.appendChild(h);
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = def.section;
+        b.addEventListener('click', () => h.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+        nav.appendChild(b);
       }
       this.list.appendChild(this.buildControl(def));
     }
+    // Voreinstellungen u. Ä. hängen von anderen Werten ab – bei jeder Änderung neu markieren
+    settings.onAny(() => { for (const r of this.refreshers) r(); });
   }
 
   buildControl(def) {
@@ -102,7 +113,8 @@ export class Menu {
         b.textContent = o.label;
         b.addEventListener('click', (e) => {
           e.preventDefault();
-          this.settings.set(def.id, o.value);
+          if (def.apply) def.apply(o.value); // z. B. Voreinstellung: setzt mehrere Werte
+          else this.settings.set(def.id, o.value);
           refresh();
         });
         group.appendChild(b);
@@ -123,6 +135,47 @@ export class Menu {
       const hint = document.createElement('small');
       hint.textContent = def.hint;
       row.appendChild(hint);
+    }
+    // Wirkung auf die Leistung: Balken (1–4), wer die Arbeit hat, Erklärung mit Zahlen
+    if (def.perf) {
+      const P = def.perf;
+      const box = document.createElement('div');
+      box.className = 'perf';
+      const head = document.createElement('div');
+      head.className = 'perf-head';
+      const meter = document.createElement('span');
+      meter.className = `perf-meter l${P.impact}`;
+      for (let i = 0; i < 4; i++) meter.appendChild(document.createElement('i'));
+      const label = document.createElement('b');
+      label.textContent = `Leistung: ${['', 'geringe', 'mittlere', 'hohe', 'sehr hohe'][P.impact]} Wirkung`;
+      const load = document.createElement('span');
+      load.className = 'perf-load';
+      load.textContent = P.load;
+      head.append(meter, label, load);
+      const text = document.createElement('p');
+      text.textContent = P.text;
+      box.append(head, text);
+      if (def.perfNow) {
+        const now = document.createElement('p');
+        now.className = 'perf-now';
+        const show = () => { now.textContent = def.perfNow(this.settings.get(def.id)); };
+        this.settings.watch(def.id, show);
+        this.refreshers.push(show);
+        box.appendChild(now);
+      }
+      row.appendChild(box);
+    }
+    // Hinweis, wenn eine Änderung erst später wirkt (z. B. nach dem Neuladen)
+    if (def.pending) {
+      const pend = document.createElement('small');
+      pend.className = 'setting-pending';
+      const show = () => {
+        const t = def.pending(this.settings.get(def.id));
+        pend.textContent = t || '';
+        pend.hidden = !t;
+      };
+      this.settings.watch(def.id, show);
+      row.appendChild(pend);
     }
     return row;
   }
