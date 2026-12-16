@@ -99,6 +99,14 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Effekte** (Niedrig / Hoch, neu): halb so viele Rauch-/Staub-/Funkenteilchen, kein Lichtschein von Feuer/Explosionen und kein Scheinwerfer-Lichtkegel bei Nacht
   - **Sichtweite**, **Verkehr** (zeigt die Zahl der Autos) und **Fußgänger** (Zahl der Passanten) sind ebenfalls hier, jetzt mit Leistungs-Info
   - Alles wirkt sofort (außer Kantenglättung) und wird gespeichert
+- **Ultra-Stufen und Gras & Pflanzen (0.23.0)** – für starke Geräte lässt sich die Grafik jetzt über den bisherigen Stand hinaus stellen (Hoch bleibt wie bisher):
+  - **Voreinstellung Ultra**: Schatten Ultra, Detailgrad Ultra, Gras & Pflanzen Weit, Sichtweite 1000 m. Kostet gemessen etwa 1,3–1,8× die Grafikzeit von Hoch
+  - **Gras & Pflanzen** (neu: Aus / Nah 55 m / Weit 95 m): Grasbüschel, Wildblumen in Flecken (weiß, gelb, lila, rosa, blau, orange), Steine und Büsche auf Wiesen, im Wald und am Berg, Felsbrocken mit Schneehaube im Skigebiet, Gras und Blumen auf den Rasenflächen der Stadtparks. Nur rund um die Kamera, am Rand weich ausgeblendet (kein Aufploppen); Gras und Blumen wiegen sich im Wind. Nicht auf Straßen, Banketten, Feldern, Grundstücken, Pisten, Flugplatz oder im Wasser. Beim Fliegen in großer Höhe automatisch aus
+  - **Schatten Ultra**: doppelt so feine Schattenkarte (4096 Pixel) und Schatten bis 70 m statt 45 m – nur, wenn die Grafikkarte so große Texturen kann (sonst ist der Knopf gesperrt)
+  - **Detailgrad Ultra**: Autos, Bäume und feines Gelände bis zur 1,5-fachen Entfernung detailliert, bis zu 20 statt 12 detaillierte Autos je Modell
+  - **Auflösung über 100 %**: auf Handys mit sehr scharfem Display bis zur vollen Displayauflösung, am PC-Monitor bis 150 % (wirkt wie zusätzliche Kantenglättung); wo es nichts bringt, endet der Regler bei 100 %
+  - **Sichtweite bis 2000 m** (vorher 1500 m)
+  - Zu jeder Ultra-Stufe steht im Menü, was sie ungefähr kostet
 
 ## Geplant (spätere Updates)
 
@@ -183,6 +191,7 @@ js/bigmap.js        Große Karte: Vollbild, verschieben/zoomen, drei Kachel-Deta
 js/explore.js       Erkundung: welche 25-m-Zellen schon gesehen wurden, Speichern/Laden im Browser
 js/fps.js           FPS-Anzeige (Bilder pro Sekunde, auf Wunsch mit Bildzeit und Prozessorzeit)
 js/graphics.js      Grafik-Einstellungen: Auflösung, Schatten, Detailgrad, Effekte, Bildratenbegrenzung, Voreinstellungen
+js/groundcover.js   Gras & Pflanzen: Grasbüschel, Blumen, Steine, Büsche rund um die Kamera (Instanzen, Wind, weiches Ausblenden)
 js/ragdoll.js       Geschleuderte Figuren: Flug, Liegen, Aufsteh-Animation
 js/breakables.js    Zerstörbare Requisiten (Laternen, Zäune, Hydranten, Zapfsäulen …)
 js/signals.js       Ampeln an den Kreuzungen

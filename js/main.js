@@ -20,12 +20,12 @@ import { Minimap } from './minimap.js';
 import { BigMap } from './bigmap.js';
 import { Exploration } from './explore.js';
 import { FpsMeter } from './fps.js';
-import { Graphics, PRESETS } from './graphics.js';
+import { Graphics, PRESETS, SHADOW_LEVELS } from './graphics.js';
 import { analyseType } from './damage.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.22.0 · Grafik-Menü';
+const VERSION = '0.23.0 · Ultra-Grafik';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 
@@ -156,6 +156,7 @@ settings.watch('renderScale', (v) => gfx.setScale(v));
 settings.watch('shadows', (v) => gfx.setShadows(v));
 settings.watch('detail', (v) => gfx.setDetail(v));
 settings.watch('effects', (v) => gfx.setEffects(v));
+settings.watch('groundCover', (v) => gfx.setGroundCover(v));
 settings.watch('frameCap', (v) => gfx.setFrameCap(v === '30' ? 30 : v === '60' ? 60 : 0));
 {
   // Voreinstellungen: setzen mehrere Regler; markiert ist die, die gerade genau passt
@@ -166,12 +167,16 @@ settings.watch('frameCap', (v) => gfx.setFrameCap(v === '30' ? 30 : v === '60' ?
   // Kantenglättung wirkt erst nach dem Neuladen
   const aaOn = settings.get('antialias') !== false;
   SETTINGS.find((d) => d.id === 'antialias').pending = (v) => ((v !== false) !== aaOn ? '→ Wird nach „Neu laden“ wirksam' : '');
+  // Ultra-Schatten nur, wenn die Grafikkarte so große Texturen kann
+  SETTINGS.find((d) => d.id === 'shadows').unavailable = (v) => (gfx.canShadow(v) ? '' : `Dieses Gerät kann keine Schattenkarte mit ${SHADOW_LEVELS[v].size} Pixeln`);
+  // Auflösung über 100 % nur, wo das Display es hergibt
+  SETTINGS.find((d) => d.id === 'renderScale').max = gfx.maxScale;
   // Info zur Auflösung: wie viele Bildpunkte gerade berechnet werden
   SETTINGS.find((d) => d.id === 'renderScale').perfNow = (v) => {
     const [w, h] = gfx.pixelsAt(v);
     const [w0, h0] = gfx.pixelsAt(100);
     const pct = Math.round((w * h * 100) / (w0 * h0));
-    return pct >= 100 ? `Jetzt ${w} × ${h} Bildpunkte (volle Auflösung)` : `Jetzt ${w} × ${h} Bildpunkte = ${pct} % der Pixel von 100 %`;
+    return pct === 100 ? `Jetzt ${w} × ${h} Bildpunkte (Standard)` : `Jetzt ${w} × ${h} Bildpunkte = ${pct} % der Pixel von 100 %`;
   };
   SETTINGS.find((d) => d.id === 'trafficDensity').perfNow = (v) => `Jetzt bis zu ${Math.round((v / 100) * MAX_TRAFFIC)} fahrende Autos`;
   SETTINGS.find((d) => d.id === 'npcDensity').perfNow = (v) => `Jetzt bis zu ${Math.round((v / 100) * MAX_NPCS)} Passanten`;

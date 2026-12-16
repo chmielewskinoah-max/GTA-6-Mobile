@@ -3,6 +3,7 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import * as TX from './textures.js';
 import { CITY_EDGE, AIRFIELD, TURBINES, POND, PLAY } from './layout.js';
 import { Terrain, baseHeight, carveWater, waterLevelAt, vnoise, fbm, smooth, cityDistance, snowCover, pisteMask } from './terrain.js';
+import { GroundCover } from './groundcover.js';
 import { buildRoadNetwork, buildRoadMeshes } from './roads.js';
 import { planOutskirts, buildOutskirts, buildTrees } from './outskirts.js';
 import { Breakables, PROP_GEOS, paintGeo } from './breakables.js';
@@ -1188,6 +1189,59 @@ export function buildWorld(scene, renderer) {
     return best;
   }
 
+  // ---------- Bodenbewuchs (Grafik-Option „Gras & Pflanzen“) ----------
+  const LAWN_COL = new THREE.Color('#5d8f3c').multiplyScalar(0.8);
+  const gcc = { r: 0, g: 0, b: 0 };
+  const gcPlan = outer.plan;
+  const inCityBox = (x, z, m = 0) => Math.abs(x) <= CITY_EDGE + m && Math.abs(z) <= CITY_EDGE + m;
+  const groundCover = new GroundCover(scene, {
+    heightAt: (x, z) => (inCityBox(x, z) ? CURB + 0.02 : terrain.heightAt(x, z)),
+    sample(x, z, S) {
+      S.kind = null;
+      // Stadt: nur auf den Rasenflächen der Parks
+      if (inCityBox(x, z, 2)) {
+        if (Math.abs(x) > CITY_HALF || Math.abs(z) > CITY_HALF) return;
+        for (const [lx, lz, s] of parkLawns) {
+          if (Math.abs(x - lx) < s / 2 - 1 && Math.abs(z - lz) < s / 2 - 1) {
+            S.kind = 'lawn';
+            S.y = CURB + 0.02;
+            S.color.copy(LAWN_COL);
+            S.dry = 0.1;
+            S.flowers = 0.25 + 0.25 * vnoise(x / 9, z / 9);
+            return;
+          }
+        }
+        return;
+      }
+      // nicht auf Straßen, Bankette, Grundstücke, Felder, Flugplatz, Wasser, Pisten
+      const n = net.nearest(x, z, 5);
+      if (n && n.edge < n.road.def.shoulder + 0.4) return;
+      if (net.bridgeDist(x, z) < 6) return;
+      if (gcPlan.pads.inside(x, z, 1)) return;
+      if (x > AIRFIELD.x0 && x < AIRFIELD.x1 && z > AIRFIELD.z0 && z < AIRFIELD.z1) return;
+      for (const f of gcPlan.fields) if (x > f.x0 - 1 && x < f.x1 + 1 && z > f.z0 - 1 && z < f.z1 + 1) return;
+      for (const [tx, tz] of TURBINES) if (Math.hypot(x - tx, z - tz) < 6) return;
+      if (gcPlan.ski.noTrees(x, z)) return;
+      if (Math.hypot(x - POND.x, z - POND.z) < POND.r * 1.4) return;
+      const h = terrain.heightAt(x, z);
+      const wl = waterLevelAt(x, z);
+      if (wl !== null && h < wl + 0.9) return;
+      const ny = terrain.slopeAt(x, z);
+      outer.colorFn(x, z, h, ny, gcc);
+      S.color.setRGB(gcc.r, gcc.g, gcc.b).multiplyScalar(0.86);
+      S.y = h;
+      S.dry = smooth(-0.15, 0.55, vnoise(x / 140, z / 140)) * 0.75;
+      S.flowers = 0;
+      if (snowCover(x, z, h) > 0.35) S.kind = 'snow';
+      else if (ny < 0.8 || h > 375) S.kind = 'rock';
+      else if (fbm(x / 260 + 3, z / 260 - 7, 3) > 0.12) S.kind = 'forest';
+      else {
+        S.kind = 'meadow';
+        S.flowers = smooth(0.2, 0.6, vnoise(x / 38 + 9.1, z / 38 - 3.7)) * (1 - S.dry);
+      }
+    },
+  });
+
   // ---------- Sichtweite & Detailstufen ----------
   let viewDist = 600;
   let detail = 1; // Detailgrad (Einstellung): 1 = Standard
@@ -1195,6 +1249,7 @@ export function buildWorld(scene, renderer) {
   function update(dt, cam) {
     outer.update(dt, cam);
     terrain.update(cam, viewDist, 2);
+    groundCover.update(dt, cam);
     visTimer -= dt;
     if (visTimer <= 0) {
       visTimer = 0.25;
@@ -1239,6 +1294,7 @@ export function buildWorld(scene, renderer) {
     update,
     setViewDistance,
     setDetail,
+    groundCover,
     spawn: new THREE.Vector3(0, 0, 8),
     breakables: brk,
     bales,

@@ -14,7 +14,7 @@ const LOD_MID = 480;                       // danach 8 m, weiter weg 20 m (Schri
 
 // ---------------------------------------------------------------- Rauschen
 
-function hash(i, j) {
+export function hash(i, j) {
   let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263) ^ 0x5bd1e995;
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   h ^= h >>> 16;

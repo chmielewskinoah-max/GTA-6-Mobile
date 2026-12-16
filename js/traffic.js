@@ -19,6 +19,7 @@ const ACCEL = 3.5;
 const BRAKE = 9;
 // Detailstufen: nahe Autos mit vollem Modell (Schatten an), alle anderen vereinfacht.
 const HI_CAP = 12;         // detaillierte Autos pro Modell gleichzeitig
+const HI_CAP_MAX = 20;     // ... beim Detailgrad Ultra
 const LOD_IN = 45;         // ab dieser Entfernung zur Kamera detailliert ...
 const LOD_OUT = 52;        // ... und erst ab dieser wieder vereinfacht (kein Flackern)
 const LOD_STEP = 0.2;      // Sekunden zwischen zwei Prüfungen
@@ -138,6 +139,7 @@ export class Traffic {
     this.onHitPerson = null;  // (pos, car, speed) – Auto erfasst Passanten (pos = npc.obj.position)
     this.rand = mulberry32(777);
     this.steerGripScale = 1.25; // aus der Einstellung „Lenkbegrenzung bei Tempo“ (80 % → 1,25)
+    this.hiCap = HI_CAP;
     this.lodIn = LOD_IN;        // Detailgrad (Einstellung): ab hier detaillierte Modelle
     this.lodOut = LOD_OUT;
     const rand = this.rand;
@@ -279,10 +281,10 @@ export class Traffic {
       t.loStore = matrixStore(n);
       t.loCol = new Float32Array(n * 3).fill(1);
       t.loCars = [];
-      t.hiMesh = PARTS.map((part) => mk(t.hi[part], mats[part], HI_CAP, part !== 'lights'));
-      t.hiWheels = mk(t.wheelHi, mats.wheel, HI_CAP * 4, true);
+      t.hiMesh = PARTS.map((part) => mk(t.hi[part], mats[part], HI_CAP_MAX, part !== 'lights'));
+      t.hiWheels = mk(t.wheelHi, mats.wheel, HI_CAP_MAX * 4, true);
       // Instanzfarbe von Anfang an anlegen (sonst späteres Neukompilieren des Shaders)
-      for (let i = 0; i < HI_CAP; i++) t.hiMesh[0].setColorAt(i, white);
+      for (let i = 0; i < HI_CAP_MAX; i++) t.hiMesh[0].setColorAt(i, white);
       t.hiCars = [];
       this.setHiCount(t);
     });
@@ -515,7 +517,7 @@ export class Traffic {
   /** Auto bekommt das volle Modell (falls ein Platz frei ist). */
   takeHi(c) {
     const t = this.types[c.type];
-    if (c.vis || t.hiCars.length >= HI_CAP) return false;
+    if (c.vis || t.hiCars.length >= this.hiCap) return false;
     c.hiSlot = t.hiCars.length;
     t.hiCars.push(c);
     t.hiMesh[0].setColorAt(c.hiSlot, c.color);
@@ -547,6 +549,7 @@ export class Traffic {
   setLodScale(f) {
     this.lodIn = LOD_IN * f;
     this.lodOut = LOD_OUT * f;
+    this.hiCap = f > 1 ? HI_CAP_MAX : HI_CAP;
     this.lodTimer = 0;
   }
 

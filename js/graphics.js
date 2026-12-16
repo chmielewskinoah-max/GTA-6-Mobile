@@ -4,8 +4,9 @@
 //  - Schatten: Aus / Niedrig / Hoch (Größe der Schattenkarte, weiche oder harte Kanten, Reichweite)
 //  - Detailgrad: ab welcher Entfernung Autos, Bäume und Gelände vereinfacht werden
 //  - Effekte: Partikelmenge, Licht von Feuer, Scheinwerferkegel bei Nacht
+//  - Gras & Pflanzen: Bodenbewuchs rund um die Kamera (Aus / Nah / Weit)
 //  - Bildrate begrenzen: 30 / 60 / unbegrenzt
-//  - Voreinstellungen (Niedrig / Mittel / Hoch) setzen mehrere Regler auf einmal
+//  - Voreinstellungen (Niedrig / Mittel / Hoch / Ultra) setzen mehrere Regler auf einmal
 
 import * as THREE from 'three';
 
@@ -13,16 +14,22 @@ export const SHADOW_LEVELS = {
   off: null,
   low: { size: 1024, type: THREE.PCFShadowMap, range: 35 },
   high: { size: 2048, type: THREE.PCFSoftShadowMap, range: 45 },
+  // doppelt so feine Schattenkarte, Schatten deutlich weiter um die Kamera
+  ultra: { size: 4096, type: THREE.PCFSoftShadowMap, range: 70 },
 };
 
 // Detailgrad: Faktor auf die Entfernungen, ab denen vereinfacht wird
-export const DETAIL_LEVELS = { low: 0.6, mid: 0.8, high: 1 };
+export const DETAIL_LEVELS = { low: 0.6, mid: 0.8, high: 1, ultra: 1.5 };
+
+// Gras & Pflanzen: Umkreis in Metern
+export const GROUND_COVER = { off: 0, near: 55, far: 95 };
 
 // Voreinstellungen (Kantenglättung und Bildrate bleiben, wie sie sind)
 export const PRESETS = {
-  low: { renderScale: 70, shadows: 'off', detail: 'low', effects: 'low', viewDistance: 350, trafficDensity: 25, npcDensity: 25 },
-  mid: { renderScale: 85, shadows: 'low', detail: 'mid', effects: 'high', viewDistance: 450, trafficDensity: 40, npcDensity: 40 },
-  high: { renderScale: 100, shadows: 'high', detail: 'high', effects: 'high', viewDistance: 600, trafficDensity: 50, npcDensity: 50 },
+  low: { renderScale: 70, shadows: 'off', detail: 'low', effects: 'low', groundCover: 'off', viewDistance: 350, trafficDensity: 25, npcDensity: 25 },
+  mid: { renderScale: 85, shadows: 'low', detail: 'mid', effects: 'high', groundCover: 'off', viewDistance: 450, trafficDensity: 40, npcDensity: 40 },
+  high: { renderScale: 100, shadows: 'high', detail: 'high', effects: 'high', groundCover: 'off', viewDistance: 600, trafficDensity: 50, npcDensity: 50 },
+  ultra: { renderScale: 100, shadows: 'ultra', detail: 'ultra', effects: 'high', groundCover: 'far', viewDistance: 1000, trafficDensity: 50, npcDensity: 50 },
 };
 
 export class Graphics {
@@ -42,9 +49,25 @@ export class Graphics {
     this.compileTimer = 0;
   }
 
-  /** Höchste sinnvolle Pixeldichte des Geräts (mehr als 2 bringt auf Handys kaum etwas). */
+  /** Pixeldichte bei 100 % (mehr als 2 bringt auf Handys kaum etwas). */
   get basePixelRatio() {
     return Math.min(window.devicePixelRatio || 1, 2);
+  }
+
+  /**
+   * Höchste sinnvolle Auflösung in %: auf Handys mit sehr scharfem Display bis zur vollen
+   * Displayauflösung (z. B. 3 statt 2), auf normalen Monitoren bis 150 % (wirkt wie Kantenglättung).
+   */
+  get maxScale() {
+    const dpr = window.devicePixelRatio || 1;
+    const top = dpr >= 1.5 ? Math.min(dpr, 3) : 1.5;
+    return Math.max(100, Math.min(150, Math.floor(((top / this.basePixelRatio) * 100) / 5) * 5));
+  }
+
+  /** Größte Schattenkarte, die die Grafikkarte kann. */
+  canShadow(level) {
+    const L = SHADOW_LEVELS[level];
+    return !L || L.size <= this.renderer.capabilities.maxTextureSize;
   }
 
   /** Bildpunkte, die bei Skalierung pct gezeichnet werden (für die Info im Menü). */
@@ -54,7 +77,7 @@ export class Graphics {
   }
 
   setScale(pct) {
-    this.scale = pct / 100;
+    this.scale = Math.min(pct, this.maxScale) / 100;
     this.resize();
   }
 
@@ -65,6 +88,7 @@ export class Graphics {
   }
 
   setShadows(level) {
+    if (!this.canShadow(level)) level = 'high';
     const L = SHADOW_LEVELS[level] === undefined ? SHADOW_LEVELS.high : SHADOW_LEVELS[level];
     const r = this.renderer;
     const sun = this.sun;
@@ -96,6 +120,10 @@ export class Graphics {
     const f = DETAIL_LEVELS[level] ?? 1;
     this.world.setDetail(f);
     this.traffic.setLodScale(f);
+  }
+
+  setGroundCover(level) {
+    this.world.groundCover.setRadius(GROUND_COVER[level] ?? 0);
   }
 
   setEffects(level) {

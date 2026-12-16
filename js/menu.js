@@ -111,6 +111,9 @@ export class Menu {
         const b = document.createElement('button');
         b.type = 'button';
         b.textContent = o.label;
+        // Stufe, die dieses Gerät nicht kann (z. B. zu große Schattenkarte)
+        const no = def.unavailable?.(o.value);
+        if (no) { b.disabled = true; b.title = no; }
         b.addEventListener('click', (e) => {
           e.preventDefault();
           if (def.apply) def.apply(o.value); // z. B. Voreinstellung: setzt mehrere Werte
