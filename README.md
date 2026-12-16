@@ -72,6 +72,12 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 - **Brücken**: Unter Brücken stößt man erst direkt an der Unterseite des Fahrbahndecks an (Auto wie Figur), nicht schon an der Böschung davor; die Kamera rutscht auch bei steilem Blickwinkel nicht ins Deck
 - **Ampeln** an allen Kreuzungen in der Stadt; der Verkehr hält bei Rot (eine abgefahrene Ampel ist aus)
 - **Sichtweite** in den Einstellungen (250–1500 m): weniger Sichtweite = flüssiger auf schwächeren Geräten. Gelände und Bäume werden je nach Abstand gröber gezeichnet
+- **Leistung (0.20.1)** – flüssiger, ohne dass sich am Bild etwas ändert (per Pixelvergleich geprüft):
+  - Ferne Autos werden nur noch an die Grafikkarte geschickt, wenn sie im Bild sind (statt immer alle ~360)
+  - Palmen und Stadtbäume sind in 100-m-Zellen aufgeteilt: was nicht im Bild bzw. nicht im Schattenbereich liegt, wird übersprungen (Stadt: ~40 % weniger Dreiecke, außerhalb der Stadt ~70 %)
+  - Keine unnötigen Shader-Wechsel mehr pro Bild (vorher 18–27 je Bild), u. a. durch eigene Tiefen-Materialien für den Schatten
+  - Leere Effekte (Splitter, Trümmer, Flecken, Bremsspuren) und unsichtbare Aufwärm-Objekte werden nicht mehr gezeichnet; über 1000 stillstehende Objekte rechnen ihre Lage nicht mehr jedes Bild neu
+  - Das Schadensmodell zerlegt die Automodelle schon im Ladebildschirm – kein Ruckler mehr beim ersten Unfall je Modell
 
 ## Geplant (spätere Updates)
 

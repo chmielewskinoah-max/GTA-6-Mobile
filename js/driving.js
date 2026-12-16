@@ -60,6 +60,7 @@ class Shards {
       this.next = (this.next + 1) % SHARD_COUNT;
       s.life = 20;
       s.rest = false;
+      this.mesh.visible = true;
       s.s = 0.6 + Math.random() * 1.2;
       s.p.set(x + (Math.random() - 0.5) * 0.5, y + (Math.random() - 0.5) * 0.3, z + (Math.random() - 0.5) * 0.5);
       // teils nach außen, teils ins Auto – vor allem nach unten
@@ -97,6 +98,7 @@ class Shards {
       this.mesh.setMatrixAt(i, this.m);
     });
     if (dirty) this.mesh.instanceMatrix.needsUpdate = true;
+    else this.mesh.visible = false; // keine Splitter unterwegs: nicht zeichnen
   }
 }
 

@@ -306,6 +306,9 @@ export function buildOutskirts(scene, renderer, ctx) {
 
   // ---------- Materialien ----------
   const propMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide });
+  // gleiches Material als eigene Kopie für instanzierte Teile (Rotoren, Lift-Sitze) – teilen sich
+  // normale und instanzierte Meshes ein Material, muss der Renderer jedes Bild den Shader umschalten
+  const propMatInst = propMat.clone();
   const metalMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.75, side: THREE.DoubleSide });
   const atlas = TX.houseAtlas(renderer);
   const houseMat = new THREE.MeshStandardMaterial({ map: atlas.map, emissive: 0xffffff, emissiveMap: atlas.emit, emissiveIntensity: 0, roughness: 0.9 });
@@ -716,7 +719,7 @@ export function buildOutskirts(scene, renderer, ctx) {
     }
     return mergeGeometries(parts);
   })();
-  const rotors = new THREE.InstancedMesh(rotorGeo, propMat, TURBINES.length);
+  const rotors = new THREE.InstancedMesh(rotorGeo, propMatInst, TURBINES.length);
   rotors.castShadow = true;
   const turb = TURBINES.map(([x, z], i) => {
     const y = heightFn(x, z) - 0.5;
@@ -790,7 +793,7 @@ export function buildOutskirts(scene, renderer, ctx) {
   }
 
   // ---------- Skigebiet: Lifte, Pisten, Dorf, Hütten, Funpark, Aussichtspunkt ----------
-  buildSki(scene, renderer, { plan: plan.ski, heightFn, put, colliders, K, propMat, metalMat, mats, parking, walks, updaters, glows, nightLights });
+  buildSki(scene, renderer, { plan: plan.ski, heightFn, put, colliders, K, propMat, propMatInst, metalMat, mats, parking, walks, updaters, glows, nightLights });
 
   // ---------- Leuchtpunkte (nachts) ----------
   const gGeo = new THREE.BufferGeometry();
@@ -925,6 +928,7 @@ export function buildTrees(scene, extraSpots, { heightFn, exclude, colliders }) 
         m.computeBoundingSphere();
         m.visible = false;
         m.receiveShadow = true;
+        m.matrixAutoUpdate = false; // steht still – Matrix nicht jedes Bild neu berechnen
         scene.add(m);
       }
       hi.castShadow = true;

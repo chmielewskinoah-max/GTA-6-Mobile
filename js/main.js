@@ -17,10 +17,11 @@ import { Garage } from './garage.js';
 import { GarageMenu } from './garageui.js';
 import { CarThumbs } from './carthumbs.js';
 import { Minimap } from './minimap.js';
+import { analyseType } from './damage.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.20.0 · Minimap';
+const VERSION = '0.20.1 · Flüssiger';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 
@@ -60,6 +61,25 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.6;
+
+// Schatten: eigene, gleich eingestellte Tiefen-Materialien für instanzierte und animierte Objekte.
+// three.js nimmt sonst eines für alles und muss dabei pro Bild viele Male das Shaderprogramm
+// wechseln (normal ↔ instanziert ↔ mit Instanzfarbe ↔ Skelett). Das Ergebnis ist identisch.
+(function stableShadowDepth() {
+  const mk = () => new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  const inst = mk();
+  const instColor = mk();
+  const skinned = mk();
+  // Sonderfälle (Alpha-Test, Verschiebung, Schnittebenen) behandelt three.js weiter selbst
+  const plain = (m) => m && !Array.isArray(m) && !(m.alphaTest > 0) && !m.alphaMap && !m.displacementMap && !(m.clippingPlanes && m.clippingPlanes.length);
+  const define = (proto, pick) => Object.defineProperty(proto, 'customDepthMaterial', {
+    configurable: true,
+    get() { return this._customDepth !== undefined ? this._customDepth : plain(this.material) ? pick(this) : undefined; },
+    set(v) { this._customDepth = v; },
+  });
+  define(THREE.InstancedMesh.prototype, (o) => (o.instanceColor ? instColor : inst));
+  define(THREE.SkinnedMesh.prototype, () => skinned);
+})();
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 1200);
@@ -349,6 +369,7 @@ function frame() {
     clockEl.classList.toggle('night', dayNight.isNight);
   }
 
+  traffic.cull(camera); // nur Autos im Bild an die Grafikkarte
   renderer.render(scene, camera);
 }
 
@@ -386,6 +407,7 @@ function primeAround() {
     camera.position.set(p.x, p.y + 2.5, p.z);
     camera.lookAt(p.x + Math.sin(a), p.y + 2.3, p.z + Math.cos(a));
     world.update(0, camera.position);
+    traffic.cull(camera);
     renderer.render(scene, camera);
   }
 }
@@ -393,6 +415,11 @@ await loadStage(0.55, 'Grafik wird vorbereitet …');
 await compileShaders(0.55, 0.8);
 await loadStage(0.8);
 primeAround();
+// Die Aufwärm-Dreiecke (unsichtbar, nur damit die Shader schon übersetzt sind) haben ihren Zweck
+// erfüllt – ab jetzt nicht mehr jedes Bild zeichnen
+scene.traverse((o) => { if (o.userData.warmUp) o.visible = false; });
+// Schadensmodell: jedes Automodell schon jetzt in Teile zerlegen (sonst hakt der erste Unfall je Modell)
+for (const t of traffic.types) analyseType(t);
 await loadStage(0.9, 'Letzte Vorbereitungen …');
 minimap.prime(player.position.x, player.position.z, 350); // Karte rund um den Startpunkt
 // das Spiel läuft kurz hinter dem Ladebildschirm an (Verkehr, Passanten, Gelände um den Startpunkt)

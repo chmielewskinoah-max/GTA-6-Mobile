@@ -304,6 +304,7 @@ class ChunkPool {
     this.next = (this.next + 1) % this.parts.length;
     const p = this.parts[i];
     if (p.life <= 0) this.active++;
+    this.mesh.visible = true;
     p.life = o.life ?? 6;
     p.max = p.life;
     p.p.set(o.x, o.y, o.z);
@@ -320,7 +321,8 @@ class ChunkPool {
   }
 
   update(dt) {
-    if (this.active <= 0) return;
+    // nichts unterwegs: gar nicht erst zeichnen (spart Draw-Calls, auch im Schatten)
+    if (this.active <= 0) { this.mesh.visible = false; return; }
     let alive = 0;
     this.parts.forEach((p, i) => {
       if (p.life <= 0) return;
@@ -536,6 +538,7 @@ class Decals {
     const i = this.next;
     this.next = (this.next + 1) % this.list.length;
     Object.assign(this.list[i], { t: 0, life, s0, s1, grow, x, y: y + 0.03, z, rot: rnd() * 6.28, on: true });
+    this.mesh.visible = true;
     this.mesh.setColorAt(i, _c.set(color));
     this.mesh.instanceColor.needsUpdate = true;
     return i;
@@ -543,8 +546,10 @@ class Decals {
 
   update(dt) {
     let dirty = false;
+    let any = false;
     this.list.forEach((d, i) => {
       if (!d.on) return;
+      any = true;
       d.t += dt;
       let s = d.s0 + (d.s1 - d.s0) * Math.min(1, d.t / d.grow);
       if (d.t > d.life) {
@@ -558,6 +563,7 @@ class Decals {
       dirty = true;
     });
     if (dirty) this.mesh.instanceMatrix.needsUpdate = true;
+    if (!any) this.mesh.visible = false; // keine Flecken: nicht zeichnen
   }
 }
 

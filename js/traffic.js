@@ -95,6 +95,21 @@ const _zAxis = new THREE.Vector3(0, 0, 1);
 const _dir = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
+const _pv = new THREE.Matrix4();
+const _sph = new THREE.Sphere();
+/** Nimmt Matrizen wie InstancedMesh.setMatrixAt entgegen, schreibt sie aber in einen eigenen Puffer. */
+function matrixStore(n) {
+  const src = new Float32Array(n * 16);
+  const hidden = new Uint8Array(n).fill(1);
+  return {
+    src,
+    hidden,
+    setMatrixAt(i, m) {
+      if (m === HIDDEN) hidden[i] = 1;
+      else { hidden[i] = 0; m.toArray(src, i * 16); }
+    },
+  };
+}
 const _pose = { y: 0, pitch: 0, roll: 0 };
 const NO_BREAK = [0, 0, 0, 0];
 const _v1 = { x: 0, z: 0 };
@@ -232,14 +247,16 @@ export class Traffic {
     all.forEach((c, i) => { c.wheelSlot = i * 4; });
 
     this.meshes = [];
-    const mk = (geo, mat, n, shadow) => {
+    const mk = (geo, mat, n, shadow, culled = false) => {
       const m = new THREE.InstancedMesh(geo, mat, n);
       m.castShadow = shadow;
       m.receiveShadow = true;
       m.frustumCulled = false; // Instanzen bewegen sich – Hülle wäre sonst veraltet
+      m.matrixAutoUpdate = false; // das Objekt selbst bleibt im Ursprung
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       scene.add(m);
-      this.meshes.push(m);
+      // vereinfachte Autos füllt cull() vor jedem Bild selbst (nur die im Bild)
+      if (!culled) this.meshes.push(m);
       return m;
     };
     const white = new THREE.Color(1, 1, 1);
@@ -247,7 +264,19 @@ export class Traffic {
       t.top = topProfile(t);
       t.topMax = Math.max(...t.top);
       const n = Math.max(1, perType[ti]);
-      t.loMesh = PARTS.map((part) => mk(t.lo[part], mats[part], n, false));
+      // Vereinfachte Autos: Matrizen und Farben erst in eigenen Puffern sammeln (fester Platz pro Auto).
+      // Vor dem Zeichnen kommen nur die Autos im Bild – dicht gepackt – in die Instanzen (cull()).
+      // Alle Teile (Lack, Glas, Anbauteile, Leuchten) teilen sich dieselben Matrizen.
+      t.loMesh = PARTS.map((part) => mk(t.lo[part], mats[part], n, false, true));
+      for (const m of t.loMesh) {
+        m.instanceMatrix = t.loMesh[0].instanceMatrix;
+        m.count = 0;
+      }
+      t.loMesh[0].setColorAt(0, white);
+      t.loMesh[0].instanceColor.setUsage(THREE.DynamicDrawUsage);
+      t.loStore = matrixStore(n);
+      t.loCol = new Float32Array(n * 3).fill(1);
+      t.loCars = [];
       t.hiMesh = PARTS.map((part) => mk(t.hi[part], mats[part], HI_CAP, part !== 'lights'));
       t.hiWheels = mk(t.wheelHi, mats.wheel, HI_CAP * 4, true);
       // Instanzfarbe von Anfang an anlegen (sonst späteres Neukompilieren des Shaders)
@@ -255,7 +284,11 @@ export class Traffic {
       t.hiCars = [];
       this.setHiCount(t);
     });
-    this.wheels = mk(wheelLoGeometry(), mats.wheel, all.length * 4, false);
+    this.wheels = mk(wheelLoGeometry(), mats.wheel, all.length * 4, false, true);
+    this.wheels.count = 0;
+    this.wheelStore = matrixStore(all.length * 4);
+    for (const c of all) this.types[c.type].loCars[c.slot] = c;
+    this.cullFrustum = new THREE.Frustum();
     this.lodTimer = 0;
     this.lightsMat = mats.lights;
     // Scheinwerferkegel auf der Straße (nachts) – ein Platz pro Auto
@@ -268,6 +301,7 @@ export class Traffic {
     this.beams.frustumCulled = false;
     this.beams.visible = false;
     this.beams.renderOrder = 2;
+    this.beams.matrixAutoUpdate = false;
     this.beams.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     scene.add(this.beams);
     this.meshes.push(this.beams);
@@ -290,6 +324,7 @@ export class Traffic {
     this.glows = new THREE.Points(gGeo, this.glowMat);
     this.glows.frustumCulled = false;
     this.glows.renderOrder = 3;
+    this.glows.matrixAutoUpdate = false;
     scene.add(this.glows);
     this.night = 0;
 
@@ -303,8 +338,10 @@ export class Traffic {
     this.skids.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     for (let i = 0; i < MAX_SKIDS; i++) this.skids.setMatrixAt(i, HIDDEN);
     this.skids.renderOrder = 1;
+    this.skids.matrixAutoUpdate = false;
     scene.add(this.skids);
     this.skidNext = 0;
+    this.skidUsed = 0; // so viele Plätze wurden schon einmal belegt (nur die werden gezeichnet)
     this.skidPrev = [null, null];
     // Reifenspuren im Schnee: graublaue Rinnen hinter den Hinterrädern, folgen dem Hang
     this.snowMat = new THREE.MeshBasicMaterial({
@@ -316,8 +353,10 @@ export class Traffic {
     this.snowTracks.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     for (let i = 0; i < MAX_SNOW_TRACKS; i++) this.snowTracks.setMatrixAt(i, HIDDEN);
     this.snowTracks.renderOrder = 1;
+    this.snowTracks.matrixAutoUpdate = false;
     scene.add(this.snowTracks);
     this.snowNext = 0;
+    this.snowUsed = 0;
     this.snowPrev = [null, null];
     all.forEach((c, i) => { c.beamSlot = i; });
 
@@ -337,16 +376,16 @@ export class Traffic {
     for (const m of [this.driverTorso, this.driverHead]) {
       m.frustumCulled = false;
       m.castShadow = true;
+      m.matrixAutoUpdate = false;
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       scene.add(m);
       this.meshes.push(m);
     }
 
     for (const c of all) {
-      this.types[c.type].loMesh[0].setColorAt(c.slot, c.color);
+      c.color.toArray(this.types[c.type].loCol, c.slot * 3);
       this.writeMatrices(c);
     }
-    for (const t of this.types) t.loMesh[0].instanceColor.needsUpdate = true;
     this.flush();
     // Schadensmodell (eigene Modelle für beschädigte Autos, Rauch, Feuer, Explosionen)
     this.damage = new CarDamage(scene, this, fx);
@@ -355,8 +394,7 @@ export class Traffic {
   /** Lackfarbe neu setzen (z. B. ausgebranntes Wrack). */
   recolor(c) {
     const t = this.types[c.type];
-    t.loMesh[0].setColorAt(c.slot, c.color);
-    t.loMesh[0].instanceColor.needsUpdate = true;
+    c.color.toArray(t.loCol, c.slot * 3);
     if (c.hiSlot >= 0) {
       t.hiMesh[0].setColorAt(c.hiSlot, c.color);
       t.hiMesh[0].instanceColor.needsUpdate = true;
@@ -401,9 +439,9 @@ export class Traffic {
     if (!c.parked && !c.active) {
       if (c.hiSlot >= 0) this.releaseHi(c);
       if (c.vis) this.damage.dropVisual(c);
-      for (const m of t.loMesh) m.setMatrixAt(c.slot, HIDDEN);
+      t.loStore.setMatrixAt(c.slot, HIDDEN);
       this.beams.setMatrixAt(c.beamSlot, HIDDEN);
-      for (let i = 0; i < 4; i++) this.wheels.setMatrixAt(c.wheelSlot + i, HIDDEN);
+      for (let i = 0; i < 4; i++) this.wheelStore.setMatrixAt(c.wheelSlot + i, HIDDEN);
       if (c.poolIndex !== undefined) this.writeDriver(c.poolIndex, null);
       return;
     }
@@ -432,16 +470,16 @@ export class Traffic {
     if (c.vis) {
       // beschädigt in der Nähe: eigenes, verformtes Modell statt der Instanzen
       if (c.hiSlot >= 0) this.releaseHi(c);
-      for (const m of t.loMesh) m.setMatrixAt(c.slot, HIDDEN);
-      for (let i = 0; i < 4; i++) this.wheels.setMatrixAt(c.wheelSlot + i, HIDDEN);
+      t.loStore.setMatrixAt(c.slot, HIDDEN);
+      for (let i = 0; i < 4; i++) this.wheelStore.setMatrixAt(c.wheelSlot + i, HIDDEN);
       c.vis.sync(_mb, _m);
     } else {
       const hi = c.hiSlot >= 0;
-      const meshes = hi ? t.hiMesh : t.loMesh;
       const slot = hi ? c.hiSlot : c.slot;
-      const wheels = hi ? t.hiWheels : this.wheels;
+      const wheels = hi ? t.hiWheels : this.wheelStore;
       const wheelSlot = hi ? c.hiSlot * 4 : c.wheelSlot;
-      for (const m of meshes) m.setMatrixAt(slot, _mb);
+      if (hi) for (const m of t.hiMesh) m.setMatrixAt(slot, _mb);
+      else t.loStore.setMatrixAt(slot, _mb);
       // Räder: Geometrie hat Radius 1 und Breite 1 → pro Rad skalieren (vorne/hinten verschieden)
       t.wheels.forEach((wh, i) => {
         if (D && D.tire[i] === 2) { wheels.setMatrixAt(wheelSlot + i, HIDDEN); return; }
@@ -480,8 +518,8 @@ export class Traffic {
     t.hiCars.push(c);
     t.hiMesh[0].setColorAt(c.hiSlot, c.color);
     t.hiMesh[0].instanceColor.needsUpdate = true;
-    for (const m of t.loMesh) m.setMatrixAt(c.slot, HIDDEN);
-    for (let i = 0; i < 4; i++) this.wheels.setMatrixAt(c.wheelSlot + i, HIDDEN);
+    t.loStore.setMatrixAt(c.slot, HIDDEN);
+    for (let i = 0; i < 4; i++) this.wheelStore.setMatrixAt(c.wheelSlot + i, HIDDEN);
     this.setHiCount(t);
     this.writeMatrices(c);
     return true;
@@ -539,6 +577,75 @@ export class Traffic {
 
   flush() {
     for (const m of this.meshes) m.instanceMatrix.needsUpdate = true;
+  }
+
+  /**
+   * Direkt vor dem Zeichnen: vereinfachte Autos nur dann an die Grafikkarte geben, wenn sie im
+   * Kamerabild liegen (inkl. Sichtweite) – dicht gepackt, damit unsichtbare Autos nichts kosten.
+   * Am Bild ändert sich nichts: was außerhalb liegt, wäre ohnehin nicht zu sehen.
+   */
+  cull(camera) {
+    camera.updateMatrixWorld();
+    _pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    const F = this.cullFrustum.setFromProjectionMatrix(_pv);
+    const ws = this.wheelStore;
+    const wsrc = ws.src;
+    const whid = ws.hidden;
+    const wdst = this.wheels.instanceMatrix.array;
+    let kw = 0;
+    for (const t of this.types) {
+      const im = t.loMesh[0].instanceMatrix;
+      const ic = t.loMesh[0].instanceColor;
+      const dst = im.array;
+      const cdst = ic.array;
+      const { src, hidden } = t.loStore;
+      const col = t.loCol;
+      _sph.radius = t.length * 0.6 + 1.5;
+      let k = 0;
+      for (const c of t.loCars) {
+        const s = c.slot;
+        if (hidden[s]) continue;
+        const o = s * 16;
+        _sph.center.set(src[o + 12], src[o + 13] + 0.7, src[o + 14]);
+        if (!F.intersectsSphere(_sph)) continue;
+        const d = k * 16;
+        for (let i = 0; i < 16; i++) dst[d + i] = src[o + i];
+        cdst[k * 3] = col[s * 3];
+        cdst[k * 3 + 1] = col[s * 3 + 1];
+        cdst[k * 3 + 2] = col[s * 3 + 2];
+        for (let w = c.wheelSlot, e = w + 4; w < e; w++) {
+          if (whid[w]) continue;
+          const a = w * 16;
+          const b = kw * 16;
+          for (let i = 0; i < 16; i++) wdst[b + i] = wsrc[a + i];
+          kw++;
+        }
+        k++;
+      }
+      // ohne Auto im Bild gar keinen Draw-Call absetzen
+      for (const m of t.loMesh) { m.count = k; m.visible = k > 0; }
+      if (k) {
+        im.clearUpdateRanges();
+        im.addUpdateRange(0, k * 16);
+        im.needsUpdate = true;
+        ic.clearUpdateRanges();
+        ic.addUpdateRange(0, k * 3);
+        ic.needsUpdate = true;
+      }
+    }
+    this.wheels.count = kw;
+    this.wheels.visible = kw > 0;
+    if (kw) {
+      const wm = this.wheels.instanceMatrix;
+      wm.clearUpdateRanges();
+      wm.addUpdateRange(0, kw * 16);
+      wm.needsUpdate = true;
+    }
+    // Spuren: nur die schon einmal belegten Plätze zeichnen – solange es keine gibt, gar nichts
+    this.skids.count = this.skidUsed;
+    this.skids.visible = this.skidUsed > 0;
+    this.snowTracks.count = this.snowUsed;
+    this.snowTracks.visible = this.snowUsed > 0;
   }
 
   // ---------- Spawnen ----------
@@ -869,6 +976,7 @@ export class Traffic {
       _w.compose(_p.set((p.x + prev.x) / 2, y, (p.z + prev.z) / 2), _q, _s.set(1, 1, len + 0.04));
       this.skids.setMatrixAt(this.skidNext, _w);
       this.skidNext = (this.skidNext + 1) % MAX_SKIDS;
+      this.skidUsed = Math.max(this.skidUsed, this.skidNext || MAX_SKIDS);
       this.skids.instanceMatrix.needsUpdate = true;
       prev.x = p.x;
       prev.z = p.z;
@@ -899,6 +1007,7 @@ export class Traffic {
       _w.compose(_p.set((p.x + prev.x) / 2, (y + prev.y) / 2, (p.z + prev.z) / 2), _q, _s.set(1, 1, l3 + 0.05));
       this.snowTracks.setMatrixAt(this.snowNext, _w);
       this.snowNext = (this.snowNext + 1) % MAX_SNOW_TRACKS;
+      this.snowUsed = Math.max(this.snowUsed, this.snowNext || MAX_SNOW_TRACKS);
       this.snowTracks.instanceMatrix.needsUpdate = true;
       prev.x = p.x;
       prev.y = y;

@@ -791,6 +791,7 @@ export class CarDamage {
       const m = new THREE.Mesh(tri, this.mats[k]);
       m.frustumCulled = false;
       m.castShadow = k !== 'glass';
+      m.userData.warmUp = true; // nach dem Laden ausgeblendet (main.js)
       scene.add(m);
     }
     this.time = 0;

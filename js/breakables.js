@@ -158,6 +158,7 @@ export class Breakables {
     const warm = new THREE.Mesh(tri, this.pieceMat);
     warm.frustumCulled = false;
     warm.castShadow = true;
+    warm.userData.warmUp = true; // nach dem Laden ausgeblendet (main.js)
     this.scene.add(warm);
   }
 

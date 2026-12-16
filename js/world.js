@@ -733,10 +733,11 @@ export function buildWorld(scene, renderer) {
   });
   dummy.rotation.set(0, 0, 0);
   dummy.scale.set(1, 1, 1);
+  // in 100-m-Zellen aufteilen: Zellen außerhalb des Bildes bzw. der Schattenkamera fallen weg
   for (const m of [trunks, crowns, palmTrunks, palmFronds]) {
     m.castShadow = true;
     m.receiveShadow = true;
-    scene.add(m);
+    splitInstances(scene, m, 100);
   }
 
   // Straßenlaternen
@@ -1259,6 +1260,46 @@ export function buildWorld(scene, renderer) {
       halfBlocks: HALF_BLOCKS,
     },
   };
+}
+
+/**
+ * Eine große InstancedMesh in mehrere kleine aufteilen (eine pro Zelle von cell Metern), jede mit
+ * eigener Hülle. So kann Three.js unsichtbare Zellen weglassen – im Bild und im Schattenpass.
+ * Aussehen bleibt gleich (gleiche Geometrie, Materialien, Matrizen und Farben).
+ */
+function splitInstances(scene, mesh, cell) {
+  const m4 = new THREE.Matrix4();
+  const p = new THREE.Vector3();
+  const col = new THREE.Color();
+  const groups = new Map();
+  for (let i = 0; i < mesh.count; i++) {
+    mesh.getMatrixAt(i, m4);
+    p.setFromMatrixPosition(m4);
+    const k = `${Math.floor(p.x / cell)}|${Math.floor(p.z / cell)}`;
+    let g = groups.get(k);
+    if (!g) groups.set(k, (g = []));
+    g.push(i);
+  }
+  const out = [];
+  for (const list of groups.values()) {
+    const m = new THREE.InstancedMesh(mesh.geometry, mesh.material, list.length);
+    list.forEach((src, j) => {
+      mesh.getMatrixAt(src, m4);
+      m.setMatrixAt(j, m4);
+      if (mesh.instanceColor) {
+        mesh.getColorAt(src, col);
+        m.setColorAt(j, col);
+      }
+    });
+    m.castShadow = mesh.castShadow;
+    m.receiveShadow = mesh.receiveShadow;
+    m.computeBoundingSphere();
+    m.matrixAutoUpdate = false;
+    scene.add(m);
+    out.push(m);
+  }
+  mesh.dispose?.();
+  return out;
 }
 
 /** Nach oben zeigende Dreiecke einer Weltraum-Geometrie als (x, z)-Liste mit Begrenzung ablegen. */

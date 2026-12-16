@@ -293,7 +293,7 @@ function layoutLift(lift, ground) {
 // ---------------------------------------------------------------- Bauen
 
 export function buildSki(scene, renderer, ctx) {
-  const { plan: ski, heightFn, put, colliders, K, propMat, metalMat, mats, parking, walks, updaters, glows, nightLights } = ctx;
+  const { plan: ski, heightFn, put, colliders, K, propMat, propMatInst, metalMat, mats, parking, walks, updaters, glows, nightLights } = ctx;
   const rand = TX.mulberry32(4711);
 
   // ---------- Materialien ----------
@@ -386,7 +386,7 @@ export function buildSki(scene, renderer, ctx) {
       }
       const total = cum[cum.length - 1];
       const n = Math.max(2, Math.round(total / T.spacing));
-      const mesh = new THREE.InstancedMesh(carrierGeo[lift.key], propMat, n);
+      const mesh = new THREE.InstancedMesh(carrierGeo[lift.key], propMatInst, n);
       mesh.castShadow = true;
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       scene.add(mesh);
