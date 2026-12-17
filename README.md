@@ -111,6 +111,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Kein Flackern mehr in der Ferne**: Wände von Hangars, Terminal, Tower, Häusern und Hochhäusern sowie Straßenränder und Schneehauben der Tannen flackerten aus der Entfernung, weil die Grafikkarte nicht mehr unterscheiden konnte, was vorne liegt (zu geringe Tiefengenauigkeit). Die Kamera rechnet jetzt mit einer weiter entfernten Nahebene (0,7 statt 0,1 m) – das macht die Tiefe in der Ferne etwa 7-mal genauer. Ist etwas nah an der Kamera (Wand, Boden, Decke, Innenraum, das eigene Auto), wird sie automatisch kleiner, damit nichts abgeschnitten wird
   - **Leitplanken: kein Hängenbleiben nach Sprüngen**: Landete ein Auto quer auf einer Leitplanke (oder der Mittelleitwand), wurde die Front auf die eine und das Heck auf die andere Seite gedrückt – das Auto steckte mitten in der Planke. Bei dünnen Hindernissen wird jetzt das ganze Auto auf die Seite geschoben, auf der seine Mitte war
   - **Landen auf Dächern**: Wer mit dem Auto nach einem Sprung auf einem Gebäude landete (z. B. auf einem Hangar), rutschte durchs Dach und starb meist dabei – die Gebäude mit Innenraum hatten oben nur eine Decke für drinnen. Jetzt haben Hangars (Bogendach), Terminal, Werkstatt, Diner, Flugleitung und Tower echte Dachflächen: Autos landen darauf, fahren darauf herum und an der Kante wieder herunter; man kann auf dem Dach aussteigen und darauf stehen. Auf Flachdächern der Stadt geht das ebenso. Wer seitlich gegen die Wölbung eines Hangars fliegt, prallt ab wie an einer Wand
+  - **Driftspuren überall sichtbar**: Die Spuren lagen 2,5 cm über der Bodenhöhe – Hallenböden (Hangar, Vorfeld) und die Fahrbahnen außerhalb der Stadt liegen aber 3–6 cm höher, die Spuren steckten also stückweise darunter. Jetzt liegen sie knapp über dem sichtbaren Belag, folgen dem Hang und sind ein durchgehendes Band statt einzelner Rechtecke (keine Zacken und dunklen Stoßstellen mehr in Kurven und Donuts). Gilt auch für die Spuren im Schnee und auf Dächern
 
 ## Geplant (spätere Updates)
 
@@ -195,6 +196,7 @@ js/bigmap.js        Große Karte: Vollbild, verschieben/zoomen, drei Kachel-Deta
 js/explore.js       Erkundung: welche 25-m-Zellen schon gesehen wurden, Speichern/Laden im Browser
 js/fps.js           FPS-Anzeige (Bilder pro Sekunde, auf Wunsch mit Bildzeit und Prozessorzeit)
 js/graphics.js      Grafik-Einstellungen: Auflösung, Schatten, Detailgrad, Effekte, Bildratenbegrenzung, Voreinstellungen
+js/marks.js         Reifenspuren als durchgehende Bänder (Drift, Schnee)
 js/groundcover.js   Gras & Pflanzen: Grasbüschel, Blumen, Steine, Büsche rund um die Kamera (Instanzen, Wind, weiches Ausblenden)
 js/ragdoll.js       Geschleuderte Figuren: Flug, Liegen, Aufsteh-Animation
 js/breakables.js    Zerstörbare Requisiten (Laternen, Zäune, Hydranten, Zapfsäulen …)

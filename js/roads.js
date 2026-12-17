@@ -354,6 +354,11 @@ export function buildRoadNetwork() {
     near(x, z) {
       return flat.has(key(Math.floor(x / CELLSZ), Math.floor(z / CELLSZ)));
     },
+    /** Höhe der sichtbaren Fahrbahn (mit dem Versatz ihrer Ebene) oder null abseits der Straßen. */
+    surfaceAt(x, z) {
+      const n = this.nearest(x, z, 0.3);
+      return n ? n.y + LAYER_Y[n.road.def.layer] : null;
+    },
     /** Fahrbahnhöhe einer Brücke an dieser Stelle (oder null). */
     deckAt(x, z) {
       if (!scan(decks, x, z)) return null;

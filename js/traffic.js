@@ -4,6 +4,7 @@ import { buildCarTypes, carMaterials, driverGeometries, wheelLoGeometry, DRIVER_
 import { beamTexture, glowTexture } from './textures.js';
 import { mulberry32 } from './textures.js';
 import { CarDamage } from './damage.js';
+import { TireMarks } from './marks.js';
 
 // Parkende Autos am Straßenrand + fließender Verkehr (Rechtsverkehr).
 
@@ -92,8 +93,6 @@ const _p = new THREE.Vector3();
 const _p2 = new THREE.Vector3();
 const _s = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0);
-const _zAxis = new THREE.Vector3(0, 0, 1);
-const _dir = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
 const _pv = new THREE.Matrix4();
@@ -333,35 +332,18 @@ export class Traffic {
     this.night = 0;
 
     // Bremsspuren (Drift / Handbremse): dunkle Streifen hinter den Hinterrädern
+    // (liegen etwas über dem sichtbaren Belag; stärkerer Tiefenversatz als Fahrbahn und Markierungen)
     this.skidMat = new THREE.MeshBasicMaterial({
       color: 0x0c0c0c, transparent: true, opacity: 0.5, depthWrite: false,
-      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+      polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -12,
     });
-    this.skids = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.24, 1).rotateX(-Math.PI / 2), this.skidMat, MAX_SKIDS);
-    this.skids.frustumCulled = false;
-    this.skids.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    for (let i = 0; i < MAX_SKIDS; i++) this.skids.setMatrixAt(i, HIDDEN);
-    this.skids.renderOrder = 1;
-    this.skids.matrixAutoUpdate = false;
-    scene.add(this.skids);
-    this.skidNext = 0;
-    this.skidUsed = 0; // so viele Plätze wurden schon einmal belegt (nur die werden gezeichnet)
-    this.skidPrev = [null, null];
+    this.skids = new TireMarks(scene, this.skidMat, MAX_SKIDS, 0.24, 0.35);
     // Reifenspuren im Schnee: graublaue Rinnen hinter den Hinterrädern, folgen dem Hang
     this.snowMat = new THREE.MeshBasicMaterial({
       color: 0x8793a3, transparent: true, opacity: 0.42, depthWrite: false,
-      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+      polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -12,
     });
-    this.snowTracks = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.34, 1).rotateX(-Math.PI / 2), this.snowMat, MAX_SNOW_TRACKS);
-    this.snowTracks.frustumCulled = false;
-    this.snowTracks.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    for (let i = 0; i < MAX_SNOW_TRACKS; i++) this.snowTracks.setMatrixAt(i, HIDDEN);
-    this.snowTracks.renderOrder = 1;
-    this.snowTracks.matrixAutoUpdate = false;
-    scene.add(this.snowTracks);
-    this.snowNext = 0;
-    this.snowUsed = 0;
-    this.snowPrev = [null, null];
+    this.snowTracks = new TireMarks(scene, this.snowMat, MAX_SNOW_TRACKS, 0.34, 0.7);
     all.forEach((c, i) => { c.beamSlot = i; });
 
     // Fahrer (Oberkörper + Kopf) – ein Platz pro Verkehrsauto + einer für das Spielerauto
@@ -654,10 +636,8 @@ export class Traffic {
       wm.needsUpdate = true;
     }
     // Spuren: nur die schon einmal belegten Plätze zeichnen – solange es keine gibt, gar nichts
-    this.skids.count = this.skidUsed;
-    this.skids.visible = this.skidUsed > 0;
-    this.snowTracks.count = this.snowUsed;
-    this.snowTracks.visible = this.snowUsed > 0;
+    this.skids.flush();
+    this.snowTracks.flush();
   }
 
   // ---------- Spawnen ----------
@@ -942,8 +922,8 @@ export class Traffic {
       this.updateSkids(this.playerCar, dt);
       this.updateSnowTracks(this.playerCar, dt);
     } else {
-      this.skidPrev[0] = this.skidPrev[1] = null;
-      this.snowPrev[0] = this.snowPrev[1] = null;
+      this.skids.cutAll();
+      this.snowTracks.cutAll();
     }
     for (const c of this.personal) if (c.blinkT > 0) c.blinkT = Math.max(0, c.blinkT - dt);
     this.updateLights(pp);
@@ -974,26 +954,25 @@ export class Traffic {
     const skidding = !c.air && (c.onSnow || 0) < 0.35 && (c.handbrake ? Math.abs(c.speed) > 1.5 || Math.abs(c.slip) > 1 : Math.abs(c.slip || 0) > 2.2 || (c.lspin || 0) > 0.2);
     const rear = t.wheels.filter((w) => !w.front);
     rear.forEach((w, i) => {
-      if (!skidding) { this.skidPrev[i] = null; return; }
+      if (!skidding) { this.skids.cut(i); return; }
       const p = this.toWorld(c, w.x, w.z, { x: 0, z: 0 });
-      const y = this.world.groundHeightAt(p.x, p.z, (c.y || 0) + 1) + 0.025;
-      const prev = this.skidPrev[i];
-      if (!prev) { this.skidPrev[i] = { x: p.x, z: p.z }; return; }
-      const dx = p.x - prev.x;
-      const dz = p.z - prev.z;
-      const len = Math.hypot(dx, dz);
-      if (len < 0.35) return;
-      if (len > 4) { this.skidPrev[i] = { x: p.x, z: p.z }; return; }
-      _q.setFromAxisAngle(_up, Math.atan2(dx, dz));
-      _w.compose(_p.set((p.x + prev.x) / 2, y, (p.z + prev.z) / 2), _q, _s.set(1, 1, len + 0.04));
-      this.skids.setMatrixAt(this.skidNext, _w);
-      this.skidNext = (this.skidNext + 1) % MAX_SKIDS;
-      this.skidUsed = Math.max(this.skidUsed, this.skidNext || MAX_SKIDS);
-      this.skids.instanceMatrix.needsUpdate = true;
-      prev.x = p.x;
-      prev.z = p.z;
+      this.skids.add(i, p.x, this.markY(p.x, p.z, c, 0.03), p.z);
     });
   }
+
+  /**
+   * Höhe für Reifenspuren: knapp über dem sichtbaren Belag. Der liegt über der Bodenhöhe der
+   * Physik – Fahrbahnen je nach Ebene 2–6 cm, Hallenböden und Vorfelder 3–4 cm –, sonst
+   * verschwänden die Spuren stückweise darunter. Dächer zählen mit (Auto auf einem Gebäude).
+   */
+  markY(x, z, c, lift) {
+    const g = this.groundAt(x, z, (c.y || 0) + 1.2, c.onRoof ? 1 : 0);
+    let y = g + 0.04 + lift;
+    const s = this.world.roads?.surfaceAt?.(x, z);
+    if (s != null && Math.abs(s - g) < 0.4) y = Math.max(y, s + lift);
+    return y;
+  }
+
 
   /** Reifenspuren und Schneestaub, solange das Spielerauto auf Schnee fährt. */
   updateSnowTracks(c, dt) {
@@ -1003,27 +982,9 @@ export class Traffic {
     const v = Math.hypot(c.speed || 0, c.slip || 0);
     rear.forEach((w, i) => {
       if (i > 1) return;
-      if (!onSnow) { this.snowPrev[i] = null; return; }
+      if (!onSnow) { this.snowTracks.cut(i); return; }
       const p = this.toWorld(c, w.x, w.z, { x: 0, z: 0 });
-      const y = this.world.groundHeightAt(p.x, p.z, (c.y || 0) + 1) + 0.03;
-      const prev = this.snowPrev[i];
-      if (!prev) { this.snowPrev[i] = { x: p.x, y, z: p.z }; return; }
-      const dx = p.x - prev.x;
-      const dy = y - prev.y;
-      const dz = p.z - prev.z;
-      const len = Math.hypot(dx, dz);
-      if (len < 0.7) return;
-      if (len > 4) { this.snowPrev[i] = { x: p.x, y, z: p.z }; return; }
-      const l3 = Math.hypot(dx, dy, dz);
-      _q.setFromUnitVectors(_zAxis, _dir.set(dx / l3, dy / l3, dz / l3));
-      _w.compose(_p.set((p.x + prev.x) / 2, (y + prev.y) / 2, (p.z + prev.z) / 2), _q, _s.set(1, 1, l3 + 0.05));
-      this.snowTracks.setMatrixAt(this.snowNext, _w);
-      this.snowNext = (this.snowNext + 1) % MAX_SNOW_TRACKS;
-      this.snowUsed = Math.max(this.snowUsed, this.snowNext || MAX_SNOW_TRACKS);
-      this.snowTracks.instanceMatrix.needsUpdate = true;
-      prev.x = p.x;
-      prev.y = y;
-      prev.z = p.z;
+      this.snowTracks.add(i, p.x, this.markY(p.x, p.z, c, 0.03), p.z);
     });
     // Schneestaub: beim Rutschen, Durchdrehen und bei schneller Fahrt im Tiefschnee
     if (!onSnow || !this.fx) return;
