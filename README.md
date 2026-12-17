@@ -107,6 +107,8 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Auflösung über 100 %**: auf Handys mit sehr scharfem Display bis zur vollen Displayauflösung, am PC-Monitor bis 150 % (wirkt wie zusätzliche Kantenglättung); wo es nichts bringt, endet der Regler bei 100 %
   - **Sichtweite bis 2000 m** (vorher 1500 m)
   - Zu jeder Ultra-Stufe steht im Menü, was sie ungefähr kostet
+- **Bugfixes (0.23.1)**:
+  - **Kein Flackern mehr in der Ferne**: Wände von Hangars, Terminal, Tower, Häusern und Hochhäusern sowie Straßenränder und Schneehauben der Tannen flackerten aus der Entfernung, weil die Grafikkarte nicht mehr unterscheiden konnte, was vorne liegt (zu geringe Tiefengenauigkeit). Die Kamera rechnet jetzt mit einer weiter entfernten Nahebene (0,7 statt 0,1 m) – das macht die Tiefe in der Ferne etwa 7-mal genauer. Ist etwas nah an der Kamera (Wand, Boden, Decke, Innenraum, das eigene Auto), wird sie automatisch kleiner, damit nichts abgeschnitten wird
 
 ## Geplant (spätere Updates)
 

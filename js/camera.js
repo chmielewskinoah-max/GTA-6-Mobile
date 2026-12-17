@@ -6,6 +6,12 @@ import * as THREE from 'three';
 const PITCH_MIN = -0.35;
 const PITCH_MAX = 1.25;
 const CAM_RADIUS = 0.3;   // "Dicke" der Kamera für die Kollision
+// Nahebene: je weiter weg, desto genauer ist der Tiefenpuffer in der Ferne (sonst flackern
+// Fenster, Rahmen, Schilder und Straßen auf Gebäuden und Gelände weit weg). Ist etwas nah an der
+// Kamera (Wand, Boden, Decke, das eigene Auto), wird sie kleiner, damit nichts abgeschnitten wird.
+const NEAR_MAX = 0.7;
+const NEAR_MIN = 0.1;
+const PROBE = 1.4;        // so weit wird nach Wänden neben der Kamera gesucht
 
 const MODES = {
   foot: { height: 1.6, distance: 5.2, minDist: 0.35 },
@@ -27,6 +33,7 @@ export class ThirdPersonCamera {
     this.idle = 0;         // Sekunden ohne Kamera-Wischen (für das Mitdrehen im Auto)
     this.follow = null;    // Blickrichtung, hinter der die Kamera im Auto einschwenkt
     this.indoor = 0;       // > 0: in einem Gebäude – höchstens so weit weg (m)
+    this.probe = new THREE.Vector3();
   }
 
   setMode(name) {
@@ -111,11 +118,37 @@ export class ThirdPersonCamera {
     const minY = this.world.groundHeightAt(cam.position.x, cam.position.z, cam.position.y) + 0.25;
     if (cam.position.y < minY) cam.position.y = minY;
     // nicht durch Brückenunterseiten und Zimmerdecken nach oben
+    let ceil = Infinity;
     if (this.world.ceilingAt) {
-      const ceil = this.world.ceilingAt(cam.position.x, cam.position.z, focus.y);
+      ceil = this.world.ceilingAt(cam.position.x, cam.position.z, focus.y);
       if (cam.position.y > ceil - 0.25) cam.position.y = Math.max(minY, ceil - 0.25);
     }
     cam.lookAt(this.target);
+    this.updateNear(minY - 0.25, ceil);
+  }
+
+  /** Nahebene so weit weg wie möglich, ohne Nahes abzuschneiden. */
+  updateNear(groundY, ceil) {
+    const cam = this.camera;
+    const p = cam.position;
+    let n = NEAR_MAX;
+    if (this.indoor) n = NEAR_MIN;
+    // Abstand zum Blickpunkt (Spieler bzw. Auto liegen dazwischen)
+    n = Math.min(n, this.currentDist * 0.12);
+    // Boden und Decke
+    n = Math.min(n, (p.y - groundY) * 0.5, (ceil - p.y) * 0.5);
+    // Wände und Hindernisse neben der Kamera: Probe ein Stück herausschieben lassen
+    if (n > NEAR_MIN) {
+      this.probe.copy(p);
+      this.world.pushCamera(this.probe, PROBE);
+      const moved = this.probe.distanceTo(p);
+      if (moved > 0.001) n = Math.min(n, Math.max(0, PROBE - moved) * 0.5);
+    }
+    n = THREE.MathUtils.clamp(n, NEAR_MIN, NEAR_MAX);
+    if (Math.abs(n - cam.near) > 0.005) {
+      cam.near = n;
+      cam.updateProjectionMatrix();
+    }
   }
 
   /** true, wenn die Kamera so nah ist, dass sie im Kopf des Spielers stecken würde. */
