@@ -46,7 +46,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Gipfelrestaurant** an der Bergstation (begehbar): Panoramafenster, Selbstbedienungstheke („Essen holen“ füllt das Leben auf), Sonnenterrasse mit Geländer, Sonnenschirmen und Fernrohr, Gipfelfahne
   - **Funpark**: drei Schanzen (klein, mittel, groß) mit Tisch und Landung, Boxen und Rails zum Draufspringen, Halfpipe mit 4 m hohen Wänden – Autos springen über die Schanzen und fahren die Halfpipe-Wände hoch
   - **Aussichtspunkt** an der letzten Kehre der Bergstraße: Parkbuchten, Holzsteg ins Freie mit Geländer, Fernrohre, Bänke und Panoramatafel mit Blick über Flugplatz, Windpark und Stadt
-  - **Pistenraupen** (abgestellt): in der Garage, am Rand einer Piste, an der Bergstation der Sesselbahn und im Dorf
+  - **Pistenraupen fahrbar (0.26.0)**: Vier Pistenraupen („Bergbär PR 480“) – in der Garage, am Rand der Panorama-Piste, an der Bergstation der Sesselbahn und im Dorf. Gleiches Ein-/Aussteigen wie beim Schneemobil, die Figur sitzt sichtbar in der verglasten Kabine. Schwer und träge: höchstens etwa 35 km/h, langsames Anfahren, kommt sehr steile Hänge hinauf, bleibt am Hang ohne Gas stehen. Kettenantrieb mit sichtbar laufenden Ketten; dreht auf der Stelle (die Ketten laufen dabei gegenläufig). Die Kamera sitzt höher und weiter hinten. Das Räumschild ist ein eigenes Bauteil und kann später heben/senken und Schnee schieben (noch ohne Funktion)
   - **Schneemobile (0.25.0)**: Vier Schneemobile („Nordwind Kufe 600“ in Rot, Gelb, Blau und Grün) stehen an einem beschilderten Abstellplatz neben der Gondel-Talstation. Hingehen → **„Einsteigen“**, die Figur sitzt sichtbar darauf (Hände am Lenker, lehnt sich in Kurven), „Aussteigen“ setzt sie daneben ab. Detailliertes Modell: lenkbare Kufen mit Federbeinen, laufende Raupe mit Laufrädern, Sitzbank mit Haltebügel, Lenker (dreht sich mit), getöntes Windschild, Doppelscheinwerfer und Rücklicht (nachts sichtbar)
     - **Fahrverhalten**: Arcade – schnell und wendig, bis etwa 120 km/h, rutscht in Kurven leicht. Folgt dem Gelände (neigt sich mit dem Hang nach vorne und zur Seite), schafft auch steile Hänge (bergauf etwas langsamer), hebt über Kuppen ab. Rückwärts bis ca. 25 km/h
     - **Zusammenstöße** mit Bäumen, Häusern, Liftstützen, Autos und den anderen Fahrzeugen: man prallt ab, harte Aufpralle kosten Leben – auf dem Schneemobil sitzt man ungeschützt (bei „Mittel“ ab etwa 95 km/h tödlich, man fällt herunter). Passanten werden angefahren. Die Kamera folgt von hinten
@@ -124,6 +124,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Pistenraupen fahrbar (0.26.0)**: Die vier Pistenraupen im Skigebiet lassen sich fahren – träge, bis ca. 35 km/h, drehen auf der Stelle, sehr steigfähig (Details oben unter „Skigebiet“). Steuerung wie beim Schneemobil (Einstellung „Schneemobil & Pistenraupe“)
 - **Schneemobile (0.25.0)**: Vier fahrbare Schneemobile an der Gondel-Talstation (Details oben unter „Skigebiet“). Neue Einstellung **„Schneemobil & Pistenraupe“** (Menü → Steuerung): *Joystick + Tasten* (links lenken, rechts Gas und Bremse/Rückwärts – Standard) oder *Nur Joystick* (zur Seite = lenken, nach vorne = Gas, nach hinten = Bremse/Rückwärts); wird gespeichert
 
 ## Geplant (spätere Updates)
@@ -135,7 +136,7 @@ Noch nicht umgesetzt – kommt in den nächsten Updates:
 3. **Upgrades in der Werkstatt** (im selben Werkstatt-Menü, kosten Geld, werden beim eigenen Fahrzeug gespeichert):
    - zuerst: **Motor**, **Bremsen**, **Außenfarbe**
    - danach: **Turbo** und **Details**
-4. **Skigebiet weiter ausbauen**: Lifte benutzen (Gondel, Sesselbahn, Schlepplift mitfahren), Skifahren auf den Pisten, Pistenraupen fahren
+4. **Skigebiet weiter ausbauen**: Lifte benutzen (Gondel, Sesselbahn, Schlepplift mitfahren), Skifahren auf den Pisten, Räumschild der Pistenraupe
    - **Ski-Ausrüstung kaufen** im „Sporthaus Firngrat“ am Dorfplatz (Ski, Snowboard, Helm, Skibrille …) – Voraussetzung fürs Skifahren
 5. **Fahrzeuge überarbeiten und „normale“ Autos hinzufügen**: die bestehenden Modelle nochmal überarbeiten. Dazu kommen einige Alltagsautos (z. B. Kleinwagen, Kompaktwagen, Limousine, Kombi, Van) – keine Sportwagen oder Sport-SUVs, wieder mit frei erfundenen Marken
 
@@ -150,7 +151,7 @@ Noch nicht umgesetzt – kommt in den nächsten Updates:
 | ⬆-Button: springen | Leertaste |
 | Im Auto: Gas / Bremse, Lenkpfeile (Finger darf zum Nachbar-Button gleiten, abschaltbar). Verschluckt das System das Loslassen eines Fingers, wird die Taste trotzdem freigegeben – keine hängende Lenkung mehr | W/S, A/D, Leertaste = Handbremse |
 | Im Stand: LAUNCH halten + Gas, LAUNCH loslassen = Launch-Start (oder Bremse + Gas, dann Bremse loslassen) | L (oder S) halten + W, dann loslassen |
-| Schneemobil (Einstellung „Joystick + Tasten“): Joystick links lenkt, rechts GAS und BREMSE (Bremse im Stand = rückwärts). „Nur Joystick“: zur Seite lenken, nach vorne Gas, nach hinten Bremse/rückwärts | A/D lenken, W/S Gas/Bremse, E aussteigen |
+| Schneemobil / Pistenraupe (Einstellung „Joystick + Tasten“): Joystick links lenkt, rechts GAS und BREMSE (Bremse im Stand = rückwärts). „Nur Joystick“: zur Seite lenken, nach vorne Gas, nach hinten Bremse/rückwärts | A/D lenken, W/S Gas/Bremse, E aussteigen |
 | Auto-Knopf oben rechts: eigene Fahrzeuge, Händler | V |
 | Minimap antippen: große Karte (ziehen, zwei Finger zoomen, doppelt tippen) | M (Maus ziehen, Mausrad, +/−) |
 
@@ -184,7 +185,7 @@ js/layout.js        Karte des Umlands: Straßenverläufe, Flugplatz, Hof, Schluc
 js/terrain.js       Höhenfeld (Hügel, Schlucht, Wasser, Berge, Schneedecke) und Gelände-Kacheln mit Detailstufen
 js/roads.js         Straßen außerhalb des Rasters: Kurven, Höhenprofil, Brücken, Markierungen, Leitplanken
 js/outskirts.js     Vorstadt, Tankstelle, Diner, Bauernhof, Felder, Flugplatz, Windräder, Wälder
-js/ski.js           Skigebiet: Lifte (Stützen, Stationen, fahrende Kabinen/Sessel/Bügel), Pistenmarkierung, Skidorf (Häuser an der Dorfstraße, Gärten, Dorfplatz, Kapelle, Läden, Fußwege, Schneewälle), Almhütte, Gipfelrestaurant, Funpark, Aussichtspunkt, Pistenraupen
+js/ski.js           Skigebiet: Lifte (Stützen, Stationen, fahrende Kabinen/Sessel/Bügel), Pistenmarkierung, Skidorf (Häuser an der Dorfstraße, Gärten, Dorfplatz, Kapelle, Läden, Fußwege, Schneewälle), Almhütte, Gipfelrestaurant, Funpark, Aussichtspunkt, Abstellplätze der Pistenraupen und Schneemobile
 js/interiors.js     Begehbare Gebäude: Bausatz (Wände mit Türen/Fenstern, Decken, Treppen, Raum-Zonen, Aktionspunkte) und Diner, Terminal, Werkstatt/Autohaus, Tower, Hangars
 js/geom.js          Kleine Geometrie-Helfer (Vertexfarben, Kästen, Zylinder, flache Rechtecke)
 js/aircraft.js      Flugzeugmodell (Rumpf/Flügel als glatte Profile, Lackierungen) und seine Kollisionskästen

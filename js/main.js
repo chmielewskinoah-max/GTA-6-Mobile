@@ -26,7 +26,7 @@ import { Rides } from './rides.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.25.0 · Schneemobile';
+const VERSION = '0.26.0 · Pistenraupen';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 

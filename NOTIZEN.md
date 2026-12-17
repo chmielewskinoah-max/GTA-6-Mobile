@@ -16,6 +16,12 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
   - Modell mit Kufen, Raupe, Lenker, Sitz, Windschild und Scheinwerfer.
   - Arcade-Physik: bis ca. 120 km/h, leichtes Rutschen, folgt dem Gelände.
   - Kollision mit Bäumen, Gebäuden, Liftstützen, Autos und Passanten.
+- **A3 Pistenraupen fahrbar** (0.26.0): die vier bisher statischen Raupen sind jetzt fahrbar.
+  - Gleiches Ein-/Aussteigen und gleiche Steuerungs-Einstellung wie beim Schneemobil.
+  - Höchstens ca. 35 km/h, träge, klettert sehr steile Hänge, bleibt am Hang stehen.
+  - Kettenantrieb: Ketten laufen sichtbar, dreht auf der Stelle (Ketten gegenläufig).
+  - Kamera höher und weiter hinten; Figur sitzt sichtbar in der Kabine.
+  - Räumschild nur als Modellteil (eigene Gruppe `blade`), ohne Funktion – siehe Entscheidungen.
 
 ## Nicht geschafft
 
@@ -41,6 +47,12 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
 - **Steigfähigkeit**: Das Schneemobil klettert steile Hänge (Hangabtrieb abgeschwächt, Faktor 0,62)
   und wird dabei langsamer.
   - Ab etwa 50° rutscht es zurück.
+- **Vorbereitung Räumschild**: Jedes Fahrzeug hat eine Liste `tools` für Anbaugeräte.
+  - Ein Gerät ist ein Objekt mit `update(dt, ride, ctl)` und optional `resist(ride)` (Fahrwiderstand).
+  - Die Pistenraupe liefert das Schild als eigene Gruppe `blade` am vorderen Drehpunkt.
+  - Später: Schild-Objekt in `ride.tools` eintragen, eine Taste setzt `ctl.tool`; mehr ist nicht nötig.
+- **Pistenraupen-Standorte**: Die bisherigen vier Abstellplätze bleiben, Raupen sind jetzt Fahrzeuge
+  statt fester Hindernisse. Wer eine Raupe wegfährt, findet sie nach dem Neuladen wieder am Platz.
 - **Gaspedal-Lage**: Gas liegt im Schneefahrzeug immer ganz rechts außen.
   - Die Einstellung „Gas und Bremse tauschen“ gilt nur für Autos, weil dort die Pedale links sitzen.
 

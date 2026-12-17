@@ -1739,7 +1739,8 @@ export function buildSki(scene, renderer, ctx) {
 
   // ================================================================ Pistenraupen
   function buildGroomers() {
-    const geo = groomerGeo();
+    // Nur die Abstellplätze festlegen – die Raupen selbst sind fahrbar (rides.js) und bringen
+    // Modell und beweglichen Kollider mit.
     const spots = [];
     if (ski.garageSpot) spots.push({ x: ski.garageSpot.x, z: ski.garageSpot.z, rot: ski.garageSpot.rot });
     // eine am Rand der Panorama-Piste, eine an der Bergstation der Sesselbahn
@@ -1752,17 +1753,7 @@ export function buildSki(scene, renderer, ctx) {
     const ch = ski.lifts.find((l) => l.key === 'chair');
     spots.push({ x: ch.bx - ch.ux * 4 + ch.rx * 14, z: ch.bz - ch.uz * 4 + ch.rz * 14, rot: Math.atan2(-ch.ux, -ch.uz) + 0.6 });
     spots.push({ x: -1880, z: 60, rot: Math.PI / 2 + 0.4 });
-    for (const s of spots) {
-      const y = heightFn(s.x, s.z);
-      // dem Hang folgend leicht kippen
-      const e = 2.5;
-      const fx = Math.sin(s.rot);
-      const fz = Math.cos(s.rot);
-      const pitch = Math.atan2(heightFn(s.x + fx * e, s.z + fz * e) - heightFn(s.x - fx * e, s.z - fz * e), 2 * e);
-      const g = geo.clone().rotateX(-pitch).rotateY(s.rot).translate(s.x, y + 0.02, s.z);
-      put(s.x, s.z, 'props', propMat, g);
-      obb(s.x, s.z, fx, fz, 4.1, 2.5, y - 1, y + 3.1);
-    }
+    ski.groomers = spots;
   }
 
   // ================================================================ Schneemobil-Verleih
@@ -1884,33 +1875,6 @@ function bullwheelGeo(R) {
   for (let k = 0; k < 6; k++) {
     parts.push(paint(new THREE.BoxGeometry(R, 0.12, 0.16), '#c9a227').translate(R / 2, 0, 0).rotateY((k * Math.PI) / 3));
   }
-  return mergeGeometries(parts);
-}
-
-/** Pistenraupe: rotes Führerhaus, Ketten, Schild vorne, Fräse hinten (lokal +z = vorne). */
-function groomerGeo() {
-  const red = '#c8202a';
-  const parts = [];
-  for (const sx of [-1, 1]) {
-    parts.push(box(1.0, 0.95, 4.2, '#1e1f22').translate(sx * 1.75, 0, 0));
-    for (const sz of [-1, 1]) parts.push(paint(new THREE.CylinderGeometry(0.47, 0.47, 1.0, 12).rotateZ(Math.PI / 2).translate(sx * 1.75, 0.47, sz * 2.1), '#1e1f22'));
-    for (let k = -2; k <= 2; k++) parts.push(paint(new THREE.CylinderGeometry(0.36, 0.36, 1.04, 10).rotateZ(Math.PI / 2).translate(sx * 1.75, 0.42, k * 0.9), '#5f656c'));
-  }
-  parts.push(box(2.5, 0.65, 4.4, red).translate(0, 0.55, 0));
-  parts.push(box(2.2, 1.5, 2.0, red).translate(0, 1.2, 0.7));
-  parts.push(box(2.24, 0.85, 1.7, '#1d2a35').translate(0, 1.75, 0.72));
-  parts.push(box(2.0, 0.85, 0.06, '#1d2a35').translate(0, 1.75, 1.72));
-  parts.push(box(2.3, 0.12, 2.1, '#e7e7e2').translate(0, 2.7, 0.7));
-  parts.push(box(1.6, 0.14, 0.25, '#ff9a1a').translate(0, 2.82, 0.7));
-  parts.push(box(2.4, 0.9, 1.8, red).translate(0, 1.2, -1.2));
-  parts.push(box(0.2, 0.7, 0.2, '#3a3a3a').translate(0.8, 2.1, -1.6));
-  // Schild vorne an zwei Armen
-  parts.push(box(4.8, 1.15, 0.22, '#7a7f86').rotateX(-0.2).translate(0, 0.15, 3.25));
-  for (const sx of [-0.8, 0.8]) parts.push(box(0.2, 0.2, 1.4, '#4a4f55').translate(sx, 0.6, 2.4));
-  // Fräse und Finisher hinten
-  parts.push(box(4.5, 0.6, 1.0, '#7a7f86').translate(0, 0.12, -2.95));
-  parts.push(box(4.5, 0.05, 1.3, '#26282b').translate(0, 0.04, -4.05));
-  for (const sx of [-0.6, 0.6]) parts.push(box(0.2, 0.2, 1.2, '#4a4f55').translate(sx, 0.5, -2.3));
   return mergeGeometries(parts);
 }
 

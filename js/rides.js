@@ -61,6 +61,11 @@ class Ride {
     this.trackL = 0;
     this.trackR = 0;
     this.driven = false;
+    // Anbaugeräte (z. B. später das Räumschild der Pistenraupe): Objekte mit
+    //   update(dt, ride, ctl)  – jeden Fahrschritt (ctl.tool = Bedienung des Geräts, −1..1)
+    //   resist?(ride)          – zusätzlicher Fahrwiderstand in m/s² (Schnee schieben)
+    // Das Modell liefert dafür this.blade (Gruppe am Drehpunkt vorne; heben/senken/schwenken).
+    this.tools = [];
     this.y = world.groundHeightAt(this.x, this.z);
     this.ground(0, true);
     // bewegliches Hindernis für Spieler, Autos, Passanten und die anderen Fahrzeuge
@@ -193,6 +198,10 @@ class Ride {
       } else {
         sp -= Math.sign(sp) * Math.min(Math.abs(sp), (T.roll + T.drag * sp * sp) * dt);
       }
+      for (const t of this.tools) {
+        const r = t.resist?.(this) || 0;
+        if (r) sp -= Math.sign(sp) * Math.min(Math.abs(sp), r * dt);
+      }
       // Hangabtrieb (abgeschwächt: Ketten greifen gut); im Stand mit Bremse bleibt man stehen
       const down = G * Math.sin(this.gPitch ?? this.pitch) * T.slope;
       if (!(ctl.parked && Math.abs(sp) < 0.4 && Math.abs(down) < 4)) sp -= down * dt;
@@ -240,6 +249,8 @@ class Ride {
     const turnV = T.pivot ? this.yawRate * this.dims.hw * 0.75 : 0;
     this.trackL += (sp - turnV) * dt;
     this.trackR += (sp + turnV) * dt;
+
+    for (const t of this.tools) t.update(dt, this, ctl);
 
     // Kollisionen (Bäume, Gebäude, Liftstützen, Autos, andere Fahrzeuge)
     const impact = this.collide(prev);
