@@ -25,14 +25,24 @@ const PISTE_COLORS = { blue: '#1f5fd6', red: '#d62a2a', black: '#16171a', park: 
 
 // ---------------------------------------------------------------- Planung
 
-/** Chalets im Dorf: [x, z, Breite, Tiefe, Geschosse, Drehung] (Giebel zeigt nach lokal +z). */
-const CHALETS = [
-  [-1700, 12, 11, 10, 2, Math.PI / 2], [-1664, 48, 12, 10, 2, Math.PI / 2], [-1706, 80, 10, 9, 2, Math.PI / 2],
-  [-1660, 112, 12, 11, 3, Math.PI / 2], [-1708, 146, 11, 10, 2, Math.PI / 2], [-1664, 180, 10, 9, 2, Math.PI / 2],
-  [-1716, 214, 12, 10, 2, Math.PI / 2], [-1762, 186, 10, 9, 2, 0], [-1650, -30, 11, 10, 2, Math.PI / 2],
-  [-1690, -206, 11, 10, 2, 0], [-1652, -250, 12, 10, 3, Math.PI / 2], [-1760, 236, 10, 9, 2, 0],
-  [-1640, 222, 11, 9, 2, Math.PI / 2], [-1700, -250, 10, 9, 2, 0],
+/**
+ * Häuser an der Dorfstraße: [Bogenlänge s, Seite (+1 = rechts in Fahrtrichtung = Westen),
+ * Breite, Tiefe, Geschosse, Extras]. Giebel und Haustür zeigen zur Straße.
+ */
+const STREET_HOUSES = [
+  [46, -1, 11, 10, 2, { car: true }], [64, -1, 10, 9, 2, { garden: true }], [82, -1, 12, 10, 3, { pension: true, car: true }],
+  [123, -1, 10, 9, 2, { garden: true }], [141, -1, 11, 10, 2, { car: true, garden: true }],
+  [159, -1, 10, 9, 2, { garden: true }], [177, -1, 12, 10, 2, { car: true }], [195, -1, 10, 9, 2, { garden: true }],
+  [213, -1, 11, 10, 2, { car: true, garden: true }], [233, -1, 10, 9, 2, { garden: true }],
+  [172, 1, 11, 10, 2, { car: true, garden: true }], [190, 1, 10, 9, 2, { garden: true }], [208, 1, 12, 10, 2, { car: true }],
+  [226, 1, 10, 9, 2, { garden: true }],
 ];
+/** Zweite Reihe östlich (über einen Fußweg erreichbar): [x, z, Breite, Tiefe, Geschosse, Drehung]. */
+const BACK_HOUSES = [
+  [-1700, -10, 10, 9, 2, -Math.PI / 2], [-1702, 14, 11, 10, 2, -Math.PI / 2], [-1700, 42, 10, 9, 2, -Math.PI / 2],
+];
+/** Dorfplatz (wird gepflastert; der Ostrand folgt der Straße). */
+const SQUARE = { x0: -1790, z0: -10, z1: 42 };
 
 export function planSki(net, pads) {
   const ground = (x, z) => pads.influence(x, z, net.influence(x, z, baseHeight(x, z)));
@@ -64,23 +74,72 @@ export function planSki(net, pads) {
   // ---------- Skidorf ----------
   const road = net.byName.bergstrasse;
   const endY = road.y[road.n - 1];
-  ski.parkingLot = pads.add({ cx: -1752, cz: -80, hw: 36, hd: 22, y: endY, blend: 12 });
-  const gondola = ski.lifts.find((l) => l.key === 'gondola');
-  ski.plaza = pads.add({ cx: -1810, cz: 8, hw: 50, hd: 60, y: gondola.yA, blend: 16 });
-  const addB = (b) => {
-    b.y = ground(b.x, b.z);
-    pads.add({ cx: b.x, cz: b.z, ux: Math.cos(b.rot), uz: -Math.sin(b.rot), hw: b.w / 2 + 3, hd: b.d / 2 + 3, y: b.y, blend: 8 });
+  ski.parkingLot = pads.add({ cx: -1752, cz: -82, hw: 36, hd: 20, y: endY, blend: 12 });
+  const D = net.byName.dorfstrasse;
+  ski.street = D;
+  // Wendeplatz am Ende eben (die Straße ist dort auf den letzten Metern waagrecht)
+  pads.add({ cx: D.x[D.n - 1], cz: D.z[D.n - 1], r: D.def.culdesac + 2, y: D.y[D.n - 1], blend: 8 });
+  const addB = (b, blend = 8) => {
+    if (b.y === undefined) {
+      b.y = ground(b.x, b.z);
+      // reicht das Grundstück bis an die Dorfstraße, darf es nicht höher liegen als sie
+      const reach = Math.hypot(b.w, b.d) / 2 + 3 + blend + 3.5;
+      for (let i = 0; i < D.n; i++) {
+        if (Math.hypot(D.x[i] - b.x, D.z[i] - b.z) < reach) b.y = Math.min(b.y, D.y[i] - 0.03);
+      }
+    }
+    pads.add({ cx: b.x, cz: b.z, ux: Math.cos(b.rot), uz: -Math.sin(b.rot), hw: b.w / 2 + 3, hd: b.d / 2 + 3, y: b.y, blend });
     ski.buildings.push(b);
     return b;
   };
-  for (const [x, z, w, d, floors, rot] of CHALETS) {
-    if (net.nearest(x, z, Math.hypot(w, d) / 2 + 8)) continue;
-    addB({ type: 'chalet', x, z, w, d, floors, rot });
+  const front = (b) => ({ fx: Math.sin(b.rot), fz: Math.cos(b.rot) });
+  // Häuser an der Straße: Vorgarten 5 m, Grundstück auf Straßenhöhe
+  ski.homes = [];
+  for (const [s, side, w, d, floors, extra] of STREET_HOUSES) {
+    const p = D.sample(s);
+    const rx = -p.tz;
+    const rz = p.tx;
+    const yard = 5.2;
+    const off = p.hw + yard + d / 2;
+    // Grundstück nie höher als die Straße daneben (sonst ragt sein Rand in die Fahrbahn)
+    let y = Infinity;
+    for (let q = s - w / 2 - 9; q <= s + w / 2 + 9; q += 2) y = Math.min(y, D.sample(q).y);
+    const b = {
+      type: 'chalet', x: p.x + rx * side * off, z: p.z + rz * side * off, w, d, floors,
+      rot: Math.atan2(-side * rx, -side * rz), y: y - 0.03, s, side, yard, ...extra,
+    };
+    Object.assign(b, front(b));
+    // Grundstück nach hinten versetzt, damit es kaum unter die Fahrbahn reicht
+    pads.add({ cx: b.x - b.fx * 2, cz: b.z - b.fz * 2, ux: Math.cos(b.rot), uz: -Math.sin(b.rot), hw: w / 2 + 3, hd: d / 2 + 2.5, y: b.y, blend: 6 });
+    ski.buildings.push(b);
+    ski.homes.push(b);
   }
-  ski.hotel = addB({ type: 'hotel', x: -1746, z: -150, w: 14, d: 34, rot: Math.PI });
+  for (const [x, z, w, d, floors, rot] of BACK_HOUSES) {
+    const b = addB({ type: 'chalet', x, z, w, d, floors, rot, garden: true }, 6);
+    Object.assign(b, front(b));
+    ski.homes.push(b);
+  }
+  // Dorfplatz: Läden und Café rundherum, Kapelle im Westen
+  {
+    const sq = SQUARE;
+    // Ostrand: Fahrbahnkante der Dorfstraße
+    sq.edge = (z) => {
+      const c = D.closest(-1742, z);
+      return D.x[c.i] - D.hw[c.i] - 0.25;
+    };
+    sq.x1 = sq.edge((sq.z0 + sq.z1) / 2);
+    ski.square = sq;
+  }
+  const shop = (b) => { Object.assign(b, front(b)); return addB(b); };
+  ski.cafe = shop({ type: 'chalet', x: -1778, z: -17, w: 12, d: 10, floors: 2, rot: 0, shopFront: 'cafe' });
+  ski.bakery = shop({ type: 'chalet', x: -1757, z: -17, w: 10, d: 10, floors: 2, rot: 0, shopFront: 'bakery' });
+  ski.store = shop({ type: 'chalet', x: -1779, z: 49, w: 10, d: 10, floors: 2, rot: Math.PI, shopFront: 'store' });
+  ski.sportShop = shop({ type: 'chalet', x: -1759, z: 49, w: 12, d: 10, floors: 2, rot: Math.PI, shopFront: 'sport' });
+  ski.chapel = addB({ type: 'chapel', x: -1802, z: 22, w: 8, d: 14, rot: Math.PI / 2 });
+  ski.hotel = addB({ type: 'hotel', x: -1746, z: -150, w: 14, d: 34, rot: 0 });
   ski.rental = addB({ type: 'rental', x: -1828, z: -48, w: 10, d: 16, rot: 0 });
   ski.hut = addB({ type: 'hut', x: -1812, z: 100, w: 16, d: 12, rot: Math.PI });
-  ski.garage = addB({ type: 'garage', x: -1806, z: -206, w: 16, d: 12, rot: Math.PI });
+  ski.garage = addB({ type: 'garage', x: -1806, z: -206, w: 16, d: 12, rot: 0 });
 
   // ---------- Aussichtspunkt an der Bergstraße (östlich der letzten Kehre) ----------
   {
@@ -132,8 +191,12 @@ export function planSki(net, pads) {
     P.box = [Math.min(x0, x1) - R, Math.max(x0, x1) + R, Math.min(z0, z1) - R, Math.max(z0, z1) + R];
   }
 
-  /** Geräumt: Parkplatz im Dorf, Parkbucht am Aussichtspunkt. */
-  ski.plowed = (x, z) => pads.dist(ski.parkingLot, x, z) <= 0 || pads.dist(ski.viewPad, x, z) <= 0;
+  /** Geräumt: Parkplatz und Dorfplatz, Parkbucht am Aussichtspunkt. */
+  const sq = ski.square;
+  const ce = D.n - 1;
+  ski.plowed = (x, z) => pads.dist(ski.parkingLot, x, z) <= 0 || pads.dist(ski.viewPad, x, z) <= 0
+    || (x > sq.x0 && z > sq.z0 && z < sq.z1 && x < sq.edge(z) + 0.5)
+    || Math.hypot(x - D.x[ce], z - D.z[ce]) < D.def.culdesac;
 
   /** Höhe der Funpark-Elemente über dem Hang (0 = keins). */
   ski.surfaceAt = (x, z) => {
@@ -303,6 +366,19 @@ export function buildSki(scene, renderer, ctx) {
   const atlas = signAtlas(renderer);
   nightLights.windows.push(atlas.mat);
   const cableMat = new THREE.LineBasicMaterial({ color: 0x23262a });
+  // Wege aus festgetretenem Schnee (Ränder laufen über die Vertex-Deckkraft weich aus), Einfahrten
+  // mit Reifenspuren, Pflaster auf dem Dorfplatz
+  const softMat = (draw, seed) => new THREE.MeshStandardMaterial({
+    map: TX.canvasTexture(renderer, 128, 256, draw, { repeat: true, seed }),
+    vertexColors: true, transparent: true, depthWrite: false, roughness: 0.9,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4,
+  });
+  const pathMat = softMat(drawPath, 57);
+  const driveMat = softMat(drawDrive, 58);
+  const paveMat = new THREE.MeshStandardMaterial({
+    map: TX.canvasTexture(renderer, 256, 256, drawPave, { repeat: true, seed: 59 }), roughness: 0.88,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -5,
+  });
 
   const obb = (cx, cz, ux, uz, hl, hw, minY, maxY, o = {}) => {
     const ex = Math.abs(ux) * hl + Math.abs(uz) * hw;
@@ -595,41 +671,33 @@ export function buildSki(scene, renderer, ctx) {
   }
 
   // ================================================================ Skidorf
+  /** Punkt im Rahmen eines Gebäudes (lokal x quer, lokal z nach vorne) in Weltkoordinaten. */
+  function lw(b, lx, lz) {
+    const c = Math.cos(b.rot);
+    const s = Math.sin(b.rot);
+    return [b.x + lx * c + lz * s, b.z - lx * s + lz * c];
+  }
+
   function buildVillage() {
+    const D = ski.street;
+    const sq = ski.square;
     const shutterCols = ['#3f6b3a', '#7a2e22', '#2f4f6e', '#6b4a2e'];
+    // Lücken im Schneewall je Straßenseite: [Bogenlänge, halbe Breite]
+    const gaps = { '-1': [], 1: [] };
+    const paths = [];
+    const sOf = (x, z) => D.closest(x, z).i * D.ds;
+
     for (const b of ski.buildings) {
-      if (b.type === 'chalet') {
-        const c = chaletGeo({ w: b.w, d: b.d, floors: b.floors === 3 ? 'ppw' : 'pw', shutters: shutterCols[(rand() * 4) | 0], rand });
-        putLocal(b.x, b.y, b.z, b.rot, 'props', propMat, c.body);
-        putLocal(b.x, b.y, b.z, b.rot, 'skiWin', winMat, c.win);
-        obb(b.x, b.z, Math.cos(b.rot), -Math.sin(b.rot), b.w / 2, b.d / 2, b.y - 1, b.y + c.top);
-        const [fx, fz] = [Math.sin(b.rot), Math.cos(b.rot)];
-        if (rand() < 0.6) parking.push({ x: b.x + fx * (b.d / 2 + 5) + Math.cos(b.rot) * (b.w / 2 - 1.5), z: b.z + fz * (b.d / 2 + 5) - Math.sin(b.rot) * (b.w / 2 - 1.5), heading: b.rot + (rand() < 0.5 ? Math.PI : 0) });
-      } else if (b.type === 'hotel') {
-        const c = chaletGeo({ w: b.w, d: b.d, floors: 'ppw', shutters: '#7a2e22', rand, sideBalconies: true, front: false });
-        putLocal(b.x, b.y, b.z, b.rot, 'props', propMat, c.body);
-        putLocal(b.x, b.y, b.z, b.rot, 'skiWin', winMat, c.win);
-        obb(b.x, b.z, Math.cos(b.rot), -Math.sin(b.rot), b.w / 2, b.d / 2, b.y - 1, b.y + c.top);
-        // Schild am Nordgiebel (zum Parkplatz), zwischen den Fensterreihen
-        signAt(3, b.x, b.y + 5.4, b.z - b.d / 2 - 0.12, Math.PI, 6.4, 1.6, false);
-        // Vordach und Eingang an der Nordseite
-        put(b.x, b.z, 'props', propMat, mergeGeometries([
-          box(5, 0.25, 2.6, '#6b4225').translate(0, 2.7, -b.d / 2 - 1.3),
-          box(5.1, 0.12, 2.7, '#f2f5f8').translate(0, 2.95, -b.d / 2 - 1.3),
-          box(0.18, 2.7, 0.18, '#6b4225').translate(-2.3, 0, -b.d / 2 - 2.4),
-          box(0.18, 2.7, 0.18, '#6b4225').translate(2.3, 0, -b.d / 2 - 2.4),
-        ]).translate(b.x, b.y, b.z));
-        lampPost(b.x - 5, b.z - b.d / 2 - 4);
-        lampPost(b.x + 5, b.z - b.d / 2 - 4);
-      } else if (b.type === 'rental') {
-        buildRental(b);
-      } else if (b.type === 'hut') {
-        buildHut(b);
-      } else if (b.type === 'garage') {
-        buildGarage(b);
-      }
+      if (b.type === 'chalet') buildChalet(b, shutterCols[(rand() * 4) | 0]);
+      else if (b.type === 'hotel') buildHotel(b);
+      else if (b.type === 'chapel') buildChapel(b);
+      else if (b.type === 'rental') buildRental(b);
+      else if (b.type === 'hut') buildHut(b);
+      else if (b.type === 'garage') buildGarage(b);
     }
-    // Parkplatz am Ende der Bergstraße
+    for (const b of ski.homes) buildGarden(b, paths, gaps);
+
+    // ---------- Parkplatz am Ende der Bergstraße ----------
     const P = ski.parkingLot;
     put(P.cx, P.cz, 'lot', mats.lot, flatQuad(P.cx, P.cz, 1, 0, P.hw - 1, P.hd - 1, P.y + 0.03, 8));
     for (const [z, head] of [[P.cz - P.hd + 6, 0], [P.cz + P.hd - 6, Math.PI]]) {
@@ -641,21 +709,627 @@ export function buildSki(scene, renderer, ctx) {
       }
     }
     for (const x of [P.cx - P.hw + 2, P.cx + P.hw - 2]) for (const z of [P.cz - P.hd + 2, P.cz + P.hd - 2]) lampPost(x, z, 5.2);
-    // Dorfplatz: geräumter Weg vom Parkplatz zu Liften und Hütte
-    const pl = ski.plaza;
-    for (const [x, z] of [[-1780, -40], [-1780, 40], [-1835, 30], [-1835, -20], [-1810, 60], [-1760, 70]]) lampPost(x, z);
-    // Pistenplan
+
+    buildSquare();
+
+    // ---------- Fußwege (festgetretener Schnee) ----------
+    const foot = [
+      // Dorfplatz → Talstation Bergbahn (nördlich an der Kapelle vorbei)
+      [[sq.x0 + 0.5, 6], [-1806, 7], [-1830, 9], [-1850, 10], [-1866, 10]],
+      // Dorfplatz → Skiverleih → Sesselbahn
+      [[sq.x0 + 1.5, sq.z0 + 0.5], [-1800, -22], [-1814, -40], [-1821.6, -48]],
+      [[-1826, -56.5], [-1836, -100], [-1848, -170], [-1860, -236], [-1866, -258]],
+      // Dorfplatz → Almhütte → Schlepplift
+      [[sq.x0 + 2, sq.z1 - 0.5], [-1794, 62], [-1806, 80], [-1812, 91]],
+      [[-1808, 86], [-1826, 94], [-1840, 124], [-1850, 158]],
+      // Wendeplatz → Schlepplift
+      [[-1781, 145], [-1806, 152], [-1832, 158], [-1849, 161]],
+      // Parkplatz → Dorfplatz (westlich der Straße)
+      [[-1750, P.cz + P.hd - 0.5], [-1749.5, -40], [-1749, -20], [-1749, sq.z0 + 0.5]],
+      // Hotel → Parkplatz
+      [[-1746, ski.hotel.z + ski.hotel.d / 2 + 2.5], [-1746, P.cz - P.hd + 0.5]],
+    ];
+    for (const pts of foot) paths.push({ pts, w: 2.4 });
+    // Pistenraupen-Spur: Garage → Parkplatz
+    paths.push({ pts: [[ski.garage.x, ski.garage.z + ski.garage.d / 2 + 0.5], [-1803, -160], [-1790, P.cz - P.hd + 0.5]], w: 4.4, drive: true });
+    // Gasse zur zweiten Häuserreihe
+    {
+      const s = 102;
+      const p = D.sample(s);
+      const ex = p.x + p.tz * p.hw;
+      const ez = p.z - p.tx * p.hw;
+      paths.push({ pts: [[ex, ez], [-1714, ez]], w: 2.4 });
+      paths.push({ pts: [[-1714, -17], [-1714, 47]], w: 2.2 });
+      gaps['-1'].push([s, 2.2]);
+    }
+    for (const p of paths) {
+      const [x, z] = p.pts[p.pts.length >> 1];
+      put(x, z, p.drive ? 'lotDrive' : 'lotPath', p.drive ? driveMat : pathMat, pathGeo(p.pts, p.w));
+      if (!p.drive && p.w > 2) walks.push(p.pts);
+    }
+
+    // ---------- Schneewälle an der Dorfstraße ----------
+    // Dorfplatz grenzt ohne Wall an die Straße, ebenso der Parkplatz und die Einmündung
+    const sq0 = sOf(sq.edge(sq.z0), sq.z0);
+    const sq1 = sOf(sq.edge(sq.z1), sq.z1);
+    gaps[1].push([(sq0 + sq1) / 2, (sq1 - sq0) / 2 + 1]);
+    gaps[1].push([0, sOf(P.cx + P.hw, P.cz + P.hd) + 4]);
+    gaps['-1'].push([0, 12]);
+    buildSnowBanks(D, gaps);
+
+    // ---------- Laternen entlang der Straße ----------
+    const blocked = (side, s, r) => gaps[side].some(([c, h]) => Math.abs(s - c) < h + r);
+    let side = -1;
+    for (let s = 30; s < D.len - 14; s += 32) {
+      if (blocked(side, s, 2.5)) side = -side;
+      if (blocked(side, s, 2.5)) continue;
+      const p = D.sample(s);
+      const o = side * (p.hw + 3.2);
+      lampPost(p.x - p.tz * o, p.z + p.tx * o, 4.6);
+      side = -side;
+    }
+    // Weg zur Bergbahn und zur Hütte
+    lampPost(-1828, 12.6);
+    lampPost(-1800, 74);
+    lampPost(-1838, -84);
+  }
+
+  /** Chalet (Wohnhaus, Pension oder Laden im Erdgeschoss). */
+  function buildChalet(b, shutters) {
+    const c = chaletGeo({ w: b.w, d: b.d, floors: b.floors === 3 ? 'ppw' : 'pw', shutters, rand, front: !b.shopFront, shopFront: !!b.shopFront });
+    putLocal(b.x, b.y, b.z, b.rot, 'props', propMat, c.body);
+    putLocal(b.x, b.y, b.z, b.rot, 'skiWin', winMat, c.win);
+    obb(b.x, b.z, Math.cos(b.rot), -Math.sin(b.rot), b.w / 2, b.d / 2, b.y - 1, b.y + c.top);
+    if (b.shopFront) {
+      const [sx, sz] = lw(b, 0, b.d / 2 + 0.12);
+      signAt(atlas.slots[b.shopFront], sx, b.y + 3.2, sz, b.rot, 3.6, 0.9, false);
+      shopProps(b);
+    }
+    if (b.pension) {
+      // Schild an der Balkonbrüstung
+      const [sx, sz] = lw(b, 0, b.d / 2 + 1.34);
+      signAt(atlas.slots.pension, sx, b.y + 3.78, sz, b.rot, 3.2, 0.8, false);
+    }
+  }
+
+  /** Möbel und Auslagen vor den Läden. */
+  function shopProps(b) {
+    const g = [];
+    const fz = b.d / 2;
+    const col = (lx, lz, hx, hz, h) => {
+      const [x, z] = lw(b, lx, lz);
+      obb(x, z, Math.cos(b.rot), -Math.sin(b.rot), hx, hz, b.y - 0.5, b.y + h, { cam: false });
+    };
+    const bench = (lx, lz) => {
+      g.push(box(1.7, 0.07, 0.42, '#8b5a33').translate(lx, 0.43, lz));
+      g.push(box(1.7, 0.42, 0.06, '#8b5a33').translate(lx, 0.55, lz - 0.2));
+      for (const e of [-0.7, 0.7]) g.push(box(0.07, 0.43, 0.38, '#3b3f44').translate(lx + e, 0, lz));
+      col(lx, lz, 0.85, 0.25, 0.95);
+    };
+    const skiRack = (lx, lz) => {
+      const colors = ['#e63946', '#1d7bd8', '#f4d03f', '#2ecc71', '#111111', '#ff7a1c', '#9b59b6'];
+      g.push(box(2.4, 0.08, 0.08, '#5f656c').translate(lx, 0.95, lz));
+      for (const e of [-1.15, 1.15]) g.push(box(0.07, 0.98, 0.07, '#5f656c').translate(lx + e, 0, lz));
+      for (let k = 0; k < 6; k++) {
+        g.push(box(0.09, 1.7, 0.035, colors[(rand() * colors.length) | 0]).rotateX(-0.2).translate(lx - 1 + k * 0.4, 0, lz + 0.18));
+      }
+      col(lx, lz, 1.2, 0.3, 1.2);
+    };
+    if (b.shopFront === 'cafe') {
+      // Terrasse: zwei Tische mit Bänken, Heizstrahler, Tafel
+      for (const lx of [-3.6, 3.6]) {
+        g.push(cyl(0.5, 0.5, 0.05, 10, '#6b4225').translate(lx, 0.74, fz + 2.6));
+        g.push(cyl(0.05, 0.08, 0.74, 6, '#3b3f44').translate(lx, 0, fz + 2.6));
+        for (const dz of [-0.85, 0.85]) {
+          g.push(box(1.4, 0.07, 0.36, '#8b5a33').translate(lx, 0.44, fz + 2.6 + dz));
+          for (const e of [-0.55, 0.55]) g.push(box(0.07, 0.44, 0.3, '#3b3f44').translate(lx + e, 0, fz + 2.6 + dz));
+        }
+        col(lx, fz + 2.6, 0.75, 1.05, 0.8);
+      }
+      g.push(cyl(0.07, 0.12, 2.1, 6, '#5f656c').translate(5.6, 0, fz + 2.6));
+      g.push(cyl(0.45, 0.2, 0.25, 8, '#5f656c').translate(5.6, 2.1, fz + 2.6));
+      glows.push({ x: lw(b, 5.6, fz + 2.6)[0], y: b.y + 2.05, z: lw(b, 5.6, fz + 2.6)[1], c: [1, 0.45, 0.15] });
+      col(5.6, fz + 2.6, 0.2, 0.2, 2.3);
+      g.push(box(0.7, 1.0, 0.06, '#1f2326').rotateX(0.18).translate(-1.4, 0.15, fz + 0.9));
+      g.push(box(0.7, 1.0, 0.06, '#1f2326').rotateX(-0.18).translate(-1.4, 0.15, fz + 1.25));
+    } else if (b.shopFront === 'bakery') {
+      bench(-2.9, fz + 0.9);
+      g.push(box(0.7, 1.0, 0.06, '#2a1d14').rotateX(0.18).translate(2.4, 0.15, fz + 1.0));
+      g.push(box(0.7, 1.0, 0.06, '#2a1d14').rotateX(-0.18).translate(2.4, 0.15, fz + 1.35));
+    } else if (b.shopFront === 'store') {
+      // Schlitten zum Ausleihen, Bank
+      for (let k = 0; k < 3; k++) {
+        const lx = -3.6 + k * 0.7;
+        g.push(box(0.42, 1.0, 0.05, '#a8693a').rotateX(-0.35).translate(lx, 0.02, fz + 0.75));
+        for (const e of [-0.18, 0.18]) g.push(box(0.04, 1.1, 0.04, '#b33a2a').rotateX(-0.35).translate(lx + e, 0, fz + 0.72));
+      }
+      col(-2.9, fz + 0.75, 1.2, 0.3, 1.1);
+      bench(2.9, fz + 0.9);
+    } else if (b.shopFront === 'sport') {
+      skiRack(-3.4, fz + 0.9);
+      skiRack(3.4, fz + 0.9);
+    }
+    putLocal(b.x, b.y, b.z, b.rot, 'props', propMat, g);
+  }
+
+  /** Vorgarten: Weg oder Einfahrt zur Haustür, Zaun, Holzstoß, Schneehaufen, Briefkasten, Auto. */
+  function buildGarden(b, paths, gaps) {
+    const street = b.s !== undefined;
+    // Tiefe des Vorgartens bis zur Straßenkante bzw. bis zur Gasse (x = -1714)
+    const yard = street ? b.yard : Math.abs(b.x + 1714) - b.d / 2;
+    const car = !!b.car;
+    const pw = car ? 3.2 : 1.6;
+    paths.push({ pts: [lw(b, 0, b.d / 2 + yard + (street ? 0.05 : 0)), lw(b, 0, b.d / 2 + 0.15)], w: pw, drive: car });
+    if (street) gaps[b.side].push([b.s, pw / 2 + 0.9]);
+    if (car) {
+      const [x, z] = lw(b, 0, b.d / 2 + 2.75);
+      parking.push({ x, z, heading: b.rot + Math.PI });
+    }
+    const g = [];
+    const zf = b.d / 2 + yard - 2.7;
+    if (b.garden) {
+      const gx = b.w / 2 + 2;
+      const gp = pw / 2 + 0.35;
+      fence(b, [[-gx, -b.d / 2 + 1.5], [-gx, zf], [-gp, zf]]);
+      fence(b, [[gp, zf], [gx, zf], [gx, -b.d / 2 + 1.5]]);
+      // Briefkasten am Gartentor
+      const [mx, mz] = lw(b, gp + 0.45, zf + 0.25);
+      const my = heightFn(mx, mz);
+      put(mx, mz, 'props', propMat, mergeGeometries([
+        box(0.08, 1.05, 0.08, '#3b3f44'),
+        box(0.34, 0.3, 0.46, rand() < 0.5 ? '#c23b22' : '#e0b020').translate(0, 1.0, 0),
+        box(0.38, 0.06, 0.5, '#f2f5f8').translate(0, 1.3, 0),
+      ]).rotateY(b.rot).translate(mx, my - 0.05, mz));
+    }
+    // Holzstoß an einer Seitenwand, mit kleinem Dach
+    const ws = rand() < 0.5 ? -1 : 1;
+    const wx = ws * (b.w / 2 + 0.5);
+    g.push(box(0.85, 1.45, 3.2, '#7a5536').translate(wx, -0.1, -b.d / 4));
+    for (let k = 0; k < 7; k++) g.push(box(0.04, 0.16 + 0.04 * (k % 3), 0.16, '#c9a26b').translate(wx + ws * 0.44, 0.15 + k * 0.17, -b.d / 4 - 1.2 + (k * 0.37) % 2.4));
+    g.push(box(1.05, 0.08, 3.4, '#5b3a22').translate(wx, 1.38, -b.d / 4));
+    g.push(box(1.05, 0.1, 3.4, '#f2f5f8').translate(wx, 1.46, -b.d / 4));
+    const [wpx, wpz] = lw(b, wx, -b.d / 4);
+    obb(wpx, wpz, Math.cos(b.rot), -Math.sin(b.rot), 0.45, 1.6, b.y - 0.5, b.y + 1.5, { cam: false });
+    putLocal(b.x, b.y, b.z, b.rot, 'props', propMat, g);
+    // Schneehaufen neben dem Weg (vom Freischaufeln)
+    const hs = rand() < 0.5 ? -1 : 1;
+    const [hx, hz] = lw(b, hs * (pw / 2 + 1.3), zf - 1.2);
+    snowHeap(hx, hz, 0.9 + rand() * 0.5, 0.55 + rand() * 0.25);
+  }
+
+  /** Niedriger Holzzaun entlang lokaler Punkte, folgt dem Gelände. */
+  function fence(b, pts) {
+    const g = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [ax, az] = lw(b, ...pts[i]);
+      const [bx, bz] = lw(b, ...pts[i + 1]);
+      const L = Math.hypot(bx - ax, bz - az);
+      if (L < 0.3) continue;
+      const n = Math.max(1, Math.round(L / 1.6));
+      for (let k = 0; k <= n; k++) {
+        const x = ax + ((bx - ax) * k) / n;
+        const z = az + ((bz - az) * k) / n;
+        const y = heightFn(x, z);
+        g.push(box(0.09, 0.95, 0.09, '#6b4a2e').translate(x, y - 0.05, z));
+        g.push(box(0.13, 0.06, 0.13, '#f2f5f8').translate(x, y + 0.9, z));
+      }
+      const ya = heightFn(ax, az);
+      const yb = heightFn(bx, bz);
+      for (const h of [0.35, 0.72]) g.push(segBox(ax, ya + h, az, bx, yb + h, bz, 0.05, 0.09, '#7a5536'));
+      g.push(segBox(ax, ya + 0.81, az, bx, yb + 0.81, bz, 0.07, 0.04, '#f2f5f8'));
+      obb((ax + bx) / 2, (az + bz) / 2, (bx - ax) / L, (bz - az) / L, L / 2, 0.07, Math.min(ya, yb) - 0.5, Math.max(ya, yb) + 0.95, { cam: false });
+    }
+    if (g.length) put(b.x, b.z, 'props', propMat, mergeGeometries(g));
+  }
+
+  /** Flacher Schneehaufen (Halbkugel), r = Radius, h = Höhe. */
+  function snowHeap(x, z, r, h) {
+    const y = heightFn(x, z);
+    const g = paint(new THREE.SphereGeometry(1, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), '#eef2f7');
+    g.scale(r, h, r * (0.8 + rand() * 0.4)).rotateY(rand() * Math.PI).translate(x, y - 0.08, z);
+    put(x, z, 'props', propMat, g);
+  }
+
+  /** Hotel: Giebel mit Schild und Vordach zum Parkplatz (lokal +z). */
+  function buildHotel(b) {
+    const c = chaletGeo({ w: b.w, d: b.d, floors: 'ppw', shutters: '#7a2e22', rand, sideBalconies: true, front: false });
+    putLocal(b.x, b.y, b.z, b.rot, 'props', propMat, c.body);
+    putLocal(b.x, b.y, b.z, b.rot, 'skiWin', winMat, c.win);
+    obb(b.x, b.z, Math.cos(b.rot), -Math.sin(b.rot), b.w / 2, b.d / 2, b.y - 1, b.y + c.top);
+    const [sx, sz] = lw(b, 0, b.d / 2 + 0.12);
+    signAt(3, sx, b.y + 5.4, sz, b.rot, 6.4, 1.6, false);
+    putLocal(b.x, b.y, b.z, b.rot, 'props', propMat, [
+      box(5, 0.25, 2.6, '#6b4225').translate(0, 2.7, b.d / 2 + 1.3),
+      box(5.1, 0.12, 2.7, '#f2f5f8').translate(0, 2.95, b.d / 2 + 1.3),
+      box(0.18, 2.7, 0.18, '#6b4225').translate(-2.3, 0, b.d / 2 + 2.4),
+      box(0.18, 2.7, 0.18, '#6b4225').translate(2.3, 0, b.d / 2 + 2.4),
+    ]);
+    for (const e of [-5, 5]) lampPost(...lw(b, e, b.d / 2 + 4));
+  }
+
+  /** Kapelle mit Zwiebelturm: Schiff, Apsis hinten, Turm mit Eingang vorne (lokal +z). */
+  function buildChapel(b) {
+    const W = b.w;
+    const L = b.d;
+    const H = 6.2;
+    const WHITE = '#f1ece2';
+    const STONE = '#8f8a82';
+    const g = [];
+    const win = [];
+    g.push(box(W + 0.5, 0.6, L + 0.5, STONE).translate(0, -0.4, 0));
+    g.push(box(W, H, L, WHITE).translate(0, 0.2, 0));
+    // steiles Satteldach mit Schnee
+    const rise = (W / 2) * 0.95;
+    const over = 0.6;
+    const ang = Math.atan2(rise, W / 2);
+    const half = W / 2 + over;
+    const slope = half / Math.cos(ang);
+    const top = H + 0.2;
+    for (const sx of [-1, 1]) {
+      const cx = (sx * half) / 2;
+      const cy = top + rise - (half / 2) * Math.tan(ang);
+      g.push(paint(new THREE.BoxGeometry(slope, 0.35, L + 1.2), '#f2f5f8').rotateZ(-sx * ang).translate(cx, cy + 0.2, 0));
+      g.push(paint(new THREE.BoxGeometry(slope + 0.05, 0.14, L + 1.25), '#4a3a30').rotateZ(-sx * ang).translate(cx, cy - 0.04, 0));
+    }
+    for (const sz of [-1, 1]) {
+      const t = new THREE.BufferGeometry();
+      const z = sz * (L / 2 + 0.02);
+      t.setAttribute('position', new THREE.Float32BufferAttribute([-W / 2, top, z, W / 2, top, z, 0, top + rise, z], 3));
+      t.computeVertexNormals();
+      g.push(paint(t, WHITE));
+    }
+    // Apsis (halbrund) hinten
+    g.push(paint(new THREE.CylinderGeometry(2.9, 2.9, 5.4, 12, 1, false, Math.PI / 2, Math.PI), WHITE).translate(0, 0.2 + 2.7, -L / 2));
+    g.push(paint(new THREE.ConeGeometry(3.3, 2.4, 12, 1, false, Math.PI / 2, Math.PI), '#f2f5f8').translate(0, 5.6 + 1.2, -L / 2));
+    // hohe Fenster an den Längsseiten
+    for (const sx of [-1, 1]) {
+      for (const z of [-3.8, 0, 3.8]) {
+        win.push(box(0.1, 2.3, 0.95, '#ffffff').translate(sx * (W / 2 + 0.03), 2.1, z));
+        g.push(box(0.12, 0.14, 1.25, STONE).translate(sx * (W / 2 + 0.05), 1.98, z));
+      }
+    }
+    // Turm vor dem Giebel
+    const TZ = L / 2 + 1.7;
+    const TH = 13.4;
+    const T = 3.6;
+    g.push(box(T + 0.4, 0.6, T + 0.4, STONE).translate(0, -0.4, TZ));
+    g.push(box(T, TH, T, WHITE).translate(0, 0.2, TZ));
+    g.push(box(T + 0.24, 0.22, T + 0.24, '#d9d2c4').translate(0, 9.2, TZ));
+    g.push(box(T + 0.3, 0.26, T + 0.3, '#d9d2c4').translate(0, TH + 0.1, TZ));
+    for (const [nx, nz] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) {
+      const ox = nx * (T / 2 + 0.03);
+      const oz = TZ + nz * (T / 2 + 0.03);
+      const along = nz !== 0;
+      // Schallöffnungen der Glockenstube
+      g.push(box(along ? 1.0 : 0.08, 1.6, along ? 0.08 : 1.0, '#26221f').translate(ox, 10.6, oz));
+      // Zifferblatt (nicht hinten)
+      if (nz >= 0) {
+        const dial = paint(new THREE.CylinderGeometry(0.68, 0.68, 0.06, 20), '#f7f3e8').rotateX(Math.PI / 2);
+        if (!along) dial.rotateY(Math.PI / 2);
+        g.push(dial.translate(ox + nx * 0.02, 7.7, oz + nz * 0.02));
+        const hand = (len, a) => {
+          const hg = box(0.07, len, 0.04, '#1c1c1c').translate(0, 0, 0).rotateZ(a);
+          if (!along) hg.rotateY(Math.PI / 2);
+          return hg.translate(ox + nx * 0.06, 7.7, oz + nz * 0.06);
+        };
+        g.push(hand(0.5, -0.5), hand(0.36, 2.2));
+      }
+    }
+    // Zwiebelhaube mit Spitze und Kreuz
+    const prof = [[0, 0], [1.75, 0], [1.8, 0.3], [2.0, 0.95], [1.85, 1.6], [1.25, 2.2], [0.55, 2.7], [0.26, 3.05], [0.32, 3.35], [0.14, 3.75], [0, 3.95]];
+    const dome = new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), 16);
+    g.push(paint(dome, '#4f6f62').translate(0, TH + 0.36, TZ));
+    g.push(cyl(0.04, 0.05, 1.3, 6, '#d4a73a').translate(0, TH + 4.2, TZ));
+    g.push(box(0.06, 0.7, 0.06, '#d4a73a').translate(0, TH + 5.3, TZ));
+    g.push(box(0.46, 0.06, 0.06, '#d4a73a').translate(0, TH + 5.75, TZ));
+    // Portal mit Stufen
+    g.push(box(1.5, 2.6, 0.12, '#5b3a22').translate(0, 0.2, TZ + T / 2 + 0.03));
+    g.push(box(1.9, 0.18, 0.16, STONE).translate(0, 2.8, TZ + T / 2 + 0.06));
+    for (const e of [-1, 1]) g.push(box(0.2, 2.8, 0.16, STONE).translate(e * 0.85, 0.2, TZ + T / 2 + 0.06));
+    g.push(box(2.8, 0.22, 1.3, STONE).translate(0, -0.05, TZ + T / 2 + 0.65));
+    putLocal(b.x, b.y, b.z, b.rot, 'props', propMat, g);
+    putLocal(b.x, b.y, b.z, b.rot, 'skiWin', winMat, win);
+    const ux = Math.cos(b.rot);
+    const uz = -Math.sin(b.rot);
+    obb(b.x, b.z, ux, uz, W / 2, L / 2, b.y - 1, b.y + top + rise);
+    const [tx, tz] = lw(b, 0, TZ);
+    obb(tx, tz, ux, uz, T / 2, T / 2, b.y - 1, b.y + TH + 4);
+    const [ax, az] = lw(b, 0, -L / 2 - 1.4);
+    obb(ax, az, ux, uz, 2.9, 1.4, b.y - 1, b.y + 6.6);
+    const [lx, lz] = lw(b, 0, TZ + T / 2 + 0.5);
+    glows.push({ x: lx, y: b.y + 3.2, z: lz, c: [1, 0.86, 0.6] });
+    ski.chapelDoor = { x: lx, z: lz };
+  }
+
+  /** Dorfplatz: Pflaster, Brunnen, geschmückte Tanne, Bänke, Laternen, Pistenplan. */
+  function buildSquare() {
+    const sq = ski.square;
+    // Pflaster, dem Gelände folgend; Ostrand an der Fahrbahnkante
+    {
+      const rows = Math.ceil((sq.z1 - sq.z0) / 2);
+      const cols = 24;
+      const pos = [];
+      const uv = [];
+      const index = [];
+      for (let j = 0; j <= rows; j++) {
+        const z = sq.z0 + ((sq.z1 - sq.z0) * j) / rows;
+        const x1 = sq.edge(z);
+        for (let i = 0; i <= cols; i++) {
+          const x = sq.x0 + ((x1 - sq.x0) * i) / cols;
+          pos.push(x, heightFn(x, z) + 0.045, z);
+          uv.push(x / 2.5, z / 2.5);
+          if (i < cols && j < rows) {
+            const k = j * (cols + 1) + i;
+            index.push(k, k + cols + 1, k + 1, k + 1, k + cols + 1, k + cols + 2);
+          }
+        }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      g.setIndex(index);
+      g.computeVertexNormals();
+      if (g.attributes.normal.getY(0) < 0) {
+        g.index.array.reverse();
+        g.computeVertexNormals();
+      }
+      put((sq.x0 + sq.x1) / 2, (sq.z0 + sq.z1) / 2, 'lotPave', paveMat, g);
+    }
+    // Brunnen (Becken gefroren)
+    const cx = (sq.x0 + sq.x1) / 2 + 1;
+    const cz = (sq.z0 + sq.z1) / 2;
+    ski.fountain = { x: cx, z: cz };
+    {
+      const y = heightFn(cx, cz);
+      const g = [
+        paint(new THREE.CylinderGeometry(2.5, 2.6, 0.75, 8).rotateY(Math.PI / 8).translate(0, 0.27, 0), '#9a958c'),
+        paint(new THREE.CylinderGeometry(2.18, 2.18, 0.06, 8).rotateY(Math.PI / 8).translate(0, 0.62, 0), '#cfe3ec'),
+        // Schnee auf dem Beckenrand
+        paint(new THREE.RingGeometry(2.15, 2.55, 8, 1).rotateX(-Math.PI / 2).rotateY(Math.PI / 8).translate(0, 0.665, 0), '#eef2f7'),
+        cyl(0.22, 0.3, 1.7, 8, '#a8a39a').translate(0, 0.6, 0),
+        cyl(0.75, 0.32, 0.32, 10, '#a8a39a').translate(0, 1.85, 0),
+        cyl(0.7, 0.7, 0.08, 10, '#eef2f7').translate(0, 2.17, 0),
+        cyl(0.08, 0.14, 0.55, 6, '#a8a39a').translate(0, 2.2, 0),
+      ];
+      // Eiszapfen am oberen Becken
+      for (let k = 0; k < 9; k++) {
+        const a = (k / 9) * Math.PI * 2;
+        g.push(paint(new THREE.ConeGeometry(0.045, 0.35 + rand() * 0.25, 4).rotateX(Math.PI), '#d9ecf5').translate(Math.sin(a) * 0.68, 1.72, Math.cos(a) * 0.68));
+      }
+      put(cx, cz, 'props', propMat, mergeGeometries(g.map((q) => (q.index ? q.toNonIndexed() : q))).translate(cx, y, cz));
+      obb(cx, cz, 1, 0, 2.2, 2.2, y - 0.5, y + 0.7);
+      obb(cx, cz, 1, 0, 0.75, 0.75, y - 0.5, y + 2.3, { cam: false });
+    }
+    // Bänke rund um den Brunnen
+    for (let k = 0; k < 4; k++) {
+      const a = Math.PI / 4 + (k * Math.PI) / 2;
+      const x = cx + Math.sin(a) * 5.4;
+      const z = cz + Math.cos(a) * 5.4;
+      const y = heightFn(x, z);
+      const rot = a + Math.PI;
+      const g = mergeGeometries([
+        box(1.8, 0.08, 0.45, '#8b5a33').translate(0, 0.44, 0),
+        box(1.8, 0.45, 0.06, '#8b5a33').translate(0, 0.58, -0.24),
+        box(0.08, 0.44, 0.42, '#3b3f44').translate(-0.75, 0, 0),
+        box(0.08, 0.44, 0.42, '#3b3f44').translate(0.75, 0, 0),
+      ]);
+      put(x, z, 'props', propMat, place(g, x, y, z, rot));
+      obb(x, z, Math.cos(rot), -Math.sin(rot), 0.9, 0.28, y - 0.5, y + 1.0, { cam: false });
+    }
+    // geschmückte Tanne mit Lichterkette und Stern
+    {
+      const x = sq.x0 + 9;
+      const z = sq.z1 - 9;
+      const y = heightFn(x, z);
+      const g = [cyl(0.22, 0.28, 1.3, 7, '#5b3a22')];
+      const tiers = [[2.7, 3.2, 1.0], [2.1, 2.9, 2.9], [1.45, 2.5, 4.6], [0.75, 1.8, 6.1]];
+      for (const [r, h, y0] of tiers) {
+        g.push(paint(new THREE.ConeGeometry(r, h, 11), '#1d4a2b').translate(0, y0 + h / 2, 0));
+        g.push(paint(new THREE.ConeGeometry(r * 0.62, h * 0.42, 11), '#eef2f7').translate(0, y0 + h - h * 0.21 + 0.04, 0));
+      }
+      g.push(paint(new THREE.OctahedronGeometry(0.38), '#ffd34a').translate(0, 8.15, 0));
+      put(x, z, 'props', propMat, mergeGeometries(g.map((q) => (q.index ? q.toNonIndexed() : q))).translate(x, y, z));
+      // Lichter: kleine Kugeln (leuchten nachts) + Leuchtpunkte
+      const bulbs = [];
+      const cols = [[1, 0.82, 0.4], [1, 0.32, 0.22], [0.45, 0.65, 1]];
+      for (let k = 0; k < 22; k++) {
+        const t = k / 22;
+        const h = 1.3 + t * 5.7;
+        const r = 2.55 * (1 - t * 0.82) + 0.05;
+        const a = k * 2.35;
+        const bx = x + Math.sin(a) * r;
+        const bz = z + Math.cos(a) * r;
+        bulbs.push(box(0.13, 0.13, 0.13, '#ffffff').translate(bx, y + h, bz));
+        glows.push({ x: bx, y: y + h + 0.06, z: bz, c: cols[k % 3] });
+      }
+      glows.push({ x, y: y + 8.15, z, c: [1, 0.85, 0.35] });
+      put(x, z, 'skiWin', winMat, mergeGeometries(bulbs));
+      obb(x, z, 1, 0, 1.3, 1.3, y - 0.5, y + 7);
+    }
+    // Laternen
+    for (const [x, z] of [[sq.x0 + 1.2, sq.z0 + 1.2], [sq.x0 + 1.2, sq.z1 - 1.2], [cx - 8, cz - 9], [cx + 8, cz - 9], [cx + 8, cz + 9]]) lampPost(x, z);
+    // Pistenplan am Weg zur Bergbahn
     {
       const mat = K.panel(512, 384, drawTrailMap);
-      const F = K.frame(-1790, 20, -Math.PI / 2, heightFn(-1790, 20));
+      const x = sq.x0 + 2.2;
+      const z = 1.2;
+      const F = K.frame(x, z, -Math.PI / 2, heightFn(x, z));
       F.panel(mat, 0, 1.1, 0.06, 3.2, 2.4, 0);
       F.panel(mat, 0, 1.1, -0.06, 3.2, 2.4, Math.PI);
       F.box(-1.75, -0.3, 0, 0.14, 4.1, 0.14, '#6b4a2e', { mat: propMat, col: FURN });
       F.box(1.75, -0.3, 0, 0.14, 4.1, 0.14, '#6b4a2e', { mat: propMat, col: FURN });
       F.box(0, 3.55, 0, 4, 0.12, 0.6, '#f2f5f8', { mat: propMat });
     }
-    walks.push([[-1798, -50], [-1798, 62], [-1742, 62], [-1742, -50], [-1798, -50]]);
-    walks.push([[-1730, -55], [-1730, 250]]);
+    // Passanten: einmal um den Platz
+    walks.push([[sq.x0 + 2, sq.z0 + 2], [sq.x1 - 3, sq.z0 + 2], [sq.x1 - 3, sq.z1 - 2], [sq.x0 + 2, sq.z1 - 2], [sq.x0 + 2, sq.z0 + 2]]);
+  }
+
+  /**
+   * Band aus festgetretenem Schnee entlang pts (Ecken gerundet), dem Gelände folgend;
+   * an den Rändern weich auslaufend.
+   */
+  function pathGeo(pts, w) {
+    let P = pts.map((p) => p.slice());
+    for (let it = 0; it < 2 && P.length > 2; it++) {
+      const Q = [P[0]];
+      for (let i = 0; i < P.length - 1; i++) {
+        const [ax, az] = P[i];
+        const [bx, bz] = P[i + 1];
+        if (i > 0) Q.push([ax * 0.75 + bx * 0.25, az * 0.75 + bz * 0.25]);
+        if (i < P.length - 2) Q.push([ax * 0.25 + bx * 0.75, az * 0.25 + bz * 0.75]);
+      }
+      Q.push(P[P.length - 1]);
+      P = Q;
+    }
+    const S = [];
+    for (let i = 0; i < P.length - 1; i++) {
+      const [ax, az] = P[i];
+      const [bx, bz] = P[i + 1];
+      const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 1.5));
+      for (let k = 0; k < n; k++) S.push([ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n]);
+    }
+    S.push(P[P.length - 1]);
+    const COLS = [-0.5, -0.34, 0, 0.34, 0.5];
+    const ALPHA = [0, 0.95, 1, 0.95, 0];
+    const m = COLS.length;
+    const pos = [];
+    const uv = [];
+    const col = [];
+    const index = [];
+    let s = 0;
+    for (let i = 0; i < S.length; i++) {
+      const a = S[Math.max(0, i - 1)];
+      const c = S[Math.min(S.length - 1, i + 1)];
+      let tx = c[0] - a[0];
+      let tz = c[1] - a[1];
+      const l = Math.hypot(tx, tz) || 1;
+      tx /= l;
+      tz /= l;
+      if (i > 0) s += Math.hypot(S[i][0] - S[i - 1][0], S[i][1] - S[i - 1][1]);
+      for (let k = 0; k < m; k++) {
+        const o = COLS[k] * w;
+        const x = S[i][0] - tz * o;
+        const z = S[i][1] + tx * o;
+        pos.push(x, heightFn(x, z) + 0.05, z);
+        uv.push(COLS[k] + 0.5, s / Math.max(2.4, w));
+        col.push(1, 1, 1, ALPHA[k]);
+      }
+      if (i < S.length - 1) {
+        const k = i * m;
+        for (let c2 = 0; c2 < m - 1; c2++) index.push(k + c2, k + c2 + 1, k + m + c2, k + c2 + 1, k + m + c2 + 1, k + m + c2);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+    g.setIndex(index);
+    g.computeVertexNormals();
+    return g.toNonIndexed();
+  }
+
+  /** Niedrige Schneewälle (vom Räumen) an beiden Straßenrändern, mit Lücken an Wegen und Einfahrten. */
+  function buildSnowBanks(D, gaps) {
+    const PROF = [[0.12, 0], [0.45, 0.3], [0.95, 0.5], [1.55, 0.44], [2.15, 0.17], [2.6, 0]];
+    const DIRTY = new THREE.Color('#cfd3d8');
+    const CLEAN = new THREE.Color('#f1f4f8');
+    const tmp = new THREE.Color();
+    // Wall rund um den Wendeplatz (offen zur Straße und zum Weg Richtung Schlepplift)
+    {
+      const e = D.n - 1;
+      const cx = D.x[e];
+      const cz = D.z[e];
+      const R = D.def.culdesac;
+      const inA = Math.atan2(-D.tz[e], -D.tx[e]);
+      const outA = Math.atan2(145 - cz, -1781 - cx);
+      const open = (a) => {
+        const d = (b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+        return d(inA) < 0.62 || d(outA) < 0.3;
+      };
+      const N = 48;
+      const pos = [];
+      const col = [];
+      const index = [];
+      const m = PROF.length;
+      let rows = 0;
+      const flush = () => {
+        if (rows > 2) {
+          const g = new THREE.BufferGeometry();
+          g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+          g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+          g.setIndex(index);
+          g.computeVertexNormals();
+          put(cx, cz, 'skiBank', snowMat, g.toNonIndexed());
+        }
+        pos.length = col.length = index.length = 0;
+        rows = 0;
+      };
+      for (let k = 0; k <= N; k++) {
+        const a = (k / N) * Math.PI * 2;
+        if (open(a)) { flush(); continue; }
+        const taper = open(a - 0.14) || open(a + 0.14) ? 0.35 : 1;
+        for (let c = 0; c < m; c++) {
+          const r = R + PROF[c][0];
+          const x = cx + Math.cos(a) * r;
+          const z = cz + Math.sin(a) * r;
+          pos.push(x, Math.max(heightFn(x, z), D.y[e] + 0.02) + PROF[c][1] * taper * (0.85 + 0.3 * Math.sin(k * 0.9)), z);
+          tmp.copy(DIRTY).lerp(CLEAN, c / (m - 1));
+          col.push(tmp.r, tmp.g, tmp.b);
+        }
+        if (rows > 0) {
+          const b = (rows - 1) * m;
+          for (let c = 0; c < m - 1; c++) index.push(b + c, b + m + c, b + c + 1, b + c + 1, b + m + c, b + m + c + 1);
+        }
+        rows++;
+      }
+      flush();
+    }
+    const end = D.len - 11;
+    for (const side of [-1, 1]) {
+      const list = gaps[side];
+      const free = (s) => s < end && !list.some(([c, h]) => Math.abs(s - c) < h);
+      for (let i = 0; i < D.n; ) {
+        if (!free(i * D.ds)) { i++; continue; }
+        let j = i;
+        while (j + 1 < D.n && free((j + 1) * D.ds)) j++;
+        if (j - i >= 2) {
+          const pos = [];
+          const col = [];
+          const index = [];
+          const m = PROF.length;
+          for (let k = i; k <= j; k++) {
+            // an den Enden flach auslaufen
+            const taper = Math.min(1, (k - i) / 1.5, (j - k) / 1.5);
+            const wob = 0.5 + 0.3 * Math.sin(k * 0.41 + side * 2.1) + 0.2 * Math.sin(k * 1.13 + 0.7);
+            const hmul = (0.7 + 0.55 * wob) * (0.25 + 0.75 * taper);
+            for (let c = 0; c < m; c++) {
+              const o = side * (D.hw[k] + PROF[c][0]);
+              const x = D.x[k] - D.tz[k] * o;
+              const z = D.z[k] + D.tx[k] * o;
+              const y = Math.max(heightFn(x, z), D.y[k] + 0.02) + PROF[c][1] * hmul;
+              pos.push(x, y, z);
+              tmp.copy(DIRTY).lerp(CLEAN, c / (m - 1));
+              col.push(tmp.r, tmp.g, tmp.b);
+            }
+            if (k < j) {
+              const b = (k - i) * m;
+              for (let c = 0; c < m - 1; c++) {
+                if (side > 0) index.push(b + c, b + c + 1, b + m + c, b + c + 1, b + m + c + 1, b + m + c);
+                else index.push(b + c, b + m + c, b + c + 1, b + c + 1, b + m + c, b + m + c + 1);
+              }
+            }
+          }
+          const g = new THREE.BufferGeometry();
+          g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+          g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+          g.setIndex(index);
+          g.computeVertexNormals();
+          const mi = (i + j) >> 1;
+          put(D.x[mi], D.z[mi], 'skiBank', snowMat, g.toNonIndexed());
+        }
+        i = j + 1;
+      }
+    }
   }
 
   function buildRental(b) {
@@ -1225,7 +1899,7 @@ function groomerGeo() {
  * Chalet: Sockel, Geschosse (p = Putz, w = Holz), Giebel nach ±z, Schneedach, Balkon vorne,
  * Fenster mit Läden. Gibt { body, win, top } in lokalen Koordinaten zurück.
  */
-function chaletGeo({ w, d, floors, shutters, rand, sideBalconies = false, front = true, shop = false }) {
+function chaletGeo({ w, d, floors, shutters, rand, sideBalconies = false, front = true, shop = false, shopFront = false }) {
   const FH = 2.9;
   const body = [];
   const win = [];
@@ -1276,6 +1950,21 @@ function chaletGeo({ w, d, floors, shutters, rand, sideBalconies = false, front 
     const y = k * FH + 0.2 + 0.85;
     const plaster = floors[k] === 'p';
     for (const sz of [-1, 1]) {
+      if (shopFront && k === 0 && sz > 0) {
+        // Ladenfront: zwei Schaufenster mit Holzrahmen, Glastür in der Mitte
+        const sw = w / 2 - 1.9;
+        for (const sx of [-1, 1]) {
+          const cx = sx * (0.95 + sw / 2 + 0.1);
+          win.push(box(sw, 1.85, 0.1, '#ffffff').translate(cx, 0.55, d / 2 + 0.03));
+          body.push(box(sw + 0.3, 0.16, 0.22, DARK).translate(cx, 0.42, d / 2 + 0.06));
+          body.push(box(sw + 0.3, 0.14, 0.16, DARK).translate(cx, 2.4, d / 2 + 0.05));
+          for (const ex of [-1, 1]) body.push(box(0.14, 1.85, 0.16, DARK).translate(cx + ex * (sw / 2 + 0.08), 0.55, d / 2 + 0.05));
+          body.push(box(sw + 0.5, 0.08, 0.45, '#f2f5f8').translate(cx, 0.58, d / 2 + 0.25));
+        }
+        win.push(box(1.2, 2.15, 0.08, '#ffffff').translate(0, 0.2, d / 2 + 0.03));
+        body.push(box(1.5, 0.14, 0.16, DARK).translate(0, 2.35, d / 2 + 0.05));
+        continue;
+      }
       winBand(k, w, (o) => {
         if (k === 0 && sz > 0 && Math.abs(o) < 1.1 && !shop) return;
         win.push(box(1.05, 1.25, 0.1, '#ffffff').translate(o, y, sz * (d / 2 + 0.03)));
@@ -1294,7 +1983,11 @@ function chaletGeo({ w, d, floors, shutters, rand, sideBalconies = false, front 
     }
   }
   // Haustür vorne
-  if (!shop) body.push(box(1.1, 2.15, 0.1, '#5b3a22').translate(0, 0.2, d / 2 + 0.04));
+  if (shopFront) {
+    // Vordach über Tür und Schaufenstern
+    body.push(box(w - 0.6, 0.12, 1.1, DARK).translate(0, 2.62, d / 2 + 0.55));
+    body.push(box(w - 0.5, 0.1, 1.15, '#f2f5f8').translate(0, 2.74, d / 2 + 0.55));
+  } else if (!shop) body.push(box(1.1, 2.15, 0.1, '#5b3a22').translate(0, 0.2, d / 2 + 0.04));
   else body.push(box(0.1, 2.2, 1.3, '#5b3a22').translate(w / 2 + 0.04, 0.2, 0));
   // Balkon(e) im ersten Obergeschoss
   const balcony = (len, along) => {
@@ -1322,18 +2015,29 @@ function chaletGeo({ w, d, floors, shutters, rand, sideBalconies = false, front 
 
 // ---------------------------------------------------------------- Schilder
 
-/** Ein Atlas für alle Schilder (16 Felder à 512 × 128): Text leuchtet nachts. */
+/** Ein Atlas für alle Schilder (24 Felder à 512 × 128 in 12 Zeilen): Text leuchtet nachts. */
+const ATLAS_ROWS = 12;
 function signAtlas(renderer) {
   const S = 1024;
+  const SH = ATLAS_ROWS * 128;
   const items = [
     { t: 'BERGBAHN' }, { t: 'SESSELBAHN' }, { t: 'SCHLEPPLIFT' }, { t: 'HOTEL SCHNEEROSE', bg: '#5a1f22' },
     { t: 'SKIVERLEIH', bg: '#1f3c6e' }, { t: 'ALMHÜTTE' }, { t: 'GIPFELRESTAURANT' }, { t: 'AUSSICHTSPUNKT', bg: '#2f4a2a' },
     { t: 'FUNPARK', bg: '#ff8a1c', fg: '#1b1b1b' },
   ];
   for (const p of ALPS.pistes) if (p.n) items.push({ piste: p });
+  // Läden am Dorfplatz (erfundene Namen)
+  const slots = {};
+  for (const [key, t, bg] of [
+    ['cafe', 'CAFÉ SCHNEEFLOCKE', '#5a3a22'], ['bakery', 'BÄCKEREI ALPENKORN', '#7a4a14'], ['store', 'DORFLADEN', '#2f4f6e'],
+    ['sport', 'SPORTHAUS FIRNGRAT', '#a8261f'], ['pension', 'PENSION ALPENGLÜHN', '#3c5a2a'],
+  ]) {
+    slots[key] = items.length;
+    items.push({ t, bg });
+  }
   const draw = (emit) => (g) => {
     g.fillStyle = emit ? '#000' : '#333';
-    g.fillRect(0, 0, S, S);
+    g.fillRect(0, 0, S, SH);
     items.forEach((it, i) => {
       const x = (i % 2) * 512;
       const y = Math.floor(i / 2) * 128;
@@ -1362,27 +2066,112 @@ function signAtlas(renderer) {
       g.lineWidth = 6;
       g.strokeRect(x + 12, y + 12, 488, 104);
       g.fillStyle = emit ? '#ffd27a' : it.fg || '#f3e6c8';
-      g.font = `bold ${it.t.length > 13 ? 50 : 62}px sans-serif`;
+      let size = it.t.length > 13 ? 50 : 62;
+      g.font = `bold ${size}px sans-serif`;
+      while (size > 30 && g.measureText(it.t).width > 468) g.font = `bold ${(size -= 2)}px sans-serif`;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       g.fillText(it.t, x + 256, y + 68);
     });
   };
-  const map = TX.canvasTexture(renderer, S, S, draw(false));
-  const emit = TX.canvasTexture(renderer, S, S, draw(true));
+  const map = TX.canvasTexture(renderer, S, SH, draw(false));
+  const emit = TX.canvasTexture(renderer, S, SH, draw(true));
   const mat = new THREE.MeshStandardMaterial({ map, emissive: 0xffffff, emissiveMap: emit, emissiveIntensity: 0, roughness: 0.6 });
   return {
     mat,
+    slots,
     quad(slot, w, h) {
       const g = new THREE.PlaneGeometry(w, h);
       const uv = g.attributes.uv;
       const u0 = (slot % 2) * 0.5;
       const row = Math.floor(slot / 2);
-      const v0 = 1 - (row + 1) / 8;
-      for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + uv.getX(i) * 0.5, v0 + uv.getY(i) / 8);
+      const v0 = 1 - (row + 1) / ATLAS_ROWS;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + uv.getX(i) * 0.5, v0 + uv.getY(i) / ATLAS_ROWS);
       return g;
     },
   };
+}
+
+// ---------------------------------------------------------------- Wege und Pflaster
+
+function snowBase(g, w, h, rand) {
+  g.fillStyle = '#e2e6ec';
+  g.fillRect(0, 0, w, h);
+  for (let k = 0; k < 1100; k++) {
+    const c = 200 + rand() * 50;
+    g.fillStyle = `rgba(${c},${c + 3},${c + 9},0.45)`;
+    g.fillRect(rand() * w, rand() * h, 1 + rand() * 3, 1 + rand() * 3);
+  }
+}
+
+/** Fußweg: festgetretene Mitte mit grauen Fußabdrücken (u quer, v entlang; kachelt in v). */
+function drawPath(g, w, h, rand) {
+  snowBase(g, w, h, rand);
+  const grd = g.createLinearGradient(0, 0, w, 0);
+  grd.addColorStop(0.1, 'rgba(160,168,178,0)');
+  grd.addColorStop(0.35, 'rgba(160,168,178,0.32)');
+  grd.addColorStop(0.65, 'rgba(160,168,178,0.32)');
+  grd.addColorStop(0.9, 'rgba(160,168,178,0)');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, w, h);
+  for (let k = 0; k < 46; k++) {
+    const x = w * (0.28 + rand() * 0.44);
+    const y = rand() * h;
+    const a = (rand() - 0.5) * 0.5;
+    g.fillStyle = `rgba(${140 + rand() * 30},${148 + rand() * 30},${160 + rand() * 30},${0.35 + rand() * 0.3})`;
+    for (const dy of [0, h]) {
+      g.beginPath();
+      g.ellipse(x, y - dy, 4.5, 9, a, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+}
+
+/** Einfahrt: zwei Reifenspuren im festgefahrenen Schnee. */
+function drawDrive(g, w, h, rand) {
+  snowBase(g, w, h, rand);
+  for (const u of [0.3, 0.7]) {
+    for (let y = 0; y < h; y += 2) {
+      const x = u * w + Math.sin((y / h) * Math.PI * 4 + u * 7) * 1.5;
+      const grd = g.createLinearGradient(x - 11, 0, x + 11, 0);
+      grd.addColorStop(0, 'rgba(140,148,158,0)');
+      grd.addColorStop(0.5, 'rgba(140,148,158,0.6)');
+      grd.addColorStop(1, 'rgba(140,148,158,0)');
+      g.fillStyle = grd;
+      g.fillRect(x - 11, y, 22, 2);
+    }
+  }
+  for (let k = 0; k < 500; k++) {
+    g.fillStyle = `rgba(110,116,126,${0.15 + rand() * 0.2})`;
+    g.fillRect(w * (0.2 + rand() * 0.6), rand() * h, 1 + rand() * 2, 1 + rand() * 2);
+  }
+}
+
+/** Kopfsteinpflaster (256 px = 2,5 m), versetzte Reihen, etwas Schnee in den Fugen. */
+function drawPave(g, w, h, rand) {
+  g.fillStyle = '#6f6b65';
+  g.fillRect(0, 0, w, h);
+  const cols = ['#a7a39b', '#9c988f', '#b3afa6', '#918d85', '#aaa49a', '#a09a90'];
+  const rows = 10;
+  const rh = h / rows;
+  const cw = w / 8;
+  for (let r = 0; r < rows; r++) {
+    const off = (r % 2) * cw / 2;
+    for (let c = -1; c < 8; c++) {
+      const x = c * cw + off + 2;
+      const y = r * rh + 2;
+      g.fillStyle = cols[(rand() * cols.length) | 0];
+      g.beginPath();
+      g.roundRect(x, y, cw - 4, rh - 4, 6);
+      g.fill();
+      g.fillStyle = 'rgba(255,255,255,0.08)';
+      g.fillRect(x + 4, y + 3, cw - 14, 4);
+    }
+  }
+  for (let k = 0; k < 2600; k++) {
+    g.fillStyle = `rgba(240,244,248,${0.12 + rand() * 0.25})`;
+    g.fillRect(rand() * w, rand() * h, 1 + rand() * 2, 1 + rand() * 2);
+  }
 }
 
 /** Pistenplan für die Tafel am Dorfplatz (von Osten gesehen: Gipfel oben). */

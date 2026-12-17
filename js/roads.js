@@ -41,6 +41,10 @@ export const DEFS = {
     kind: 'country', priority: 2.5, layer: 2, shoulder: 2.5, blend: 14, smoothWin: 36, grade: 0.1,
     halfW: () => 3.8, mountain: true,
   },
+  dorfstrasse: {
+    kind: 'street', priority: 1.5, layer: 1, shoulder: 2.5, blend: 10, smoothWin: 30, grade: 0.06,
+    halfW: () => 3.4, culdesac: 9, end: { hold: 14 },
+  },
 };
 
 // ---------------------------------------------------------------- Straße
@@ -193,7 +197,7 @@ export function buildRoadNetwork() {
     road.smoothY(def.smoothWin, false);
     const hold = (m) => Math.round(m / road.ds);
     if (def.start) road.fix(0, hold(def.start.hold), def.start.y);
-    if (def.end) road.fix(road.n - 1 - hold(def.end.hold), road.n - 1, def.end.y);
+    if (def.end) road.fix(road.n - 1 - hold(def.end.hold), road.n - 1, def.end.y ?? road.y[road.n - 1]);
 
     // Überführung über eine wichtigere Straße
     for (const [other, clear] of Object.entries(def.over || {})) {
@@ -633,6 +637,7 @@ export function buildRoadMeshes(net, mats, put, heightAt) {
     // Wendehammer
     if (def.culdesac) {
       for (const i of [0, last]) {
+        if (net.overlaps(road.x[i], road.z[i], road, 1)) continue; // Ende mündet in eine andere Straße
         const g = new THREE.CircleGeometry(def.culdesac, 28).rotateX(-Math.PI / 2);
         g.translate(road.x[i], road.y[i] + ly - 0.004, road.z[i]);
         const uvs = g.attributes.uv;

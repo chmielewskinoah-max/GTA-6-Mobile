@@ -577,7 +577,7 @@ export function buildWorld(scene, renderer) {
     // ---------- Gebündelte Meshes in 400-m-Kacheln (nur Sichtbares wird gezeichnet) ----------
     const OCELL = 400;
     // flache Flächen (Parkplätze, Gehwege, Hofplatz) merkt sich die Minimap als 2D-Dreiecke
-    const MAP_SURF = { lot: 'lot', dirtLot: 'dirt', sidewalk: 'walk' };
+    const MAP_SURF = { lot: 'lot', dirtLot: 'dirt', sidewalk: 'walk', lotPave: 'walk', lotPath: 'walk', lotDrive: 'walk' };
     const mapSurf = { lot: [], dirt: [], walk: [] };
     const ob = new Map();
     const put = (x, z, key, material, geo) => {
@@ -1350,6 +1350,8 @@ export function buildWorld(scene, renderer) {
     signals,
     workshop,
     sites: outer.plan.sites,
+    /** Skigebiet: Lifte, Dorf (Häuser, Dorfplatz, Sporthaus …). */
+    ski: outer.plan.ski,
     fields,
     interiorAt,
     interactAt,

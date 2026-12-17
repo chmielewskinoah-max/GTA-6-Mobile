@@ -68,6 +68,12 @@ export const ROADS = {
     ...serpentine(-1290, -560, -250, [-1363, -1414, -1465, -1516, -1570], 13),
     [-1578, -224], [-1594, -190], [-1622, -150], [-1656, -116], [-1690, -94], [-1712, -86],
   ],
+  // Dorfstraße: zweigt kurz vor dem Parkplatz von der Bergstraße nach Süden ab, führt am Dorfplatz
+  // vorbei durchs Skidorf und endet in einem Wendeplatz Richtung Übungshang
+  dorfstrasse: [
+    [-1698, -91.2], [-1703, -78], [-1711, -63], [-1722, -46], [-1733, -28], [-1740, -6], [-1742, 20],
+    [-1742, 50], [-1743, 80], [-1748, 108], [-1758, 128], [-1772, 142],
+  ],
 };
 
 /**
