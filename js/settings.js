@@ -220,6 +220,17 @@ export const SETTINGS = [
     default: 'buttons',
   },
   {
+    id: 'rideControls',
+    label: 'Schneemobil & Pistenraupe',
+    hint: 'Joystick + Tasten: links mit dem Joystick lenken, rechts Gas und Bremse/Rückwärts. Nur Joystick: zur Seite = lenken, nach vorne = Gas, nach hinten = Bremse/Rückwärts.',
+    type: 'choice',
+    options: [
+      { value: 'buttons', label: 'Joystick + Tasten' },
+      { value: 'joystick', label: 'Nur Joystick' },
+    ],
+    default: 'buttons',
+  },
+  {
     id: 'pedalLayout',
     label: 'Gas und Bremse',
     hint: 'Nur bei Tasten-Steuerung: Reihenfolge der Pedale unten links. „Gas rechts“ = Bremse links, Gas rechts daneben – wie im echten Auto.',

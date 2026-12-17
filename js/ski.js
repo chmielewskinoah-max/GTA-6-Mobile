@@ -140,6 +140,8 @@ export function planSki(net, pads) {
   ski.rental = addB({ type: 'rental', x: -1828, z: -48, w: 10, d: 16, rot: 0 });
   ski.hut = addB({ type: 'hut', x: -1812, z: 100, w: 16, d: 12, rot: Math.PI });
   ski.garage = addB({ type: 'garage', x: -1806, z: -206, w: 16, d: 12, rot: 0 });
+  // Schneemobile: Abstellplatz südöstlich der Gondel-Talstation, Blick zum Berg
+  ski.sleds = [-1867, -1864.2, -1861.4, -1858.6].map((x) => ({ x, z: 30, rot: 0.05 }));
 
   // ---------- Aussichtspunkt an der Bergstraße (östlich der letzten Kehre) ----------
   {
@@ -411,6 +413,7 @@ export function buildSki(scene, renderer, ctx) {
   buildFunpark();
   buildViewpoint();
   buildGroomers();
+  buildSledLot();
 
   // ================================================================ Lifte
   function buildLifts() {
@@ -1762,6 +1765,22 @@ export function buildSki(scene, renderer, ctx) {
     }
   }
 
+  // ================================================================ Schneemobil-Verleih
+  function buildSledLot() {
+    const S = ski.sleds;
+    if (!S || !S.length) return;
+    // Schild am Ende der Reihe (zum Weg hin), Holzpfosten
+    const x = S[S.length - 1].x + 3.4;
+    const z = S[0].z - 0.5;
+    const y = heightFn(x, z);
+    signAt(atlas.slots.sleds, x, y + 2.15, z, Math.PI / 2, 2.6, 0.65);
+    put(x, z, 'props', propMat, mergeGeometries([
+      box(0.12, 2.5, 0.12, '#4a3020').translate(0, 0, -1.1),
+      box(0.12, 2.5, 0.12, '#4a3020').translate(0, 0, 1.1),
+    ]).translate(x, y - 0.2, z));
+    colliders.push({ minX: x - 0.1, maxX: x + 0.1, minZ: z - 1.2, maxZ: z + 1.2, minY: y - 1, maxY: y + 2.5, cam: false, camPush: true });
+  }
+
   return {};
 }
 
@@ -2016,7 +2035,7 @@ function chaletGeo({ w, d, floors, shutters, rand, sideBalconies = false, front 
 // ---------------------------------------------------------------- Schilder
 
 /** Ein Atlas für alle Schilder (24 Felder à 512 × 128 in 12 Zeilen): Text leuchtet nachts. */
-const ATLAS_ROWS = 12;
+const ATLAS_ROWS = 16;
 function signAtlas(renderer) {
   const S = 1024;
   const SH = ATLAS_ROWS * 128;
@@ -2031,6 +2050,7 @@ function signAtlas(renderer) {
   for (const [key, t, bg] of [
     ['cafe', 'CAFÉ SCHNEEFLOCKE', '#5a3a22'], ['bakery', 'BÄCKEREI ALPENKORN', '#7a4a14'], ['store', 'DORFLADEN', '#2f4f6e'],
     ['sport', 'SPORTHAUS FIRNGRAT', '#a8261f'], ['pension', 'PENSION ALPENGLÜHN', '#3c5a2a'],
+    ['sleds', 'SCHNEEMOBILE', '#1f3c6e'],
   ]) {
     slots[key] = items.length;
     items.push({ t, bg });

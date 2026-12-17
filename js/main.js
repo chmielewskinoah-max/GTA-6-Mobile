@@ -22,10 +22,11 @@ import { Exploration } from './explore.js';
 import { FpsMeter } from './fps.js';
 import { Graphics, PRESETS, SHADOW_LEVELS } from './graphics.js';
 import { analyseType } from './damage.js';
+import { Rides } from './rides.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.24.0 · Skidorf';
+const VERSION = '0.25.0 · Schneemobile';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 
@@ -120,6 +121,9 @@ const fx = new Effects(scene, world, renderer, camera);
 fx.warmUp();
 const traffic = new Traffic(scene, world, fx);
 const carCtl = new CarController({ scene, world, player, traffic, npcs, tpCam, controls });
+// Schneemobile und Pistenraupen im Skigebiet
+const rides = new Rides({ scene, world, traffic, npcs });
+carCtl.rides = rides;
 const dayNight = new DayNight({ renderer, scene, sun, hemi, world, traffic });
 const breakables = world.breakables;
 breakables.fx = fx;
@@ -146,6 +150,10 @@ settings.watch('trafficDensity', (v) => traffic.setDensity(v / 100));
 settings.watch('uiScale', (v) => controls.setScale(v / 100));
 settings.watch('driveControls', (v) => document.body.classList.toggle('drive-sliders', v === 'sliders'));
 settings.watch('pedalLayout', (v) => document.body.classList.toggle('pedals-swapped', v === 'gasRight'));
+settings.watch('rideControls', (v) => {
+  carCtl.rideScheme = v;
+  document.body.classList.toggle('ride-joy', v === 'joystick');
+});
 settings.watch('dayCycle', (v) => { dayNight.running = v; });
 settings.watch('steerLimit', (v) => { traffic.steerGripScale = 100 / Math.max(10, v); });
 settings.watch('damageLevel', (v) => traffic.damage.setLevel(v));
@@ -358,6 +366,7 @@ const clockEl = document.getElementById('clock');
 let lastClock = '';
 
 let camFollow = 0; // 0..1, wie stark die Kamera im Auto mitschwenkt
+const rideFocus = new THREE.Vector3();
 
 let roomLightV = 0;
 function frame(now) {
@@ -387,6 +396,7 @@ function frame(now) {
   survival.update(dt, realDt);
   // Einbrechen / Einsteigen / Fahren (im Auto steuert der Joystick das Auto)
   carCtl.update(dt, input);
+  rides.update(dt, camera.position);
   const busy = carCtl.state !== 'foot';
   traffic.update(dt, player, npcs, camera, busy);
   // Heuballen: rollen/fliegen (Autos stoßen sie in traffic.update an, die Figur schiebt sie)
@@ -415,6 +425,21 @@ function frame(now) {
     }
     camFollow = want === 0 ? 0 : camFollow + (want - camFollow) * Math.min(1, dt * 0.8);
     tpCam.update(dt, player.position, followYaw, Math.min(3.5, Math.abs(car.speed) * 0.1) + carCtl.kick * 1.1, camFollow);
+  } else if (carCtl.state === 'ride') {
+    // Schneemobil / Pistenraupe: Kamera schwenkt beim Fahren hinter das Fahrzeug
+    const r = carCtl.ride;
+    let followYaw = null;
+    let want = 0;
+    if (r.speed > 0.8) {
+      followYaw = r.heading + Math.atan2(r.slip, r.speed) * 0.5;
+      want = Math.min(1, (r.speed - 0.8) / 4);
+    } else if (r.speed < -0.8) {
+      followYaw = r.heading + Math.PI;
+      want = Math.min(1, (-r.speed - 0.8) / 3);
+    }
+    camFollow = want === 0 ? 0 : camFollow + (want - camFollow) * Math.min(1, dt * 0.8);
+    rideFocus.set(r.x, r.y, r.z);
+    tpCam.update(dt, rideFocus, followYaw, Math.min(2.5, Math.abs(r.speed) * 0.08), camFollow);
   } else {
     tpCam.update(dt, survival.focus());
     // Kamera direkt am Kopf (enge Ecke): Figur ausblenden statt hineinzuschauen
@@ -520,4 +545,4 @@ overlay.classList.add('ready');
 overlay.addEventListener('pointerdown', startGame, { once: true });
 
 // für Debugging / Tests
-window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, explore, fpsMeter, gfx };
+window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, explore, fpsMeter, gfx };

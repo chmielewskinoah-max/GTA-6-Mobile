@@ -47,6 +47,9 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Funpark**: drei Schanzen (klein, mittel, groß) mit Tisch und Landung, Boxen und Rails zum Draufspringen, Halfpipe mit 4 m hohen Wänden – Autos springen über die Schanzen und fahren die Halfpipe-Wände hoch
   - **Aussichtspunkt** an der letzten Kehre der Bergstraße: Parkbuchten, Holzsteg ins Freie mit Geländer, Fernrohre, Bänke und Panoramatafel mit Blick über Flugplatz, Windpark und Stadt
   - **Pistenraupen** (abgestellt): in der Garage, am Rand einer Piste, an der Bergstation der Sesselbahn und im Dorf
+  - **Schneemobile (0.25.0)**: Vier Schneemobile („Nordwind Kufe 600“ in Rot, Gelb, Blau und Grün) stehen an einem beschilderten Abstellplatz neben der Gondel-Talstation. Hingehen → **„Einsteigen“**, die Figur sitzt sichtbar darauf (Hände am Lenker, lehnt sich in Kurven), „Aussteigen“ setzt sie daneben ab. Detailliertes Modell: lenkbare Kufen mit Federbeinen, laufende Raupe mit Laufrädern, Sitzbank mit Haltebügel, Lenker (dreht sich mit), getöntes Windschild, Doppelscheinwerfer und Rücklicht (nachts sichtbar)
+    - **Fahrverhalten**: Arcade – schnell und wendig, bis etwa 120 km/h, rutscht in Kurven leicht. Folgt dem Gelände (neigt sich mit dem Hang nach vorne und zur Seite), schafft auch steile Hänge (bergauf etwas langsamer), hebt über Kuppen ab. Rückwärts bis ca. 25 km/h
+    - **Zusammenstöße** mit Bäumen, Häusern, Liftstützen, Autos und den anderen Fahrzeugen: man prallt ab, harte Aufpralle kosten Leben – auf dem Schneemobil sitzt man ungeschützt (bei „Mittel“ ab etwa 95 km/h tödlich, man fällt herunter). Passanten werden angefahren. Die Kamera folgt von hinten
 - **Fahren auf Schnee**: Auf geräumter Schneefahrbahn haften die Reifen etwas weniger (ca. 82 %), im Tiefschnee noch weniger (ca. 71 %): längeres Anfahren, längerer Bremsweg, das Heck kommt leichter, Drifts halten länger. Hinter den Rädern bleiben graublaue Reifenspuren im Schnee (folgen auch steilen Hängen), beim Rutschen und Durchdrehen staubt Schnee auf
 - **Reparatur**: an der Tankstelle, in der Werkstatt in der Stadt oder in der Werkstatt am Flugplatz kurz anhalten
 - **Minimap** oben links unter der Uhr: dreht sich mit der Kamera (oben = Blickrichtung), „N“ am Rand zeigt nach Norden, der weiße Pfeil in der Mitte bist du (bzw. dein Auto). Zu Fuß nah herangezoomt, beim schnellen Fahren zoomt sie heraus. Zu sehen: Gelände mit Schummerung (Wald, Fels, Schnee), Wasser, Felder, Stadtblöcke und Parks, Straßen (Highway gelb, Feldweg braun, Brücken obenauf), Parkplätze, Gebäude, Landebahn, Pisten in ihren Farben und Lifte. Symbole: Werkstatt (Schraubenschlüssel), Autohaus ($), Tankstelle, Essen und Café; das **eigene Auto** als blaues Symbol – ist es außer Sicht, klebt es am Rand und zeigt die Richtung. In den Einstellungen: **Form** (Rund, Quadratisch oder Aus) und **Größe** per Schieberegler (60–160 %); Änderungen sieht man sofort hinter dem Menü. Die Karte entsteht im Hintergrund in kleinen Stücken (Umgebung zuerst), damit nichts ruckelt
@@ -121,6 +124,8 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Schneemobile (0.25.0)**: Vier fahrbare Schneemobile an der Gondel-Talstation (Details oben unter „Skigebiet“). Neue Einstellung **„Schneemobil & Pistenraupe“** (Menü → Steuerung): *Joystick + Tasten* (links lenken, rechts Gas und Bremse/Rückwärts – Standard) oder *Nur Joystick* (zur Seite = lenken, nach vorne = Gas, nach hinten = Bremse/Rückwärts); wird gespeichert
+
 ## Geplant (spätere Updates)
 
 Noch nicht umgesetzt – kommt in den nächsten Updates:
@@ -145,6 +150,7 @@ Noch nicht umgesetzt – kommt in den nächsten Updates:
 | ⬆-Button: springen | Leertaste |
 | Im Auto: Gas / Bremse, Lenkpfeile (Finger darf zum Nachbar-Button gleiten, abschaltbar). Verschluckt das System das Loslassen eines Fingers, wird die Taste trotzdem freigegeben – keine hängende Lenkung mehr | W/S, A/D, Leertaste = Handbremse |
 | Im Stand: LAUNCH halten + Gas, LAUNCH loslassen = Launch-Start (oder Bremse + Gas, dann Bremse loslassen) | L (oder S) halten + W, dann loslassen |
+| Schneemobil (Einstellung „Joystick + Tasten“): Joystick links lenkt, rechts GAS und BREMSE (Bremse im Stand = rückwärts). „Nur Joystick“: zur Seite lenken, nach vorne Gas, nach hinten Bremse/rückwärts | A/D lenken, W/S Gas/Bremse, E aussteigen |
 | Auto-Knopf oben rechts: eigene Fahrzeuge, Händler | V |
 | Minimap antippen: große Karte (ziehen, zwei Finger zoomen, doppelt tippen) | M (Maus ziehen, Mausrad, +/−) |
 
@@ -191,7 +197,9 @@ js/npcs.js          Passanten: Spawnen, Laufwege, Dichte
 js/carkit.js        Baukasten für Automodelle (Flächen aus Profiltabellen, Aufsätze, Leuchten)
 js/cars.js          Automodelle (6 Sportwagen in zwei Detailstufen, Leistungs-, Fahrwerks- und Motordaten)
 js/traffic.js       Parkende Autos + Verkehr, Detailstufen, Kreuzungslogik, Fahrphysik
-js/driving.js       Einbrechen, Rausziehen, Ein-/Aussteigen, Fahren, Launch Control, Karosserieneigung, Glassplitter
+js/driving.js       Einbrechen, Rausziehen, Ein-/Aussteigen, Fahren, Launch Control, Karosserieneigung, Glassplitter; Auf-/Absteigen bei Schneemobil und Pistenraupe
+js/rides.js         Sonderfahrzeuge im Skigebiet (Schneemobil, Pistenraupe): Arcade-Physik am Hang, Kollision, Sitzhaltung der Figur, bewegliche Hindernisse
+js/snowcraft.js     Modelle von Schneemobil und Pistenraupe (lenkbare Kufen, laufende Ketten per Textur, Lenker, Schild als eigenes Teil)
 js/engine.js        Drehzahl und Automatik-Gänge des gefahrenen Autos (für Anzeige und Sound)
 js/audio.js         Motorsound (Web Audio, synthetisch): Zündtakt, Last, Schaltpausen, Begrenzer, Patschen
 js/damage.js        Schadensmodell der Autos: Beulen, lose Teile, Scheiben, Feuer, Explosion

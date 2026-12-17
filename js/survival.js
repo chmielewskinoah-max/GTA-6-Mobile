@@ -72,6 +72,13 @@ export class Survival {
       else if (npc) this.carHitsNpc(npc, car, sp);
     };
     carCtl.hitNpc = (npc, car, sp) => this.carHitsNpc(npc, car, sp);
+    // Schneemobil / Pistenraupe: Aufprall und angefahrene Passanten
+    carCtl.onRideImpact = (v, r) => this.rideImpact(v, r);
+    carCtl.hitNpcRide = (npc, r, sp) => {
+      const vx = Math.sin(r.heading) * r.speed + Math.cos(r.heading) * r.slip;
+      const vz = Math.cos(r.heading) * r.speed - Math.sin(r.heading) * r.slip;
+      this.npcs.hit(npc, r.x, r.z, vx, vz, sp * (r.T.mass > 2 ? 1.4 : 0.8));
+    };
     traffic.damage.onFire = (c) => this.onCarFire(c);
     traffic.damage.onExplosion = (x, y, z, power, car) => this.explosion(x, y, z, power, car);
     if (breakables) breakables.onExplosion = (x, y, z, power) => this.explosion(x, y, z, power, null);
@@ -124,6 +131,24 @@ export class Survival {
     if (ev.source === 'ground') dmg *= 0.5;
     if (ev.source === 'blast') dmg *= 0.6;
     if (dmg > 0.5) this.hurt(dmg, 'crash', `Aufprall mit ${kmh(v)} km/h`);
+  }
+
+  /**
+   * Aufprall mit Schneemobil oder Pistenraupe. Auf dem Schneemobil sitzt man ungeschützt:
+   * tödlich schon bei etwa der Hälfte der Auto-Grenze; die schwere Pistenraupe schützt gut.
+   */
+  rideImpact(v, r) {
+    if (this.dead) return;
+    const lvl = this.level;
+    const heavy = r.T.mass > 2;
+    const name = r.T.name;
+    if (!heavy && v >= lvl.lethal * 0.55) {
+      this.hp = 0;
+      this.die('crash', `${name}: Aufprall mit ${kmh(v)} km/h`);
+      return;
+    }
+    const dmg = (heavy ? 0.4 : 1.4) * Math.pow(Math.max(0, v - (heavy ? 6 : 4)), 1.6) * lvl.mult;
+    if (dmg > 0.5) this.hurt(dmg, 'crash', `${name}: Aufprall mit ${kmh(v)} km/h`);
   }
 
   /** Spieler zu Fuß von einem Auto erfasst. */
@@ -280,6 +305,15 @@ export class Survival {
     this.el.vignette.style.opacity = '0';
     document.body.classList.add('dying');
     this.carCtl.frozen = true;
+    // vom Schneemobil / aus der Pistenraupe: mit dem Schwung des Fahrzeugs herunterfallen
+    if (this.carCtl.state === 'ride') {
+      const r = this.carCtl.ride;
+      const fx = Math.sin(r.heading);
+      const fz = Math.cos(r.heading);
+      this.carCtl.forceExit(true);
+      this.player.velocity.set((fx * r.speed + fz * r.slip) * 0.8, 0, (fz * r.speed - fx * r.slip) * 0.8);
+      this.player.position.y += 0.4;
+    }
     // zu Fuß: Körper sackt zusammen (fliegt er schon, bleibt er nach dem Landen liegen)
     const obj = this.player.object;
     if (!this.carCtl.driving) {

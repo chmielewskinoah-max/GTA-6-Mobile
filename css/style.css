@@ -199,6 +199,17 @@ body.pedals-swapped .pedal-brake { left: calc(24px * var(--ui) + env(safe-area-i
 .pedal.pressed, .steer.pressed { background: rgba(255,255,255,.38); transform: scale(.96); }
 .pedal-gas.pressed { background: rgba(255,196,0,.5); }
 
+/* Schneemobil / Pistenraupe: Joystick links lenkt; rechts Gas und Bremse (oder nur Joystick) */
+body.in-ride #btn-jump, body.in-ride #btn-sprint { display: none; }
+body.in-ride:not(.ride-joy) #drive-ui { display: block; }
+body.in-ride #drive-ui .steer, body.in-ride .hb-hint { display: none; }
+body.in-ride .pedal-gas, body.in-ride.pedals-swapped .pedal-gas { left: auto; right: calc(24px * var(--ui) + env(safe-area-inset-right)); }
+body.in-ride .pedal-brake, body.in-ride.pedals-swapped .pedal-brake { left: auto; right: calc(128px * var(--ui) + env(safe-area-inset-right)); }
+body.in-ride .btn-action { bottom: calc(176px * var(--ui) + env(safe-area-inset-bottom)); right: calc(24px * var(--ui) + env(safe-area-inset-right)); }
+body.in-ride.ride-joy .btn-action { bottom: calc(40px * var(--ui) + env(safe-area-inset-bottom)); }
+body.in-ride #gear, body.in-ride #speedo .rev { display: none; }
+body.dying.in-ride #drive-ui { opacity: 0; pointer-events: none; }
+
 /* Schieberegler-Modus */
 #drive-sliders { display: none; }
 body.in-car.drive-sliders #drive-ui { display: none; }

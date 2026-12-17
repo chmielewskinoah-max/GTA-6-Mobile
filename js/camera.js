@@ -16,6 +16,8 @@ const PROBE = 1.4;        // so weit wird nach Wänden neben der Kamera gesucht
 const MODES = {
   foot: { height: 1.6, distance: 5.2, minDist: 0.35 },
   car: { height: 1.7, distance: 8.5, minDist: 1.2 },
+  sled: { height: 1.55, distance: 6.6, minDist: 1.2 },      // Schneemobil
+  groomer: { height: 3.6, distance: 15, minDist: 3 },       // Pistenraupe: höher und weiter hinten
 };
 
 export class ThirdPersonCamera {
@@ -39,7 +41,8 @@ export class ThirdPersonCamera {
   setMode(name) {
     this.mode = MODES[name];
     this.distance = this.mode.distance;
-    if (name === 'car') this.pitch = Math.min(Math.max(this.pitch, 0.18), 0.4);
+    if (name === 'car' || name === 'sled') this.pitch = Math.min(Math.max(this.pitch, 0.18), 0.4);
+    if (name === 'groomer') this.pitch = Math.min(Math.max(this.pitch, 0.25), 0.5);
   }
 
   rotate(dx, dy) {

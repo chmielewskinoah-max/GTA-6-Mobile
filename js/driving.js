@@ -178,6 +178,11 @@ export class CarController {
     this.hitNpc = null; // (npc, car, speed) – setzt main.js (Schaden, Ragdoll)
     this.onInteract = null; // (id) – Aktionspunkte in Gebäuden (Essen bestellen …), setzt main.js
     this.onPersonal = null; // (event, car) – eigenes Auto: 'unlock' beim Einsteigen, 'exit' beim Aussteigen (garage.js)
+    // Sonderfahrzeuge (Schneemobil, Pistenraupe – rides.js): Zustand 'ride'
+    this.rides = null;       // setzt main.js
+    this.ride = null;        // gerade gefahrenes Sonderfahrzeug
+    this.rideScheme = 'buttons'; // Einstellung: 'buttons' (Joystick lenkt, Tasten Gas/Bremse) | 'joystick'
+    this.onRideImpact = null;    // (Aufprall m/s, Fahrzeug) – Schaden am Spieler (survival.js)
   }
 
   get driving() {
@@ -236,6 +241,7 @@ export class CarController {
       // tot: keine Aktionen; ein gefahrenes Auto rollt ohne Eingaben aus
       this.setButton('');
       if (this.state === 'drive') this.updateDrive(dt, input);
+      else if (this.state === 'ride') this.updateRide(dt, { moveX: 0, moveY: 0, gas: false, brake: false });
       this.shards.update(dt);
       return;
     }
@@ -262,10 +268,21 @@ export class CarController {
         const pp = this.player.position;
         const it = this.player.onGround && this.world.interactAt ? this.world.interactAt(pp) : null;
         if (it && e && Math.hypot(pp.x - it.x, pp.z - it.z) < e.d) e = null;
-        this.setButton(e ? actionLabel(e.car) : it ? it.label : '', !e && !!it);
-        if ((pressed || pick >= 0) && e) this.startAction(e.car, e.side);
-        else if (pressed && it && this.onInteract) this.onInteract(it.id);
+        // Schneemobil / Pistenraupe in Reichweite (und näher als Autotür bzw. Aktionspunkt)
+        const rn = this.rides && this.player.onGround ? this.rides.near(pp) : null;
+        if (rn && (!e || rn.d < e.d) && !(it && Math.hypot(pp.x - it.x, pp.z - it.z) < rn.d)) {
+          this.setButton('Einsteigen');
+          if (pressed || pick >= 0) this.enterRide(rn.ride);
+        } else {
+          this.setButton(e ? actionLabel(e.car) : it ? it.label : '', !e && !!it);
+          if ((pressed || pick >= 0) && e) this.startAction(e.car, e.side);
+          else if (pressed && it && this.onInteract) this.onInteract(it.id);
+        }
       }
+    } else if (this.state === 'ride') {
+      this.setButton('Aussteigen');
+      this.updateRide(dt, input);
+      if (pressed) this.exitRide();
     } else if (this.state === 'action') {
       this.setButton('');
       this.updateAction(dt);
@@ -646,8 +663,89 @@ export class CarController {
     this.speedo.classList.remove('limit');
   }
 
+  // ---------- Schneemobil / Pistenraupe ----------
+
+  enterRide(r) {
+    this.state = 'ride';
+    this.ride = r;
+    this.rides.active = r;
+    r.driven = true;
+    const p = this.player;
+    p.velocity.set(0, 0, 0);
+    p.standCar = null;
+    p.object.visible = true;
+    this.tpCam.setMode(r.T.cam);
+    document.body.classList.add('in-ride', `ride-${r.kind}`);
+    this.speedo.classList.remove('hidden');
+    this.lastKmh = -1;
+    // Name kurz einblenden
+    this.carName.innerHTML = '';
+    const brand = document.createElement('small');
+    brand.textContent = `${r.T.brand} · ${r.T.name}`;
+    const model = document.createElement('b');
+    model.textContent = r.T.model;
+    this.carName.append(brand, model);
+    this.carName.classList.remove('hidden', 'fade');
+    clearTimeout(this.carNameTimer);
+    this.carNameTimer = setTimeout(() => {
+      this.carName.classList.add('fade');
+      this.carNameTimer = setTimeout(() => this.carName.classList.add('hidden'), 600);
+    }, 2400);
+  }
+
+  /** Eingaben je nach Steuerungs-Einstellung in Gas und Lenkung übersetzen und fahren. */
+  updateRide(dt, input) {
+    const r = this.ride;
+    const shape = (v, dz = 0.1) => (Math.abs(v) < dz ? 0 : Math.sign(v) * ((Math.abs(v) - dz) / (1 - dz)) ** 1.25);
+    const steer = shape(input.moveX || 0);
+    let throttle;
+    if (this.rideScheme === 'joystick') throttle = shape(-(input.moveY || 0), 0.15);
+    else throttle = (input.gas ? 1 : 0) - (input.brake ? 1 : 0);
+    // Tastatur (W/S) wirkt in beiden Varianten
+    if (!throttle && (input.gas || input.brake)) throttle = (input.gas ? 1 : 0) - (input.brake ? 1 : 0);
+    const impact = r.drive(dt, { throttle, steer });
+    r.seatPlayer(this.player, dt);
+    this.rides.people(r, (npc, rv, sp) => this.hitNpcRide?.(npc, rv, sp));
+    if (impact > 0.5) this.onRideImpact?.(impact, r);
+    const kmh = r.kmh;
+    if (kmh !== this.lastKmh) {
+      this.lastKmh = kmh;
+      this.speedo.firstChild.textContent = kmh;
+    }
+  }
+
+  /** Absteigen: Figur neben das Fahrzeug stellen (links, sonst rechts). keepPos: dort bleiben (Unfall). */
+  exitRide(keepPos = false) {
+    const r = this.ride;
+    if (!r) return;
+    const p = this.player;
+    const ep = r.exitPoint();
+    r.driven = false;
+    this.rides.active = null;
+    this.ride = null;
+    this.state = 'foot';
+    this.action = null;
+    const rig = p.rig;
+    rig.upper.rotation.z = 0;
+    p.heading = r.heading;
+    p.object.rotation.set(0, p.heading, 0);
+    if (!keepPos) p.position.set(ep.x, ep.y, ep.z);
+    p.velocity.set(0, 0, 0);
+    p.onGround = !keepPos;
+    p.object.visible = true;
+    this.tpCam.setMode('foot');
+    document.body.classList.remove('in-ride', 'ride-sled', 'ride-groomer');
+    this.speedo.classList.add('hidden');
+    clearTimeout(this.carNameTimer);
+    this.carName.classList.add('hidden');
+  }
+
   /** Sofort raus aus dem Auto (Wiedereinstieg nach dem Tod) – ohne Animation. */
-  forceExit() {
+  forceExit(keepPos = false) {
+    if (this.state === 'ride') {
+      this.exitRide(keepPos);
+      return;
+    }
     if (this.state === 'drive') {
       if (this.car?.personal) this.onPersonal?.('exit', this.car);
       this.traffic.leavePlayerCar();

@@ -965,6 +965,8 @@ export function buildWorld(scene, renderer) {
     }
   }
   const EMPTY = [];
+  /** Bewegliche Hindernisse (Kästen wie oben, Lage wird laufend aktualisiert). */
+  const dynamic = [];
   const nearby = (x, z) => grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) || EMPTY;
 
   function pushOutOfBox(c, pos, radius, overhead = false, ref = null) {
@@ -1053,6 +1055,11 @@ export function buildWorld(scene, renderer) {
       for (const c of nearby(pos.x, pos.z)) {
         if (c.solid === false || foot >= c.maxY - 0.05 || top < c.minY) continue;
         if (pushOut(c, pos, radius, c.soft || c.minY > pos.y + 1, ref)) hit = true;
+      }
+      // bewegliche Hindernisse (Schneemobile, Pistenraupen …)
+      for (const c of dynamic) {
+        if (c.solid === false || foot >= c.maxY - 0.05 || top < c.minY) continue;
+        if (pushOut(c, pos, radius, false, null)) hit = true;
       }
     }
     // Kartenrand
@@ -1329,6 +1336,8 @@ export function buildWorld(scene, renderer) {
     waterDepthAt,
     snowAt,
     resolveCollisions,
+    /** Bewegliches Hindernis anmelden (obb-Kasten; solid = false schaltet es kurz ab). */
+    addDynamic: (c) => dynamic.push(c),
     blockedAt,
     supportAt,
     ceilingAt,
