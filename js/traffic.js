@@ -41,7 +41,7 @@ export const SPEED_DISPLAY = 1.5;
 /** Beschleunigung: echte Zeiten × 0,7 auf dem Tacho (etwas kräftiger als in echt). */
 const TIME_SCALE = 0.7;
 export const ACCEL_SCALE = TIME_SCALE * SPEED_DISPLAY;
-const MAX_REV = 8;
+const MAX_REV = 12.5; // rückwärts höchstens (Spielwelt; ≈ 68 km/h auf dem Tacho)
 const HB_DECEL = 5;        // Verzögerung mit blockierten Hinterrädern (m/s²)
 const MAX_SKIDS = 700;     // Bremsspur-Segmente (Ringpuffer)
 const SKIN_TONES = ['#f2cdb0', '#e5b48f', '#d09a72', '#b57d56', '#8d5b3c', '#634029'];
@@ -50,8 +50,8 @@ const SHIRTS = ['#c0392b', '#2c6fbb', '#f2f2f0', '#222326', '#e3b23c', '#5b8c5a'
 const TOP_STEP = 0.2;       // Auflösung des Dachprofils (m)
 const DONUT_W = 2.4;       // Drehrate beim Donut (rad/s, Vollgas + voller Einschlag)
 const LAUNCH_GAIN = 0.33;  // Launch Control: so viel mehr Vortrieb (bis ca. 150 km/h voll, aus bei 210)
-const SNOW_GRIP = 0.42;    // Haftung im Schnee (1 = trockener Asphalt)
-const SNOW_GRIP_ROAD = 0.65; // geräumte, festgefahrene Schneefahrbahn
+const SNOW_GRIP = 0.71;    // Haftung im Schnee (1 = trockener Asphalt)
+const SNOW_GRIP_ROAD = 0.825; // geräumte, festgefahrene Schneefahrbahn
 const MAX_SNOW_TRACKS = 2000; // Reifenspuren im Schnee (Ringpuffer)
 
 /**
