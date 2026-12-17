@@ -111,7 +111,7 @@ function matrixStore(n) {
     },
   };
 }
-const _pose = { y: 0, pitch: 0, roll: 0 };
+const _pose = { y: 0, pitch: 0, roll: 0, roof: false };
 const NO_BREAK = [0, 0, 0, 0];
 const _v1 = { x: 0, z: 0 };
 const _v2 = { x: 0, z: 0 };
@@ -1440,7 +1440,7 @@ export class Traffic {
     if (land > 7.5) this.landed(c, land);
     // unter einer Brücke: wo das Dach nicht mehr unter den Überbau passt, ist Schluss
     // (erst direkt darunter – an der Böschung kann man bis knapp unter die Fahrbahn fahren)
-    if (this.ceilingHit(c, t)) {
+    if (!c.onRoof && this.ceilingHit(c, t)) {
       const mx = c.x - safe.x;
       const mz = c.z - safe.z;
       const ml = Math.hypot(mx, mz);
@@ -1940,14 +1940,33 @@ export class Traffic {
     const ht = t.width * 0.4;
     const w = this.world;
     const yh = (yHint || 0) + 1.2;
-    const gF = w.groundHeightAt(c.x + fx * hb, c.z + fz * hb, yh);
-    const gR = w.groundHeightAt(c.x - fx * hb, c.z - fz * hb, yh);
-    const gL = w.groundHeightAt(c.x + fz * ht, c.z - fx * ht, yh);
-    const gRt = w.groundHeightAt(c.x - fz * ht, c.z + fx * ht, yh);
+    _pose.roof = false;
+    const ramp = c.onRoof ? 1 : 0;
+    const gF = this.groundAt(c.x + fx * hb, c.z + fz * hb, yh, ramp);
+    const gR = this.groundAt(c.x - fx * hb, c.z - fz * hb, yh, ramp);
+    const gL = this.groundAt(c.x + fz * ht, c.z - fx * ht, yh, ramp);
+    const gRt = this.groundAt(c.x - fz * ht, c.z + fx * ht, yh, ramp);
     _pose.y = Math.max((gF + gR) / 2, (gL + gRt) / 2);
     _pose.pitch = Math.atan2(gF - gR, t.base);
     _pose.roll = Math.atan2(gL - gRt, 2 * ht);
     return _pose;
+  }
+
+  /**
+   * Boden unter einem Rad: Gelände, Brücke – und, wenn das Auto deutlich darüber ist, Dächer
+   * (Flachdächer, Hangar-Bogendach): dort landet es nach einem Sprung und kann darauf fahren.
+   * yh = Autohöhe + 1,2 m; Dächer zählen bis einen halben Meter über dem Unterboden.
+   * ramp: auf einem gewölbten Dach (Hangar) darf es so viel weiter hinaufgehen – nur wer schon
+   * oben ist; seitlich gegen die Wölbung zu fliegen ist ein Aufprall wie an einer Wand.
+   */
+  groundAt(x, z, yh, ramp = 0) {
+    const w = this.world;
+    const g = w.groundHeightAt(x, z, yh);
+    if (yh - g < 1.6 || !w.supportAt) return g;
+    const r = w.supportAt(x, z, yh - 0.7, 0, 1.2, ramp);
+    if (r <= g) return g;
+    _pose.roof = true;
+    return r;
   }
 
   /**
@@ -1957,11 +1976,14 @@ export class Traffic {
    */
   vertical(c, dt) {
     const g = this.groundPose(c, c.y);
+    c.onRoof = g.roof;
     const y0 = c.y || 0;
     let vy = Number.isFinite(c.vy) ? c.vy : 0;
     if (!Number.isFinite(c.pitch)) c.pitch = 0;
     if (!Number.isFinite(c.groll)) c.groll = 0;
-    const slopeVy = c.speed * Math.tan(g.pitch);
+    let slopeVy = c.speed * Math.tan(g.pitch);
+    // steile Dachwölbung ist keine Sprungschanze
+    if (g.roof) slopeVy = THREE.MathUtils.clamp(slopeVy, -8, 8);
     let impact = 0;
     const k = Math.min(1, dt * 14);
     if (c.air) {

@@ -1065,18 +1065,31 @@ export function buildWorld(scene, renderer) {
    * Oberkante eines festen Hindernisses unter den Füßen (Mittelleitwand, Mauer, Zaun, Hecke …),
    * auf der man stehen kann; nur Oberkanten bis yMax zählen. r = wie weit man über die Kante
    * hinausstehen darf. Ohne Treffer -Infinity.
+   * Dazu Dächer von Gebäuden mit Innenraum (c.roof: Höhe oder Funktion, z. B. das Bogendach der Hangars).
+   * minHalf (Autos): nur Flächen, die in beiden Richtungen mindestens 2 × minHalf groß sind –
+   * auf Leitplanken, Mauern und Pfosten balanciert kein Auto.
+   * ramp (Autos, die schon auf einem gewölbten Dach sind): so viel höher darf es dort weitergehen.
    */
-  function supportAt(x, z, yMax, r = 0.12) {
+  function supportAt(x, z, yMax, r = 0.12, minHalf = 0, ramp = 0) {
     let best = -Infinity;
     for (const c of nearby(x, z)) {
-      if (c.solid === false || c.maxY > yMax || c.maxY <= best) continue;
+      const roof = c.roof !== undefined;
+      if (!roof && (c.solid === false || c.maxY > yMax || c.maxY <= best)) continue;
       if (x < c.minX - r || x > c.maxX + r || z < c.minZ - r || z > c.maxZ + r) continue;
       if (c.obb) {
         const dx = x - c.cx;
         const dz = z - c.cz;
         if (Math.abs(dx * c.ux + dz * c.uz) > c.hl + r || Math.abs(-dx * c.uz + dz * c.ux) > c.hw + r) continue;
+        if (minHalf && !roof && (c.hl < minHalf || c.hw < minHalf)) continue;
+      } else if (minHalf && !roof && (c.maxX - c.minX < 2 * minHalf || c.maxZ - c.minZ < 2 * minHalf)) continue;
+      let top = c.maxY;
+      if (roof) {
+        top = typeof c.roof === 'function' ? c.roof(x, z) : c.roof;
+        if (top === null || top <= best) continue;
+        // Auto auf einem gewölbten Dach: höhere Stellen wie an einem Hang hinauf
+        if (top > yMax && !(ramp && c.ramp && top <= yMax + ramp)) continue;
       }
-      best = c.maxY;
+      best = top;
     }
     return best;
   }
@@ -1092,6 +1105,14 @@ export function buildWorld(scene, renderer) {
     if (deck !== null && y < deck - 1.5) ceil = deck - 1.75;
     // Decken in Gebäuden: Zwischendecken, Treppenstufen darüber, Galerien
     for (const c of nearby(x, z)) {
+      // gewölbtes Dach (Hangar): von innen ist seine Unterseite die Decke – auch für Autos,
+      // die seitlich über der Traufe hineinfliegen würden
+      if (c.ramp) {
+        if (y < c.minY - 2) continue;
+        const top = c.roof(x, z);
+        if (top !== null && y < top - 0.5 && top < ceil) ceil = top;
+        continue;
+      }
       if (!c.ceil || c.minY <= y + 0.5 || c.minY >= ceil) continue;
       if (x < c.minX || x > c.maxX || z < c.minZ || z > c.maxZ) continue;
       if (c.obb) {

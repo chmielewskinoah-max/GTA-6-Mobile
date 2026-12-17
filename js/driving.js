@@ -372,7 +372,7 @@ export class CarController {
       p.object.visible = true;
       p.position.x = a.seat.x + (a.door.x - a.seat.x) * k;
       p.position.z = a.seat.z + (a.door.z - a.seat.z) * k;
-      p.position.y = this.world.groundHeightAt(p.position.x, p.position.z, p.position.y + 1);
+      p.position.y = this.standY(p.position.x, p.position.z, p.position.y + 1, a.car);
       if (k >= 1) {
         this.world.resolveCollisions(p.position, 0.35, 1.95);
         this.traffic.collidePlayer(p.position);
@@ -666,11 +666,28 @@ export class CarController {
     this.player.object.visible = true;
   }
 
+  /**
+   * Standhöhe beim Aussteigen: Boden bzw. Brücke – steht das Auto auf einem Dach, das Dach.
+   * Endet das Dach neben der Tür, bleibt man auf Höhe des Autos und fällt dann hinunter.
+   */
+  standY(x, z, yh, car) {
+    const W = this.world;
+    let y = W.groundHeightAt(x, z, yh);
+    if (car && car.onRoof && W.supportAt) {
+      const cy = car.y || 0;
+      y = Math.max(y, W.supportAt(x, z, cy + 0.6));
+      if (y < cy - 1.2) y = cy;
+    }
+    return y;
+  }
+
   /** Aussteigen zur Fahrerseite – ist die zugestellt (Wand, Auto), zur Beifahrerseite. */
   exitSide(c) {
     const free = (side) => {
       const d = this.traffic.doorPoint(c, { x: 0, z: 0 }, side);
-      const y = this.world.groundHeightAt(d.x, d.z, (c.y || 0) + 1);
+      const W = this.world;
+      let y = W.groundHeightAt(d.x, d.z, (c.y || 0) + 1);
+      if (c.onRoof && W.supportAt) y = Math.max(y, W.supportAt(d.x, d.z, (c.y || 0) + 0.6));
       if (Math.abs(y - (c.y || 0)) > 1.2) return false; // Abgrund / Böschung
       _probe.set(d.x, y, d.z);
       this.world.resolveCollisions(_probe, 0.35, 1.95);

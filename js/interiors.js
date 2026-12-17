@@ -310,6 +310,27 @@ export function createInteriorKit(renderer, ctx) {
         if (o.visual !== false) F.box((xa + xb) / 2, top - thick, (za + zb) / 2, xb - xa, thick, zb - za, color, { mat: o.mat });
         F.col((xa + xb) / 2, (za + zb) / 2, (xb - xa) / 2, (zb - za) / 2, top - thick, top, { ceil: true, noPush: true, cam: true });
       },
+      /**
+       * Dachfläche von oben (Autos landen und fahren darauf, man kann darauf stehen):
+       * Rechteck xa..xb × za..zb, Oberkante top; fn(lx, lz) statt top für gewölbte Dächer
+       * (lokale Höhe oder null außerhalb), eave = Traufhöhe gewölbter Dächer (darunter Innenraum).
+       * Schiebt niemanden weg, die Wände bleiben die Hindernisse.
+       */
+      roof(xa, za, xb, zb, top, fn = null, eave = null) {
+        const col = F.col((xa + xb) / 2, (za + zb) / 2, (xb - xa) / 2, (zb - za) / 2, eave ?? 0, top, { solid: false, cam: false });
+        // gewölbtes Dach ab der Traufe: Autos fahren flachere Stellen hinauf wie einen Hügel
+        if (eave !== null) col.ramp = true;
+        if (!fn) col.roof = y0 + top;
+        else {
+          col.roof = (x, z) => {
+            const dx = x - x0;
+            const dz = z - z0;
+            const h = fn(dx * c - dz * s, dx * s + dz * c);
+            return h === null ? null : y0 + h;
+          };
+        }
+        return col;
+      },
       /** Zimmerdecke (nicht begehbar): hält Kamera und Sprünge unten. */
       ceiling(xa, za, xb, zb, y, color = '#f5f3ee', visual = true) {
         if (visual) F.box((xa + xb) / 2, y, (za + zb) / 2, xb - xa, 0.05, zb - za, color);
@@ -445,6 +466,11 @@ export function buildDiner(K, s, P, rot, ext) {
   // Dach, Decke, Böden
   F.box(0, CE + 0.05, 0, 20, TOP - CE - 0.05, 8, steel, { mat: metal });
   F.box(0, TOP, 0, 20.2, 0.3, 8.2, red, { mat: prop });
+  // Dachfläche von oben: Mittelteil mit Blende, runde Enden etwas tiefer
+  F.roof(-14, -4.1, 14, 4.1, TOP + 0.3, (lx, lz) => {
+    if (Math.abs(lx) <= 10.1 && Math.abs(lz) <= 4.1) return TOP + 0.3;
+    return Math.hypot(Math.abs(lx) - 10, lz) <= 4 ? TOP : null;
+  });
   F.box(0, CE, 0, 20, 0.05, 7.6, '#f5f3ee');
   F.ceiling(-14, -4, 14, 4, CE, '#f5f3ee', false);
   F.floor(-10, -3.8, 10, 3.8, FL + 0.005, M.checker, 1);
@@ -618,6 +644,7 @@ function buildTerminal(K, A, ext) {
   T.ceiling(-7.8, -18.8, 7.8, 18.8, CE2);
   T.box(0, CE2 + 0.05, 0, 16, 0.15, 38, outer, { mat: prop });
   T.box(0, 7, 0, 16.6, 0.5, 38.6, '#7d8790', { mat: prop });
+  T.roof(-8.3, -19.3, 8.3, 19.3, 7.5);
   T.floor(-7.8, -18.8, 7.8, 18.8, 0.02, M.tile, 1.2);
   // Eingangstüren (aufgeschoben) und Gate-Tür
   for (const sd of [-1, 1]) T.box(7.9, 0.03, 0.9 + sd * 1.35, 0.06, 2.51, 0.89, '#ffffff', { mat: M.glass });
@@ -911,6 +938,7 @@ function buildWorkshop(K, A, ext) {
   S.wall(-13.9, -9, -13.9, 9, { h: 6, color: wallIn, skin: sk(1) });
   S.wall(0, -8.8, 0, 8.8, { h: 5.8, color: wallIn, holes: [{ s: 13.8, w: 1.0, y1: 2.3 }] });
   S.box(0, 6.0, 0, 28.4, 0.3, 18.4, '#55595e', { mat: prop });
+  S.roof(-14.2, -9.2, 14.2, 9.2, 6.3);
   S.ceiling(-13.8, -8.8, 13.8, 8.8, 5.8, '#eceae4');
   S.floor(-13.8, -8.8, 0, 8.8, 0.02, M.concrete, 3);
   S.floor(0, -8.8, 13.8, 8.8, 0.02, M.polish, 2);
@@ -1118,6 +1146,10 @@ function buildTower(K, A, ext) {
   T.col(0, 0, AP, AP, SH + 3.4, SH + 3.8, { solid: false, ceil: true, noPush: true, cam: true });
   T.geo(paint(octGeo(AP + 0.8, 0.4).translate(0, SH + 3.6, 0), '#5f6870'), prop);
   T.geo(paint(octGeo(AP - 1.0, 0.5).translate(0, SH + 4.05, 0), '#7d8790'), prop);
+  T.roof(-AP - 0.8, -AP - 0.8, AP + 0.8, AP + 0.8, SH + 4.55, (lx, lz) => {
+    const d = Math.hypot(lx, lz);
+    return d <= AP - 1.0 ? SH + 4.55 : d <= AP + 0.8 ? SH + 4.0 : null;
+  });
   T.box(0, SH + 4.3, 0, 0.12, 2.6, 0.12, '#777777', { mat: prop });
   K.glows.push({ x: T.x0, y: T.y0 + SH + 7.0, z: T.z0, c: [1, 0.25, 0.2] });
   for (let j = 0; j < 8; j++) {
@@ -1186,6 +1218,7 @@ function buildTower(K, A, ext) {
   T.wall(13.3, -4, 13.3, 4, { h: BH, color: '#eef0f2', skin: sk(-1), holes: [{ s: 1.75, w: 2.1, y0: 1.0, y1: 2.4, glass: true }, { s: 4, w: 1.2, y1: 2.4 }, { s: 6.25, w: 2.1, y0: 1.0, y1: 2.4, glass: true }] });
   T.wall(3.6, -4, 3.6, 4, { h: BH, color: '#eef0f2', skin: sk(1), holes: [{ s: 4, w: 1.04, y1: 2.4 }] });
   T.box(8.45, BH, 0, 10.3, 0.25, 8.3, '#7d8790', { mat: prop });
+  T.roof(3.3, -4.15, 13.6, 4.15, BH + 0.25);
   T.ceiling(3.7, -3.8, 13.2, 3.8, 3.1, '#f5f3ee');
   T.floor(3.7, -3.8, 13.2, 3.8, 0.02, M.tile, 1.2);
   T.panel(ext.sign('FLUGLEITUNG', { bg: '#20456b', fg: '#ffffff', glow: '#bfe4ff', font: 'bold 64px sans-serif' }), 13.5, 2.55, 0, 3.6, 0.6, Math.PI / 2);
@@ -1258,6 +1291,11 @@ function buildHangar(K, A, ext, cfg) {
   H.geo(capIn.clone().translate(-depth / 2 + 0.12, 4.5, 0));
   H.geo(capIn.translate(depth / 2 - 0.2, 4.5, 0));
   for (const x of [-depth / 2, depth / 2]) H.col(x, 0, 0.2, 15, 4.5, 11.8, { solid: false, cam: true });
+  // Bogendach von oben: Autos landen darauf und fahren herunter, man kann darauf stehen
+  H.roof(-depth / 2, -hw, depth / 2, hw, 4.5 + 0.48 * hw, (lx, lz) => {
+    if (Math.abs(lx) > depth / 2 + 0.05 || Math.abs(lz) > hw) return null;
+    return 4.5 + 0.48 * Math.sqrt(hw * hw - lz * lz);
+  }, 4.5);
   for (let i = 0; i < 10; i++) {
     const za = -15 + i * 3;
     const zb = za + 3;
