@@ -1452,7 +1452,7 @@ export class Traffic {
       const nz = ml > 1e-4 ? -mz / ml : -fz * Math.sign(c.speed || 1);
       this.contact(c, null, c.x - nx * t.length * 0.45, c.z - nz * t.length * 0.45, nx, nz);
     }
-    const impact = this.collideCar(c);
+    const impact = this.collideCar(c, safe);
     if (!Number.isFinite(c.x + c.z + c.heading + c.y)) {
       Object.assign(c, safe, { y: this.world.groundHeightAt(safe.x, safe.z, (c.y || 0) + 1), speed: 0, slip: 0, yawRate: 0, drift: 0, steer: 0, vy: 0, air: false, pitch: 0, groll: 0 });
       return 0;
@@ -1466,8 +1466,10 @@ export class Traffic {
    * und Schaden an beiden Beteiligten.
    * @returns stärkster Aufprall (Geschwindigkeitsänderung, m/s)
    */
-  collideCar(c) {
+  collideCar(c, prev = null) {
     const t = this.types[c.type];
+    // dünne Hindernisse schieben das ganze Auto auf die Seite, auf der seine Mitte vorher war
+    const ref = prev || c;
     const r = t.width * 0.48;
     const fx = Math.sin(c.heading);
     const fz = Math.cos(c.heading);
@@ -1479,7 +1481,7 @@ export class Traffic {
       if (this.bales) this.bales.sweepCar(c, _p, r, this);
       let ox = _p.x;
       let oz = _p.z;
-      this.world.resolveCollisions(_p, r);
+      this.world.resolveCollisions(_p, r, 1, 0, ref);
       let dx = _p.x - ox;
       let dz = _p.z - oz;
       if (dx || dz) {

@@ -967,8 +967,28 @@ export function buildWorld(scene, renderer) {
   const EMPTY = [];
   const nearby = (x, z) => grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) || EMPTY;
 
-  function pushOutOfBox(c, pos, radius, overhead = false) {
+  function pushOutOfBox(c, pos, radius, overhead = false, ref = null) {
     if (pos.x < c.minX - radius || pos.x > c.maxX + radius || pos.z < c.minZ - radius || pos.z > c.maxZ + radius) return false;
+    // dünnes Hindernis (Leitplanke, Mittelleitwand) und ein Bezugspunkt (Mitte des Autos vor diesem Schritt):
+    // immer auf dessen Seite schieben. Sonst landet ein Auto quer darauf, die Front wird auf die eine,
+    // das Heck auf die andere Seite gedrückt – und es hängt mitten in der Leitplanke fest.
+    if (ref) {
+      const sx = c.maxX - c.minX;
+      const sz = c.maxZ - c.minZ;
+      // nur lange, schmale Kästen (Pfosten, Poller usw. bleiben beim normalen Wegschieben)
+      if (sz < 2 * radius && sx > 2 * radius && pos.x >= c.minX && pos.x <= c.maxX) {
+        const up = ref.z >= (c.minZ + c.maxZ) / 2;
+        const z = up ? c.maxZ + radius : c.minZ - radius;
+        if (up ? pos.z < z : pos.z > z) { pos.z = z; return true; }
+        return false;
+      }
+      if (sx < 2 * radius && sz > 2 * radius && pos.z >= c.minZ && pos.z <= c.maxZ) {
+        const up = ref.x >= (c.minX + c.maxX) / 2;
+        const x = up ? c.maxX + radius : c.minX - radius;
+        if (up ? pos.x < x : pos.x > x) { pos.x = x; return true; }
+        return false;
+      }
+    }
     const nx = Math.max(c.minX, Math.min(pos.x, c.maxX));
     const nz = Math.max(c.minZ, Math.min(pos.z, c.maxZ));
     const dx = pos.x - nx;
@@ -997,16 +1017,23 @@ export function buildWorld(scene, renderer) {
 
   // gedrehte Kästen (Häuser an Kurven, Leitplanken, Brüstungen): in lokale Koordinaten umrechnen
   const local = { x: 0, z: 0 };
+  const localRef = { x: 0, z: 0 };
   const obbBox = { minX: 0, maxX: 0, minZ: 0, maxZ: 0 };
-  function pushOut(c, pos, radius, overhead = false) {
-    if (!c.obb) return pushOutOfBox(c, pos, radius, overhead);
+  function pushOut(c, pos, radius, overhead = false, ref = null) {
+    if (!c.obb) return pushOutOfBox(c, pos, radius, overhead, ref);
     if (pos.x < c.minX - radius || pos.x > c.maxX + radius || pos.z < c.minZ - radius || pos.z > c.maxZ + radius) return false;
     const dx = pos.x - c.cx;
     const dz = pos.z - c.cz;
     local.x = dx * c.ux + dz * c.uz;
     local.z = -dx * c.uz + dz * c.ux;
+    if (ref) {
+      const rx = ref.x - c.cx;
+      const rz = ref.z - c.cz;
+      localRef.x = rx * c.ux + rz * c.uz;
+      localRef.z = -rx * c.uz + rz * c.ux;
+    }
     obbBox.minX = -c.hl; obbBox.maxX = c.hl; obbBox.minZ = -c.hw; obbBox.maxZ = c.hw;
-    if (!pushOutOfBox(obbBox, local, radius, overhead)) return false;
+    if (!pushOutOfBox(obbBox, local, radius, overhead, ref ? localRef : null)) return false;
     pos.x = c.cx + local.x * c.ux - local.z * c.uz;
     pos.z = c.cz + local.x * c.uz + local.z * c.ux;
     return true;
@@ -1016,15 +1043,16 @@ export function buildWorld(scene, renderer) {
    * Schiebt einen Kreis (Spieler, Passant, Auto-Teil) aus allen festen Hindernissen heraus.
    * height = wie weit der Körper über pos.y reicht (Spieler: bis zum Kopf). Hindernisse, die erst
    * oberhalb von pos.y + 1 beginnen (Flügel, Leitwerk), stoßen nur an ihren Kanten.
+   * ref (optional, Autos): Bezugspunkt, auf dessen Seite dünne Hindernisse schieben.
    */
-  function resolveCollisions(pos, radius, height = 1, step = 0) {
+  function resolveCollisions(pos, radius, height = 1, step = 0, ref = null) {
     let hit = false;
     const top = pos.y + height;
     const foot = pos.y + step; // niedrige Kanten (bis step hoch) kann man hinaufsteigen
     for (let iter = 0; iter < 2; iter++) {
       for (const c of nearby(pos.x, pos.z)) {
         if (c.solid === false || foot >= c.maxY - 0.05 || top < c.minY) continue;
-        if (pushOut(c, pos, radius, c.soft || c.minY > pos.y + 1)) hit = true;
+        if (pushOut(c, pos, radius, c.soft || c.minY > pos.y + 1, ref)) hit = true;
       }
     }
     // Kartenrand

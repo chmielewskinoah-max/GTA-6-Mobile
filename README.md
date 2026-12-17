@@ -109,6 +109,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - Zu jeder Ultra-Stufe steht im Menü, was sie ungefähr kostet
 - **Bugfixes (0.23.1)**:
   - **Kein Flackern mehr in der Ferne**: Wände von Hangars, Terminal, Tower, Häusern und Hochhäusern sowie Straßenränder und Schneehauben der Tannen flackerten aus der Entfernung, weil die Grafikkarte nicht mehr unterscheiden konnte, was vorne liegt (zu geringe Tiefengenauigkeit). Die Kamera rechnet jetzt mit einer weiter entfernten Nahebene (0,7 statt 0,1 m) – das macht die Tiefe in der Ferne etwa 7-mal genauer. Ist etwas nah an der Kamera (Wand, Boden, Decke, Innenraum, das eigene Auto), wird sie automatisch kleiner, damit nichts abgeschnitten wird
+  - **Leitplanken: kein Hängenbleiben nach Sprüngen**: Landete ein Auto quer auf einer Leitplanke (oder der Mittelleitwand), wurde die Front auf die eine und das Heck auf die andere Seite gedrückt – das Auto steckte mitten in der Planke. Bei dünnen Hindernissen wird jetzt das ganze Auto auf die Seite geschoben, auf der seine Mitte war
 
 ## Geplant (spätere Updates)
 
