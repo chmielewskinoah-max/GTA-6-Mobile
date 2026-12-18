@@ -9,6 +9,7 @@
 //  - Voreinstellungen (Niedrig / Mittel / Hoch / Ultra) setzen mehrere Regler auf einmal
 
 import * as THREE from 'three';
+import { viewW, viewH } from './viewport.js';
 
 export const SHADOW_LEVELS = {
   off: null,
@@ -73,7 +74,7 @@ export class Graphics {
   /** Bildpunkte, die bei Skalierung pct gezeichnet werden (für die Info im Menü). */
   pixelsAt(pct) {
     const pr = this.basePixelRatio * (pct / 100);
-    return [Math.round(window.innerWidth * pr), Math.round(window.innerHeight * pr)];
+    return [Math.round(viewW() * pr), Math.round(viewH() * pr)];
   }
 
   setScale(pct) {
@@ -84,7 +85,7 @@ export class Graphics {
   /** Nach Größenänderung des Fensters und bei neuer Skalierung. */
   resize() {
     this.renderer.setPixelRatio(Math.max(0.35, this.basePixelRatio * this.scale));
-    this.renderer.setSize(window.innerWidth, window.innerHeight, false);
+    this.renderer.setSize(viewW(), viewH(), false);
   }
 
   setShadows(level) {

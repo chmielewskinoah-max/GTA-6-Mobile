@@ -31,6 +31,7 @@ import { Combat } from './combat.js';
 import { Navi, fmtDist } from './navi.js';
 import { Guns } from './gunplay.js';
 import { GunShopMenu } from './gunshopui.js';
+import { measureViewport, viewW, viewH } from './viewport.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
@@ -72,7 +73,8 @@ const settings = new Settings();
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: settings.get('antialias') !== false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.setSize(window.innerWidth, window.innerHeight, false);
+measureViewport();
+renderer.setSize(viewW(), viewH(), false);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -98,7 +100,7 @@ renderer.toneMappingExposure = 0.6;
 })();
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 1200);
+const camera = new THREE.PerspectiveCamera(62, viewW() / viewH(), 0.1, 1200);
 
 // ---------- Licht (Farben/Stärken setzt der Tag-Nacht-Zyklus) ----------
 scene.fog = new THREE.FogExp2(0xbfd0de, 0.0032);
@@ -420,8 +422,9 @@ window.addEventListener('keydown', (e) => {
 let baseFov = 62;
 let fovKick = 0; // Launch Control: Sichtfeld weitet sich kurz beim Start
 function onResize() {
-  const w = window.innerWidth;
-  const h = window.innerHeight;
+  measureViewport(); // iOS-App: Lücke unter dem gemeldeten Fenster (viewport.js)
+  const w = viewW();
+  const h = viewH();
   gfx.resize();
   camera.aspect = w / h;
   // im Hochformat etwas weiteres Sichtfeld
@@ -432,6 +435,8 @@ function onResize() {
 }
 window.addEventListener('resize', onResize);
 window.visualViewport?.addEventListener('resize', onResize);
+// iOS meldet die neue Größe nach dem Drehen manchmal erst verspätet
+window.addEventListener('orientationchange', () => setTimeout(onResize, 350));
 onResize();
 
 // ---------- Start (Tippen auf den Ladebildschirm, sobald alles bereit ist) ----------

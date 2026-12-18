@@ -7,6 +7,7 @@
 // verschiebt fein), „Manuell“ = freies Fadenkreuz.
 
 import * as THREE from 'three';
+import { viewW, viewH } from './viewport.js';
 import { gunModel, buildGunMesh, weaponIcon, FIST_ICON } from './gunmodels.js';
 
 const L1 = 0.3;           // Oberarm (Schulter → Ellbogen)
@@ -836,7 +837,7 @@ export class Guns {
     if (armed) {
       const spread = (this.aiming ? w.spread : w.hipSpread) * (1 + this.bloom);
       const fov = (this.camera.fov * Math.PI) / 180;
-      const gap = Math.max(4, Math.min(60, (Math.tan(spread) / Math.tan(fov / 2)) * window.innerHeight * 0.5));
+      const gap = Math.max(4, Math.min(60, (Math.tan(spread) / Math.tan(fov / 2)) * viewH() * 0.5));
       const g = Math.round(gap);
       if (g !== this.gap) {
         this.gap = g;
@@ -855,8 +856,8 @@ export class Guns {
     if (T && !T.dead) {
       chest(T, _v).project(this.camera);
       if (_v.z < 1 && Math.abs(_v.x) < 1.2 && Math.abs(_v.y) < 1.2) {
-        const x = ((_v.x + 1) / 2) * window.innerWidth;
-        const y = ((1 - _v.y) / 2) * window.innerHeight;
+        const x = ((_v.x + 1) / 2) * viewW();
+        const y = ((1 - _v.y) / 2) * viewH();
         E.lock.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
         this.cls('gun-lock', true);
       } else this.cls('gun-lock', false);

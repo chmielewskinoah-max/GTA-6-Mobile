@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { viewW, viewH } from './viewport.js';
 import { PRICES, REPAINT_COST, formatMoney, colorName } from './garage.js';
 
 // Fahrzeug-Menü (Taste V oder Auto-Knopf oben rechts):
@@ -501,8 +502,8 @@ export class GarageMenu {
         _v.set(c.x, (c.y || 0) + 2.3, c.z).project(cam);
         if (_v.z < 1 && Math.abs(_v.x) < 1.05 && Math.abs(_v.y) < 1.05) {
           show = true;
-          const x = (_v.x * 0.5 + 0.5) * window.innerWidth;
-          const y = (-_v.y * 0.5 + 0.5) * window.innerHeight;
+          const x = (_v.x * 0.5 + 0.5) * viewW();
+          const y = (-_v.y * 0.5 + 0.5) * viewH();
           this.el.marker.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
           const txt = `${Math.round(d)} m`;
           if (txt !== this.lastMarker) {
