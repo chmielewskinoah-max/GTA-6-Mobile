@@ -5,11 +5,19 @@ import * as THREE from 'three';
 // (Schlepplift) mitfahren, oben automatisch aussteigen. Talfahrt nur mit der Gondel (oben einsteigen,
 // unten aussteigen); Sessel und Schlepplift nur bergauf. Nur zu Fuß – Fahrzeuge können keine Lifte
 // benutzen. Kein Aussteigen während der Fahrt.
+// Kurz nach der Abfahrt erscheinen zwei Knöpfe: Tempo (1× → 2× → 4×, der ganze Lift läuft schneller,
+// weil alle Kabinen am selben Seil hängen) und Überspringen (abblenden, kurz vor der Ankunft wieder
+// aufblenden, normal aussteigen). Beim Aussteigen läuft der Lift wieder mit 1×.
 
 const SEAT_DROP = 0.85; // Sitzfläche → Fußpunkt der Figur (Hüfte 0,95 darüber, Oberschenkel ~0,1 dick)
 const BOARD_T = 0.8; // Sekunden für das Einsteigen
 const SKI_LIFT = 0.08; // Schlepplift: Figur steht auf den Ski (gezeichneter Hang liegt etwas über der Bodenhöhe)
 const EXIT_T = 0.9; // Sekunden für das Aussteigen (Schlepplift: Ausgleiten 1,4 s)
+export const LIFT_SPEEDS = [1, 2, 4]; // Tempo-Stufen
+const CTL_AFTER = 2.2; // Knöpfe erscheinen so viele Sekunden nach dem Einsteigen (Fahrt läuft schon)
+const FADE_T = 0.4; // Abblenden / Aufblenden (s)
+const HOLD_T = 0.3; // schwarz
+const SKIP_LEAD = 5; // nach dem Überspringen so viele Lift-Sekunden vor der Ankunft wieder aufblenden
 
 const NAMES = {
   gondola: ['Gondelbahn', 'Bergbahn'],
@@ -30,6 +38,46 @@ export class LiftRider {
     this.ride = null; // { L, i, seat, end, phase, t, … }
     this.focus = new THREE.Vector3();
     this.skis = null;
+    this.fade = 0; // 0 … 1 schwarz (Überspringen), liest driving.js
+  }
+
+  /** Knöpfe Tempo / Überspringen anbieten? (kurz nach der Abfahrt, bis zur Ankunft) */
+  get canControl() {
+    const R = this.ride;
+    return !!R && R.phase === 'ride' && R.t > CTL_AFTER && !R.skip;
+  }
+
+  /** Aktuelle Tempo-Stufe (1, 2, 4). */
+  get speed() {
+    return this.ride ? LIFT_SPEEDS[this.ride.mulIdx] : 1;
+  }
+
+  /** Nächste Tempo-Stufe (nach 4× wieder 1×); gilt für den ganzen Lift. */
+  cycleSpeed() {
+    const R = this.ride;
+    if (!R || !this.canControl) return this.speed;
+    R.mulIdx = (R.mulIdx + 1) % LIFT_SPEEDS.length;
+    R.L.mul = LIFT_SPEEDS[R.mulIdx];
+    return R.L.mul;
+  }
+
+  /** Fahrt überspringen: abblenden, Lift bis kurz vor die Ankunft vorrücken, aufblenden. */
+  skip() {
+    if (!this.canControl) return false;
+    this.ride.skip = { t: 0, jumped: false };
+    return true;
+  }
+
+  /** Lift-Sekunden, bis das Fahrzeug des Spielers an der Ausstiegsstelle ist (Suche vorwärts). */
+  arrivalAhead() {
+    const R = this.ride;
+    const L = R.L;
+    const o = {};
+    for (let a = 0; a < L.Tcyc; a += 0.25) {
+      L.poseAhead(R.i, a, o);
+      if (this.atExit(o)) return a;
+    }
+    return 0;
   }
 
   get sys() {
@@ -139,7 +187,8 @@ export class LiftRider {
     const dx = player.position.x - o.x;
     const dz = player.position.z - o.z;
     const from = { x: dx * ch - dz * sh, y: player.position.y - o.y, z: dx * sh + dz * ch };
-    this.ride = { L, i: c.i, seat: c.seat, end: c.end, key, phase: 'board', t: 0, from, h0: player.heading };
+    this.ride = { L, i: c.i, seat: c.seat, end: c.end, key, phase: 'board', t: 0, from, h0: player.heading, mulIdx: 0, skip: null };
+    L.mul = 1;
     L.player = { i: c.i, seat: c.seat, cabin: null };
     if (key === 'gondola') {
       const cab = this.sys.cabin();
@@ -168,7 +217,9 @@ export class LiftRider {
     if (!R) return true;
     const L = R.L;
     R.t += dt;
-    const o = L.poseAhead(R.i, dt, _o);
+    if (R.skip) this.stepSkip(dt);
+    // Lage nach diesem Bild (die Lifte rücken danach um dt × Tempo weiter)
+    const o = L.poseAhead(R.i, dt * (L.mul || 1), _o);
     const ch = Math.cos(o.h);
     const sh = Math.sin(o.h);
     const toW = (lx, ly, lz, out) => {
@@ -245,20 +296,52 @@ export class LiftRider {
     return false;
   }
 
-  /** Oben (bzw. bei der Talfahrt unten) angekommen? */
-  arrived(o) {
+  /** Überspringen: Abblenden → Sprung des Lifts → Aufblenden. */
+  stepSkip(dt) {
+    const R = this.ride;
+    const S = R.skip;
+    S.t += dt;
+    if (!S.jumped && S.t >= FADE_T) {
+      // alle Fahrzeuge dieses Lifts rücken gemeinsam vor (Seil), bis kurz vor die Ankunft
+      const L = R.L;
+      const a = this.arrivalAhead();
+      const jump = Math.max(0, a - SKIP_LEAD);
+      L.clock = (((L.clock + jump) % L.Tcyc) + L.Tcyc) % L.Tcyc;
+      this.teleported = true; // Kamera springt mit (driving.js)
+      S.jumped = true;
+      S.t = FADE_T;
+    }
+    if (!S.jumped) this.fade = Math.min(1, S.t / FADE_T);
+    else {
+      const k = (S.t - FADE_T - HOLD_T) / FADE_T;
+      this.fade = Math.max(0, Math.min(1, 1 - k));
+      if (k >= 1) {
+        R.skip = null;
+        this.fade = 0;
+      }
+    }
+  }
+
+  /** Steht das Fahrzeug (Lage o) an der Ausstiegsstelle? */
+  atExit(o) {
     const R = this.ride;
     const L = R.L;
     const T = L.T;
-    if (R.t < 3) return false;
     if (R.key === 'tbar') return o.e >= L.R - T.release && o.e < L.R;
     const exitEnd = R.key === 'gondola' ? 1 - R.end : 1;
     if (o.st !== exitEnd) return false;
     const sp = L.stationSpot(exitEnd, o.sd, _s);
     if (sp.side !== 1) return false;
     const mid = (T.unload[0] + T.unload[1]) / 2;
-    if (R.key === 'gondola') return sp.z <= mid + 0.6 && L.openOf(R.i, false) > 0.85;
-    return sp.z <= mid;
+    return sp.z <= mid + (R.key === 'gondola' ? 0.6 : 0);
+  }
+
+  /** Oben (bzw. bei der Talfahrt unten) angekommen? */
+  arrived(o) {
+    const R = this.ride;
+    if (R.t < 3 || R.skip) return false;
+    if (!this.atExit(o)) return false;
+    return R.key !== 'gondola' || R.L.openOf(R.i, false) > 0.85;
   }
 
   /** Aussteigen beginnen: Weg vom Sitz auf die Plattform (Gondel durch die Tür). */
@@ -311,6 +394,9 @@ export class LiftRider {
     if (!R || R.released) return;
     R.released = true;
     R.L.player = null;
+    R.L.mul = 1; // Lift läuft wieder normal
+    R.skip = null;
+    this.fade = 0;
     const cab = this.sys?.cabin && R.key === 'gondola' ? this.sys.cabin() : null;
     if (cab) cab.visible = false;
   }

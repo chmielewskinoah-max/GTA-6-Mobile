@@ -14,19 +14,24 @@ import { buildSnowmobile, buildGroomer } from './snowcraft.js';
 const G = 9.8;
 const kmhToMs = (k) => k / 3.6 / SPEED_DISPLAY;
 
-/** Fahrzeugdaten. Geschwindigkeiten in km/h wie auf dem Tacho. */
+/**
+ * Fahrzeugdaten. Geschwindigkeiten in km/h wie auf dem Tacho.
+ * turnHigh: Drehrate bei Höchsttempo (dazwischen nicht linear, damit es bei mittlerem Tempo so
+ * wendig bleibt wie vorher und erst ganz schnell ruhiger wird); turnDrop: Pistenraupe dreht bei
+ * Höchsttempo um diesen Anteil langsamer.
+ */
 export const RIDE_TYPES = {
   sled: {
     name: 'Schneemobil', brand: 'Nordwind', model: 'Kufe 600',
-    vmax: kmhToMs(120), accel: 7.2, brake: 11, rev: kmhToMs(25), roll: 1.1, drag: 0.004,
-    turn: 1.9, turnHigh: 0.95, yawResp: 7, slideLag: 0.38, grip: 2.6,
+    vmax: kmhToMs(240), accel: 14.4, brake: 16, rev: kmhToMs(25), roll: 1.1, drag: 0.004,
+    turn: 1.9, turnHigh: 0.42, yawResp: 7, slideLag: 0.38, grip: 2.6,
     slope: 0.62, cam: 'sled', probes: [[0.75, 0.62], [-0.75, 0.62]], mass: 1,
     enterDist: 2.1, exitSide: 1.25, follow: 0.12,
   },
   groomer: {
     name: 'Pistenraupe', brand: 'Bergbär', model: 'PR 480',
-    vmax: kmhToMs(35), accel: 2.3, brake: 5.5, rev: kmhToMs(15), roll: 2.2, drag: 0,
-    turn: 0.78, turnHigh: 0.55, yawResp: 3, slideLag: 0, grip: 14, pivot: true,
+    vmax: kmhToMs(70), accel: 4.6, brake: 8, rev: kmhToMs(15), roll: 2.2, drag: 0,
+    turn: 0.78, turnHigh: 0.55, turnDrop: 0.5, yawResp: 3, slideLag: 0, grip: 14, pivot: true,
     slope: 0.22, cam: 'groomer', probes: [[2.35, 2.3], [0, 2.4], [-2.35, 2.3]], mass: 8,
     enterDist: 3.6, exitSide: 3.1, follow: 0.4,
   },
@@ -217,10 +222,10 @@ class Ride {
     let yawT;
     if (T.pivot) {
       // Kettenfahrzeug: dreht auch im Stand (Ketten laufen gegenläufig)
-      yawT = -this.steer * T.turn * (1 - 0.35 * Math.min(1, v / T.vmax)) * (sp < -0.2 ? -1 : 1);
+      yawT = -this.steer * T.turn * (1 - T.turnDrop * Math.min(1, v / T.vmax)) * (sp < -0.2 ? -1 : 1);
     } else {
       const k = Math.min(1, v / 3.5);
-      const hi = Math.min(1, v / T.vmax);
+      const hi = Math.min(1, v / T.vmax) ** 0.7;
       yawT = -this.steer * (T.turn + (T.turnHigh - T.turn) * hi) * k * Math.sign(sp || 1);
     }
     if (this.air) this.yawRate *= Math.exp(-dt * 3);

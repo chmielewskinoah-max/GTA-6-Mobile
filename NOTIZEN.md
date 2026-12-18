@@ -14,11 +14,11 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
   - Einsteigen-Button erscheint in der Nähe, im Fahrzeug „Aussteigen“; die Figur sitzt sichtbar darauf.
 - **A2 Schneemobile** (0.25.0): vier Stück an der Gondel-Talstation mit Schild „Schneemobile“.
   - Modell mit Kufen, Raupe, Lenker, Sitz, Windschild und Scheinwerfer.
-  - Arcade-Physik: bis ca. 120 km/h, leichtes Rutschen, folgt dem Gelände.
+  - Arcade-Physik: bis ca. 120 km/h (seit 0.38.0: 240 km/h), leichtes Rutschen, folgt dem Gelände.
   - Kollision mit Bäumen, Gebäuden, Liftstützen, Autos und Passanten.
 - **A3 Pistenraupen fahrbar** (0.26.0): die vier bisher statischen Raupen sind jetzt fahrbar.
   - Gleiches Ein-/Aussteigen und gleiche Steuerungs-Einstellung wie beim Schneemobil.
-  - Höchstens ca. 35 km/h, träge, klettert sehr steile Hänge, bleibt am Hang stehen.
+  - Höchstens ca. 35 km/h (seit 0.38.0: 70 km/h), träge, klettert sehr steile Hänge, bleibt am Hang stehen.
   - Kettenantrieb: Ketten laufen sichtbar, dreht auf der Stelle (Ketten gegenläufig).
   - Kamera höher und weiter hinten; Figur sitzt sichtbar in der Kabine.
   - Räumschild nur als Modellteil (eigene Gruppe `blade`), ohne Funktion – siehe Entscheidungen.
@@ -176,6 +176,13 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
     `THREE.ShapeUtils.triangulateShape`), daher keine übereinanderliegenden Flächen.
   - Maße für Flugmodell, Kollision, Aufsetz- und Prüfpunkte rechnet `jetLayout()` aus dem
     Bauplan aus – Modell und Hitbox passen immer zusammen.
+- **Lift-Tempo und schnellere Schneefahrzeuge (0.38.0)** (Wunsch: Lift im Sitzen verdoppeln
+  bzw. überspringen, zwei Knöpfe kurz nach der Abfahrt; Schneemobil und Pistenraupe etwa doppelt
+  so schnell. Rückfragen beantwortet: Stufen 1×/2×/4×, Überspringen mit Abblenden und normalem
+  Aussteigen oben, Höchsttempo und Beschleunigung verdoppeln, Knöpfe rechts unten):
+  - `js/liftride.js`: `cycleSpeed()`, `skip()`, `stepSkip()`; `js/lifts.js`: Faktor `L.mul` für
+    den Takt einer Liftlinie; Knöpfe `#lift-ui` und Abblende `#lift-fade` (in `index.html`).
+  - `js/rides.js`: Schneemobil `vmax` 240 km/h, `accel` 14,4; Pistenraupe 70 km/h, `accel` 4,6.
 
 ## Nicht geschafft
 
@@ -389,6 +396,31 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
   - **Einsteigen** an der Treppe: Der Türpunkt liegt 1,3 m vor der Türschwelle, der Knopf erscheint
     neben und vor der Treppe. Die Treppe selbst hat keine Kollision (man läuft hindurch) –
     Hinaufgehen gibt es nicht.
+- **Lift-Tempo und Überspringen (0.38.0)**:
+  - **Der ganze Lift wird schneller**, nicht nur die eigene Kabine: Alle Kabinen, Sessel und Bügel
+    hängen am selben Seil, eine einzelne schnellere Kabine würde die anderen einholen. Die Linie
+    bekommt einen Faktor (`L.mul`) für ihre Uhr; beim Aussteigen (oder Tod) wird er auf 1 gesetzt.
+  - **Knöpfe erst 2,2 s nach dem Einsteigen**: Erst sitzt die Figur und die Kabine fährt an, so
+    tippt man nicht versehentlich drauf, während man noch „Einsteigen“ drückt.
+  - **Überspringen landet 5 Lift-Sekunden vor der Ankunft**: Die Fahrt wird hinter dem schwarzen
+    Bild vorgespult (die Uhr der Linie springt, ohne die Zwischenschritte zu rechnen). So sieht man
+    die Station kommen, und das Aussteigen läuft über den normalen Weg (Tür auf, Bügel hoch,
+    Schlepplift loslassen) – keine zweite Ausstiegs-Logik. Die Kamera wird nach dem Sprung neu
+    gesetzt, damit sie nicht quer durchs Tal fliegt.
+  - Während des Überspringens sind die Knöpfe ausgeblendet; Tempo und Überspringen lassen sich
+    kombinieren. Am PC: T = Tempo, N = überspringen.
+  - Die Einblend-Animation bewegt nur die Knöpfe, nicht den Behälter: ein `transform` am Behälter
+    hätte `position: fixed` auf ihn bezogen (die Knöpfe lagen im ersten Versuch über dem Bildrand).
+- **Schneemobil und Pistenraupe doppelt so schnell (0.38.0)**:
+  - Höchsttempo und Beschleunigung verdoppelt (so gewünscht). Weil die Beschleunigung zum
+    Höchsttempo hin abnimmt, ist das Schneemobil bis 100 km/h sogar ca. 2,7-mal so schnell.
+  - **Lenkung bei Tempo**: Schneemobil dreht bei 240 km/h mit 0,42 statt 0,95 rad/s, die Kurve
+    dazwischen ist nicht linear (Exponent 0,7) – bis 120 km/h fühlt es sich fast an wie vorher.
+    Die Pistenraupe dreht bei Höchsttempo 50 % langsamer als im Stand (vorher 35 %).
+  - **Aufprall-Grenze unverändert** (Schneemobil ab ca. 95 km/h bei „Mittel“ tödlich). Bei
+    240 km/h ist ein Baum damit tödlich – gewollt, man sitzt ungeschützt.
+  - Kollisionen bei hohem Tempo: Die Fahrt wird schon in Teilschritte von höchstens 0,6 m
+    zerlegt, Bäume und Stützen werden also nicht übersprungen.
 
 ## Bekannte Probleme
 

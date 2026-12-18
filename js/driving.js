@@ -174,6 +174,26 @@ export class CarController {
       const rel = () => b.classList.remove('pressed');
       for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, rel);
     });
+    // Lift: Tempo-Stufe und Überspringen (liftride.js)
+    this.liftFade = document.getElementById('lift-fade');
+    this.liftSpeedBtn = document.getElementById('btn-lspeed');
+    this.liftMulEl = this.liftSpeedBtn.querySelector('.lift-mul');
+    this.liftCtl = false;
+    const liftTap = (btn, fn) => btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (this.state !== 'lift') return;
+      btn.classList.add('pressed');
+      setTimeout(() => btn.classList.remove('pressed'), 140);
+      fn();
+    });
+    liftTap(this.liftSpeedBtn, () => this.liftSpeed());
+    liftTap(document.getElementById('btn-lskip'), () => this.lifts.skip());
+    window.addEventListener('keydown', (e) => {
+      if (this.state !== 'lift' || e.repeat) return;
+      if (e.code === 'KeyT') this.liftSpeed();
+      if (e.code === 'KeyN') this.lifts.skip();
+    });
     this.label = '';
     this.tmp = { x: 0, z: 0 };
     this.hitNpc = null; // (npc, car, speed) – setzt main.js (Schaden, Ragdoll)
@@ -317,6 +337,7 @@ export class CarController {
       // kein Aussteigen während der Fahrt
       this.setButton('');
       if (this.lifts.update(dt, this.player)) this.exitLift();
+      else this.updateLiftUi();
     } else if (this.state === 'action') {
       this.setButton('');
       this.updateAction(dt);
@@ -877,12 +898,37 @@ export class CarController {
     }, 2400);
   }
 
+  /** Tempo-Stufe weiterschalten (1× → 2× → 4× → 1×). */
+  liftSpeed() {
+    const m = this.lifts.cycleSpeed();
+    this.liftMulEl.textContent = `${m}×`;
+    this.liftSpeedBtn.classList.toggle('fast', m > 1);
+  }
+
+  /** Knöpfe ein-/ausblenden, Abblenden beim Überspringen, Kamera springt mit. */
+  updateLiftUi() {
+    const L = this.lifts;
+    if (L.canControl !== this.liftCtl) {
+      this.liftCtl = L.canControl;
+      document.body.classList.toggle('lift-ctl', this.liftCtl);
+    }
+    this.liftFade.style.opacity = L.fade > 0 ? L.fade.toFixed(3) : '0';
+    if (L.teleported) {
+      L.teleported = false;
+      this.tpCam.initialized = false;
+    }
+  }
+
   /** Oben (bzw. unten) angekommen: wieder zu Fuß. */
   exitLift() {
     this.state = 'foot';
     this.action = null;
     this.tpCam.setMode('foot');
-    document.body.classList.remove('in-lift');
+    document.body.classList.remove('in-lift', 'lift-ctl');
+    this.liftCtl = false;
+    this.liftFade.style.opacity = '0';
+    this.liftMulEl.textContent = '1×';
+    this.liftSpeedBtn.classList.remove('fast');
     clearTimeout(this.carNameTimer);
     this.carName.classList.add('hidden');
   }

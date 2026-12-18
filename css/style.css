@@ -1738,3 +1738,30 @@ body.gun-reloading .hw-bar { display: block; }
 .wheel-center { position: relative; text-align: center; color: #fff; pointer-events: none; text-shadow: 0 1px 4px rgba(0, 0, 0, .7); }
 .wheel-center b { display: block; font: 800 18px system-ui, -apple-system, sans-serif; }
 .wheel-center small { font: 600 12px system-ui, -apple-system, sans-serif; opacity: .75; }
+
+/* ---------- Lift: Tempo / Überspringen ---------- */
+#lift-fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; }
+#lift-ui { display: none; }
+body.in-lift.lift-ctl #lift-ui { display: block; }
+/* nur die Knöpfe bewegen: ein transform am Container würde position:fixed auf ihn beziehen */
+body.in-lift.lift-ctl .lift-btn { animation: lift-in .35s ease-out; }
+@keyframes lift-in { from { opacity: 0; translate: 0 12px; } to { opacity: 1; translate: none; } }
+.lift-btn {
+  position: fixed;
+  bottom: calc(28px * var(--ui) + env(safe-area-inset-bottom));
+  height: calc(84px * var(--ui));
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(3px * var(--ui));
+  padding: 0; color: #fff; touch-action: none;
+  border: 2px solid rgba(255,255,255,.45); border-radius: calc(18px * var(--ui));
+  background: rgba(20,24,32,.5);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  font: 800 calc(11px * var(--ui)) system-ui, -apple-system, sans-serif; letter-spacing: .06em;
+}
+.lift-btn.pressed { background: rgba(255,255,255,.38); transform: scale(.96); }
+.lift-btn svg { width: calc(26px * var(--ui)); height: calc(26px * var(--ui)); }
+.lift-speed { right: calc(24px * var(--ui) + env(safe-area-inset-right)); width: calc(84px * var(--ui)); }
+.lift-speed .lift-mul { font-size: calc(26px * var(--ui)); font-weight: 900; line-height: 1; letter-spacing: 0; }
+.lift-speed.fast { border-color: #ffc400; background: rgba(255,196,0,.28); }
+.lift-skip { right: calc(120px * var(--ui) + env(safe-area-inset-right)); width: calc(118px * var(--ui)); }
+body.dying #lift-ui { display: none; }

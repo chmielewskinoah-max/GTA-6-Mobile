@@ -841,9 +841,11 @@ export function buildLiftSystem(ski, H) {
     update(dt, cam) {
       acc += dt;
       for (const L of lines) {
-        L.clock = (L.clock + dt) % L.Tcyc;
-        L.pending += dt;
-        const w = (dt * L.T.speed) / L.g2;
+        // L.mul: Tempo-Stufe beim Mitfahren (liftride.js) – das ganze Seil läuft schneller
+        const dl = dt * (L.mul || 1);
+        L.clock = (L.clock + dl) % L.Tcyc;
+        L.pending += dl;
+        const w = (dl * L.T.speed) / L.g2;
         for (const m of L.wheels) m.rotation.y += w;
         const d = cam ? Math.hypot(cam.x - L.cx, cam.z - L.cz) - L.rad : 0;
         if (d > 1400 && !L.player) continue;
