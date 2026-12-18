@@ -430,6 +430,8 @@ export class LiftRider {
     this.showSkis(player, false);
     const rig = player.rig;
     rig.upper.rotation.set(0, 0, 0);
+    rig.armL.shoulder.rotation.y = 0; // nur die Sitzhaltung dreht die Schultern um y
+    rig.armR.shoulder.rotation.y = 0;
     rig.hips.position.y = 0.95;
     player.velocity.set(0, 0, 0);
     player.onGround = true;
@@ -468,19 +470,20 @@ export class LiftRider {
       lerp(rig.armR.elbow.rotation, 'x', mix(0, -0.35));
     } else {
       const chair = key === 'chair';
-      lerp(rig.upper.rotation, 'x', mix(0, 0.04));
+      // locker sitzen: Oberkörper leicht nach vorn, Oberarme hängen fast senkrecht, Ellbogen etwas
+      // nach außen gedreht und angewinkelt – die Hände liegen auf den Oberschenkeln
+      lerp(rig.upper.rotation, 'x', mix(0, 0.15));
       lerp(rig.upper.rotation, 'z', 0);
       for (const leg of [rig.legL, rig.legR]) {
         lerp(leg.thigh.rotation, 'x', mix(0, -1.5));
         lerp(leg.knee.rotation, 'x', mix(0.05, chair ? 1.25 : 1.45));
       }
-      // Hände auf den Oberschenkeln
-      lerp(rig.armL.shoulder.rotation, 'x', mix(0, -0.5));
-      lerp(rig.armR.shoulder.rotation, 'x', mix(0, -0.5));
-      lerp(rig.armL.shoulder.rotation, 'z', mix(0, 0.1));
-      lerp(rig.armR.shoulder.rotation, 'z', mix(0, -0.1));
-      lerp(rig.armL.elbow.rotation, 'x', mix(0, -0.95));
-      lerp(rig.armR.elbow.rotation, 'x', mix(0, -0.95));
+      for (const [arm, sd] of [[rig.armL, 1], [rig.armR, -1]]) {
+        lerp(arm.shoulder.rotation, 'x', mix(0, -0.05));
+        lerp(arm.shoulder.rotation, 'y', mix(0, -0.5 * sd));
+        lerp(arm.shoulder.rotation, 'z', mix(0.1 * sd, -0.05 * sd));
+        lerp(arm.elbow.rotation, 'x', mix(0, -0.9));
+      }
     }
     lerp(rig.head.rotation, 'y', 0);
     if (this.skis && this.skis.visible) {
