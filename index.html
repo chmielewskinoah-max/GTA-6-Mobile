@@ -159,9 +159,9 @@
       <div class="death-cause" id="death-cause"></div>
       <div class="death-label">Wo willst du weitermachen?</div>
       <div class="death-choices">
-        <button class="death-btn" data-spawn="city"><b>Stadt</b><small>Startpunkt im Zentrum</small></button>
+        <button class="death-btn" data-spawn="city"><b>Stadt</b><small>Im Zentrum</small></button>
         <button class="death-btn" data-spawn="near"><b>Unfallort</b><small>In der Nähe</small></button>
-        <button class="death-btn" data-spawn="random"><b>Zufällig</b><small>Irgendwo auf der Karte</small></button>
+        <button class="death-btn" data-spawn="spawn"><b>Spawnpunkt</b><small>Skidorf</small></button>
       </div>
       <div class="death-auto" id="death-auto"></div>
     </div>
@@ -190,6 +190,16 @@
       </button>
     </div>
     <div class="bm-legend"></div>
+    <!-- Auswahl nach dem Antippen: Ziel oder Spawnpunkt -->
+    <div class="bm-pick hidden" role="dialog" aria-label="Auswahl">
+      <div class="bm-pick-name"></div>
+      <div class="bm-pick-btns">
+        <button class="bm-pick-btn" data-pick="target">Ziel hierhin</button>
+        <button class="bm-pick-btn bm-pick-spawn" data-pick="spawn">Spawnpunkt hier</button>
+      </div>
+      <div class="bm-pick-note"></div>
+    </div>
+    <div class="bm-toast hidden"></div>
   </div>
 
   <!-- Pause / Optionen -->

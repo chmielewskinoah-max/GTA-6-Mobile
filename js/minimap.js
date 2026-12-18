@@ -54,6 +54,7 @@ const toSRGB = (c) => {
 export class Minimap {
   constructor({ world, player, carCtl, garage, camera }) {
     this.world = world;
+    this.spawnPoint = null; // (main.js) Spawnpunkt-Symbol
     this.map = world.map;
     this.player = player;
     this.carCtl = carCtl;
@@ -865,6 +866,13 @@ export class Minimap {
       g.globalAlpha = 1;
     }
 
+    // Spawnpunkt (nur wenn er im Ausschnitt liegt)
+    if (this.spawnPoint) {
+      const sp = this.spawnPoint.point;
+      const [sx, sy] = toScreen(sp.x, sp.z);
+      if (inside(sx, sy, 8 * u)) drawBlip(g, 'spawn', sx, sy, 7.5 * u);
+    }
+
     // Wegpunkt (auch am Rand, wenn weiter weg)
     if (nv?.target) {
       let [sx, sy] = toScreen(nv.target.x, nv.target.z);
@@ -951,7 +959,7 @@ const GORGE_BOX = (() => {
 
 /** Rundes Symbol mit kleinem Bildchen. */
 export function drawBlip(g, type, x, y, r) {
-  const bg = { repair: '#e2852a', dealer: '#2f9b58', gas: '#d24a3c', food: '#3f7fd1', coffee: '#8a5a3c', car: '#18a8e8', gun: '#353b47' }[type] || '#555';
+  const bg = { repair: '#e2852a', dealer: '#2f9b58', gas: '#d24a3c', food: '#3f7fd1', coffee: '#8a5a3c', car: '#18a8e8', gun: '#353b47', spawn: '#f0b400' }[type] || '#555';
   g.beginPath();
   g.arc(x, y, r, 0, Math.PI * 2);
   g.fillStyle = bg;
@@ -1039,6 +1047,21 @@ export function drawBlip(g, type, x, y, r) {
     g.beginPath();
     g.arc(-s * 0.15, s * 0.08, s * 0.2, 0, Math.PI);
     g.stroke();
+  } else if (type === 'spawn') {
+    // Spawnpunkt: Haus (dunkel auf Gelb)
+    g.fillStyle = '#1b1f26';
+    g.beginPath();
+    g.moveTo(0, -s * 0.92);
+    g.lineTo(s * 0.92, -s * 0.05);
+    g.lineTo(s * 0.62, -s * 0.05);
+    g.lineTo(s * 0.62, s * 0.8);
+    g.lineTo(-s * 0.62, s * 0.8);
+    g.lineTo(-s * 0.62, -s * 0.05);
+    g.lineTo(-s * 0.92, -s * 0.05);
+    g.closePath();
+    g.fill();
+    g.fillStyle = bg;
+    g.fillRect(-s * 0.2, s * 0.22, s * 0.4, s * 0.58);
   } else if (type === 'car') {
     // Auto von oben
     const w = s * 0.95;

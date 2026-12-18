@@ -32,6 +32,7 @@ import { Navi, fmtDist } from './navi.js';
 import { Guns } from './gunplay.js';
 import { GunShopMenu } from './gunshopui.js';
 import { measureViewport, viewW, viewH, viewInfo } from './viewport.js';
+import { SpawnPoint } from './spawnpoint.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
@@ -229,6 +230,10 @@ const engineAudio = new EngineAudio();
 carCtl.audio = engineAudio;
 settings.watch('volume', (v) => engineAudio.setVolume(v / 100));
 const survival = new Survival({ player, traffic, npcs, carCtl, world, fx, tpCam, settings, breakables });
+// Spawnpunkt (auf der großen Karte festlegen; ohne eigenen: Skidorf) – dort beginnt das Spiel
+const spawnPoint = new SpawnPoint();
+survival.spawnPoint = spawnPoint;
+survival.placeAtSpawn();
 // Aktionspunkte in Gebäuden: Essen im Diner, Kaffee im Terminal-Café
 carCtl.onInteract = (id) => {
   if (id === 'eat' || id === 'coffee') {
@@ -269,6 +274,7 @@ guns.isPaused = () => paused;
 settings.watch('aimAssist', (v) => { guns.assist = v; });
 // Minimap oben links (Form und Größe in den Einstellungen)
 const minimap = new Minimap({ world, player, carCtl, garage, camera });
+minimap.spawnPoint = spawnPoint;
 // Navi: Ziel auf der großen Karte antippen, Route auf Minimap und Karte, Entfernung im HUD
 const navi = new Navi(world);
 minimap.navi = navi;
@@ -313,7 +319,7 @@ document.getElementById('btn-pagereload').addEventListener('click', () => locati
 let paused = false;
 // Große Karte: Minimap antippen oder Taste M (pausiert das Spiel)
 const bigMap = new BigMap({
-  minimap, explore, player, carCtl, garage, navi,
+  minimap, explore, player, carCtl, garage, navi, spawnPoint, survival,
   onOpen() {
     paused = true;
     engineAudio.setPaused(true);

@@ -50,9 +50,11 @@ const LEGEND = [
 const BLIP_NAMES = Object.fromEntries(LEGEND);
 
 export class BigMap {
-  constructor({ minimap, explore, player, carCtl, garage, navi, onOpen, onClose }) {
+  constructor({ minimap, explore, player, carCtl, garage, navi, spawnPoint, survival, onOpen, onClose }) {
     this.mm = minimap;
     this.navi = navi;
+    this.spawn = spawnPoint;
+    this.survival = survival;
     this.explore = explore;
     this.player = player;
     this.carCtl = carCtl;
@@ -64,6 +66,10 @@ export class BigMap {
     this.canvas = this.el.querySelector('canvas');
     this.ctx = this.canvas.getContext('2d');
     this.statEl = this.el.querySelector('#bm-explored');
+    // Auswahl nach dem Antippen (Ziel / Spawnpunkt) und kurze Meldungen
+    this.pickEl = this.el.querySelector('.bm-pick');
+    this.pickPt = null;
+    this.toastEl = this.el.querySelector('.bm-toast');
 
     this.isOpen = false;
     this.cx = 0;
@@ -126,6 +132,7 @@ export class BigMap {
     if (!this.isOpen) return;
     this.isOpen = false;
     cancelAnimationFrame(this.raf);
+    this.closePick();
     this.el.classList.add('hidden');
     this.pointers.clear();
     this.anim = null;
@@ -212,7 +219,7 @@ export class BigMap {
       e.preventDefault();
       try { c.setPointerCapture(e.pointerId); } catch { /* egal */ }
       const [x, y] = local(e);
-      this.pointers.set(e.pointerId, { x, y, sx: x, sy: y, t: performance.now() });
+      this.pointers.set(e.pointerId, { x, y, sx: x, sy: y, t: performance.now(), hadPick: !!this.pickPt });
       this.anim = null;
       pinch = this.pointers.size >= 2 ? pinchState() : null;
       c.classList.add('drag');
@@ -264,7 +271,10 @@ export class BigMap {
         this.lastTap = { t: now, x: p.x, y: p.y };
         this.tapTimer = setTimeout(() => {
           this.lastTap = null;
-          if (this.isOpen) this.tap(p.x, p.y);
+          if (!this.isOpen) return;
+          // offene Auswahl: Tippen daneben schließt sie nur
+          if (p.hadPick) this.closePick();
+          else this.pick(p.x, p.y);
         }, 300);
       }
     };
@@ -287,6 +297,9 @@ export class BigMap {
     // Knöpfe
     const on = (sel, fn) => this.el.querySelector(sel)?.addEventListener('click', (e) => { e.stopPropagation(); fn(); });
     on('.bm-close', () => this.close());
+    on('[data-pick="target"]', () => this.pickTarget());
+    on('[data-pick="spawn"]', () => this.pickSpawn());
+    this.pickEl?.addEventListener('pointerdown', (e) => e.stopPropagation());
     on('.bm-route-x', () => {
       this.navi?.clear();
       this.routeInfo();
@@ -312,6 +325,7 @@ export class BigMap {
         leg.append(s);
       };
       for (const [type, label] of LEGEND) mk((g, n) => drawBlip(g, type, n / 2, n / 2, n * 0.42), label);
+      mk((g, n) => drawBlip(g, 'spawn', n / 2, n / 2, n * 0.42), 'Spawnpunkt');
       mk((g, n) => drawArrow(g, n / 2, n / 2, 0, n * 0.36, n / 18), 'Du');
     }
 
@@ -322,18 +336,44 @@ export class BigMap {
     });
   }
 
-  // ======================================================== Wegpunkt
+  // ======================================================== Wegpunkt und Spawnpunkt
   /**
-   * Tippen auf die Karte (Bildschirmpunkt sx, sy): auf den Wegpunkt = entfernen; in die Nähe eines
-   * Symbols, des eigenen Autos oder eines Ortsnamens = dieses Ziel; sonst ein Wegpunkt genau dort.
+   * Was liegt unter dem Bildschirmpunkt (sx, sy)? In der Nähe eines Symbols, des eigenen Autos oder
+   * eines Ortsnamens dieses Ziel (nur Entdecktes), sonst genau die Stelle als Wegpunkt.
    */
+  resolve(sx, sy) {
+    let best = null;
+    let bd = 24;
+    // kind: 'blip' (Symbol), 'car' (eigenes Auto), 'place' (Ortsname)
+    const consider = (x, z, name, r, kind) => {
+      const [px, py] = this.toScreen(x, z);
+      const d = Math.hypot(px - sx, py - sy);
+      if (d < Math.min(bd, r)) { bd = d; best = { x, z, name, kind }; }
+    };
+    for (const bl of this.mm.blips) {
+      if (this.explore.known(bl.x, bl.z)) consider(bl.x, bl.z, bl.name || BLIP_NAMES[bl.type] || 'Ziel', 24, 'blip');
+    }
+    const out = this.garage?.outVehicle?.();
+    const pc = out && out.status === 'out' ? this.garage.carOf(out) : null;
+    if (pc && pc.parked !== false && this.carCtl.car !== pc) consider(pc.x, pc.z, 'Dein Auto', 24, 'car');
+    if (!best) for (const pl of PLACES) if (this.explore.known(pl.x, pl.z)) consider(pl.x, pl.z, pl.name, 30, 'place');
+    const wx = this.cx + (sx - this.w / 2) / this.zoom;
+    const wz = this.cz + (sy - this.h / 2) / this.zoom;
+    return { best, x: wx, z: wz };
+  }
+
+  /** Bildschirmpunkt (CSS-Pixel) eines Weltpunkts. */
+  toScreen(x, z) {
+    return [(x - this.cx) * this.zoom + this.w / 2, (z - this.cz) * this.zoom + this.h / 2];
+  }
+
+  /** Antippen (Bildschirmpunkt sx, sy) = Ziel setzen; auf den Wegpunkt = entfernen. */
   tap(sx, sy) {
     const nv = this.navi;
     if (!nv) return;
-    const toS = (x, z) => [(x - this.cx) * this.zoom + this.w / 2, (z - this.cz) * this.zoom + this.h / 2];
     const T = nv.target;
     if (T) {
-      const [tx, ty] = toS(T.x, T.z);
+      const [tx, ty] = this.toScreen(T.x, T.z);
       if (Math.hypot(tx - sx, ty - sy) < 24) {
         nv.clear();
         this.routeInfo();
@@ -341,26 +381,141 @@ export class BigMap {
         return;
       }
     }
-    let best = null;
-    let bd = 24;
-    const consider = (x, z, name, r = 24) => {
-      const [px, py] = toS(x, z);
-      const d = Math.hypot(px - sx, py - sy);
-      if (d < Math.min(bd, r)) { bd = d; best = { x, z, name }; }
-    };
-    for (const bl of this.mm.blips) {
-      if (this.explore.known(bl.x, bl.z)) consider(bl.x, bl.z, bl.name || BLIP_NAMES[bl.type] || 'Ziel');
-    }
-    const out = this.garage?.outVehicle?.();
-    const pc = out && out.status === 'out' ? this.garage.carOf(out) : null;
-    if (pc && pc.parked !== false && this.carCtl.car !== pc) consider(pc.x, pc.z, 'Dein Auto');
-    if (!best) for (const pl of PLACES) if (this.explore.known(pl.x, pl.z)) consider(pl.x, pl.z, pl.name, 30);
-    const wx = this.cx + (sx - this.w / 2) / this.zoom;
-    const wz = this.cz + (sy - this.h / 2) / this.zoom;
-    const t = best || { x: wx, z: wz, name: 'Wegpunkt' };
+    const r = this.resolve(sx, sy);
+    const t = r.best || { x: r.x, z: r.z, name: 'Wegpunkt' };
     nv.setTarget(t.x, t.z, t.name, this.player.position);
     this.routeInfo();
     this.dirty = true;
+  }
+
+  /**
+   * Antippen auf der Karte: kleine Auswahl an der Stelle – „Ziel hierhin“ oder „Spawnpunkt hier“
+   * (nur wo man schon war). Auf den Wegpunkt = Ziel entfernen, auf den eigenen Spawnpunkt = Auswahl
+   * mit „Spawnpunkt entfernen“ (zurück zum Skidorf).
+   */
+  pick(sx, sy) {
+    const T = this.navi?.target;
+    if (T) {
+      const [tx, ty] = this.toScreen(T.x, T.z);
+      if (Math.hypot(tx - sx, ty - sy) < 24) {
+        this.tap(sx, sy);
+        return;
+      }
+    }
+    if (!this.pickEl) {
+      this.tap(sx, sy);
+      return;
+    }
+    const sp = this.spawn;
+    const r = this.resolve(sx, sy);
+    // Ziel: Symbol/Ort oder genau die Stelle
+    const tgt = r.best || { x: r.x, z: r.z, name: 'Wegpunkt' };
+    // Spawnpunkt: genau die Stelle bzw. der Ort/das Symbol (nicht das eigene Auto – das fährt weg).
+    // Name: der Ort (Ortsname angetippt oder der nächste in der Nähe), nicht „Essen“ o. Ä.
+    const base = r.best && r.best.kind !== 'car' ? { ...r.best } : { x: r.x, z: r.z, name: null };
+    if (base.kind === 'blip') base.name = null;
+    let onSpawn = false;
+    if (sp) {
+      const [px, py] = this.toScreen(sp.point.x, sp.point.z);
+      onSpawn = Math.hypot(px - sx, py - sy) < 22;
+    }
+    const known = this.explore.known(base.x, base.z);
+    const spawnName = base.name || this.nearName(base.x, base.z);
+    this.pickPt = { x: onSpawn ? sp.point.x : tgt.x, z: onSpawn ? sp.point.z : tgt.z, tgt, spawn: { x: base.x, z: base.z, name: spawnName }, onSpawn };
+    const el = this.pickEl;
+    el.querySelector('.bm-pick-name').textContent = onSpawn ? `Spawnpunkt · ${sp.point.name}` : r.best ? r.best.name : known ? spawnName : 'Unerkundet';
+    const btn = el.querySelector('[data-pick="spawn"]');
+    const note = el.querySelector('.bm-pick-note');
+    btn.classList.toggle('reset', onSpawn && !!sp?.custom);
+    if (onSpawn) {
+      btn.textContent = sp.custom ? 'Spawnpunkt entfernen' : 'Spawnpunkt hier';
+      btn.disabled = !sp.custom;
+      note.textContent = sp.custom ? 'Danach spawnst du wieder im Skidorf.' : 'Standard-Spawnpunkt – tippe woanders hin, um einen eigenen zu setzen.';
+    } else {
+      btn.textContent = 'Spawnpunkt hier';
+      btn.disabled = !known || !sp;
+      note.textContent = known ? '' : 'Noch nicht erkundet – Spawnpunkte gehen nur, wo du schon warst.';
+    }
+    el.classList.remove('hidden');
+    this.placePick();
+    this.dirty = true;
+  }
+
+  /** Name für einen Spawnpunkt: nächster entdeckter Ort in der Nähe. */
+  nearName(x, z) {
+    let best = null;
+    let bd = 450;
+    for (const pl of PLACES) {
+      const d = Math.hypot(pl.x - x, pl.z - z);
+      if (d < bd && this.explore.known(pl.x, pl.z)) { bd = d; best = pl; }
+    }
+    return best ? (bd < 120 ? best.name : `Bei ${best.name}`) : 'Eigener Punkt';
+  }
+
+  pickTarget() {
+    const P = this.pickPt;
+    if (!P) return;
+    this.closePick();
+    this.navi?.setTarget(P.tgt.x, P.tgt.z, P.tgt.name, this.player.position);
+    this.routeInfo();
+    this.dirty = true;
+  }
+
+  pickSpawn() {
+    const P = this.pickPt;
+    const sp = this.spawn;
+    if (!P || !sp) return;
+    this.closePick();
+    if (P.onSpawn) {
+      if (!sp.custom) return;
+      sp.reset();
+      this.toast(`Spawnpunkt entfernt – du spawnst wieder im ${sp.point.name}`);
+      this.dirty = true;
+      return;
+    }
+    if (!this.explore.known(P.spawn.x, P.spawn.z)) return;
+    // freie Stelle am Boden in der Nähe (nicht im Wasser, in Wänden oder Gebäuden)
+    const spot = this.survival ? this.survival.spawnSpotNear(P.spawn.x, P.spawn.z) : { x: P.spawn.x, z: P.spawn.z };
+    if (!spot || Math.hypot(spot.x - P.spawn.x, spot.z - P.spawn.z) > 60) {
+      this.toast('Hier ist kein Platz zum Spawnen – such dir eine andere Stelle');
+      return;
+    }
+    sp.set(spot.x, spot.z, P.spawn.name);
+    this.toast(`Spawnpunkt gesetzt: ${P.spawn.name} – hier startest du ab jetzt`);
+    this.dirty = true;
+  }
+
+  closePick() {
+    if (!this.pickPt && this.pickEl?.classList.contains('hidden')) return;
+    this.pickPt = null;
+    this.pickEl?.classList.add('hidden');
+    this.dirty = true;
+  }
+
+  /** Auswahl an ihre Stelle auf der Karte hängen (über dem Punkt, sonst darunter). */
+  placePick() {
+    const P = this.pickPt;
+    const el = this.pickEl;
+    if (!P || !el) return;
+    const [sx, sy] = this.toScreen(P.x, P.z);
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    const m = 10;
+    const x = Math.max(m, Math.min(this.w - w - 64, sx - w / 2));
+    let y = sy - h - 18;
+    if (y < 64) y = sy + 18;
+    y = Math.max(m, Math.min(this.h - h - m, y));
+    el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+  }
+
+  /** Kurze Meldung oben in der Karte. */
+  toast(text) {
+    const el = this.toastEl;
+    if (!el) return;
+    el.textContent = text;
+    el.classList.remove('hidden');
+    clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
   }
 
   /** Ziel und Entfernung oben in der Karte. */
@@ -699,6 +854,13 @@ export class BigMap {
       if (inView(sx, sy, r * 1.2)) drawBlip(g, 'car', sx, sy, r * 1.1);
     }
 
+    // Spawnpunkt (immer – auch der Standard im Skidorf)
+    if (this.spawn) {
+      const sp = this.spawn.point;
+      const [qx, qy] = toS(sp.x, sp.z);
+      if (inView(qx, qy, r * 1.4)) drawBlip(g, 'spawn', qx, qy, r * 1.1);
+    }
+
     // Wegpunkt
     if (nv?.target) {
       const [wx, wy] = toS(nv.target.x, nv.target.z);
@@ -712,6 +874,24 @@ export class BigMap {
     const [sx, sy] = toS(p.x, p.z);
     // Blickrichtung (heading = atan2(x, z)); auf dem Bildschirm ist +x rechts, +z unten
     drawArrow(g, sx, sy, Math.atan2(Math.sin(h), -Math.cos(h)), 10 * dpr, dpr);
+
+    // angetippte Stelle (solange die Auswahl offen ist)
+    if (this.pickPt) {
+      const [ax, ay] = toS(this.pickPt.x, this.pickPt.z);
+      g.beginPath();
+      g.arc(ax, ay, 7 * dpr, 0, Math.PI * 2);
+      g.lineWidth = 3 * dpr;
+      g.strokeStyle = 'rgba(12,14,18,0.85)';
+      g.stroke();
+      g.lineWidth = 1.8 * dpr;
+      g.strokeStyle = '#fff';
+      g.stroke();
+      g.beginPath();
+      g.arc(ax, ay, 2.2 * dpr, 0, Math.PI * 2);
+      g.fillStyle = '#fff';
+      g.fill();
+      this.placePick();
+    }
 
     // Maßstab unten rechts
     this.drawScale(g, W, H, dpr, k);

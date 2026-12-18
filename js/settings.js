@@ -49,12 +49,12 @@ export const SETTINGS = [
   {
     id: 'respawn',
     label: 'Wiedereinstieg nach dem Tod',
-    hint: 'Wo du nach dem Tod weitermachst (kann auf dem Todesbildschirm auch direkt gewählt werden).',
+    hint: 'Wo du nach dem Tod weitermachst (kann auf dem Todesbildschirm auch direkt gewählt werden). Spawnpunkt: auf der großen Karte an einer erkundeten Stelle festlegen – ohne eigenen Punkt das Skidorf. Dort beginnt auch das Spiel.',
     type: 'choice',
     options: [
       { value: 'city', label: 'Stadt' },
       { value: 'near', label: 'Unfallort' },
-      { value: 'random', label: 'Zufällig' },
+      { value: 'spawn', label: 'Spawnpunkt' },
     ],
     default: 'near',
   },
@@ -318,6 +318,8 @@ export class Settings {
       for (const s of SETTINGS) {
         if (typeof saved[s.id] === typeof s.default) this.values[s.id] = saved[s.id];
       }
+      // „Zufällig“ gibt es nicht mehr: an seine Stelle ist der Spawnpunkt getreten
+      if (this.values.respawn === 'random') this.values.respawn = 'spawn';
     } catch {
       // privater Modus o. Ä. – Standardwerte verwenden
     }

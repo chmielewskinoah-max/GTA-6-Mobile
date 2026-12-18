@@ -386,6 +386,9 @@ export class Survival {
   showDeathScreen() {
     const def = this.settings.get('respawn');
     this.el.death.querySelectorAll('.death-btn').forEach((b) => b.classList.toggle('default', b.dataset.spawn === def));
+    // Spawnpunkt: Name des Orts darunter (Skidorf, solange kein eigener gesetzt ist)
+    const sp = this.el.death.querySelector('.death-btn[data-spawn="spawn"] small');
+    if (sp && this.spawnPoint) sp.textContent = this.spawnPoint.point.name;
     this.el.death.classList.remove('hidden');
   }
 
@@ -417,21 +420,31 @@ export class Survival {
     this.el.vignette.style.opacity = '0';
   }
 
+  /** Bodenhöhe, wenn man bei (x, z) frei stehen kann (kein Wasser, keine Wand, kein Auto), sonst null. */
+  freeAt(x, z, y = 0) {
+    const W = this.world;
+    const g = W.groundHeightAt(x, z, y + 3);
+    if (!Number.isFinite(g) || (W.waterDepthAt && W.waterDepthAt(x, z) > 0.1)) return null;
+    _probe.set(x, g, z);
+    if (W.resolveCollisions(_probe, 0.45, 1.9)) return null;
+    for (const list of [this.traffic.parked, this.traffic.cars]) {
+      for (const c of list) {
+        if (this.traffic.constructor.present(c) && Math.abs(c.x - x) < 4 && Math.abs(c.z - z) < 4) return null;
+      }
+    }
+    return g;
+  }
+
+  /** Spawnpunkt prüfen: nächste freie Stelle um (x, z) am Boden (nicht auf Brücken oder in Gebäuden). */
+  spawnSpotNear(x, z) {
+    const ground = this.world.groundHeightAt(x, z, -Infinity);
+    return this.spotAround({ x, y: Number.isFinite(ground) ? ground : 0, z }, (a, b, y) => this.freeAt(a, b, y), true);
+  }
+
   /** Freie Stelle zum Wiedereinstieg. */
   findSpawn(mode) {
     const W = this.world;
-    const free = (x, z, y = 0) => {
-      const g = W.groundHeightAt(x, z, y + 3);
-      if (!Number.isFinite(g) || (W.waterDepthAt && W.waterDepthAt(x, z) > 0.1)) return null;
-      _probe.set(x, g, z);
-      if (W.resolveCollisions(_probe, 0.45, 1.9)) return null;
-      for (const list of [this.traffic.parked, this.traffic.cars]) {
-        for (const c of list) {
-          if (this.traffic.constructor.present(c) && Math.abs(c.x - x) < 4 && Math.abs(c.z - z) < 4) return null;
-        }
-      }
-      return g;
-    };
+    const free = (x, z, y = 0) => this.freeAt(x, z, y);
     const ring = (bi, bj, k) => {
       const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
       const [sx, sz] = corners[k % 4];
@@ -466,48 +479,65 @@ export class Survival {
           if (g !== null) return { x, y: g, z, heading: Math.atan2(d.x - x, d.z - z) };
         }
       }
-      // nächster freier Punkt um den Unfallort (lieber etwas abseits der Fahrbahn). Erst auf
-      // ähnlicher Höhe (Brücke, Galerie), sonst unten am Boden – z. B. nach einem Sturz vom Dach
-      // oder einem Crash in der Luft. Erst wenn auch im weiten Umkreis nichts frei ist: Stadt.
-      const ground = this.world.groundHeightAt(d.x, d.z, -Infinity);
-      for (const sameLevel of [true, false]) {
-        for (const r of [7, 11, 16, 22, 30, 40, 55, 75, 100, 140]) {
-          if (sameLevel && r > 40) break;
-          const n = r > 40 ? 24 : 16;
-          for (let k = 0; k < n; k++) {
-            const a = (k / n) * Math.PI * 2 + r;
-            const x = d.x + Math.cos(a) * r;
-            const z = d.z + Math.sin(a) * r;
-            const g = free(x, z, sameLevel ? d.y : Math.min(d.y, (Number.isFinite(ground) ? ground : d.y) + 2));
-            // nicht in Gebäuden (sonst womöglich im geschlossenen Hangar eingesperrt)
-            if (g === null || (this.world.interiorAt && this.world.interiorAt(x, z, g + 0.5))) continue;
-            if (sameLevel ? Math.abs(g - d.y) < 6 : g < d.y + 3) return { x, y: g, z, heading: Math.atan2(d.x - x, d.z - z) };
-          }
+      // nächster freier Punkt um den Unfallort (lieber etwas abseits der Fahrbahn)
+      const spot = this.spotAround(d, free, false);
+      if (spot) return spot;
+    } else if (mode === 'spawn') {
+      // eigener Spawnpunkt (auf der Karte gesetzt) bzw. Skidorf
+      const sp = this.spawnPoint?.point;
+      if (sp) {
+        const spot = this.spawnSpotNear(sp.x, sp.z);
+        if (spot) {
+          spot.heading = sp.heading;
+          return spot;
         }
-      }
-    } else if (mode === 'random') {
-      for (let tries = 0; tries < 40; tries++) {
-        let x;
-        let z;
-        const routes = this.npcs.routes;
-        if (rnd() < 0.55 || !routes.length) {
-          const bi = ((rnd() * HALF_BLOCKS * 2) | 0) - HALF_BLOCKS;
-          const bj = ((rnd() * HALF_BLOCKS * 2) | 0) - HALF_BLOCKS;
-          [x, z] = ring(bi, bj, (rnd() * 4) | 0);
-          const t = rnd();
-          const [x2, z2] = ring(bi, bj, ((rnd() * 4) | 0) + 1);
-          x += (x2 - x) * t * (rnd() < 0.5 ? 1 : 0);
-          z += (z2 - z) * t * (rnd() < 0.5 ? 1 : 0);
-        } else {
-          const route = routes[(rnd() * routes.length) | 0];
-          [x, z] = route.pts[(rnd() * route.pts.length) | 0];
-        }
-        const g = free(x, z);
-        if (g !== null) return { x, y: g, z, heading: rnd() * Math.PI * 2 };
       }
     }
     const s = W.spawn;
     return { x: s.x, y: s.y, z: s.z, heading: Math.PI };
+  }
+
+  /**
+   * Nächster freier Punkt um d (x, y, z): erst auf ähnlicher Höhe (Brücke, Galerie), sonst unten am
+   * Boden – z. B. nach einem Sturz vom Dach oder einem Crash in der Luft. Nicht in Gebäuden (sonst
+   * womöglich im geschlossenen Hangar eingesperrt). exact: zuerst genau den Punkt selbst probieren.
+   * Blick zum Punkt hin. null, wenn auch im weiten Umkreis nichts frei ist.
+   */
+  spotAround(d, free, exact) {
+    const W = this.world;
+    const ground = W.groundHeightAt(d.x, d.z, -Infinity);
+    const radii = exact ? [0, 2.5, 4.5, 7, 11, 16, 22, 30, 40, 55, 75, 100, 140] : [7, 11, 16, 22, 30, 40, 55, 75, 100, 140];
+    for (const sameLevel of [true, false]) {
+      for (const r of radii) {
+        if (sameLevel && r > 40) break;
+        const n = r === 0 ? 1 : r > 40 ? 24 : r < 6 ? 8 : 16;
+        for (let k = 0; k < n; k++) {
+          const a = (k / n) * Math.PI * 2 + r;
+          const x = d.x + Math.cos(a) * r;
+          const z = d.z + Math.sin(a) * r;
+          const g = free(x, z, sameLevel ? d.y : Math.min(d.y, (Number.isFinite(ground) ? ground : d.y) + 2));
+          if (g === null || (W.interiorAt && W.interiorAt(x, z, g + 0.5))) continue;
+          const heading = r === 0 ? Math.PI : Math.atan2(d.x - x, d.z - z);
+          if (sameLevel ? Math.abs(g - d.y) < 6 : g < d.y + 3) return { x, y: g, z, heading };
+        }
+      }
+    }
+    return null;
+  }
+
+  /** Spielstart: Figur an den Spawnpunkt stellen (Skidorf, solange keiner gesetzt ist). */
+  placeAtSpawn() {
+    const spot = this.findSpawn('spawn');
+    const p = this.player;
+    p.position.set(spot.x, this.world.groundHeightAt(spot.x, spot.z, spot.y + 2), spot.z);
+    p.heading = spot.heading;
+    p.object.rotation.set(0, spot.heading, 0);
+    p.velocity.set(0, 0, 0);
+    p.onGround = true;
+    this.tpCam.yaw = spot.heading + Math.PI;
+    this.tpCam.pitch = 0.28;
+    this.tpCam.initialized = false;
+    return spot;
   }
 
   // ---------------------------------------------------------------- pro Bild
@@ -537,7 +567,7 @@ export class Survival {
       if (this.deathT > 1.6 && this.el.death.classList.contains('hidden')) this.showDeathScreen();
       if (this.deathT > 1.6) {
         this.autoT -= realDt;
-        const label = { city: 'Stadt', near: this.planeDeath ? 'Flughafen' : 'Unfallort', random: 'Zufällig' }[this.settings.get('respawn')] || 'Stadt';
+        const label = { city: 'Stadt', near: this.planeDeath ? 'Flughafen' : 'Unfallort', spawn: this.spawnPoint?.point.name || 'Spawnpunkt' }[this.settings.get('respawn')] || 'Stadt';
         this.el.auto.textContent = `Automatisch in ${Math.max(0, Math.ceil(this.autoT))} s · ${label}`;
         if (this.autoT <= 0) this.respawn();
       }
