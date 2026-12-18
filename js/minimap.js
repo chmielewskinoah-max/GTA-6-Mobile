@@ -7,6 +7,7 @@
 //     Entstehen erst, wenn sie gebraucht werden, und bleiben im Zwischenspeicher.
 //  3. Pro Bild: Kacheln gedreht zeichnen, dazu Pfeil, Norden und Symbole.
 
+import { drawWaypoint, ROUTE_COLOR, ROUTE_EDGE } from './navi.js';
 import { WORLD, AIRFIELD, POND, GORGE, ALPS } from './layout.js';
 
 const BASE_M = 8;                                          // Meter pro Pixel der Bodenfarbe
@@ -810,6 +811,22 @@ export class Minimap {
       }
     }
 
+    // Navi-Route (in Weltkoordinaten; Linienbreite in Pixeln / Maßstab)
+    const nv = this.navi;
+    if (nv?.route) {
+      g.beginPath();
+      if (nv.tracePath(g)) {
+        g.lineJoin = 'round';
+        g.lineCap = 'round';
+        g.strokeStyle = ROUTE_EDGE;
+        g.lineWidth = (6.5 * this.dpr) / k;
+        g.stroke();
+        g.strokeStyle = ROUTE_COLOR;
+        g.lineWidth = (3.6 * this.dpr) / k;
+        g.stroke();
+      }
+    }
+
     // ---------- Symbole (aufrecht, feste Größe) ----------
     g.setTransform(1, 0, 0, 1, 0, 0);
     const u = this.dpr * Math.max(0.85, Math.min(1.25, this.cssSize / 150));
@@ -845,6 +862,13 @@ export class Minimap {
       g.globalAlpha = edge ? 0.85 : 1;
       drawBlip(g, 'car', sx, sy, 8.5 * u);
       g.globalAlpha = 1;
+    }
+
+    // Wegpunkt (auch am Rand, wenn weiter weg)
+    if (nv?.target) {
+      let [sx, sy] = toScreen(nv.target.x, nv.target.z);
+      if (!inside(sx, sy, 10 * u)) [sx, sy] = clampEdge(sx, sy, 10 * u);
+      drawWaypoint(g, sx, sy, 8 * u);
     }
 
     // Norden am Rand

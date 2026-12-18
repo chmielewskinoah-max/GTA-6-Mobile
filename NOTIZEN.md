@@ -240,6 +240,17 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
     verschwinden.
   - Die Wälle bleiben bis zum Neuladen eingedrückt.
 
+- **Navi (0.33.0)**: Der Graph wird beim Start aus den vorhandenen Straßen gebaut (≈ 100 Knoten).
+  - Stadtkreuzungen im 50-m-Raster.
+  - Enden der Landstraßen.
+  - Kreuzungen auf gleicher Höhe (Überführungen zählen nicht).
+  - Einmündungen am Straßenrand.
+  - Eine Route kostet unter 6 ms. Neu berechnet wird höchstens alle 1,5 s und nur, wenn man mehr als 28 m
+    neben der Route ist.
+  - Ziele abseits der Straßen (z. B. Gipfel) bekommen ein gerades Schlussstück.
+  - Der Wegpunkt wird nicht gespeichert (nach dem Neuladen weg).
+  - Ein Tippen gilt erst nach 0,3 s als Ziel-Tippen, damit Doppeltippen (Zoom) weiter funktioniert.
+
 ## Bekannte Probleme
 
 - Kabinen, Sessel und Bügel sind keine Hindernisse.

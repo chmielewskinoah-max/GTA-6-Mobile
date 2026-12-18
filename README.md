@@ -138,6 +138,14 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Wegpunkt und Navi (0.33.0)**:
+  - Auf der großen Karte ein Ziel antippen. Tippt man ein Symbol (Werkstatt, Autohaus, Tankstelle, Essen, Café, eigenes Auto) oder einen Ortsnamen an, wird genau dieses Ziel gewählt; sonst entsteht ein Wegpunkt an der Stelle.
+  - Das Navi berechnet die kürzeste Route über Stadtstraßen und Landstraßen (inklusive Serpentinen). Liegt das Ziel abseits der Straßen, endet die Route mit einem geraden Stück dorthin.
+  - Die Route erscheint als violette Linie auf der Minimap und der großen Karte. Der Wegpunkt ist ein Fähnchen; auf der Minimap sitzt er am Rand, wenn er weiter weg ist.
+  - Unter dem Lebensbalken steht die Restentfernung. Oben in der großen Karte stehen Ziel und Entfernung, mit einem Knopf zum Entfernen; erneutes Antippen des Fähnchens entfernt es ebenfalls.
+  - Weicht man von der Route ab, wird sie neu berechnet.
+  - Am Ziel verschwindet der Wegpunkt von selbst („✓ Ziel erreicht“).
+  - Doppeltippen zoomt weiterhin hinein.
 - **Schneewälle zum Durchfahren (0.32.3)**: Fährt man mit Auto, Schneemobil oder Pistenraupe in einen Schneewall an der Dorfstraße, wird der Schnee zur Seite geschoben, statt dass das Fahrzeug darin verschwindet:
   - Der Wall wird unter dem Fahrzeug flachgedrückt, daneben türmt sich der Schnee etwas auf. Die Schneise bleibt sichtbar.
   - Schnee stiebt in Wölkchen und Brocken zur Seite.
@@ -249,6 +257,7 @@ js/camera.js        Third-Person-Kamera
 js/controls.js      Touch-Joystick, Umsehen, Buttons, Tastatur
 js/npcs.js          Passanten: Spawnen, Laufwege, Dichte, Treffer (Taumeln, Fliehen, Tod)
 js/weapons.js       Waffendaten (Schaden, Feuerrate, Reichweite, Streuung, Magazin) und Inventar mit Munition (gespeichert)
+js/navi.js          Navi: Straßengraph (Stadtraster + Landstraßen), kürzeste Route, Fortschritt, Ankunft, Wegpunkt-Symbol
 js/snowbanks.js     Verformbare Schneewälle: Fahrzeuge schieben den Schnee beiseite
 js/combat.js        Treffer-System: Trefferziele (Passanten, Autos, Spieler), Schussbahn gegen Hindernisse/Gelände, Straftaten-Zähler (für später)
 js/carkit.js        Baukasten für Automodelle (Flächen aus Profiltabellen, Aufsätze, Leuchten)

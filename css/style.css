@@ -436,6 +436,35 @@ body.dying #minimap { opacity: 0; pointer-events: none; }
   font: 800 13px system-ui, -apple-system, sans-serif;
   box-shadow: inset 0 3px 0 #e2452f;
 }
+.bm-route {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px 6px 14px;
+  border-radius: 12px;
+  background: rgba(14,16,22,.74);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  color: rgba(255,255,255,.78);
+  font: 600 13px system-ui, -apple-system, sans-serif;
+}
+.bm-route-text { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 4px 0; }
+.bm-route.on { color: #fff; box-shadow: inset 0 0 0 2px #b84dff; }
+.bm-route.on .bm-route-text { font-weight: 800; }
+.bm-route-x {
+  flex: none;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: #b84dff;
+  color: #fff;
+  font: 800 12.5px system-ui, -apple-system, sans-serif;
+  cursor: pointer;
+}
+.bm-route-x.hidden { display: none; }
+.bm-route-x:active { filter: brightness(1.25); }
 .bm-legend {
   position: absolute;
   left: calc(14px + env(safe-area-inset-left));
@@ -930,6 +959,8 @@ body.lc-ready .btn-launch {
 .bar.hidden { display: none; }
 .bar-icon { width: 16px; display: flex; justify-content: center; font-style: normal; color: #ff5a5a; filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
 .bar-car .bar-icon { color: #ffc34a; }
+.bar-navi .bar-icon { color: #d08aff; }
+.bar-navi .navi-text { color: #fff; font: 800 13px system-ui, -apple-system, sans-serif; text-shadow: 0 1px 3px rgba(0,0,0,.7); }
 .bar-track {
   position: relative;
   width: 132px;

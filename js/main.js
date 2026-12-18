@@ -28,10 +28,11 @@ import { Planes, PlaneCam } from './planes.js';
 import { FlightUI } from './flightui.js';
 import { Arsenal } from './weapons.js';
 import { Combat } from './combat.js';
+import { Navi, fmtDist } from './navi.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.32.3 · Schneewälle';
+const VERSION = '0.33.0 · Navi';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 
@@ -257,6 +258,21 @@ traffic.onShotCar = (c, info) => {
 };
 // Minimap oben links (Form und Größe in den Einstellungen)
 const minimap = new Minimap({ world, player, carCtl, garage, camera });
+// Navi: Ziel auf der großen Karte antippen, Route auf Minimap und Karte, Entfernung im HUD
+const navi = new Navi(world);
+minimap.navi = navi;
+const naviEl = document.getElementById('bar-navi');
+const naviText = naviEl.querySelector('.navi-text');
+let naviShown = '';
+navi.onArrive = (name) => survival.flash(`✓ Ziel erreicht${name && name !== 'Wegpunkt' ? `: ${name}` : ''}`);
+function updateNaviHud() {
+  const T = navi.target;
+  const txt = T ? fmtDist(navi.remaining) : '';
+  if (txt === naviShown) return;
+  naviShown = txt;
+  naviText.textContent = txt;
+  naviEl.classList.toggle('hidden', !T);
+}
 settings.watch('minimap', (v) => minimap.setShape(v));
 settings.watch('minimapSize', (v) => minimap.setSize(v));
 // FPS-Anzeige neben der Uhr
@@ -286,7 +302,7 @@ document.getElementById('btn-reload').addEventListener('click', () => location.r
 let paused = false;
 // Große Karte: Minimap antippen oder Taste M (pausiert das Spiel)
 const bigMap = new BigMap({
-  minimap, explore, player, carCtl, garage,
+  minimap, explore, player, carCtl, garage, navi,
   onOpen() {
     paused = true;
     engineAudio.setPaused(true);
@@ -570,6 +586,8 @@ function frame(now) {
   // Tageszeit, Licht und Schattenkamera (folgt dem Spieler)
   dayNight.update(dt, player.position);
   dayNight.follow(camera.position);
+  navi.update(dt, player.position.x, player.position.z, carCtl.state !== 'foot');
+  updateNaviHud();
   minimap.update(realDt);
   // Erkundung: rund um die Figur aufdecken (in der Luft weiter)
   explore.update(realDt, player.position.x, player.position.z, () => player.position.y - world.map.heightFn(player.position.x, player.position.z) - 4);
@@ -643,4 +661,4 @@ overlay.classList.add('ready');
 overlay.addEventListener('pointerdown', startGame, { once: true });
 
 // für Debugging / Tests
-window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, explore, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks };
+window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, explore, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi };

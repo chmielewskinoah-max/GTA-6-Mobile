@@ -8,6 +8,7 @@
 import { WORLD } from './layout.js';
 import { MAP_CONST, drawBlip } from './minimap.js';
 import { EXPLORE_CELL, EXPLORE_W, EXPLORE_H } from './explore.js';
+import { drawWaypoint, fmtDist, ROUTE_COLOR, ROUTE_EDGE } from './navi.js';
 
 const { BASE_M, BW, BH, PAD_M } = MAP_CONST;
 const WW = WORLD.x1 - WORLD.x0;
@@ -45,9 +46,12 @@ const LEGEND = [
   ['car', 'Dein Auto'],
 ];
 
+const BLIP_NAMES = Object.fromEntries(LEGEND);
+
 export class BigMap {
-  constructor({ minimap, explore, player, carCtl, garage, onOpen, onClose }) {
+  constructor({ minimap, explore, player, carCtl, garage, navi, onOpen, onClose }) {
     this.mm = minimap;
+    this.navi = navi;
     this.explore = explore;
     this.player = player;
     this.carCtl = carCtl;
@@ -111,6 +115,7 @@ export class BigMap {
     this.updateFog();
     const pct = this.explore.fraction * 100;
     this.statEl.textContent = `${pct < 10 ? pct.toFixed(1).replace('.', ',') : Math.round(pct)} % entdeckt`;
+    this.routeInfo();
     this.dirty = true;
     cancelAnimationFrame(this.raf);
     this.raf = requestAnimationFrame(this.loop);
@@ -248,11 +253,19 @@ export class BigMap {
       const now = performance.now();
       const moved = Math.hypot(p.x - p.sx, p.y - p.sy);
       if (moved > 10 || now - p.t > 350) { this.lastTap = null; return; }
+      // einfaches Tippen: Ziel setzen (kurz warten – es könnte ein Doppeltippen werden)
       const lt = this.lastTap;
+      clearTimeout(this.tapTimer);
       if (lt && now - lt.t < 350 && Math.hypot(lt.x - p.x, lt.y - p.y) < 40) {
         this.lastTap = null;
         this.zoomTo(this.zoom * 2, p.x, p.y);
-      } else this.lastTap = { t: now, x: p.x, y: p.y };
+      } else {
+        this.lastTap = { t: now, x: p.x, y: p.y };
+        this.tapTimer = setTimeout(() => {
+          this.lastTap = null;
+          if (this.isOpen) this.tap(p.x, p.y);
+        }, 300);
+      }
     };
     for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) c.addEventListener(ev, up);
     c.addEventListener('wheel', (e) => {
@@ -273,6 +286,11 @@ export class BigMap {
     // Knöpfe
     const on = (sel, fn) => this.el.querySelector(sel)?.addEventListener('click', (e) => { e.stopPropagation(); fn(); });
     on('.bm-close', () => this.close());
+    on('.bm-route-x', () => {
+      this.navi?.clear();
+      this.routeInfo();
+      this.dirty = true;
+    });
     on('[data-bm="in"]', () => this.zoomBy(1.8));
     on('[data-bm="out"]', () => this.zoomBy(1 / 1.8));
     on('[data-bm="me"]', () => {
@@ -301,6 +319,59 @@ export class BigMap {
       this.resize();
       this.clampView();
     });
+  }
+
+  // ======================================================== Wegpunkt
+  /**
+   * Tippen auf die Karte (Bildschirmpunkt sx, sy): auf den Wegpunkt = entfernen; in die Nähe eines
+   * Symbols, des eigenen Autos oder eines Ortsnamens = dieses Ziel; sonst ein Wegpunkt genau dort.
+   */
+  tap(sx, sy) {
+    const nv = this.navi;
+    if (!nv) return;
+    const toS = (x, z) => [(x - this.cx) * this.zoom + this.w / 2, (z - this.cz) * this.zoom + this.h / 2];
+    const T = nv.target;
+    if (T) {
+      const [tx, ty] = toS(T.x, T.z);
+      if (Math.hypot(tx - sx, ty - sy) < 24) {
+        nv.clear();
+        this.routeInfo();
+        this.dirty = true;
+        return;
+      }
+    }
+    let best = null;
+    let bd = 24;
+    const consider = (x, z, name, r = 24) => {
+      const [px, py] = toS(x, z);
+      const d = Math.hypot(px - sx, py - sy);
+      if (d < Math.min(bd, r)) { bd = d; best = { x, z, name }; }
+    };
+    for (const bl of this.mm.blips) {
+      if (this.explore.known(bl.x, bl.z)) consider(bl.x, bl.z, BLIP_NAMES[bl.type] || 'Ziel');
+    }
+    const out = this.garage?.outVehicle?.();
+    const pc = out && out.status === 'out' ? this.garage.carOf(out) : null;
+    if (pc && pc.parked !== false && this.carCtl.car !== pc) consider(pc.x, pc.z, 'Dein Auto');
+    if (!best) for (const pl of PLACES) if (this.explore.known(pl.x, pl.z)) consider(pl.x, pl.z, pl.name, 30);
+    const wx = this.cx + (sx - this.w / 2) / this.zoom;
+    const wz = this.cz + (sy - this.h / 2) / this.zoom;
+    const t = best || { x: wx, z: wz, name: 'Wegpunkt' };
+    nv.setTarget(t.x, t.z, t.name, this.player.position);
+    this.routeInfo();
+    this.dirty = true;
+  }
+
+  /** Ziel und Entfernung oben in der Karte. */
+  routeInfo() {
+    const box = this.el.querySelector('.bm-route');
+    if (!box) return;
+    const T = this.navi?.target;
+    box.classList.toggle('on', !!T);
+    box.querySelector('.bm-route-text').textContent = T
+      ? `${T.name} · ${fmtDist(this.navi.remaining || Math.hypot(T.x - this.player.position.x, T.z - this.player.position.z))}`
+      : 'Tippe auf die Karte, um ein Ziel zu setzen';
+    box.querySelector('.bm-route-x').classList.toggle('hidden', !T);
   }
 
   /** Tastatur (nur wenn offen): + / − zoomen, Pfeile verschieben. */
@@ -566,6 +637,22 @@ export class BigMap {
     // 3) Nebel über allem, was man noch nicht gesehen hat
     this.drawWorldImage(g, this.fog, this.fog.width, this.fog.height, FOG_M, WORLD.x0, WORLD.z0, v);
 
+    // 4) Navi-Route (auch durch den Nebel – sie führt ja oft dorthin)
+    const nv = this.navi;
+    if (nv?.route) {
+      g.beginPath();
+      if (nv.tracePath(g)) {
+        g.lineJoin = 'round';
+        g.lineCap = 'round';
+        g.strokeStyle = ROUTE_EDGE;
+        g.lineWidth = (7 * dpr) / k;
+        g.stroke();
+        g.strokeStyle = ROUTE_COLOR;
+        g.lineWidth = (4 * dpr) / k;
+        g.stroke();
+      }
+    }
+
     // ---------- Beschriftung und Symbole (Bildschirm, feste Größe) ----------
     g.setTransform(1, 0, 0, 1, 0, 0);
     const toS = (x, z) => [ox + x * k, oz + z * k];
@@ -609,6 +696,12 @@ export class BigMap {
     if (pc && pc.parked !== false && this.carCtl.car !== pc) {
       const [sx, sy] = toS(pc.x, pc.z);
       if (inView(sx, sy, r * 1.2)) drawBlip(g, 'car', sx, sy, r * 1.1);
+    }
+
+    // Wegpunkt
+    if (nv?.target) {
+      const [wx, wy] = toS(nv.target.x, nv.target.z);
+      if (inView(wx, wy, r * 1.4)) drawWaypoint(g, wx, wy, r * 1.25);
     }
 
     // Spieler
