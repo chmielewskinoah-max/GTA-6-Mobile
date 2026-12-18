@@ -138,6 +138,9 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Fehlerbehebungen (0.32.2)**:
+  - Bergauf fährt das Auto jetzt gleichmäßig. Vorher hinkte es bis zu 20 cm hinter dem steigenden Boden her (steckte in der Fahrbahn) und schnellte dann ruckartig hoch.
+  - Pistenraupe und Schneemobil: Die Kette ist jetzt auch oben sichtbar und wirkt nicht mehr, als würde sie im Schnee versinken. Ihre Flächen zeigten nach innen, deshalb sah man nur die Innenseite des unteren Trums.
 - **Fehlerbehebungen (0.32.1)**:
   - Schneemobil: Die Kufen und der Lenker schlagen jetzt in die Richtung ein, in die man lenkt.
   - Kein Flackern mehr an Funkturm, Werkstatt und Terminal am Flughafen, auch nicht aus großer Entfernung (z. B. vom Aussichtspunkt). Die Außenverkleidung ersetzt jetzt die Wandfläche dahinter, statt wenige Zentimeter davor zu liegen.

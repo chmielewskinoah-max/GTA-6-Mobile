@@ -74,9 +74,11 @@ function beltGeo(width, r, z0, z1, yc, pitch, x = 0) {
     const [zb, yb] = pts[i + 1];
     const L = Math.hypot(zb - za, yb - ya);
     if (L < 1e-5) continue;
-    // Außennormale (Umlauf im Uhrzeigersinn von der Seite gesehen)
-    const nz = (yb - ya) / L;
-    const ny = -(zb - za) / L;
+    // Außennormale: Umlauf oben nach vorne, vorne herum nach unten … – die Außenseite liegt
+    // links der Laufrichtung (in der z-y-Ebene). Vorher zeigte sie nach innen: dann wurde die
+    // Kette von außen weggeschnitten und man sah nur die Innenseite des unteren Trums.
+    const nz = -(yb - ya) / L;
+    const ny = (zb - za) / L;
     const va = s / pitch;
     const vb = (s + L) / pitch;
     s += L;

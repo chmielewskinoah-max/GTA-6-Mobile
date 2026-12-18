@@ -1963,10 +1963,13 @@ export class Traffic {
         if (impact > 4) c.speed *= 1 - Math.min(0.2, (impact - 4) * 0.03);
       }
     } else if (slopeVy >= vy - GRAV * dt) {
-      // Räder bleiben am Boden (kleine Stufen wie Bordsteine weich)
+      // Räder bleiben am Boden. Kleine Stufen (Bordsteine) werden weich genommen – aber nur der
+      // Teil des Anstiegs, den die Steigung nicht erklärt. Sonst hinkt das Auto bergauf bis zu
+      // 30 cm hinter dem Boden her und schnellt dann ruckartig hoch.
       vy = slopeVy;
-      const d = g.y - y0;
-      c.y = d > 0 && d < 0.3 ? y0 + d * Math.min(1, dt * 16) : g.y;
+      const expect = Math.max(0, slopeVy * dt);
+      const step = g.y - y0 - expect;
+      c.y = step > 0.01 && step < 0.3 ? y0 + expect + step * Math.min(1, dt * 16) : g.y;
       c.pitch += (g.pitch - c.pitch) * k;
       c.groll += (g.roll - c.groll) * k;
     } else {
