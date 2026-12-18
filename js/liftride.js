@@ -1,0 +1,415 @@
+import * as THREE from 'three';
+
+// Mitfahren mit den Liften (lifts.js): durchs Drehkreuz in den Einstieg gehen, „Einsteigen“, wenn eine
+// Kabine / ein Sessel / ein Bügel in der Zone ist, sitzend (Gondel, Sessel) bzw. stehend gezogen
+// (Schlepplift) mitfahren, oben automatisch aussteigen. Talfahrt nur mit der Gondel (oben einsteigen,
+// unten aussteigen); Sessel und Schlepplift nur bergauf. Nur zu Fuß – Fahrzeuge können keine Lifte
+// benutzen. Kein Aussteigen während der Fahrt.
+
+const SEAT_DROP = 0.85; // Sitzfläche → Fußpunkt der Figur (Hüfte 0,95 darüber, Oberschenkel ~0,1 dick)
+const BOARD_T = 0.8; // Sekunden für das Einsteigen
+const SKI_LIFT = 0.08; // Schlepplift: Figur steht auf den Ski (gezeichneter Hang liegt etwas über der Bodenhöhe)
+const EXIT_T = 0.9; // Sekunden für das Aussteigen (Schlepplift: Ausgleiten 1,4 s)
+
+const NAMES = {
+  gondola: ['Gondelbahn', 'Bergbahn'],
+  chair: ['Sesselbahn', 'Nordhang'],
+  tbar: ['Schlepplift', 'Übungshang'],
+};
+
+const _o = { x: 0, y: 0, z: 0, h: 0 };
+const _l = { x: 0, z: 0 };
+const _w = { x: 0, z: 0 };
+const _s = { side: 0, z: 0 };
+const sstep = (t) => t * t * (3 - 2 * t);
+
+export class LiftRider {
+  constructor({ world, scene }) {
+    this.world = world;
+    this.scene = scene;
+    this.ride = null; // { L, i, seat, end, phase, t, … }
+    this.focus = new THREE.Vector3();
+    this.skis = null;
+  }
+
+  get sys() {
+    return this.world.ski?.liftSys || null;
+  }
+
+  get active() {
+    return !!this.ride;
+  }
+
+  // ---------------------------------------------------------------- zu Fuß
+
+  /**
+   * Läuft jedes Bild zu Fuß: Drehkreuze drehen sich, wenn man hindurchgeht.
+   * Liefert eine Einsteige-Möglichkeit { L, i, seat, end, d } oder null.
+   */
+  near(p, onGround) {
+    const S = this.sys;
+    if (!S) return null;
+    let best = null;
+    for (const L of S.lines) {
+      for (let end = 0; end < 2; end++) {
+        const F = L.frames[end];
+        const dx = p.x - F.x;
+        const dz = p.z - F.z;
+        if (dx * dx + dz * dz > 50 * 50) {
+          for (const g of L.gates) if (g.st === end) g.target = 0;
+          continue;
+        }
+        const loc = L.toLocal(end, p.x, p.z, _l);
+        this.turnstiles(L, end, loc, p);
+        if (!onGround) continue;
+        const c = this.candidate(L, end, loc, p);
+        if (c && (!best || c.d < best.d)) best = c;
+      }
+    }
+    return best;
+  }
+
+  /** Drehkreuz-Arme: schwenken in Gehrichtung auf, solange man in der Gasse ist, danach zu. */
+  turnstiles(L, end, loc, p) {
+    for (const g of L.gates) {
+      if (g.st !== end) continue;
+      const inLane = Math.abs(loc.x - g.lx) < 0.85 && Math.abs(loc.z - g.lz) < g.w / 2 && Math.abs(p.y - L.frames[end].y - 0.25) < 1.2;
+      if (inLane) {
+        if (!g.dir) g.dir = loc.x < g.lx ? 1 : -1; // von außen hinein → Arm schwenkt nach innen
+        g.target = (g.dir * Math.PI) / 2;
+      } else {
+        g.dir = 0;
+        g.target = 0;
+      }
+    }
+  }
+
+  /** Steht die Figur im Einstieg und ist ein Fahrzeug in der Zone? */
+  candidate(L, end, loc, p) {
+    const T = L.T;
+    if (T.key !== 'gondola' && end !== 0) return null; // Sessel und Schlepplift nur bergauf
+    const F = L.frames[end];
+    if (T.key === 'tbar') {
+      const g2 = L.g2;
+      if (Math.abs(loc.x + g2) > 1.15 || loc.z < T.board - 3.2 || loc.z > T.board + 0.7) return null;
+      if (Math.abs(p.y - this.world.groundHeightAt(p.x, p.z, p.y + 1)) > 0.6) return null;
+      let best = null;
+      for (let i = 0; i < L.n; i++) {
+        const e = L.e[i];
+        if (e < loc.z - 2.4 || e > loc.z + 0.35) continue;
+        const d = Math.abs(e - loc.z);
+        if (!best || d < best.d) best = { L, i, seat: 0, end, d };
+      }
+      return best;
+    }
+    // Kuppelbahn: Gehweg auf der Abfahrtsseite, an der Lücke im Geländer
+    if (Math.abs(p.y - F.y - 0.25) > 0.9) return null;
+    const cw = T.key === 'gondola' ? 1.05 : 1.2;
+    const rail = L.g2 + cw + 0.3;
+    if (loc.x > -rail + 0.6 || loc.x < -T.width / 2) return null;
+    if (loc.z < T.board[0] - 0.4 || loc.z > T.board[1] + 0.4) return null;
+    let best = null;
+    for (let i = 0; i < L.n; i++) {
+      if (L.st[i] !== end) continue;
+      const sp = L.stationSpot(end, L.sd[i], _s);
+      if (sp.side !== -1) continue;
+      if (T.key === 'gondola') {
+        if (L.open[i] < 0.6 || Math.abs(sp.z - loc.z) > 1.4) continue;
+      } else if (sp.z < loc.z - 2.2 || sp.z > loc.z + 0.4 || sp.z > T.board[1]) continue;
+      const d = Math.abs(sp.z - loc.z);
+      if (!best || d < best.d) {
+        // Sessel: Platz, der der Figur am nächsten ist (Sitz 0 = außen am Gehweg)
+        const seat = T.key === 'chair' ? Math.max(0, Math.min(3, Math.round((loc.x + L.g2 + 0.84) / 0.56))) : 0;
+        best = { L, i, seat, end, d };
+      }
+    }
+    return best;
+  }
+
+  // ---------------------------------------------------------------- Mitfahren
+
+  /** Einsteigen: Figur gleitet in den Sitz bzw. an den Bügel. */
+  board(c, player) {
+    const L = c.L;
+    const key = L.T.key;
+    const o = L.poseAhead(c.i, 0, _o);
+    // Startpunkt in Fahrzeug-Koordinaten (wandert mit dem Fahrzeug mit)
+    const ch = Math.cos(o.h);
+    const sh = Math.sin(o.h);
+    const dx = player.position.x - o.x;
+    const dz = player.position.z - o.z;
+    const from = { x: dx * ch - dz * sh, y: player.position.y - o.y, z: dx * sh + dz * ch };
+    this.ride = { L, i: c.i, seat: c.seat, end: c.end, key, phase: 'board', t: 0, from, h0: player.heading };
+    L.player = { i: c.i, seat: c.seat, cabin: null };
+    if (key === 'gondola') {
+      const cab = this.sys.cabin();
+      cab.visible = true;
+      L.player.cabin = cab;
+    }
+    player.velocity.set(0, 0, 0);
+    player.standCar = null;
+    if (key !== 'gondola') this.showSkis(player, true);
+    return NAMES[key];
+  }
+
+  /** Sitz- bzw. Standpunkt in Fahrzeug-Koordinaten (x links, y vom Seil, z vorwärts). */
+  anchor(key, seat) {
+    if (key === 'gondola') return { x: 0.35, y: -4.52, z: -0.62 };
+    if (key === 'chair') return { x: -0.84 + seat * 0.56, y: -2.58, z: -0.12 };
+    return null; // Schlepplift: am Boden hinter dem Bügel (eigene Rechnung)
+  }
+
+  /**
+   * Jedes Bild im Lift (vor dem Weiterrücken der Lifte, deshalb `dt` voraus).
+   * Liefert true, sobald die Figur wieder zu Fuß ist.
+   */
+  update(dt, player) {
+    const R = this.ride;
+    if (!R) return true;
+    const L = R.L;
+    R.t += dt;
+    const o = L.poseAhead(R.i, dt, _o);
+    const ch = Math.cos(o.h);
+    const sh = Math.sin(o.h);
+    const toW = (lx, ly, lz, out) => {
+      out.x = o.x + lx * ch + lz * sh;
+      out.y = o.y + ly;
+      out.z = o.z - lx * sh + lz * ch;
+      return out;
+    };
+    // Zielpunkt der Figur (Fußpunkt) und Blickrichtung
+    const tgt = { x: 0, y: 0, z: 0 };
+    if (R.key === 'tbar') {
+      // hinter dem Bügel, Ski auf dem Boden
+      const rx0 = o.x - 0.32 * ch;
+      const rz0 = o.z + 0.32 * sh;
+      const side = -0.3;
+      tgt.x = rx0 - sh * 1.3 + side * ch - sh * 0.15;
+      tgt.z = rz0 - ch * 1.3 - side * sh - ch * 0.15;
+      tgt.y = this.world.groundHeightAt(tgt.x, tgt.z, o.y - 4) + SKI_LIFT;
+    } else {
+      const a = this.anchor(R.key, R.seat);
+      toW(a.x, a.y - SEAT_DROP, a.z, tgt);
+    }
+
+    if (R.phase === 'board') {
+      const k = sstep(Math.min(1, R.t / BOARD_T));
+      // Startpunkt (mitbewegt) → bei der Gondel durch die Tür → Sitz
+      const f = toW(R.from.x, 0, R.from.z, {});
+      f.y = o.y + R.from.y;
+      let x;
+      let y;
+      let z;
+      if (R.key === 'gondola') {
+        const door = toW(-1.35, -4.92 - 0.0, 0, {});
+        const u = 1 - k;
+        x = u * u * f.x + 2 * u * k * door.x + k * k * tgt.x;
+        z = u * u * f.z + 2 * u * k * door.z + k * k * tgt.z;
+        y = f.y + (tgt.y - f.y) * k;
+      } else {
+        x = f.x + (tgt.x - f.x) * k;
+        y = f.y + (tgt.y - f.y) * k;
+        z = f.z + (tgt.z - f.z) * k;
+      }
+      player.position.set(x, y, z);
+      player.heading = lerpAngle(R.h0, o.h, k);
+      this.pose(player, R.key, dt, k);
+      if (R.t >= BOARD_T) R.phase = 'ride';
+    } else if (R.phase === 'ride') {
+      player.position.set(tgt.x, tgt.y, tgt.z);
+      player.heading = o.h;
+      this.pose(player, R.key, dt, 1);
+      if (this.arrived(o)) this.startExit(player, o);
+    } else if (R.phase === 'exit') {
+      const dur = R.key === 'tbar' ? 1.4 : EXIT_T;
+      const k = sstep(Math.min(1, R.t / dur));
+      const a = R.exA;
+      const b = R.exB;
+      const c = R.exC;
+      const u = 1 - k;
+      const x = u * u * a.x + 2 * u * k * b.x + k * k * c.x;
+      const z = u * u * a.z + 2 * u * k * b.z + k * k * c.z;
+      let y = a.y + (c.y - a.y) * k;
+      if (R.key === 'tbar') y = this.world.groundHeightAt(x, z, y + 1) + SKI_LIFT * (1 - k);
+      player.position.set(x, y, z);
+      player.heading = lerpAngle(R.exH0, R.exH, k);
+      this.pose(player, R.key, dt, R.key === 'tbar' ? 1 - k * 0.6 : 1 - k);
+      if (R.t >= dur) {
+        this.finish(player);
+        player.object.rotation.set(0, player.heading, 0);
+        return true;
+      }
+    }
+    player.object.rotation.set(0, player.heading, 0);
+    this.focus.copy(player.position);
+    return false;
+  }
+
+  /** Oben (bzw. bei der Talfahrt unten) angekommen? */
+  arrived(o) {
+    const R = this.ride;
+    const L = R.L;
+    const T = L.T;
+    if (R.t < 3) return false;
+    if (R.key === 'tbar') return o.e >= L.R - T.release && o.e < L.R;
+    const exitEnd = R.key === 'gondola' ? 1 - R.end : 1;
+    if (o.st !== exitEnd) return false;
+    const sp = L.stationSpot(exitEnd, o.sd, _s);
+    if (sp.side !== 1) return false;
+    const mid = (T.unload[0] + T.unload[1]) / 2;
+    if (R.key === 'gondola') return sp.z <= mid + 0.6 && L.openOf(R.i, false) > 0.85;
+    return sp.z <= mid;
+  }
+
+  /** Aussteigen beginnen: Weg vom Sitz auf die Plattform (Gondel durch die Tür). */
+  startExit(player, o) {
+    const R = this.ride;
+    const L = R.L;
+    const T = L.T;
+    const ch = Math.cos(o.h);
+    const sh = Math.sin(o.h);
+    const a = { x: player.position.x, y: player.position.y, z: player.position.z };
+    let b;
+    let c;
+    let h;
+    if (R.key === 'tbar') {
+      // Spur biegt oben nach rechts ab: aus der Spur hinausgleiten
+      const lift = L.lift;
+      const s1 = lift.len - T.release;
+      const g = L.g2;
+      b = { x: lift.ax + lift.ux * (s1 + 1.8) + lift.rx * (g + 0.4), z: lift.az + lift.uz * (s1 + 1.8) + lift.rz * (g + 0.4) };
+      c = { x: lift.ax + lift.ux * (s1 + 3.2) + lift.rx * (g + 3.4), z: lift.az + lift.uz * (s1 + 3.2) + lift.rz * (g + 3.4) };
+      c.y = this.world.groundHeightAt(c.x, c.z, a.y + 2);
+      h = Math.atan2(c.x - b.x, c.z - b.z);
+    } else {
+      const exitEnd = R.key === 'gondola' ? 1 - R.end : 1;
+      const F = L.frames[exitEnd];
+      const cw = R.key === 'gondola' ? 1.05 : 1.2;
+      const sp = L.stationSpot(exitEnd, o.sd, _s);
+      // vor der Lücke im Geländer bzw. in der Seitenwand (Ausgang) absetzen
+      const lz = Math.max(T.exit[0] + 0.7, Math.min(T.exit[1] - 0.7, sp.z - 0.4));
+      const out = L.toWorld(exitEnd, L.g2 + cw + 0.9, lz, {});
+      c = { x: out.x, y: F.y + 0.25, z: out.z };
+      // Gondel: über die Tür (Fahrzeug-links = −x zeigt zum Gehweg)
+      const dl = R.key === 'gondola' ? -1.35 : -0.2;
+      b = { x: o.x + dl * ch + 0.3 * sh, z: o.z - dl * sh + 0.3 * ch };
+      h = Math.atan2(F.c, -F.s); // Blick zur Außenseite (Stations-+x) = Ausgang
+    }
+    R.phase = 'exit';
+    R.t = 0;
+    R.exA = a;
+    R.exB = b;
+    R.exC = c;
+    R.exH0 = player.heading;
+    R.exH = h;
+    // Fahrzeug freigeben (Sessel-Bügel bleibt offen, Schleppbügel schnellt zurück, Kabine wieder Instanz)
+    this.release();
+  }
+
+  release() {
+    const R = this.ride;
+    if (!R || R.released) return;
+    R.released = true;
+    R.L.player = null;
+    const cab = this.sys?.cabin && R.key === 'gondola' ? this.sys.cabin() : null;
+    if (cab) cab.visible = false;
+  }
+
+  finish(player) {
+    this.release();
+    this.ride = null;
+    this.showSkis(player, false);
+    const rig = player.rig;
+    rig.upper.rotation.set(0, 0, 0);
+    rig.hips.position.y = 0.95;
+    player.velocity.set(0, 0, 0);
+    player.onGround = true;
+  }
+
+  /** Sofort heraus (Tod, Neustart): Figur bleibt, wo sie ist. */
+  abort(player) {
+    if (!this.ride) return;
+    this.finish(player);
+  }
+
+  // ---------------------------------------------------------------- Haltung
+
+  /** Sitzen (Gondel, Sessel) bzw. am Bügel stehen (Schlepplift); w = 0 stehend … 1 ganz. */
+  pose(player, key, dt, w) {
+    const rig = player.rig;
+    const k = Math.min(1, dt * 10);
+    const lerp = (obj, prop, v) => {
+      obj[prop] += (v - obj[prop]) * k;
+    };
+    const mix = (stand, ride) => stand + (ride - stand) * w;
+    lerp(rig.hips.position, 'y', 0.95);
+    if (key === 'tbar') {
+      // leicht in die Knie, etwas zurückgelehnt; linke Hand an der Stange
+      lerp(rig.upper.rotation, 'x', mix(0, -0.08));
+      lerp(rig.upper.rotation, 'z', 0);
+      for (const leg of [rig.legL, rig.legR]) {
+        lerp(leg.thigh.rotation, 'x', mix(0, -0.32));
+        lerp(leg.knee.rotation, 'x', mix(0.05, 0.5));
+      }
+      lerp(rig.armL.shoulder.rotation, 'x', mix(0, -1.9));
+      lerp(rig.armL.shoulder.rotation, 'z', mix(0, -0.35));
+      lerp(rig.armL.elbow.rotation, 'x', mix(0, -0.7));
+      lerp(rig.armR.shoulder.rotation, 'x', mix(0, -0.25));
+      lerp(rig.armR.shoulder.rotation, 'z', mix(0, -0.12));
+      lerp(rig.armR.elbow.rotation, 'x', mix(0, -0.35));
+    } else {
+      const chair = key === 'chair';
+      lerp(rig.upper.rotation, 'x', mix(0, 0.04));
+      lerp(rig.upper.rotation, 'z', 0);
+      for (const leg of [rig.legL, rig.legR]) {
+        lerp(leg.thigh.rotation, 'x', mix(0, -1.5));
+        lerp(leg.knee.rotation, 'x', mix(0.05, chair ? 1.25 : 1.45));
+      }
+      // Hände auf den Oberschenkeln
+      lerp(rig.armL.shoulder.rotation, 'x', mix(0, -0.5));
+      lerp(rig.armR.shoulder.rotation, 'x', mix(0, -0.5));
+      lerp(rig.armL.shoulder.rotation, 'z', mix(0, 0.1));
+      lerp(rig.armR.shoulder.rotation, 'z', mix(0, -0.1));
+      lerp(rig.armL.elbow.rotation, 'x', mix(0, -0.95));
+      lerp(rig.armR.elbow.rotation, 'x', mix(0, -0.95));
+    }
+    lerp(rig.head.rotation, 'y', 0);
+    if (this.skis && this.skis.visible) {
+      for (const [ski, leg] of this.skis.userData.pairs) ski.rotation.x = -(leg.thigh.rotation.x + leg.knee.rotation.x);
+    }
+  }
+
+  /** Ski an den Füßen (Sessel und Schlepplift). */
+  showSkis(player, on) {
+    const rig = player.rig;
+    if (!this.skis && on) {
+      const geo = new THREE.BoxGeometry(0.085, 0.025, 1.6);
+      geo.translate(0, -0.012, 0.12);
+      const tip = new THREE.BoxGeometry(0.085, 0.025, 0.16);
+      tip.rotateX(-0.45);
+      tip.translate(0, 0.02, 0.98);
+      const mat = new THREE.MeshStandardMaterial({ color: 0xd8262f, roughness: 0.5 });
+      const tipMat = new THREE.MeshStandardMaterial({ color: 0x1b1c1f, roughness: 0.5 });
+      const pairs = [];
+      const group = { visible: false, userData: { pairs } };
+      for (const leg of [rig.legL, rig.legR]) {
+        const ski = new THREE.Group();
+        ski.add(new THREE.Mesh(geo, mat), new THREE.Mesh(tip, tipMat));
+        ski.position.set(0, -0.5, 0.0);
+        ski.visible = false;
+        leg.knee.add(ski);
+        pairs.push([ski, leg]);
+      }
+      this.skis = group;
+    }
+    if (!this.skis) return;
+    this.skis.visible = on;
+    for (const [ski] of this.skis.userData.pairs) ski.visible = on;
+  }
+}
+
+function lerpAngle(a, b, t) {
+  let d = b - a;
+  d = Math.atan2(Math.sin(d), Math.cos(d));
+  return a + d * t;
+}

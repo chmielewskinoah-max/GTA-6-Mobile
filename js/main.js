@@ -23,10 +23,11 @@ import { FpsMeter } from './fps.js';
 import { Graphics, PRESETS, SHADOW_LEVELS } from './graphics.js';
 import { analyseType } from './damage.js';
 import { Rides } from './rides.js';
+import { LiftRider } from './liftride.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.27.0 · Lifte';
+const VERSION = '0.28.0 · Liftfahren';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 
@@ -123,7 +124,9 @@ const traffic = new Traffic(scene, world, fx);
 const carCtl = new CarController({ scene, world, player, traffic, npcs, tpCam, controls });
 // Schneemobile und Pistenraupen im Skigebiet
 const rides = new Rides({ scene, world, traffic, npcs });
+const liftRider = new LiftRider({ world, scene });
 carCtl.rides = rides;
+carCtl.lifts = liftRider;
 const dayNight = new DayNight({ renderer, scene, sun, hemi, world, traffic });
 const breakables = world.breakables;
 breakables.fx = fx;
@@ -440,6 +443,9 @@ function frame(now) {
     camFollow = want === 0 ? 0 : camFollow + (want - camFollow) * Math.min(1, dt * 0.8);
     rideFocus.set(r.x, r.y, r.z);
     tpCam.update(dt, rideFocus, followYaw, Math.min(2.5, Math.abs(r.speed) * 0.08), camFollow);
+  } else if (carCtl.state === 'lift') {
+    // im Lift: frei umsehen (Wischen), die Kamera folgt dem Sitz
+    tpCam.update(dt, liftRider.focus);
   } else {
     tpCam.update(dt, survival.focus());
     // Kamera direkt am Kopf (enge Ecke): Figur ausblenden statt hineinzuschauen

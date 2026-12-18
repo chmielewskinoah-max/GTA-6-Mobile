@@ -305,6 +305,8 @@ export class Survival {
     this.el.vignette.style.opacity = '0';
     document.body.classList.add('dying');
     this.carCtl.frozen = true;
+    // im Lift: loslassen (Figur fällt vom Sitz)
+    if (this.carCtl.state === 'lift') this.carCtl.forceExit(true);
     // vom Schneemobil / aus der Pistenraupe: mit dem Schwung des Fahrzeugs herunterfallen
     if (this.carCtl.state === 'ride') {
       const r = this.carCtl.ride;

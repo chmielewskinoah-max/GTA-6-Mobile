@@ -35,9 +35,31 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
   - Leistung: Kabinen, Sessel, Bügel, Türen, Reifen und Mitfahrer sind instanziert (je Lift wenige
     Draw-Calls); Lift-Update ca. 0,3 ms pro Bild, ferne Lifte werden seltener aktualisiert.
 
+- **A5 Lifte benutzen** (0.28.0): neues Modul `js/liftride.js`, neuer Steuerzustand `lift` in `driving.js`.
+  - Drehkreuze schwenken beim Durchgehen in Gehrichtung auf und danach wieder zu.
+  - „Einsteigen“ erscheint im Einstieg, sobald eine Kabine / ein Sessel / ein Bügel in der Zone ist (auch Taste E).
+  - Gondel: durch die Tür in die Kabine, sitzen; Berg- und Talfahrt. Sessel: sitzen mit Ski, Bügel schließt.
+    Schlepplift: stehend auf Ski, eine Hand an der Stange, gleitet über den Schnee.
+  - Während der Fahrt nur Umsehen (Wischen), kein Laufen, kein Aussteigen; Joystick und Sprung ausgeblendet.
+  - Aussteigen automatisch: Gondel/Sessel auf der Ausstiegsseite vor der Lücke zum Ausgang,
+    Schlepplift gleitet oben nach rechts aus der Spur.
+  - Sessel und Schlepplift nur bergauf (oben gibt es keinen Einstieg), Talfahrt nur mit der Gondel.
+  - Nur zu Fuß: Fahrzeuge können keine Lifte benutzen; eigenes Auto anfordern ist während der Fahrt gesperrt.
+  - Getestet: Gondel hoch (240 s) und runter, Sessel (131 s), Schlepplift (63 s) – keine Sprünge,
+    Figur bleibt im Sitz, steht danach auf der Plattform und kann durch den Ausgang hinausgehen.
+
+### Zusammenfassung Block A
+
+- **Fertig**: A1 Steuerungs-Einstellung, A2 Schneemobile, A3 fahrbare Pistenraupen, A4 detaillierte Lifte,
+  A5 mit allen drei Liften fahren (siehe oben). Versionen 0.25.0 bis 0.28.0.
+- **Offen für später**: Räumschild-Funktion der Pistenraupe (Schnittstelle vorbereitet), Skifahren,
+  Liftkarten an der Kasse (die Kasse steht, verkauft aber noch nichts).
+- **Entscheidungen und bekannte Probleme**: siehe die beiden Abschnitte unten.
+
 ## Nicht geschafft
 
-(noch nichts)
+- Aus Block A nichts von dem, was verlangt war. Die Ski verschwinden nach dem Aussteigen wieder,
+  weil es Skifahren noch nicht gibt.
 
 ## Entscheidungen
 
@@ -87,7 +109,24 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
 - **Laterne am Gipfel entfernt**: Die Laterne neben dem Gipfelrestaurant stand im neuen Panorama-Stüberl
   und wurde entfernt.
 
+- **Eigene Gondelkabine**: Die Gondeln sind instanziert und haben dunkle, undurchsichtige Scheiben (billig zu zeichnen).
+  - Fährt der Spieler mit, wird seine Kabine ausgeblendet und durch eine einzelne Kabine mit durchsichtigem Glas ersetzt.
+  - So sieht man die Figur von außen und von innen die Landschaft.
+- **Lage im selben Bild**: Die Figur wird vor dem Weiterrücken der Lifte gesetzt.
+  - Dafür rechnet `LiftLine.poseAhead(i, dt)` die Lage des Fahrzeugs für das Ende des Bildes voraus.
+  - Figur und Sitz laufen dadurch ohne Versatz mit.
+- **Einstieg ohne Liftkarte**: Die Drehkreuze lassen jeden durch, die Kasse ist Kulisse.
+  - Liftkarten können später an der Kasse verkauft und am Drehkreuz geprüft werden.
+- **Sitzplatz**: Gondel immer auf der hinteren Bank (Blick in Fahrtrichtung).
+  - Sessel: Platz auf der Gehwegseite. Schlepplift: rechte Seite des Bügels; ein Mitfahrer kann links dazukommen.
+- **Ski**: Beim Sessel- und Schlepplift trägt die Figur rote Ski, die nach dem Aussteigen wieder verschwinden.
+  - Skifahren gibt es noch nicht.
+
 ## Bekannte Probleme
+
+- Kabinen, Sessel und Bügel sind keine Hindernisse.
+  - Wer über das Geländer in die Fahrbahn bzw. in die Schleppspur läuft, wird nicht angestoßen.
+- Am Sessellift steigt man oben direkt auf die Plattform aus, statt eine Rampe hinunterzufahren.
 
 - Auf ein abgestelltes Schneemobil kann man nicht hinaufspringen; es ist nur ein seitliches Hindernis.
 - Autos behandeln ein Schneemobil beim Zusammenstoß wie eine feste Wand.

@@ -201,6 +201,8 @@ body.pedals-swapped .pedal-brake { left: calc(24px * var(--ui) + env(safe-area-i
 
 /* Schneemobil / Pistenraupe: Joystick links lenkt; rechts Gas und Bremse (oder nur Joystick) */
 body.in-ride #btn-jump, body.in-ride #btn-sprint { display: none; }
+/* im Lift: keine Bewegung, nur Umsehen; Aussteigen geschieht automatisch */
+body.in-lift #btn-jump, body.in-lift #btn-sprint, body.in-lift #joy-base { display: none; }
 body.in-ride:not(.ride-joy) #drive-ui { display: block; }
 body.in-ride #drive-ui .steer, body.in-ride .hb-hint { display: none; }
 body.in-ride .pedal-gas, body.in-ride.pedals-swapped .pedal-gas { left: auto; right: calc(24px * var(--ui) + env(safe-area-inset-right)); }

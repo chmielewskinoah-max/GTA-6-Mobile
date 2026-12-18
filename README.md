@@ -40,7 +40,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
     - **Kapelle** mit Zwiebelturm, Uhr, Glockenstube und Kreuz am Westrand des Platzes
     - **Läden und Café** rund um den Platz – Schaufenster und Glastür im Erdgeschoss, Vordach, beleuchtete Schilder: „Café Schneeflocke“ (Terrasse mit Tischen und Heizstrahler), „Bäckerei Alpenkorn“, „Dorfladen“ (Schlitten vor der Tür) und das Sportgeschäft **„Sporthaus Firngrat“** mit Skiständern – dort kann man in einem späteren Update Ski-Ausrüstung kaufen
     - **Fußwege** aus festgetretenem Schnee mit Fußspuren verbinden Parkplatz, Hotel, Dorfplatz, Bergbahn, Skiverleih, Sesselbahn, Almhütte und Schlepplift; Einfahrten haben Reifenspuren, die Pistenraupe hat eine eigene Spur von der Garage. Dorfstraße, Parkplatz und Dorfplatz sind geräumt (bessere Haftung)
-  - **Lifte, die laufen**: Gondelbahn mit roten Kabinen vom Dorf bis auf den Gipfel, Vierer-Sesselbahn zum Nordhang und ein Schlepplift am Übungshang – Kabinen, Sessel und Bügel fahren die Seilschleife entlang, die Umlenkräder in den Stationen drehen sich. Stützen sind so gesetzt, dass das Seil überall genug Abstand zum Hang hat. Mitfahren und Skifahren kommen in einem späteren Update
+  - **Lifte, die laufen**: Gondelbahn mit roten Kabinen vom Dorf bis auf den Gipfel, Vierer-Sesselbahn zum Nordhang und ein Schlepplift am Übungshang – Kabinen, Sessel und Bügel fahren die Seilschleife entlang, die Umlenkräder in den Stationen drehen sich. Stützen sind so gesetzt, dass das Seil überall genug Abstand zum Hang hat
   - **Lifte im Detail (0.27.0)**:
     - **Talstationen**: Stationsgebäude mit Maschinenhaus (Antrieb, Getriebe), sichtbarem Umlenkrad, Warteschlange mit Absperrgittern in drei Gassen, Eingangsbogen mit Liftschild, Drehkreuzen, Kassenhäuschen („Kasse · Tickets“), Liftwärter-Häuschen, Schildern „Einstieg“, Lampen und Bänken
     - **Bergstationen**: Ausstiegsplattform mit Rampe, Wegweiser mit den Schildern der Pisten, die dort beginnen. Oben an der Gondelbahn steht das kleine **„Panorama-Stüberl“** mit Aussichtsterrasse, Bänken und Fernrohr
@@ -48,6 +48,13 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
     - **Kuppelbare Gondel- und Sesselbahn**: In den Stationen lösen sich Kabinen und Sessel vom Seil und werden über eine Reihe sichtbar drehender Reifen geführt. Sie bremsen weich ab (Gondel auf ca. 0,3 m/s, Sessel auf ca. 1 m/s), fahren langsam durch Ein- und Ausstieg und beschleunigen danach wieder auf 5 m/s, bevor sie ans Seil kuppeln. Die Gondeltüren öffnen sich in der Station und schließen vor dem Beschleunigen, die Sicherheitsbügel der Sessel gehen vor der Station auf und danach wieder zu
     - **Schlepplift**: Bügel hängen an Federrollen, das Seil wird beim Einsteigen ausgezogen und schnellt oben nach dem Loslassen zurück. Unten Einstiegsgasse mit Gummimatte und Liftwärter-Häuschen, oben Schild „Ausstieg“, dazwischen eine Schleppspur im Schnee
     - Auf Sessel- und Schlepplift fahren bereits Skifahrer mit (bunte Jacken)
+  - **Mitfahren (0.28.0)**:
+    - Zu Fuß durch die Schlange und das **Drehkreuz** (der Arm schwenkt beim Durchgehen auf) zur gelben Linie am Einstieg gehen. Sobald eine Kabine, ein Sessel oder ein Bügel in der Zone ist, erscheint **„Einsteigen“**
+    - **Gondel**: Die Figur steigt durch die offene Tür ein und sitzt in der Kabine (eigene Kabine mit durchsichtigen Scheiben). **Bergfahrt** vom Dorf oder **Talfahrt** von der Bergstation – die Gondel ist der einzige Lift, mit dem man auch hinunterfährt
+    - **Sessel**: Die Figur setzt sich mit Ski auf den Sessel, der Bügel schließt nach der Station und öffnet vor der Bergstation. Nur bergauf
+    - **Schlepplift**: Die Figur steht auf Ski hinter dem Bügel, hält sich an der Stange fest und gleitet über den Schnee. Oben lässt sie los und gleitet aus der Spur, der Bügel schnellt zurück. Nur bergauf
+    - Während der Fahrt: **Wischen zum Umsehen**, Laufen und Aussteigen gehen nicht. Ausgestiegen wird **automatisch** – auf der Ausstiegsseite der Station vor dem Ausgang
+    - Fahrzeuge (Autos, Schneemobile, Pistenraupen) können keine Lifte benutzen
   - **7 Pisten** (blau, rot, schwarz) mit farbigen Markierungsstangen und Start-Tafeln (Nummer + Name), präparierte Pisten sind heller und glatter als der Tiefschnee daneben
   - **Almhütte** im Dorf (begehbar): Gaststube mit Theke, Kachelofen, Tischen und Bänken, Speisekarte – „Essen bestellen“ füllt das Leben auf. Draußen Liegestühle
   - **Gipfelrestaurant** an der Bergstation (begehbar): Panoramafenster, Selbstbedienungstheke („Essen holen“ füllt das Leben auf), Sonnenterrasse mit Geländer, Sonnenschirmen und Fernrohr, Gipfelfahne
@@ -131,6 +138,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Mit den Liften fahren (0.28.0)**: Durchs Drehkreuz zum Einstieg gehen, „Einsteigen“, sitzend (Gondel, Sessel) bzw. stehend auf Ski (Schlepplift) mitfahren, dabei umsehen; oben automatisch aussteigen. Mit der Gondel geht es auch wieder ins Tal (Details oben unter „Skigebiet“)
 - **Lifte detailreicher (0.27.0)**: Tal- und Bergstationen mit Gebäude, Warteschlange, Drehkreuzen, Kasse und Schildern; Stützen mit Rollenbatterien; Gondel und Sessel kuppeln in den Stationen aus, laufen über drehende Reifen langsam durch Ein- und Ausstieg, Türen und Bügel öffnen und schließen; Schlepplift mit Federrollen (Details oben unter „Skigebiet“). Neue Hütte „Panorama-Stüberl“ an der Gondel-Bergstation
 - **Pistenraupen fahrbar (0.26.0)**: Die vier Pistenraupen im Skigebiet lassen sich fahren – träge, bis ca. 35 km/h, drehen auf der Stelle, sehr steigfähig (Details oben unter „Skigebiet“). Steuerung wie beim Schneemobil (Einstellung „Schneemobil & Pistenraupe“)
 - **Schneemobile (0.25.0)**: Vier fahrbare Schneemobile an der Gondel-Talstation (Details oben unter „Skigebiet“). Neue Einstellung **„Schneemobil & Pistenraupe“** (Menü → Steuerung): *Joystick + Tasten* (links lenken, rechts Gas und Bremse/Rückwärts – Standard) oder *Nur Joystick* (zur Seite = lenken, nach vorne = Gas, nach hinten = Bremse/Rückwärts); wird gespeichert
@@ -144,7 +152,7 @@ Noch nicht umgesetzt – kommt in den nächsten Updates:
 3. **Upgrades in der Werkstatt** (im selben Werkstatt-Menü, kosten Geld, werden beim eigenen Fahrzeug gespeichert):
    - zuerst: **Motor**, **Bremsen**, **Außenfarbe**
    - danach: **Turbo** und **Details**
-4. **Skigebiet weiter ausbauen**: Lifte benutzen (Gondel, Sesselbahn, Schlepplift mitfahren), Skifahren auf den Pisten, Räumschild der Pistenraupe
+4. **Skigebiet weiter ausbauen**: Skifahren auf den Pisten, Räumschild der Pistenraupe, Liftkarten an der Kasse
    - **Ski-Ausrüstung kaufen** im „Sporthaus Firngrat“ am Dorfplatz (Ski, Snowboard, Helm, Skibrille …) – Voraussetzung fürs Skifahren
 5. **Fahrzeuge überarbeiten und „normale“ Autos hinzufügen**: die bestehenden Modelle nochmal überarbeiten. Dazu kommen einige Alltagsautos (z. B. Kleinwagen, Kompaktwagen, Limousine, Kombi, Van) – keine Sportwagen oder Sport-SUVs, wieder mit frei erfundenen Marken
 
@@ -160,6 +168,7 @@ Noch nicht umgesetzt – kommt in den nächsten Updates:
 | Im Auto: Gas / Bremse, Lenkpfeile (Finger darf zum Nachbar-Button gleiten, abschaltbar). Verschluckt das System das Loslassen eines Fingers, wird die Taste trotzdem freigegeben – keine hängende Lenkung mehr | W/S, A/D, Leertaste = Handbremse |
 | Im Stand: LAUNCH halten + Gas, LAUNCH loslassen = Launch-Start (oder Bremse + Gas, dann Bremse loslassen) | L (oder S) halten + W, dann loslassen |
 | Schneemobil / Pistenraupe (Einstellung „Joystick + Tasten“): Joystick links lenkt, rechts GAS und BREMSE (Bremse im Stand = rückwärts). „Nur Joystick“: zur Seite lenken, nach vorne Gas, nach hinten Bremse/rückwärts | A/D lenken, W/S Gas/Bremse, E aussteigen |
+| Lift: im Einstieg „Einsteigen“ antippen; während der Fahrt wischen zum Umsehen, Aussteigen automatisch | E einsteigen, Maus ziehen |
 | Auto-Knopf oben rechts: eigene Fahrzeuge, Händler | V |
 | Minimap antippen: große Karte (ziehen, zwei Finger zoomen, doppelt tippen) | M (Maus ziehen, Mausrad, +/−) |
 
@@ -209,6 +218,7 @@ js/cars.js          Automodelle (6 Sportwagen in zwei Detailstufen, Leistungs-, 
 js/traffic.js       Parkende Autos + Verkehr, Detailstufen, Kreuzungslogik, Fahrphysik
 js/driving.js       Einbrechen, Rausziehen, Ein-/Aussteigen, Fahren, Launch Control, Karosserieneigung, Glassplitter; Auf-/Absteigen bei Schneemobil und Pistenraupe
 js/rides.js         Sonderfahrzeuge im Skigebiet (Schneemobil, Pistenraupe): Arcade-Physik am Hang, Kollision, Sitzhaltung der Figur, bewegliche Hindernisse
+js/liftride.js      Mit den Liften fahren: Drehkreuze, Einstiegszonen, Sitz-/Stehhaltung, eigene Gondelkabine mit Glas, Ski, automatisches Aussteigen
 js/snowcraft.js     Modelle von Schneemobil und Pistenraupe (lenkbare Kufen, laufende Ketten per Textur, Lenker, Schild als eigenes Teil)
 js/engine.js        Drehzahl und Automatik-Gänge des gefahrenen Autos (für Anzeige und Sound)
 js/audio.js         Motorsound (Web Audio, synthetisch): Zündtakt, Last, Schaltpausen, Begrenzer, Patschen

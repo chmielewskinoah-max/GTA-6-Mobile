@@ -18,6 +18,8 @@ const MODES = {
   car: { height: 1.7, distance: 8.5, minDist: 1.2 },
   sled: { height: 1.55, distance: 6.6, minDist: 1.2 },      // Schneemobil
   groomer: { height: 3.6, distance: 15, minDist: 3 },       // Pistenraupe: höher und weiter hinten
+  lift: { height: 1.35, distance: 5.6, minDist: 0.8 },      // Sessel / Schlepplift
+  gondola: { height: 1.3, distance: 6.8, minDist: 0.8 },    // Gondel: Kabine samt Figur im Blick
 };
 
 export class ThirdPersonCamera {

@@ -970,7 +970,7 @@ export function buildLiftSystem(ski, H) {
             const side = k === 0 ? -0.3 : 0.3;
             const fx = pX + side * ch - sh * 0.15;
             const fz = pZ - side * sh - ch * 0.15;
-            _p.set(fx, H.heightFn(fx, fz), fz);
+            _p.set(fx, H.heightFn(fx, fz) + 0.07, fz); // Ski nicht im Schnee versenken
             M.dummy.setMatrixAt(i * 2 + k, _m.compose(_p, _q, _one));
             dummies++;
           } else M.dummy.setMatrixAt(i * 2 + k, _m.compose(_zero, _q, _zero));

@@ -478,6 +478,7 @@ export class Garage {
     const c = this.carOf(v);
     if (!c) return { ok: false, msg: 'Dieses Modell gibt es nicht mehr.' };
     if (this.carCtl.car === c) return { ok: false, msg: 'Du sitzt bereits in deinem Fahrzeug.' };
+    if (this.carCtl.state === 'lift') return { ok: false, msg: 'Während der Liftfahrt geht das nicht – warte, bis du ausgestiegen bist.' };
     if (this.busyWith(c)) return { ok: false, msg: 'Einen Moment …' };
     if (v.status === 'out' && c.dmg && c.dmg.fire > 0) return { ok: false, msg: 'Dein Fahrzeug brennt gerade!' };
     const p = this.player.position;

@@ -183,6 +183,8 @@ export class CarController {
     this.ride = null;        // gerade gefahrenes Sonderfahrzeug
     this.rideScheme = 'buttons'; // Einstellung: 'buttons' (Joystick lenkt, Tasten Gas/Bremse) | 'joystick'
     this.onRideImpact = null;    // (Aufprall m/s, Fahrzeug) – Schaden am Spieler (survival.js)
+    // Lifte (liftride.js): Zustand 'lift' – mitfahren ohne Steuerung, Aussteigen automatisch
+    this.lifts = null;           // setzt main.js
   }
 
   get driving() {
@@ -247,6 +249,15 @@ export class CarController {
     }
 
     if (this.state === 'foot') {
+      // Lift-Einstieg (dreht nebenbei die Drehkreuze) – hat im Einstiegsbereich Vorrang
+      const lift = this.lifts ? this.lifts.near(this.player.position, this.player.onGround) : null;
+      if (lift) {
+        this.setPair(null);
+        this.setButton('Einsteigen');
+        if (pressed || pick >= 0) this.enterLift(lift);
+        this.shards.update(dt);
+        return;
+      }
       // Fahrer- oder Beifahrertür; stehen zwei Autos in Reichweite, gibt es je einen Button
       const near = this.player.onGround ? this.traffic.doorsNear(this.player.position) : [];
       this.candidate = near.length ? near[0].car : null;
@@ -283,6 +294,10 @@ export class CarController {
       this.setButton('Aussteigen');
       this.updateRide(dt, input);
       if (pressed) this.exitRide();
+    } else if (this.state === 'lift') {
+      // kein Aussteigen während der Fahrt
+      this.setButton('');
+      if (this.lifts.update(dt, this.player)) this.exitLift();
     } else if (this.state === 'action') {
       this.setButton('');
       this.updateAction(dt);
@@ -740,10 +755,49 @@ export class CarController {
     this.carName.classList.add('hidden');
   }
 
+  // ---------- Lifte ----------
+
+  enterLift(c) {
+    const [model, brand] = this.lifts.board(c, this.player);
+    this.state = 'lift';
+    this.action = null;
+    this.tpCam.setMode(c.L.T.key === 'gondola' ? 'gondola' : 'lift');
+    document.body.classList.add('in-lift');
+    // Name kurz einblenden, darunter wohin es geht
+    const down = c.L.T.key === 'gondola' && c.end === 1;
+    this.carName.innerHTML = '';
+    const top = document.createElement('small');
+    top.textContent = `${brand} · ${down ? 'Talfahrt' : 'Bergfahrt'}`;
+    const name = document.createElement('b');
+    name.textContent = model;
+    this.carName.append(top, name);
+    this.carName.classList.remove('hidden', 'fade');
+    clearTimeout(this.carNameTimer);
+    this.carNameTimer = setTimeout(() => {
+      this.carName.classList.add('fade');
+      this.carNameTimer = setTimeout(() => this.carName.classList.add('hidden'), 600);
+    }, 2400);
+  }
+
+  /** Oben (bzw. unten) angekommen: wieder zu Fuß. */
+  exitLift() {
+    this.state = 'foot';
+    this.action = null;
+    this.tpCam.setMode('foot');
+    document.body.classList.remove('in-lift');
+    clearTimeout(this.carNameTimer);
+    this.carName.classList.add('hidden');
+  }
+
   /** Sofort raus aus dem Auto (Wiedereinstieg nach dem Tod) – ohne Animation. */
   forceExit(keepPos = false) {
     if (this.state === 'ride') {
       this.exitRide(keepPos);
+      return;
+    }
+    if (this.state === 'lift') {
+      this.lifts.abort(this.player);
+      this.exitLift();
       return;
     }
     if (this.state === 'drive') {
