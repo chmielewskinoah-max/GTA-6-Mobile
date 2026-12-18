@@ -26,10 +26,12 @@ import { Rides } from './rides.js';
 import { LiftRider } from './liftride.js';
 import { Planes, PlaneCam } from './planes.js';
 import { FlightUI } from './flightui.js';
+import { Arsenal } from './weapons.js';
+import { Combat } from './combat.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.31.0 · Abstürze';
+const VERSION = '0.32.0 · Treffer-System';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 
@@ -240,6 +242,19 @@ carCtl.onInteract = (id) => {
 };
 // Eigene Fahrzeuge, Geld, Händler
 const garage = new Garage({ traffic, world, player, carCtl, npcs, survival, audio: engineAudio });
+// Waffen: Inventar (gespeichert) und Treffer-System – Passanten, Autos und Spieler sind Trefferziele
+const arsenal = new Arsenal();
+const combat = new Combat({ world, fx });
+npcs.setCombat(combat);
+combat.add(traffic.shotTarget());
+const playerTarget = combat.add(survival.shotTarget());
+// Straftaten mitzählen (Grundlage für ein späteres Fahndungslevel)
+npcs.onShot = (npc, info, killed) => {
+  if (info.source === playerTarget) combat.heat.report(killed ? 'kill' : 'hurt', npc.obj.position.x, npc.obj.position.z);
+};
+traffic.onShotCar = (c, info) => {
+  if (info.source === playerTarget) combat.heat.report('car', c.x, c.z);
+};
 // Minimap oben links (Form und Größe in den Einstellungen)
 const minimap = new Minimap({ world, player, carCtl, garage, camera });
 settings.watch('minimap', (v) => minimap.setShape(v));
@@ -481,6 +496,7 @@ function frame(now) {
     if (carCtl.state === 'foot') player.object.visible = !tpCam.tooClose || survival.ragdolled;
   }
   npcs.update(dt, player, camera, busy);
+  combat.update(dt);
   garageMenu.update(dt);
   // Debug: feste Kamera (für Tests/Screenshots)
   const fc = window.__freeCam;
@@ -584,4 +600,4 @@ overlay.classList.add('ready');
 overlay.addEventListener('pointerdown', startGame, { once: true });
 
 // für Debugging / Tests
-window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, explore, fpsMeter, gfx };
+window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, explore, fpsMeter, gfx, arsenal, combat, playerTarget };

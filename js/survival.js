@@ -3,6 +3,7 @@ import * as Rag from './ragdoll.js';
 import { SPEED_DISPLAY } from './traffic.js';
 import { BLOCK, HALF_BLOCKS } from './world.js';
 import { AIRFIELD } from './layout.js';
+import { segCylinder } from './combat.js';
 
 // Leben des Spielers, Tod und Wiedereinstieg, Reparatur (Werkstatt / Tankstelle) und alles,
 // was bei Unfällen um den Spieler herum passiert: Explosionen mit Druckwelle, Fahrer, die aus
@@ -302,6 +303,33 @@ export class Survival {
     this.world.bales?.blast(x, y, z, R, power);
   }
 
+  /**
+   * Der Spieler als Trefferziel (combat.js) – zu Fuß und am Boden liegend. Im Fahrzeug, im Lift
+   * und im Flugzeug nicht (dort schützt die Kabine). Gedacht für später: Polizei / Mitspieler.
+   */
+  shotTarget() {
+    const p = this.player;
+    return {
+      kind: 'player',
+      id: 'player',
+      test: (S) => {
+        if (this.dead || this.carCtl.state !== 'foot') return -1;
+        const rd = p.object.userData.rd;
+        const x = rd && rd.c ? rd.c.x : p.position.x;
+        const z = rd && rd.c ? rd.c.z : p.position.z;
+        const y0 = rd && rd.c ? rd.c.y - 0.45 : p.position.y;
+        const t = segCylinder(S, x, z, rd ? 0.5 : 0.33, y0, y0 + (rd ? 0.9 : 1.95));
+        if (t >= 0) S.part = !rd && S.ay + S.dy * t - y0 > 1.6 ? 'head' : 'body';
+        return t;
+      },
+      hit: (info) => {
+        const dmg = info.dmg * (info.part === 'head' ? 2 : 1);
+        this.fx.bloodHit?.(info.x, info.y, info.z, info.dx, info.dy, info.dz, Math.min(1.5, dmg / 40));
+        this.hurt(dmg, 'shot', info.weapon ? `Getroffen von: ${info.weapon.name}` : 'Angeschossen');
+      },
+    };
+  }
+
   // ---------------------------------------------------------------- Tod
 
   die(cause, detail) {
@@ -317,6 +345,7 @@ export class Survival {
       fall: ['Sturz', 'Zu tief gefallen'],
       explosion: ['Explosion', 'In die Luft geflogen'],
       plane: ['Absturz', 'Flugzeug zerschellt'],
+      shot: ['Schusswaffe', 'Niedergeschossen'],
     };
     const [kicker, title] = titles[cause] || ['', 'Du bist gestorben'];
     this.el.kicker.textContent = kicker;

@@ -103,6 +103,23 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
 - Abstürze an allem, was im Weg steht, Kartenrand/Höhengrenze, Respawn der Flugzeuge (0.31.0).
 - Keine Sounds (kommen später).
 
+### Block C – Waffen
+
+- **C1 Treffer-System (0.32.0)**:
+  - `js/weapons.js`: fünf Waffen (Werte siehe Datei), Inventar mit Magazin/Reserve, Speicherung
+    (`opencity.weapons.v1`), bleibt beim Tod erhalten.
+  - `js/combat.js`: allgemeines Trefferziel-System. Jedes Ziel meldet sich mit `test(Strecke)` und
+    `hit(Treffer)` an – Passanten einzeln, alle Autos als ein Ziel, der Spieler als eines. Ein Mitspieler
+    würde später genauso ein Ziel (und Schütze `source`) sein.
+  - Schussbahn: Trefferziele, Hindernisse (`world.segmentHit`, in 40-m-Stücken), Gelände (Abtasten mit
+    wachsender Schrittweite), Wasser. Kosten: ~0,06 ms pro Schuss, auch auf 450 m.
+  - Passanten: Lebenspunkte, Kopf ×3 / Beine ×0,65, Taumeln + Panik, schwerer Treffer wirft um, Tod →
+    Ragdoll, 22 s liegen, dann versinken (max. 10 Tote gleichzeitig). Tote zählen nicht zur Sollzahl,
+    es kommen sofort neue Passanten außer Sicht nach.
+  - Autos: Scheiben (Riss/Bruch), Reifen platt, Zustand sinkt (Brand bei 0).
+  - `Heat`: zählt Straftaten (Schüsse, Verletzte, Tote, beschossene Autos), baut über die Zeit ab –
+    Andockpunkt für ein späteres Fahndungslevel. Noch ohne Polizei und Anzeige.
+
 ## Nicht geschafft
 
 - Aus Block A nichts von dem, was verlangt war. Die Ski verschwinden nach dem Aussteigen wieder,
@@ -199,6 +216,12 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
   dauerhaft leer bleiben. Persönliche Flugzeuge gibt es noch nicht.
 - **Absturz-Neustart**: Bei „Unfallort“ startet man nach einem Flugzeugabsturz vor dem Terminal
   (der Knopf heißt dann „Flughafen“), statt mitten im Wald an der Absturzstelle.
+- **Waffennamen und Preise**: frei erfunden (Corva P9, Rask K20, Valkor S22, Grimm 12, Ostrin LR9);
+  Preise 2.500–24.000 $, damit man mit dem Startgeld (50.000 $) nicht gleich alles kaufen kann.
+- **Kugeln gehen durch Baumkronen und Tote**: Laub hält keine Kugel auf (sonst frustrierend), und auf
+  Leichen schießen soll nichts bewirken.
+- **Autos durch Beschuss**: Schaden pro Treffer = 0,25 × Waffenschaden × √(Schadensstufe), so dass ein
+  Auto auf „Mittel“ nach rund 20 Gewehrtreffern brennt.
 - **Tankstelle ohne Spritverbrauch**: Es gibt im Spiel keinen Treibstoff.
   - Die Tankstelle ist Kulisse und Orientierungspunkt.
   - Eine Tankfunktion kann später an der Zapfsäule angehängt werden.

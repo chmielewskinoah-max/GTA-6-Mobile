@@ -824,6 +824,80 @@ export class Effects {
     this.shake(Math.max(0, 1 - d / 60) * 1.1 * scale);
   }
 
+  /**
+   * Treffer an einer Person: feiner, dunkler Sprühnebel in Schussrichtung (dezent) und
+   * gelegentlich ein kleiner Fleck am Boden. k: Stärke 0..1,5
+   */
+  bloodHit(x, y, z, dx, dy, dz, k = 1) {
+    _c.set(0x5a0a0a);
+    _c2.set(0x2a0505);
+    const n = 3 + Math.round(k * 3);
+    for (let i = 0; i < n; i++) {
+      const sp = 0.8 + rnd() * 1.6;
+      this.soft.emit({
+        x, y, z,
+        vx: dx * sp + (rnd() - 0.5) * 0.9, vy: dy * sp + (rnd() - 0.3) * 0.9, vz: dz * sp + (rnd() - 0.5) * 0.9,
+        life: 0.28 + rnd() * 0.25, s0: 0.06, s1: 0.22 + k * 0.1, c0: _c, c1: _c2, a: 0.75, drag: 3, acc: -4, fade: 0.02,
+      });
+    }
+    if (rnd() < 0.35 + k * 0.2) {
+      const gx = x + dx * (0.3 + rnd() * 0.6);
+      const gz = z + dz * (0.3 + rnd() * 0.6);
+      this.decals.add(gx, this.ground(gx, gz, y), gz, 0x3a0505, 0.05, 0.22 + k * 0.12, 0.4, 14);
+    }
+  }
+
+  /**
+   * Einschlag einer Kugel. d = Schussrichtung; surf: 'metal' | 'wood' | 'stone' | 'dirt' | 'snow' |
+   * 'water' | 'flesh' (Personen: Blut kommt vom Treffer selbst).
+   */
+  bulletImpact(x, y, z, dx, dy, dz, surf) {
+    if (surf === 'flesh') return;
+    if (surf === 'water') {
+      _c.set(0xdde8ee);
+      for (let i = 0; i < 5; i++) {
+        this.soft.emit({
+          x, y: y + 0.02, z, vx: (rnd() - 0.5) * 0.8, vy: 2.2 + rnd() * 1.8, vz: (rnd() - 0.5) * 0.8,
+          life: 0.5 + rnd() * 0.3, s0: 0.08, s1: 0.3, c0: _c, a: 0.6, drag: 0.6, acc: -9.8, fade: 0.02,
+        });
+      }
+      return;
+    }
+    if (surf === 'metal') {
+      for (let i = 0; i < 4; i++) {
+        const sp = 2 + rnd() * 4;
+        this.glow.emit({
+          x, y, z,
+          vx: -dx * sp * 0.6 + (rnd() - 0.5) * sp, vy: (rnd() - 0.2) * sp, vz: -dz * sp * 0.6 + (rnd() - 0.5) * sp,
+          life: 0.12 + rnd() * 0.18, s0: 0.07, s1: 0.03, c0: COL.spark, c1: COL.sparkEnd, a: 1, drag: 0.5, acc: -12, fade: 0,
+        });
+      }
+      return;
+    }
+    const col = surf === 'wood' ? 0x6b4a2e : surf === 'snow' ? 0xf2f5fa : surf === 'dirt' ? 0x8a7a5e : 0x9a958c;
+    _c.set(col);
+    _c2.copy(_c).lerp(COL.dustEnd, 0.4);
+    // Staubwölkchen gegen die Schussrichtung
+    for (let i = 0; i < 3; i++) {
+      const sp = 0.6 + rnd() * 1.4;
+      this.soft.emit({
+        x, y, z,
+        vx: -dx * sp + (rnd() - 0.5) * 0.6, vy: -dy * sp + 0.3 + rnd() * 0.5, vz: -dz * sp + (rnd() - 0.5) * 0.6,
+        life: 0.5 + rnd() * 0.5, s0: 0.08, s1: 0.45 + rnd() * 0.3, c0: _c, c1: _c2, a: surf === 'snow' ? 0.7 : 0.45, drag: 2.5, acc: 0.2, fade: 0.03,
+      });
+    }
+    // ein paar Splitter
+    const gy = this.ground(x, z, y);
+    const n = surf === 'snow' ? 0 : 2;
+    for (let i = 0; i < n; i++) {
+      const sp = 1.5 + rnd() * 2;
+      this.chunks.emit({
+        x, y, z, vx: -dx * sp + (rnd() - 0.5) * 2, vy: 1 + rnd() * 2, vz: -dz * sp + (rnd() - 0.5) * 2,
+        sx: 0.025 + rnd() * 0.02, color: col, life: 1.8 + rnd(), gy, spin: 20,
+      });
+    }
+  }
+
   /** Blutfleck (dezent): wächst langsam, verschwindet nach life Sekunden */
   blood(x, y, z, size = 1.1, life = 12) {
     this.decals.add(x, y, z, 0x3a0505, 0.2, size, 2.5, life);

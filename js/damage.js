@@ -1120,6 +1120,34 @@ export class CarDamage {
 
   // ----- Feuer und Explosion
 
+  /**
+   * Von einer Kugel getroffen (Weltpunkt x/y/z): Scheiben springen oder zerbrechen, Reifen werden
+   * platt, der Zustand sinkt etwas – genug Treffer setzen das Auto in Brand.
+   */
+  shot(c, x, y, z, dmg) {
+    const D = this.state(c);
+    if (D.dead) return;
+    const t = this.traffic.types[c.type];
+    const b = t.body;
+    const loc = this.toLocal(c, x, z, {});
+    const ly = y - (c.y || 0);
+    // Reifen (seitlich in Radhöhe getroffen)
+    let tire = -1;
+    t.wheels.forEach((wh, i) => {
+      if (tire < 0 && Math.abs(loc.x - wh.x) < wh.w / 2 + 0.12 && Math.abs(loc.z - wh.z) < wh.r * 0.9 && ly < wh.r * 2) tire = i;
+    });
+    if (tire >= 0) this.setTire(c, tire, 1);
+    // Scheiben (über der Gürtellinie, zwischen Frontscheibe und Heckscheibe)
+    if (b && ly > b.belt + 0.04 && loc.z < b.ws + 0.15 && loc.z > b.re - 0.15) {
+      const i = loc.z > b.ws - 0.45 ? 0 : loc.z < b.re + 0.4 ? 1 : loc.x > 0 ? 2 : 3;
+      D.paneDmg[i] += dmg * 1.25;
+      this.checkPane(c, i);
+    }
+    D.hp = Math.max(0, D.hp - dmg * 0.25 * Math.sqrt(this.level.mult));
+    D.changed = true;
+    if (D.hp <= 0 && !D.fire && !D.dead) this.ignite(c);
+  }
+
   ignite(c) {
     const D = this.state(c);
     if (D.fire || D.dead) return;

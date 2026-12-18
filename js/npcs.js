@@ -3,6 +3,7 @@ import { BLOCK, ROAD, HALF_BLOCKS } from './world.js';
 import { buildTemplate, instantiate, animateRig, randomSpec } from './character.js';
 import { mulberry32 } from './textures.js';
 import * as Rag from './ragdoll.js';
+import { segCylinder, segSphere } from './combat.js';
 
 // Passanten, die auf den Gehwegen um die Blöcke laufen und an den
 // Zebrastreifen die Straße überqueren. Im Umland laufen sie auf Wegen
@@ -25,6 +26,12 @@ const cornerIndex = (sx, sz) => CORNERS.findIndex(([a, b]) => a === sx && b === 
 const CITY_LIMIT = HALF_BLOCKS * BLOCK + ROAD / 2;
 const _Y = new THREE.Vector3(0, 1, 0);
 const outsideCity = (x, z) => Math.max(Math.abs(x), Math.abs(z)) > CITY_LIMIT + 20;
+const BODY_H = 1.98;       // Größe einer Figur (bei Maßstab 1), Kopf ab HEAD_Y, Beine bis LEGS_Y
+const HEAD_Y = 1.66;
+const LEGS_Y = 0.86;
+const SHOT_LIE = 22;       // erschossene Passanten liegen so lange, bevor sie versinken
+const MAX_BODIES = 10;     // mehr Tote auf einmal: die ältesten versinken früher
+let targetId = 0;
 
 export class NpcManager {
   constructor(scene, world) {
@@ -57,6 +64,122 @@ export class NpcManager {
     this.nearRoute = [];
     this.nearLen = 0;
     this.nearTimer = 0;
+    this.combat = null; // Treffer-System (combat.js): jeder Passant ist ein Trefferziel
+    this.onShot = null; // (npc, info, killed) → z. B. Straftat melden
+  }
+
+  /** Treffer-System anschließen: alle Passanten (auch künftige) melden sich als Ziel an. */
+  setCombat(combat) {
+    this.combat = combat;
+    for (const n of this.npcs) this.track(n);
+  }
+
+  /** Passant als Trefferziel anmelden. */
+  track(npc) {
+    if (!this.combat) return;
+    if (!npc.target) {
+      npc.target = {
+        kind: 'npc', id: `npc${++targetId}`, npc,
+        test: (S) => this.testShot(npc, S),
+        hit: (info) => this.shot(npc, info),
+      };
+    }
+    this.combat.add(npc.target);
+  }
+
+  /** Strecke gegen den Körper: Anteil t oder -1 (setzt S.part: head | body | legs). */
+  testShot(npc, S) {
+    if (npc.dead) return -1; // Kugeln gehen durch Tote hindurch
+    const obj = npc.obj;
+    const rd = obj.userData.rd;
+    if (rd && rd.c) {
+      // fliegt durch die Luft oder liegt: Rumpf als Kugel um den Schwerpunkt
+      const t = segSphere(S, rd.c.x, rd.c.y, rd.c.z, 0.5);
+      if (t >= 0) S.part = 'body';
+      return t;
+    }
+    const p = obj.position;
+    const s = obj.scale.y;
+    const t = segCylinder(S, p.x, p.z, 0.32, p.y, p.y + BODY_H * s);
+    if (t < 0) return -1;
+    const y = S.ay + S.dy * t - p.y;
+    S.part = y > HEAD_Y * s ? 'head' : y < LEGS_Y * s ? 'legs' : 'body';
+    return t;
+  }
+
+  /**
+   * Von einer Kugel getroffen. info: { dmg, x, y, z (Trefferpunkt), dx, dy, dz (Schussrichtung),
+   * part, force, sx, sz (Schütze) }. Taumelt und flieht – oder fällt tot um.
+   */
+  shot(npc, info) {
+    if (npc.dead) return 0;
+    const mul = info.part === 'head' ? 3 : info.part === 'legs' ? 0.65 : 1;
+    const dmg = info.dmg * mul;
+    npc.hp = (npc.hp ?? 100) - dmg;
+    const killed = npc.hp <= 0;
+    this.fx?.bloodHit?.(info.x, info.y, info.z, info.dx, info.dy, info.dz, Math.min(1.5, dmg / 40));
+    let dx = info.dx;
+    let dz = info.dz;
+    const l = Math.hypot(dx, dz) || 1;
+    dx /= l;
+    dz /= l;
+    npc.fromX = info.sx;
+    npc.fromZ = info.sz;
+    const force = info.force ?? 1;
+    // von vorne getroffen: kippt nach hinten (Überschlag negativ), von hinten nach vorne
+    const facing = Math.sin(npc.heading) * dx + Math.cos(npc.heading) * dz;
+    if (killed) {
+      const v = 0.6 + force * 0.6;
+      this.throwBody(npc, dx * v, 0.4 + force * 0.25, dz * v, (facing > 0 ? 1 : -1) * (1.4 + Math.random() * 0.8 + force * 0.4), 3, true, (Math.random() - 0.5) * 2.5);
+      npc.shotDead = true;
+      this.bodyLimit();
+    } else if (npc.state === 'rag') {
+      // liegt schon / fliegt: nur ein kleiner Stoß
+      const rd = npc.obj.userData.rd;
+      if (rd && rd.v && rd.phase === 'fly') {
+        rd.v.x += dx * force * 0.5;
+        rd.v.z += dz * force * 0.5;
+      }
+    } else if (dmg * force >= 40) {
+      // schwerer Treffer (Schrot aus der Nähe, Gewehr): umgeworfen, steht wieder auf und flieht
+      const v = 1 + force * 0.7;
+      this.throwBody(npc, dx * v, 0.8, dz * v, (facing > 0 ? 1 : -1) * (1.8 + force * 0.4), 1.6 + Math.random());
+    } else {
+      // taumeln: kurzer Ruck im Oberkörper, ein Stück zurück, dann weglaufen
+      const k = Math.min(1, 0.35 + (dmg * force) / 45);
+      const r = npc.rig;
+      r.upper.rotation.x += (facing > 0 ? 0.55 : -0.55) * k;
+      r.upper.rotation.y += (Math.random() - 0.5) * 0.8 * k;
+      r.head.rotation.x = (facing > 0 ? 0.3 : -0.3) * k;
+      npc.stagT = 0.32 + 0.2 * k;
+      npc.stagX = dx * (0.9 + force) * k;
+      npc.stagZ = dz * (0.9 + force) * k;
+      npc.curSpeed = 0;
+      this.scare(npc, info.sx, info.sz, 7 + Math.random() * 4, true);
+    }
+    this.onShot?.(npc, info, killed);
+    return dmg;
+  }
+
+  /** Schüsse in der Nähe: alle im Umkreis r um (x, z) fliehen vom Schützen (fromX, fromZ) weg. */
+  panic(x, z, r, fromX, fromZ) {
+    const r2 = r * r;
+    for (const n of this.npcs) {
+      if (n.dead || n.state === 'rag') continue;
+      const p = n.obj.position;
+      const dx = p.x - x;
+      const dz = p.z - z;
+      if (dx * dx + dz * dz > r2) continue;
+      this.scare(n, fromX, fromZ, 6 + this.rand() * 5, true);
+    }
+  }
+
+  /** Zu viele Tote auf einmal: die ältesten versinken früher. */
+  bodyLimit() {
+    const dead = this.npcs.filter((n) => n.dead);
+    if (dead.length <= MAX_BODIES) return;
+    dead.sort((a, b) => (b.deadT || 0) - (a.deadT || 0));
+    for (let i = 0; i < dead.length - MAX_BODIES; i++) dead[i].sinkNow = true;
   }
 
   /** Wegpunkte in Reichweite des Spielers (alle paar Augenblicke neu gesammelt). */
@@ -263,6 +386,7 @@ export class NpcManager {
     npc.obj.rotation.y = npc.heading;
     this.scene.add(npc.obj);
     this.npcs.push(npc);
+    this.track(npc);
     return npc;
   }
 
@@ -338,6 +462,7 @@ export class NpcManager {
     npc.obj.rotation.y = heading;
     this.scene.add(npc.obj);
     this.npcs.push(npc);
+    this.track(npc);
     return npc;
   }
 
@@ -418,19 +543,28 @@ export class NpcManager {
     npc.getUp = false;
     npc.hp = 100;
     npc.dead = false;
+    npc.shotDead = false;
+    npc.sinkNow = false;
+    npc.stagT = 0;
   }
 
-  /** Erschreckt: rennt eine Weile von from weg. */
-  scare(npc, fromX, fromZ) {
-    if (npc.state === 'rag' || npc.state === 'flee' || npc.dead) return;
+  /**
+   * Erschreckt: rennt eine Weile von from weg. time: wie lange (sonst 3–5 s);
+   * renew: auch wer schon flieht, läuft erneut (länger, vom neuen Auslöser weg).
+   */
+  scare(npc, fromX, fromZ, time = 0, renew = false) {
+    if (npc.state === 'rag' || npc.dead) return;
+    if (npc.state === 'flee' && !renew) return;
+    npc.timer = Math.max(npc.state === 'flee' ? npc.timer : 0, time || 3 + this.rand() * 2);
     npc.state = 'flee';
-    npc.timer = 3 + this.rand() * 2;
+    npc.panic = time > 0;
     npc.fromX = fromX;
     npc.fromZ = fromZ;
     npc.rig.lookYaw = 0;
   }
 
   remove(npc) {
+    this.combat?.remove(npc.target);
     this.scene.remove(npc.obj);
     npc.obj.skeleton.dispose();
     this.npcs.splice(this.npcs.indexOf(npc), 1);
@@ -478,25 +612,30 @@ export class NpcManager {
     const pp = player.position;
     this.updateNearRoutes(pp, dt);
 
-    // Anzahl an Zielwert anpassen (pro Frame nur wenige, um Ruckler zu vermeiden)
+    // Anzahl an Zielwert anpassen (pro Frame nur wenige, um Ruckler zu vermeiden).
+    // Tote zählen nicht mit: für sie kommen sofort neue Passanten (außer Sicht) nach.
     const cap = this.capFor(pp);
+    let deadN = 0;
+    for (const n of this.npcs) if (n.dead) deadN++;
     let budget = this.firstFill ? MAX_NPCS : 2;
-    while (this.npcs.length < cap && budget-- > 0) {
+    while (this.npcs.length - deadN < cap && budget-- > 0) {
       if (!this.spawn(pp, camera, !this.firstFill)) break;
     }
-    if (this.npcs.length >= cap) this.firstFill = false;
-    while (this.npcs.length > this.target) {
-      // die am weitesten entfernten zuerst entfernen
-      let far = this.npcs[0];
+    if (this.npcs.length - deadN >= cap) this.firstFill = false;
+    while (this.npcs.length - deadN > this.target) {
+      // die am weitesten entfernten (Lebenden) zuerst entfernen
+      let far = null;
       let farD = -1;
       for (const n of this.npcs) {
+        if (n.dead) continue;
         const d = n.obj.position.distanceToSquared(pp);
         if (d > farD) { farD = d; far = n; }
       }
+      if (!far) break;
       this.remove(far);
     }
 
-    let excess = this.npcs.length - cap;
+    let excess = this.npcs.length - deadN - cap;
     let gone = null;
     for (const npc of this.npcs) {
       const pos = npc.obj.position;
@@ -525,8 +664,11 @@ export class NpcManager {
         let diff = desired - npc.heading;
         diff = Math.atan2(Math.sin(diff), Math.cos(diff));
         npc.heading += diff * (1 - Math.exp(-5 * dt));
-        wantSpeed = 4.4;
-        if (npc.timer <= 0) this.rejoin(npc);
+        wantSpeed = npc.panic ? 5.2 : 4.4;
+        if (npc.timer <= 0) {
+          npc.panic = false;
+          this.rejoin(npc);
+        }
       } else if (npc.state === 'idle') {
         npc.timer -= dt;
         npc.rig.lookYaw = Math.sin(npc.timer * 0.8) * 0.6;
@@ -566,6 +708,14 @@ export class NpcManager {
         wantSpeed *= 0.3;
       }
 
+      // getroffen: kurz taumeln (ein Stück zurück, nicht laufen)
+      if (npc.stagT > 0) {
+        npc.stagT -= dt;
+        wantSpeed = 0;
+        const k = Math.max(0, npc.stagT) * 3;
+        pos.x += npc.stagX * k * dt;
+        pos.z += npc.stagZ * k * dt;
+      }
       npc.curSpeed += (wantSpeed - npc.curSpeed) * (1 - Math.exp(-6 * dt));
       pos.x += Math.sin(npc.heading) * npc.curSpeed * dt;
       pos.z += Math.cos(npc.heading) * npc.curSpeed * dt;
@@ -608,8 +758,13 @@ export class NpcManager {
           this.fx.blood(c.x, this.world.groundHeightAt(c.x, c.z, c.y + 0.5), c.z, 1.1, 14);
         }
         // nach ein paar Sekunden langsam im Boden versinken und verschwinden
-        if (npc.deadT > 8) rd.sink = (rd.sink || 0) + dt * 0.3;
-        if (npc.deadT > 9.5) return true;
+        // (Erschossene bleiben länger liegen, außer es liegen schon zu viele herum)
+        const lie = npc.sinkNow ? 0 : npc.shotDead ? SHOT_LIE : 8;
+        if (npc.deadT > lie) {
+          rd.sink = (rd.sink || 0) + dt * 0.3;
+          npc.sinkT = (npc.sinkT || 0) + dt;
+        }
+        if (npc.sinkT > 1.5) return true;
       }
     } else if (npc.dead) {
       return true;

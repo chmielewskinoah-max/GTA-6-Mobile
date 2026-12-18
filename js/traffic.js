@@ -5,6 +5,7 @@ import { beamTexture, glowTexture } from './textures.js';
 import { mulberry32 } from './textures.js';
 import { CarDamage } from './damage.js';
 import { TireMarks } from './marks.js';
+import { segBox } from './combat.js';
 
 // Parkende Autos am Straßenrand + fließender Verkehr (Rechtsverkehr).
 
@@ -2001,4 +2002,63 @@ Traffic.prototype.setNight = function setNight(n) {
   this.lightsMat.color.setScalar(0.8 + n * 2.2);
   this.beamMat.opacity = n * 0.7;
   this.beams.visible = n > 0.02;
+};
+
+/**
+ * Alle Autos als ein Trefferziel (combat.js): Kugeln bleiben an der Karosserie hängen
+ * (Form: Quader bis zur Dachlinie), beschädigen Scheiben, Reifen und den Zustand.
+ */
+Traffic.prototype.shotTarget = function shotTarget() {
+  const lists = [this.parked, this.cars];
+  const box = (S, c, t, y0) => {
+    const tb = segBox(S, c.x, c.z, c.heading, t.width / 2, t.length / 2, y0 + 0.12, y0 + t.topMax);
+    if (tb < 0) return -1;
+    // über Haube und Kofferraum ist die Karosserie niedriger: bis unter die Dachlinie weitergehen
+    const sn = Math.sin(c.heading);
+    const cs = Math.cos(c.heading);
+    const step = 0.12 / S.len;
+    for (let k = 0, u = tb; k < 60 && u <= 1; k++, u += step) {
+      const x = S.ax + S.dx * u - c.x;
+      const z = S.az + S.dz * u - c.z;
+      const lx = x * cs - z * sn;
+      const lz = x * sn + z * cs;
+      if (Math.abs(lx) > t.width / 2 + 0.01 || Math.abs(lz) > t.length / 2 + 0.01) {
+        if (k > 0) return -1; // wieder draußen, ohne die Karosserie zu berühren
+        continue;
+      }
+      if (S.ay + S.dy * u <= y0 + this.carTopAt(t, lz)) return u;
+    }
+    return -1;
+  };
+  return {
+    kind: 'car',
+    id: 'traffic',
+    test: (S) => {
+      // grobe Vorauswahl: Bereich der Strecke (+ Autolänge)
+      const x0 = Math.min(S.ax, S.ax + S.dx) - 3.5;
+      const x1 = Math.max(S.ax, S.ax + S.dx) + 3.5;
+      const z0 = Math.min(S.az, S.az + S.dz) - 3.5;
+      const z1 = Math.max(S.az, S.az + S.dz) + 3.5;
+      let best = -1;
+      for (const list of lists) {
+        for (const c of list) {
+          if (!Traffic.present(c) || c.x < x0 || c.x > x1 || c.z < z0 || c.z > z1) continue;
+          const t = this.types[c.type];
+          const u = box(S, c, t, c.y || 0);
+          if (u >= 0 && (best < 0 || u < best)) {
+            best = u;
+            S.ref = c;
+            S.part = 'car';
+          }
+        }
+      }
+      return best;
+    },
+    hit: (info) => {
+      const c = info.ref;
+      if (!c) return;
+      this.damage.shot(c, info.x, info.y, info.z, info.dmg);
+      this.onShotCar?.(c, info);
+    },
+  };
 };

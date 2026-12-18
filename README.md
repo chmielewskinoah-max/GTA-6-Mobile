@@ -138,6 +138,12 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Treffer-System (0.32.0)** – Grundlage für Waffen (Bedienung, Läden und Waffe in der Hand folgen in den nächsten Updates):
+  - Fünf Waffen mit eigenen Werten (frei erfundene Modelle): Pistole „Corva P9“, Maschinenpistole „Rask K20“, Sturmgewehr „Valkor S22“, Schrotflinte „Grimm 12“, Scharfschützengewehr „Ostrin LR9“ – je mit Magazin und Reserve-Munition; gekaufte Waffen und Munition werden gespeichert und bleiben auch nach dem Tod
+  - Kugeln treffen Passanten, Autos, Gebäude, Bäume, Masten, Gelände und Wasser (mit Staub, Splittern, Funken bzw. Spritzern am Einschlag); Baumkronen lassen sie durch
+  - **Passanten** haben Lebenspunkte: Kopftreffer zählen dreifach, Beine weniger; getroffen zucken und taumeln sie und laufen in Panik davon, schwere Treffer werfen sie um, tödliche lassen sie zusammensacken (dezentes Blut). Wer in der Nähe ist, flieht ebenfalls. Tote bleiben eine Weile liegen und werden sofort durch neue Passanten (außer Sicht) ersetzt
+  - **Autos**: Scheiben springen und zerbrechen, Reifen werden platt, genug Treffer setzen das Auto in Brand
+  - Straftaten werden bereits mitgezählt – Grundlage für ein späteres Fahndungslevel (noch keine Polizei)
 - **Abstürze und Grenzen (0.31.0)**:
   - In der Luft zerschellt das Flugzeug an **Gebäuden, Bäumen, Masten, Liftstützen, Liftseilen und anderen Flugzeugen** (Explosion, Trümmer, Rauch; der Todesbildschirm nennt den Grund, z. B. „In ein Liftseil geflogen“)
   - **Kartenrand und Höhengrenze** (ab 950 m): Warnung „KEHRE UM!“ mit Countdown – wer nicht umdreht, dessen Flugzeug bricht nach 7 s in der Luft auseinander (am äußersten Rand bzw. über 1150 m sofort)
@@ -229,7 +235,9 @@ js/character.js     Figuren-Baukasten (Lucas + Zufalls-Outfits), Skinning, Anima
 js/player.js        Bewegung, Physik, Animation
 js/camera.js        Third-Person-Kamera
 js/controls.js      Touch-Joystick, Umsehen, Buttons, Tastatur
-js/npcs.js          Passanten: Spawnen, Laufwege, Dichte
+js/npcs.js          Passanten: Spawnen, Laufwege, Dichte, Treffer (Taumeln, Fliehen, Tod)
+js/weapons.js       Waffendaten (Schaden, Feuerrate, Reichweite, Streuung, Magazin) und Inventar mit Munition (gespeichert)
+js/combat.js        Treffer-System: Trefferziele (Passanten, Autos, Spieler), Schussbahn gegen Hindernisse/Gelände, Straftaten-Zähler (für später)
 js/carkit.js        Baukasten für Automodelle (Flächen aus Profiltabellen, Aufsätze, Leuchten)
 js/cars.js          Automodelle (6 Sportwagen in zwei Detailstufen, Leistungs-, Fahrwerks- und Motordaten)
 js/traffic.js       Parkende Autos + Verkehr, Detailstufen, Kreuzungslogik, Fahrphysik
