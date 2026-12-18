@@ -31,11 +31,11 @@ import { Combat } from './combat.js';
 import { Navi, fmtDist } from './navi.js';
 import { Guns } from './gunplay.js';
 import { GunShopMenu } from './gunshopui.js';
-import { measureViewport, viewW, viewH } from './viewport.js';
+import { measureViewport, viewW, viewH, viewInfo } from './viewport.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.39.0 · Schneefahrzeuge';
+const VERSION = '0.39.1 · iPad-Vollbild';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 
@@ -422,7 +422,7 @@ window.addEventListener('keydown', (e) => {
 let baseFov = 62;
 let fovKick = 0; // Launch Control: Sichtfeld weitet sich kurz beim Start
 function onResize() {
-  measureViewport(); // iOS-App: Lücke unter dem gemeldeten Fenster (viewport.js)
+  measureViewport(); // iOS-App: Seite so hoch wie der Bildschirm, damit iOS das Fenster vergrößert (viewport.js)
   const w = viewW();
   const h = viewH();
   gfx.resize();
@@ -432,12 +432,17 @@ function onResize() {
   camera.fov = baseFov + fovKick;
   camera.updateProjectionMatrix();
   minimap.layout();
+  const vi = document.getElementById('view-info');
+  if (vi) vi.textContent = viewInfo(); // nur in der iOS-App: Bildfläche gegen Bildschirm
 }
 window.addEventListener('resize', onResize);
 window.visualViewport?.addEventListener('resize', onResize);
 // iOS meldet die neue Größe nach dem Drehen manchmal erst verspätet
 window.addEventListener('orientationchange', () => setTimeout(onResize, 350));
 onResize();
+// iOS-App: das Fenster wird ca. 0,5–1 s nach dem Start größer – falls das resize-Ereignis ausbleibt
+setTimeout(onResize, 1200);
+setTimeout(onResize, 3000);
 
 // ---------- Start (Tippen auf den Ladebildschirm, sobald alles bereit ist) ----------
 const hint = document.getElementById('hint');

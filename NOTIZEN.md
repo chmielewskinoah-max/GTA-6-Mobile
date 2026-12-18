@@ -188,10 +188,15 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
   Schneemobile und Pistenraupen detaillierter, Pistenraupe mit nicht funktionsfähigem Seilarm.
   Rückfragen beantwortet: alle drei Schneemobil-Bauformen, Ausleger nach vorne über die Kabine
   wie im echten Betrieb, Pistenraupe rot wie bisher):
-  - `js/viewport.js` (neu): `measureViewport()`, `viewW()`, `viewH()`; CSS-Variable `--vgap`.
+  - `js/viewport.js` (neu): `measureViewport()`, `viewW()`, `viewH()`; CSS-Variable `--vgap`
+    (in 0.39.1 ersetzt durch `--app-h` und die Mindesthöhe der Seite, siehe Entscheidungen).
   - `js/lifts.js`: `LIFT_RATE = 2`; `js/liftride.js`: Schlepplift-Phase `wait`.
   - `js/snowcraft.js` neu geschrieben (Baukasten `Kit`), `js/rides.js`: `SLED_VARIANTS`,
     `SLED_LINEUP`.
+- **iPad-Balken, zweiter Anlauf (0.39.1)** (Rückmeldung: Balken unten in der iPad-App weiterhin da;
+  Frage, ob Bedienfehler, Spielfehler oder nicht behebbar): iOS-Fehler (WebKit 301108), kein
+  Bedienfehler. Umgehung über die Mindesthöhe der Seite, Anzeige „Bild · Bildschirm“ im
+  Pause-Menü zum Nachprüfen auf dem Gerät (Entscheidungen: „zweiter Anlauf“).
 
 ## Nicht geschafft
 
@@ -430,7 +435,31 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
     240 km/h ist ein Baum damit tödlich – gewollt, man sitzt ungeschützt.
   - Kollisionen bei hohem Tempo: Die Fahrt wird schon in Teilschritte von höchstens 0,6 m
     zerlegt, Bäume und Stützen werden also nicht übersprungen.
-- **iPad: Spielbild bis ganz unten (0.39.0)**:
+- **iPad: Spielbild bis ganz unten – zweiter Anlauf (0.39.1)** (Rückmeldung: Balken mit 0.39.0
+  unverändert da):
+  - **Warum 0.39.0 nicht wirkte**: Es ist der iOS-/iPadOS-26-Fehler WebKit 301108. Andere Entwickler
+    haben gemessen, dass iOS unterhalb des zu kurzen Fensters gar nichts zeichnet – ein höheres
+    Spielbild oder nach unten verlängerte Ebenen bleiben unsichtbar. Das Fenster ist aber nur so
+    lange zu kurz, wie die Seite (html) nicht höher ist; ist sie mindestens bildschirmhoch,
+    vergrößert iOS das Fenster nach ca. 0,4–0,9 s und meldet ein `resize`.
+  - **Neu**: In der App (nur iOS: `@supports (-webkit-touch-callout: none)` und
+    `display-mode: standalone`/`fullscreen`) bekommt `html` eine Mindesthöhe: `--app-h` (genaue
+    Bildschirmhöhe, per JS aus `screen.width/height`, nur bei voller Fensterbreite), sonst
+    `100 % + safe-area-inset-top`. Genau bildschirmhoch statt „100 % + Statusleiste“, damit die
+    Seite nach dem Vergrößern nicht höher ist als der Bildschirm (sonst ließe sie sich verschieben).
+    Die `--vgap`-Verlängerung aus 0.39.0 ist entfernt; `viewH()` ist wieder `innerHeight`.
+  - Nach dem Start wird nach 1,2 s und 3 s noch einmal gemessen, falls das `resize` ausbleibt.
+  - **Anzeige im Pause-Menü** (nur in der iOS-App, ganz unten unter der Version):
+    „Bild 1366 × 1024 · Bildschirm 1366 × 1024“, bei einer Lücke „(fehlt 24)“. So lässt sich auf dem
+    Gerät ablesen, ob der Trick greift.
+  - **Falls es weiterhin nicht geht**: Statusleiste auf „default“/„black“ umstellen (Icon muss neu
+    zum Home-Bildschirm hinzugefügt werden). Laut Berichten wandert der Streifen dann aber nur nach
+    oben (undurchsichtige Statusleiste) – auf iOS 26 lässt sich der Fehler nicht in jedem Fall
+    umgehen, bis Apple ihn behebt.
+  - Quellen: WebKit-Bug 301108; github.com/LivingSparks10/ios-pwa-status-bar-gap (Messungen,
+    Root-Höhe 100vh); frappe-ui PR 1284 und dizey PR 155 (iOS 26, `html { min-height: … }`,
+    auf dem iPad ca. 24 pt Lücke).
+- **iPad: Spielbild bis ganz unten (0.39.0, ohne Wirkung – siehe 0.39.1)**:
   - **Ursache**: In der Home-Bildschirm-App mit `black-translucent`-Statusleiste meldet iOS
     `innerHeight` (und `100%`/`100dvh`) um die Höhe der Statusleiste zu klein – auf dem
     Bildschirmfoto blieben unten ca. 64 Pixel (32 Punkte) frei, dort sah man den Hintergrund.
@@ -443,9 +472,8 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
     `viewW()`/`viewH()` statt `innerWidth`/`innerHeight`. Neu messen bei Größen- und
     Drehungswechsel (nach dem Drehen 350 ms später noch einmal, iOS meldet die Maße verzögert).
   - Im Browser und auf anderen Geräten ist die Lücke 0, dort ändert sich nichts.
-  - Nur im Simulator geprüft (iPad 1366 × 1024 mit gemeldeten 1000 px). Falls es auf dem Gerät
-    nicht reicht: Statusleisten-Stil auf `black` stellen (dann ist das Fenster richtig groß,
-    oben aber ein schwarzer Streifen).
+  - Nur im Simulator geprüft (iPad 1366 × 1024 mit gemeldeten 1000 px) – auf dem Gerät ohne
+    Wirkung, weil iOS unterhalb des kurzen Fensters nichts zeichnet.
 - **Lifte doppelt so schnell (0.39.0)**:
   - `LIFT_RATE = 2` multipliziert die Uhr jeder Liftlinie – das ganze Fahrprofil wird schneller
     (langsamer Einstieg, Beschleunigen, Strecke, Türen, Bügel), das Verhältnis bleibt gleich.

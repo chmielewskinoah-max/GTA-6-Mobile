@@ -1,7 +1,7 @@
 * { box-sizing: border-box; }
 
 /* --ui = Größe der Steuerung (Einstellung), wird per JS gesetzt */
-:root { --ui: 1; --vgap: 0px; } /* --vgap: Lücke unter dem Fenster in der iOS-App (viewport.js) */
+:root { --ui: 1; }
 
 html, body {
   margin: 0;
@@ -22,7 +22,7 @@ html, body {
   position: fixed;
   inset: 0;
   width: 100%;
-  height: calc(100% + var(--vgap));
+  height: 100%;
   display: block;
 }
 
@@ -1766,7 +1766,13 @@ body.in-lift.lift-ctl .lift-btn { animation: lift-in .35s ease-out; }
 .lift-skip { right: calc(120px * var(--ui) + env(safe-area-inset-right)); width: calc(118px * var(--ui)); }
 body.dying #lift-ui { display: none; }
 
-/* ---------- iOS-App: Vollbild-Ebenen bis ganz unten (Lücke unter dem gemeldeten Fenster, viewport.js) ---------- */
-#touch-layer, #lift-fade, #bigmap, #menu, #overlay, #hurt-vignette, #death, #garage, #gunshop, #scope, #wheel { bottom: calc(0px - var(--vgap)); }
-/* Bildmitte des (verlängerten) Spielbilds */
-#crosshair, #hitmark { top: calc(50% + var(--vgap) / 2); }
+/* ---------- iPad/iPhone-App vom Home-Bildschirm: Fenster bis ganz unten (WebKit-Bug 301108, viewport.js) ----------
+   Ist die Seite mindestens so hoch wie der Bildschirm, vergrößert iOS das anfangs zu kurze Fenster.
+   --app-h = Bildschirmhöhe (per JS, nur bei voller Fensterbreite); sonst 100 % + Statusleiste. */
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: standalone), (display-mode: fullscreen) {
+    html { min-height: var(--app-h, calc(100% + env(safe-area-inset-top, 0px))); }
+  }
+}
+.view-info { display: block; margin-top: 2px; font-size: 11px; opacity: .8; }
+.view-info:empty { display: none; }

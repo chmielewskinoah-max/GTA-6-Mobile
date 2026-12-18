@@ -1,4 +1,5 @@
 import { SETTINGS } from './settings.js';
+import { viewInfo } from './viewport.js';
 
 // Pause-/Optionsmenü oben rechts.
 
@@ -188,6 +189,8 @@ export class Menu {
     this.isOpen = true;
     this.panel.classList.remove('hidden');
     for (const r of this.refreshers) r();
+    const vi = document.getElementById('view-info'); // iOS-App: Bildfläche gegen Bildschirm
+    if (vi) vi.textContent = viewInfo();
     this.button.classList.add('hidden');
     this.onOpen?.();
   }

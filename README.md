@@ -140,8 +140,10 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **iPad-Vollbild, zweiter Anlauf (0.39.1)**: Der Balken unten in der iPad-App war mit 0.39.0 noch da. Ursache ist ein bekannter Fehler in iOS/iPadOS 26 (WebKit-Bug 301108): Eine Home-Bildschirm-App mit durchsichtiger Statusleiste bekommt ein Fenster, das um die Höhe der Statusleiste zu kurz ist, und unterhalb davon zeichnet iOS gar nichts – das größere Spielbild aus 0.39.0 konnte deshalb nicht helfen. Neu: Die Seite selbst ist in der App so hoch wie der ganze Bildschirm; dann vergrößert iOS das Fenster etwa eine Sekunde nach dem Start auf den vollen Bildschirm. Ganz unten im Pause-Menü (unter der Versionsnummer) steht in der App jetzt „Bild … · Bildschirm …“ – fehlt etwas, steht dort, wie viel
+
 - **iPad-Vollbild, schnellere Lifte und neue Schneefahrzeuge (0.39.0)**:
-  - **iPad/iPhone-App ganz im Vollbild**: Als App vom Home-Bildschirm gestartet, blieb unten ein dunkler Balken. iOS meldet der App dort ein Fenster, das um die Höhe der Statusleiste zu klein ist. Das Spiel misst diese Lücke jetzt und zieht Bild, Steuerung und Menüs bis an den unteren Rand. Im Browser (Safari) ändert sich nichts
+  - **iPad/iPhone-App ganz im Vollbild** (erster Versuch, hat auf dem Gerät nicht gewirkt – siehe 0.39.1): Als App vom Home-Bildschirm gestartet, blieb unten ein dunkler Balken. Das Spiel maß die Lücke und verlängerte Bild, Steuerung und Menüs nach unten
   - **Lifte doppelt so schnell**: Strecke und Stationen laufen im Grundtempo doppelt so schnell, das Einsteigen unten bleibt langsamer als die Fahrt. TEMPO 2× und 4× gibt es weiterhin obendrauf (4× = 8-fach so schnell wie bis 0.38.0). Gondel-Bergfahrt ca. 1,5 min bei 1× (vorher 3 min), ca. 25 s bei 4×; Sesselbahn ca. 1 min, Schlepplift ca. 30 s. Am Schlepplift wartet die Figur kurz in der Spur, falls der nächste Bügel noch nicht da ist
   - **Schneemobile in drei Bauformen** (gleich schnell, bis 240 km/h):
     - **„Vektor 600 R“ (Sport, Rot und Gelb)**: flach und kantig, kurzes Windschild, Rennstreifen, LED-Scheinwerfer, Heckbügel
@@ -295,7 +297,7 @@ icons/              App-Icons (192/512 px, normal und „maskable“ für Androi
 css/style.css       HUD, Joystick, Buttons, Ladebildschirm
 img/                Bilder für den Ladebildschirm (Aufnahmen aus dem Spiel)
 js/main.js          Renderer, Licht, Laden in Etappen + Aufwärmen, Game Loop
-js/viewport.js      Echte Bildschirmgröße (in der iOS-App fehlt unten die Höhe der Statusleiste – wird gemessen und aufgefüllt)
+js/viewport.js      Bildfläche in der iPad-/iPhone-App: Seite so hoch wie der Bildschirm (Umgehung des iOS-Fehlers mit dem zu kurzen Fenster), Anzeige „Bild · Bildschirm“ im Pause-Menü
 js/pwa.js           Service Worker anmelden, „App installieren“-Knopf (Android/Chrome)
 js/world.js         Stadtgenerierung, Bodenhöhe, Kollision, Kamera-Raycast, Umland zusammensetzen
 js/layout.js        Karte des Umlands: Straßenverläufe, Flugplatz, Hof, Schlucht, Teich, Berge, Pisten und Lifte (hier neue Gebiete eintragen)
