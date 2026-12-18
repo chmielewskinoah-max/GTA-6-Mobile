@@ -5,6 +5,7 @@ const JOY_RADIUS = 60;      // maximale Auslenkung des Knopfs in px (bei Größe
 const DEAD_ZONE = 0.08;
 const LOOK_SENS = 0.0055;   // Radiant pro px
 const HB_PX = 62;           // so weit (px) den Finger auf der Lenkung hochziehen = Handbremse
+const clampN = (v, a, b) => Math.min(b, Math.max(a, v));
 
 export class Controls {
   constructor() {
@@ -26,6 +27,12 @@ export class Controls {
     this.joyCenter = { x: 0, y: 0 };
     this.lookId = null;
     this.lastLook = { x: 0, y: 0 };
+    // Lift: ganzer Bildschirm zum Umsehen, zweiter Finger = Zoom (Pinch), am PC das Mausrad
+    this.lookAll = false;
+    this.pinchId = null;
+    this.pinchPos = { x: 0, y: 0 };
+    this.pinchDist = 0;
+    this.zoom = 1;          // seit dem letzten read(): < 1 = näher heran, > 1 = weiter weg
 
     this.updateRestPosition();
     this.placeBase(this.rest.x, this.rest.y);
@@ -35,6 +42,12 @@ export class Controls {
     this.layer.addEventListener('pointerup', (e) => this.onUp(e));
     this.layer.addEventListener('pointercancel', (e) => this.onUp(e));
     this.layer.addEventListener('lostpointercapture', (e) => this.onUp(e));
+    this.layer.addEventListener('wheel', (e) => {
+      if (!this.lookAll) return;
+      e.preventDefault();
+      const px = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
+      this.zoom *= Math.exp(clampN(px, -200, 200) * 0.0015);
+    }, { passive: false });
 
     // Fahr-Buttons (gedrückt halten): Gas, Bremse, links, rechts
     this.driveMode = false;
@@ -86,6 +99,8 @@ export class Controls {
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.releaseAll(); });
     window.addEventListener('pagehide', () => this.releaseAll());
     window.addEventListener('contextmenu', (e) => e.preventDefault());
+    // Safari: Zwei-Finger-Geste zoomt sonst die ganze Seite (Lift-Zoom macht das Spiel selbst)
+    document.addEventListener('gesturestart', (e) => e.preventDefault());
     window.addEventListener('resize', () => {
       this.updateRestPosition();
       if (this.joyId === null) this.placeBase(this.rest.x, this.rest.y);
@@ -247,7 +262,7 @@ export class Controls {
   releasePointer(id) {
     this.ptrs.delete(id);
     for (const r of this.ptrReleases) r(id);
-    if (id === this.joyId || id === this.lookId) this.onUp({ pointerId: id });
+    if (id === this.joyId || id === this.lookId || id === this.pinchId) this.onUp({ pointerId: id });
   }
 
   /** Alle Finger los (App im Hintergrund, Fokus weg). */
@@ -256,6 +271,7 @@ export class Controls {
     for (const r of this.holdResets) r();
     if (this.joyId !== null) this.onUp({ pointerId: this.joyId });
     this.lookId = null;
+    this.pinchId = null;
   }
 
   /**
@@ -299,6 +315,20 @@ export class Controls {
     if (!on) for (const r of this.holdResets) r();
   }
 
+  /** Im Lift: kein Joystick, überall umsehen, zwei Finger (oder Mausrad) zoomen. */
+  setLookAll(on) {
+    this.lookAll = on;
+    if (on && this.joyId !== null) {
+      this.joyId = null;
+      this.move.x = this.move.y = 0;
+      this.placeKnob(0, 0);
+      this.placeBase(this.rest.x, this.rest.y);
+      this.base.classList.remove('active');
+    }
+    if (!on) this.pinchId = null;
+    this.zoom = 1;
+  }
+
   updateRestPosition() {
     const probe = getComputedStyle(document.getElementById('safe-probe'));
     const safeLeft = parseFloat(probe.paddingLeft) || 0;
@@ -327,9 +357,16 @@ export class Controls {
 
   onDown(e) {
     e.preventDefault();
-    const isJoySide = !this.driveMode && e.clientX < window.innerWidth * 0.45;
+    const isJoySide = !this.driveMode && !this.lookAll && e.clientX < window.innerWidth * 0.45;
 
-    if (isJoySide && this.joyId === null) {
+    if (this.lookAll && this.lookId !== null && this.pinchId === null && e.pointerId !== this.lookId) {
+      // zweiter Finger: Zoomen (solange beide liegen, dreht die Kamera nicht)
+      this.pinchId = e.pointerId;
+      try { this.layer.setPointerCapture(e.pointerId); } catch { /* Finger schon weg */ }
+      this.pinchPos.x = e.clientX;
+      this.pinchPos.y = e.clientY;
+      this.pinchDist = Math.hypot(e.clientX - this.lastLook.x, e.clientY - this.lastLook.y);
+    } else if (isJoySide && this.joyId === null) {
       this.joyId = e.pointerId;
       try { this.layer.setPointerCapture(e.pointerId); } catch { /* Finger schon weg */ }
       this.placeBase(e.clientX, e.clientY);
@@ -360,11 +397,19 @@ export class Controls {
       if (mag < DEAD_ZONE) { mx = 0; my = 0; }
       this.move.x = mx;
       this.move.y = my;
-    } else if (e.pointerId === this.lookId) {
-      this.look.x += e.clientX - this.lastLook.x;
-      this.look.y += e.clientY - this.lastLook.y;
-      this.lastLook.x = e.clientX;
-      this.lastLook.y = e.clientY;
+    } else if (e.pointerId === this.lookId || e.pointerId === this.pinchId) {
+      if (this.pinchId === null) {
+        this.look.x += e.clientX - this.lastLook.x;
+        this.look.y += e.clientY - this.lastLook.y;
+      }
+      const p = e.pointerId === this.lookId ? this.lastLook : this.pinchPos;
+      p.x = e.clientX;
+      p.y = e.clientY;
+      if (this.pinchId !== null) {
+        const d = Math.hypot(this.pinchPos.x - this.lastLook.x, this.pinchPos.y - this.lastLook.y);
+        if (d > 20 && this.pinchDist > 20) this.zoom *= this.pinchDist / d; // auseinander = näher heran
+        this.pinchDist = d;
+      }
     }
   }
 
@@ -376,8 +421,17 @@ export class Controls {
       this.placeKnob(0, 0);
       this.placeBase(this.rest.x, this.rest.y);
       this.base.classList.remove('active');
+    } else if (e.pointerId === this.pinchId) {
+      this.pinchId = null;
     } else if (e.pointerId === this.lookId) {
       this.lookId = null;
+      if (this.pinchId !== null) {
+        // der zweite Finger bleibt liegen und dreht ab jetzt die Kamera
+        this.lookId = this.pinchId;
+        this.lastLook.x = this.pinchPos.x;
+        this.lastLook.y = this.pinchPos.y;
+        this.pinchId = null;
+      }
     }
   }
 
@@ -385,6 +439,8 @@ export class Controls {
   reset() {
     this.joyId = null;
     this.lookId = null;
+    this.pinchId = null;
+    this.zoom = 1;
     this.move.x = this.move.y = 0;
     this.look.x = this.look.y = 0;
     this.jumpQueued = false;
@@ -421,6 +477,7 @@ export class Controls {
       moveY: my,
       lookX: this.look.x * LOOK_SENS,
       lookY: this.look.y * LOOK_SENS,
+      zoom: this.zoom,
       jump: this.jumpQueued,
       // Fahren: Buttons oder Tastatur (W/S/A/D, Pfeiltasten)
       gas: this.hold.gas || k.has('KeyW') || k.has('ArrowUp'),
@@ -434,6 +491,7 @@ export class Controls {
     };
     this.look.x = 0;
     this.look.y = 0;
+    this.zoom = 1;
     this.jumpQueued = false;
     return input;
   }

@@ -586,7 +586,8 @@ function frame(now) {
     rideFocus.set(r.x, r.y, r.z);
     tpCam.update(dt, rideFocus, followYaw, Math.min(2.5, Math.abs(r.speed) * 0.08), camFollow);
   } else if (carCtl.state === 'lift') {
-    // im Lift: frei umsehen (Wischen), die Kamera folgt dem Sitz
+    // im Lift: überall frei umsehen (Wischen), zwei Finger / Mausrad zoomen; die Kamera fährt mit
+    tpCam.zoom(input.zoom);
     tpCam.update(dt, liftRider.focus);
   } else if (carCtl.state === 'fly') {
     // Flugzeug: Verfolger- oder Cockpitkamera

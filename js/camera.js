@@ -18,9 +18,12 @@ const MODES = {
   car: { height: 1.7, distance: 8.5, minDist: 1.2 },
   sled: { height: 1.55, distance: 6.6, minDist: 1.2 },      // Schneemobil
   groomer: { height: 3.6, distance: 15, minDist: 3 },       // Pistenraupe: höher und weiter hinten
-  lift: { height: 1.35, distance: 5.6, minDist: 0.8 },      // Sessel / Schlepplift
-  gondola: { height: 1.3, distance: 6.8, minDist: 0.8 },    // Gondel: Kabine samt Figur im Blick
+  // Lifte: weiter weg, zoombar (zwei Finger / Mausrad) und fest mit dem Fahrzeug mitgeführt
+  lift: { height: 1.35, distance: 7.5, minDist: 0.8, ride: true },   // Sessel / Schlepplift
+  gondola: { height: 1.3, distance: 9.5, minDist: 0.8, ride: true },  // Gondel: Kabine mittig im Bild
 };
+const ZOOM_MIN = 0.35;      // Lift-Zoom: Faktor auf den Abstand
+const ZOOM_MAX = 2.4;
 
 export class ThirdPersonCamera {
   constructor(camera, world) {
@@ -46,13 +49,22 @@ export class ThirdPersonCamera {
     this.pitchMin = PITCH_MIN;          // beim Zielen weiter nach oben schauen
     this.pivot = new THREE.Vector3();   // Punkt, auf den die Kamera schaut (Bildmitte)
     this.right = new THREE.Vector3();
+    this.rideZoom = 1;                  // Lift-Zoom (bleibt für die nächste Fahrt erhalten)
+    this.lastFocus = new THREE.Vector3();
   }
 
   setMode(name) {
     this.mode = MODES[name];
-    this.distance = this.mode.distance;
+    this.distance = this.mode.distance * (this.mode.ride ? this.rideZoom : 1);
     if (name === 'car' || name === 'sled') this.pitch = Math.min(Math.max(this.pitch, 0.18), 0.4);
     if (name === 'groomer') this.pitch = Math.min(Math.max(this.pitch, 0.25), 0.5);
+  }
+
+  /** Lift: heran- (f < 1) oder herauszoomen (f > 1). */
+  zoom(f) {
+    if (!this.mode.ride || !Number.isFinite(f) || f <= 0 || f === 1) return;
+    this.rideZoom = THREE.MathUtils.clamp(this.rideZoom * f, ZOOM_MIN, ZOOM_MAX);
+    this.distance = this.mode.distance * this.rideZoom;
   }
 
   rotate(dx, dy) {
@@ -107,12 +119,19 @@ export class ThirdPersonCamera {
       this.target.set(desiredX, desiredY, desiredZ);
       this.initialized = true;
     } else {
+      // im Lift fährt der Blickpunkt fest mit (auch bei 8×) – geglättet wird nur der Rest
+      if (this.mode.ride && this.lastFocus.distanceToSquared(focus) < 400) {
+        this.target.x += focus.x - this.lastFocus.x;
+        this.target.y += focus.y - this.lastFocus.y;
+        this.target.z += focus.z - this.lastFocus.z;
+      }
       const k = 1 - Math.exp(-dt * 14);
       this.target.x += (desiredX - this.target.x) * k;
       this.target.z += (desiredZ - this.target.z) * k;
       // vertikal etwas träger, damit Sprünge nicht ruckeln
       this.target.y += (desiredY - this.target.y) * (1 - Math.exp(-dt * 8));
     }
+    this.lastFocus.copy(focus);
 
     const cp = Math.cos(this.pitch);
     this.dir.set(Math.sin(this.yaw) * cp, Math.sin(this.pitch), Math.cos(this.yaw) * cp);
@@ -134,10 +153,11 @@ export class ThirdPersonCamera {
     const hit = this.world.raycast(pv, this.dir, maxDist + CAM_RADIUS);
     // Abstand zur Wand halten – auch wenn das sehr nah am Spieler bedeutet
     const wanted = hit === null ? maxDist : Math.max(Math.min(this.mode.minDist, maxDist), Math.min(maxDist, hit - CAM_RADIUS - 0.1));
-    if (wanted < this.currentDist) {
+    if (wanted < this.currentDist && !(this.mode.ride && hit === null)) {
       this.currentDist = wanted; // sofort ran, damit man nie in die Wand schaut
     } else {
-      this.currentDist += (wanted - this.currentDist) * (1 - Math.exp(-dt * 4));
+      // (Lift-Zoom ohne Hindernis: weich in beide Richtungen)
+      this.currentDist += (wanted - this.currentDist) * (1 - Math.exp(-dt * (this.mode.ride ? 8 : 4)));
     }
 
     const cam = this.camera;

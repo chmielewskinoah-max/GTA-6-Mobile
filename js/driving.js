@@ -881,6 +881,7 @@ export class CarController {
     this.state = 'lift';
     this.action = null;
     this.tpCam.setMode(c.L.T.key === 'gondola' ? 'gondola' : 'lift');
+    this.controls.setLookAll(true); // ganzer Bildschirm zum Umsehen, zwei Finger zoomen
     document.body.classList.add('in-lift');
     // Name kurz einblenden, darunter wohin es geht
     const down = c.L.T.key === 'gondola' && c.end === 1;
@@ -924,6 +925,7 @@ export class CarController {
     this.state = 'foot';
     this.action = null;
     this.tpCam.setMode('foot');
+    this.controls.setLookAll(false);
     document.body.classList.remove('in-lift', 'lift-ctl');
     this.liftCtl = false;
     this.liftFade.style.opacity = '0';

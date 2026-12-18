@@ -30,6 +30,7 @@ const _o = { x: 0, y: 0, z: 0, h: 0 };
 const _l = { x: 0, z: 0 };
 const _w = { x: 0, z: 0 };
 const _s = { side: 0, z: 0 };
+const _c = { x: 0, y: 0, z: 0 };
 const sstep = (t) => t * t * (3 - 2 * t);
 
 export class LiftRider {
@@ -315,7 +316,17 @@ export class LiftRider {
       }
     }
     player.object.rotation.set(0, player.heading, 0);
-    this.focus.copy(player.position);
+    // Kamera: Mitte der Kabine bzw. des Sessels (beim Ein- und Aussteigen weich von/zur Figur)
+    if (R.key === 'tbar' || R.phase === 'wait') {
+      this.focus.copy(player.position);
+    } else {
+      const a = this.anchor(R.key, R.seat);
+      const c = toW(0, a.y - SEAT_DROP, R.key === 'gondola' ? 0 : a.z, _c);
+      let k = 1;
+      if (R.phase === 'board') k = sstep(Math.min(1, R.t / BOARD_T));
+      else if (R.phase === 'exit') k = 1 - sstep(Math.min(1, R.t / EXIT_T));
+      this.focus.set(c.x, c.y, c.z).lerp(player.position, 1 - k);
+    }
     return false;
   }
 
