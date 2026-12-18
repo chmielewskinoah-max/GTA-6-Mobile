@@ -183,6 +183,15 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
   - `js/liftride.js`: `cycleSpeed()`, `skip()`, `stepSkip()`; `js/lifts.js`: Faktor `L.mul` für
     den Takt einer Liftlinie; Knöpfe `#lift-ui` und Abblende `#lift-fade` (in `index.html`).
   - `js/rides.js`: Schneemobil `vmax` 240 km/h, `accel` 14,4; Pistenraupe 70 km/h, `accel` 4,6.
+- **iPad-Vollbild, Lifte ×2, neue Schneefahrzeuge (0.39.0)** (Wunsch: auf dem iPad unten kein
+  Balken mehr; Lift doppelt so schnell – Station und Strecke –, 2×/4× bleiben obendrauf;
+  Schneemobile und Pistenraupen detaillierter, Pistenraupe mit nicht funktionsfähigem Seilarm.
+  Rückfragen beantwortet: alle drei Schneemobil-Bauformen, Ausleger nach vorne über die Kabine
+  wie im echten Betrieb, Pistenraupe rot wie bisher):
+  - `js/viewport.js` (neu): `measureViewport()`, `viewW()`, `viewH()`; CSS-Variable `--vgap`.
+  - `js/lifts.js`: `LIFT_RATE = 2`; `js/liftride.js`: Schlepplift-Phase `wait`.
+  - `js/snowcraft.js` neu geschrieben (Baukasten `Kit`), `js/rides.js`: `SLED_VARIANTS`,
+    `SLED_LINEUP`.
 
 ## Nicht geschafft
 
@@ -421,6 +430,52 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
     240 km/h ist ein Baum damit tödlich – gewollt, man sitzt ungeschützt.
   - Kollisionen bei hohem Tempo: Die Fahrt wird schon in Teilschritte von höchstens 0,6 m
     zerlegt, Bäume und Stützen werden also nicht übersprungen.
+- **iPad: Spielbild bis ganz unten (0.39.0)**:
+  - **Ursache**: In der Home-Bildschirm-App mit `black-translucent`-Statusleiste meldet iOS
+    `innerHeight` (und `100%`/`100dvh`) um die Höhe der Statusleiste zu klein – auf dem
+    Bildschirmfoto blieben unten ca. 64 Pixel (32 Punkte) frei, dort sah man den Hintergrund.
+  - **Lösung**: `js/viewport.js` misst die Lücke nur in der App (`navigator.standalone`):
+    Kandidaten sind `innerHeight`, ein Prüf-Element mit `height: 100vh` und die Bildschirmmaße
+    (nur wenn die Breite passt). Übernommen wird nur ein Wert, der höchstens 80 px größer ist.
+    Die Lücke landet in `--vgap`: `#game` wird so viel höher, HUD-Ebenen (Touch, Menüs, Karte …)
+    reichen so viel tiefer, Fadenkreuz und Trefferanzeige rücken in die neue Mitte. Renderer,
+    Kamera-Seitenverhältnis und Bildschirm-Projektionen (Garage-Markierung, Zielhilfe) nutzen
+    `viewW()`/`viewH()` statt `innerWidth`/`innerHeight`. Neu messen bei Größen- und
+    Drehungswechsel (nach dem Drehen 350 ms später noch einmal, iOS meldet die Maße verzögert).
+  - Im Browser und auf anderen Geräten ist die Lücke 0, dort ändert sich nichts.
+  - Nur im Simulator geprüft (iPad 1366 × 1024 mit gemeldeten 1000 px). Falls es auf dem Gerät
+    nicht reicht: Statusleisten-Stil auf `black` stellen (dann ist das Fenster richtig groß,
+    oben aber ein schwarzer Streifen).
+- **Lifte doppelt so schnell (0.39.0)**:
+  - `LIFT_RATE = 2` multipliziert die Uhr jeder Liftlinie – das ganze Fahrprofil wird schneller
+    (langsamer Einstieg, Beschleunigen, Strecke, Türen, Bügel), das Verhältnis bleibt gleich.
+    `L.mul` (1/2/4) kommt obendrauf. Die Tabellenwerte in `LIFT_TYPES` bleiben die alten.
+  - Überspringen landet weiterhin ca. 5 s (bei 1×) vor der Ankunft; auf der Uhr der Linie sind
+    das jetzt `SKIP_LEAD × LIFT_RATE`.
+  - **Schlepplift**: Bei doppeltem Tempo kam der nächste Bügel oft noch nicht an, wenn man in der
+    Spur stand – die Figur wurde dann zum Bügel hingezogen. Jetzt wartet sie (Phase `wait`), bis
+    der Bügel bis auf 0,7 m heran ist (höchstens 8 s), und greift dann normal zu.
+- **Schneefahrzeuge neu modelliert (0.39.0)**:
+  - **Baukasten `Kit`** in `js/snowcraft.js`: Teile werden je Material (Lack, Metall, Lichter)
+    gesammelt und zu je einem Netz zusammengefasst. Gerundete Formen (Haube, Sitz, Motorhaube,
+    Ausleger) sind Hüllen aus Querschnitten (Superellipse: breit/schmal, rund/kastig); die Farbe
+    hängt von der Lage auf dem Umfang ab – so entstehen Rennstreifen, Bauchschale und Warnstreifen
+    ohne zusätzliche Teile. Federn sind echte Schraubenlinien (`TubeGeometry`).
+  - **Leistung**: Schneemobil ca. 4.200–4.500 Dreiecke und 8 Draw-Calls, Pistenraupe ca. 9.700
+    Dreiecke und 7 Draw-Calls (kleine Metallteile an Kufen, Lenker und Schild liegen im
+    Lack-Netz, damit sie keine eigenen Draw-Calls kosten). Sichtbar wie bisher: Schneemobile bis
+    500 m, Pistenraupen bis 900 m.
+  - **Bauformen nur Optik und Feinabstimmung**: Alle drei Schneemobile sind gleich schnell
+    (240 km/h). Mountain lenkt etwas schneller und kommt Hänge etwas schlechter hinauf (lange,
+    leichte Raupe für Tiefschnee wäre realistisch, im Spiel soll sie aber nicht überlegen sein),
+    Touring lenkt etwas ruhiger. Sitz- und Lenkerposition sind bei allen gleich, die Figur sitzt
+    ohne eigene Anpassung richtig.
+  - **Seilwinden-Ausleger nach vorne über die Kabine** (so gewünscht): So liegt er im echten
+    Betrieb auf einer Auflage auf dem Kabinendach, wenn die Raupe ohne Seil fährt. Er hat keine
+    Funktion. Die Pistenraupe ist damit 3,8 m hoch (`dims.h`, zählt für Hindernisse in der Höhe);
+    das Tor der Garage beginnt bei ca. 4,8 m.
+  - Die Raupe hat je Seite weiterhin zwei Gummibänder mit Stahlstegen (laufen per Textur); neu
+    sichtbar sind die Laufräder dazwischen, weil die Bänder seitlich offen sind.
 
 ## Bekannte Probleme
 
