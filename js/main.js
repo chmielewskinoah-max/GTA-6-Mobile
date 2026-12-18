@@ -31,7 +31,7 @@ import { Combat } from './combat.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.32.0 · Treffer-System';
+const VERSION = '0.32.1 · Flackern behoben';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 

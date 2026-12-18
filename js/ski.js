@@ -1175,10 +1175,11 @@ export function buildSki(scene, renderer, ctx) {
     F.floor(-X + 0.2, -Z + 0.2, X - 0.2, Z - 0.2, 0.02, K.M.concrete, 3);
     F.box(0, 6, 0, b.w + 1.2, 0.4, b.d + 1.6, '#4a4f55', { mat: propMat });
     F.box(0, 6.4, 0, b.w + 1.0, 0.2, b.d + 1.4, '#f2f5f8', { mat: propMat });
-    F.ceiling(-X, -Z, X, Z, 6, '#d8d4cc', true);
+    // Decke 8 cm unter dem Dach – deckungsgleich mit der Dachunterseite flimmerte sie
+    F.ceiling(-X, -Z, X, Z, 5.92, '#d8d4cc', true);
     F.box(-X + 1.2, 0, -Z + 1, 2, 1.0, 0.8, '#b0362f', { mat: K.M.gloss, col: FURN });
     F.box(X - 1, 0, -Z + 1.5, 0.8, 2.2, 2.6, '#6c737a', { mat: K.M.steel, col: FURN });
-    F.lamp(0, 5.98, 0, 2.4, 0.4);
+    F.lamp(0, 5.92, 0, 2.4, 0.4);
     F.zone(-X, -Z, X, Z, -0.5, 6, 3.2);
     ski.garageSpot = { x: b.x, z: b.z, rot: b.rot, y: b.y };
   }

@@ -226,6 +226,12 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
   - Die Tankstelle ist Kulisse und Orientierungspunkt.
   - Eine Tankfunktion kann später an der Zapfsäule angehängt werden.
 
+- **Flackern bei Außenhaut (0.32.1)**: Wände mit Außenverkleidung (`skin` in `interiors.js`) lassen die
+  verdeckte Wandseite jetzt weg.
+  - Die Hautstücke überlappen nur noch an den Wandenden.
+  - Sie haben ein eigenes Material mit `polygonOffset`.
+  - Grund: Aus der Ferne (Aussichtspunkt, ~700 m) reichte die Tiefengenauigkeit nicht mehr für 2–5 cm Abstand.
+
 ## Bekannte Probleme
 
 - Kabinen, Sessel und Bügel sind keine Hindernisse.

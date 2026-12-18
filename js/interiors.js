@@ -193,6 +193,40 @@ export function createInteriorKit(renderer, ctx) {
     return keyOf.get(m);
   };
 
+  /** Kasten ohne eine Seite (k: 0 +x, 1 −x, 2 +y, 3 −y, 4 +z, 5 −z) – für verdeckte Flächen. */
+  function boxWithout(g, k) {
+    if (g.index) g = g.toNonIndexed();
+    const out = new THREE.BufferGeometry();
+    for (const [name, a] of Object.entries(g.attributes)) {
+      const n = a.itemSize;
+      const arr = new a.array.constructor(a.array.length - 6 * n);
+      arr.set(a.array.subarray(0, 6 * k * n), 0);
+      arr.set(a.array.subarray(6 * (k + 1) * n), 6 * k * n);
+      out.setAttribute(name, new THREE.BufferAttribute(arr, n, a.normalized));
+    }
+    g.dispose();
+    return out;
+  }
+  /**
+   * Außenhaut: eigenes Material mit Tiefen-Vorrang (polygonOffset). Der Vorrang zählt in Schritten
+   * des Tiefenpuffers – nah an der Kamera winzig, in der Ferne entsprechend größer. So gewinnt die
+   * Haut auch aus großer Entfernung gegen Wand und Einrichtung dahinter (sonst Flimmern).
+   */
+  const skinMats = new Map();
+  const skinMat = (m) => {
+    let c = skinMats.get(m);
+    if (!c) {
+      c = m.clone();
+      c.onBeforeCompile = m.onBeforeCompile;
+      c.customProgramCacheKey = m.customProgramCacheKey;
+      c.polygonOffset = true;
+      c.polygonOffsetFactor = -1;
+      c.polygonOffsetUnits = -4;
+      skinMats.set(m, c);
+    }
+    return c;
+  };
+
   function frame(x0, z0, rot, y0) {
     const c = Math.cos(rot);
     const s = Math.sin(rot);
@@ -265,14 +299,23 @@ export function createInteriorKit(renderer, ctx) {
           const sm = (s0 + s1) / 2;
           const cx = ax + dx * sm;
           const cz = az + dz * sm;
-          const g = paint(new THREE.BoxGeometry(s1 - s0, yb - ya, isGlass ? 0.03 : t), isGlass ? '#ffffff' : o.color || '#eeeeee')
-            .translate(0, (ya + yb) / 2, 0).rotateY(ang).translate(cx, 0, cz);
+          // mit Außenhaut: die Wandseite darunter weglassen (sie wäre ohnehin verdeckt und flimmert
+          // aus der Ferne durch die nur wenige Zentimeter davor liegende Haut)
+          let g = paint(new THREE.BoxGeometry(s1 - s0, yb - ya, isGlass ? 0.03 : t), isGlass ? '#ffffff' : o.color || '#eeeeee');
+          if (!isGlass && o.skin) g = boxWithout(g, o.skin.side > 0 ? 4 : 5);
+          g.translate(0, (ya + yb) / 2, 0).rotateY(ang).translate(cx, 0, cz);
           F.geo(g, isGlass ? M.glass : o.mat || M.int);
           if (!isGlass && o.skin) {
             const off = (t / 2 + 0.025) * o.skin.side;
-            const g2 = paint(new THREE.BoxGeometry(s1 - s0 + 0.05, yb - ya, 0.05), o.skin.color)
-              .translate(0, (ya + yb) / 2, 0).rotateY(ang).translate(cx + nx * off, 0, cz + nz * off);
-            F.geo(g2, o.skin.mat);
+            // nur an den Enden der Wand überstehen (Ecken schließen); an Fenstern und Türen stoßen die
+            // Stücke genau aneinander – überlappende, deckungsgleiche Flächen würden flimmern
+            const e0 = s0 <= 0.001 ? 0.025 : 0;
+            const e1 = s1 >= L - 0.001 ? 0.025 : 0;
+            const shift = (e1 - e0) / 2;
+            let g2 = paint(new THREE.BoxGeometry(s1 - s0 + e0 + e1, yb - ya, 0.05), o.skin.color);
+            g2 = boxWithout(g2, o.skin.side > 0 ? 5 : 4); // Innenseite der Haut liegt auf der Wand
+            g2.translate(shift, (ya + yb) / 2, 0).rotateY(ang).translate(cx + nx * off, 0, cz + nz * off);
+            F.geo(g2, skinMat(o.skin.mat));
           }
           if (o.col !== false) F.colDir(cx, cz, dx, dz, (s1 - s0) / 2, Math.max(t, 0.12) / 2, ya, yb, { cam: o.cam ?? true });
         };

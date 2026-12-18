@@ -152,8 +152,9 @@ class Ride {
       this.tracks[0].material.map.offset.y = -this.trackL / this.tracks[0].userData.pitch; // links (+x)
       this.tracks[1].material.map.offset.y = -this.trackR / this.tracks[1].userData.pitch;
     }
-    if (this.skis) for (const s of this.skis) s.rotation.y = this.steer * 0.38;
-    if (this.bar) this.bar.rotation.set(-0.3, this.steer * 0.45, 0, 'YXZ');
+    // rechts lenken (steer > 0) = im Uhrzeigersinn von oben = negative Drehung um y
+    if (this.skis) for (const s of this.skis) s.rotation.y = -this.steer * 0.38;
+    if (this.bar) this.bar.rotation.set(-0.3, -this.steer * 0.45, 0, 'YXZ');
   }
 
   /**
@@ -361,8 +362,9 @@ class Ride {
     // Hände am Lenker (Schneemobil) bzw. am Joystick und auf dem Knie (Pistenraupe)
     const sx = this.steer * 0.12;
     if (sled) {
-      lerp(rig.armL.shoulder.rotation, 'x', -1.02 + sx);
-      lerp(rig.armR.shoulder.rotation, 'x', -1.02 - sx);
+      // nach rechts lenken: linker Griff geht nach vorne, rechter zurück
+      lerp(rig.armL.shoulder.rotation, 'x', -1.02 - sx);
+      lerp(rig.armR.shoulder.rotation, 'x', -1.02 + sx);
       lerp(rig.armL.shoulder.rotation, 'z', 0.32);
       lerp(rig.armR.shoulder.rotation, 'z', -0.32);
       lerp(rig.armL.elbow.rotation, 'x', -0.55);

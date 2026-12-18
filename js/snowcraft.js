@@ -385,8 +385,9 @@ export function buildGroomer() {
     at(box(4.8, 1.15, 0.2, STEEL).rotateX(-0.2), 0, -0.45, 0.08),
     at(box(4.8, 0.08, 0.3, '#c9ccd0'), 0, 0.68, 0.0),
     at(box(0.3, 1.0, 0.3, '#4a4f55'), 0, -0.3, -0.15),
-    at(box(0.06, 1.15, 0.24, '#e6e6e6').rotateX(-0.2), 2.37, -0.45, 0.1),
-    at(box(0.06, 1.15, 0.24, '#e6e6e6').rotateX(-0.2), -2.37, -0.45, 0.1),
+    // Seitenbleche 3 cm außerhalb der Schildkante (deckungsgleich mit ihr flimmerten sie)
+    at(box(0.06, 1.15, 0.24, '#e6e6e6').rotateX(-0.2), 2.42, -0.45, 0.1),
+    at(box(0.06, 1.15, 0.24, '#e6e6e6').rotateX(-0.2), -2.42, -0.45, 0.1),
   ]), bodyMat));
   blade.children[0].castShadow = true;
   tilt.add(blade);
