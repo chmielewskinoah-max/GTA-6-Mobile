@@ -53,7 +53,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
     - **Gondel**: Die Figur steigt durch die offene Tür ein und sitzt in der Kabine (eigene Kabine mit durchsichtigen Scheiben). **Bergfahrt** vom Dorf oder **Talfahrt** von der Bergstation – die Gondel ist der einzige Lift, mit dem man auch hinunterfährt
     - **Sessel**: Die Figur setzt sich mit Ski auf den Sessel, der Bügel schließt nach der Station und öffnet vor der Bergstation. Nur bergauf
     - **Schlepplift**: Die Figur steht auf Ski hinter dem Bügel, hält sich an der Stange fest und gleitet über den Schnee. Oben lässt sie los und gleitet aus der Spur, der Bügel schnellt zurück. Nur bergauf
-    - Während der Fahrt: **Wischen zum Umsehen**, Laufen und Aussteigen gehen nicht. Ausgestiegen wird **automatisch** – auf der Ausstiegsseite der Station vor dem Ausgang
+    - Während der Fahrt: **Wischen zum Umsehen** (seit 0.41.0 auf dem ganzen Bildschirm), **zwei Finger zoomen** (PC: Mausrad), Laufen und Aussteigen gehen nicht. Ausgestiegen wird **automatisch** – auf der Ausstiegsseite der Station vor dem Ausgang
     - **Tempo und Überspringen (0.38.0)**: Kurz nach der Abfahrt erscheinen unten rechts zwei Knöpfe. **TEMPO** schaltet 1× → 2× → 4× → 8× → 1× (8× seit 0.40.0; der ganze Lift läuft schneller, alle Kabinen hängen am selben Seil), **ÜBERSPRINGEN** blendet ab und wieder auf, kurz vor der Ankunft – man steigt dann ganz normal aus. Nach dem Aussteigen läuft der Lift wieder normal
     - **Seit 0.39.0 doppelt so schnell**: Strecke und Stationen laufen im Grundtempo doppelt so schnell (unten beim Einsteigen weiterhin langsamer als auf der Strecke). 2× und 4× kommen obendrauf, 4× entspricht also dem 8-fachen des alten Tempos. Gondel-Bergfahrt: ca. 1,5 min bei 1×, ca. 25 s bei 4×, ca. 15 s bei 8×
     - **Sitzhaltung (0.40.0)**: In Gondel und Sessel sitzt die Figur locker, leicht nach vorn geneigt, die Hände liegen auf den Oberschenkeln (vorher waren die Arme nach vorn ausgestreckt)
@@ -89,7 +89,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Tower**: unten das Flugleitungs-Büro (Empfang, Funk-Arbeitsplätze, Wetterkarte, Kaffeeküche), dahinter eine Wendeltreppe (72 Stufen) hinauf in die verglaste Kanzel mit Radar, Funkgeräten und Pulten; eine Tür führt auf den Außenbalkon rundherum
   - **Hangars**: vier Stück, zwei offen und zwei geschlossen (Tore lassen sich später öffnen), alle eingerichtet: Flugzeuge, Werkbänke, Werkzeugwand, Regale, Schlepper bzw. kleiner Tankwagen, Büro mit Treppe hinauf auf eine Galerie
   - Treppen gehen in beide Richtungen ohne Anstoßen (Terminal-Treppe mit genug Kopffreiheit); auf der Wendeltreppe im Tower kann man nicht mehr durch die Außenwand rutschen – auch nicht beim Sprinten oder Springen. Übereinanderliegende Flächen (Flimmern an Karte, Schild, Kanzelboden, Hangar-Torpfosten, Jukebox, WC-Türen, Tankwagen, Diner-Schild) sind beseitigt, ebenso die Streifen an Glas: Café-Vitrine im Terminal, Glastüren, Glasgeländer, Fensterscheiben, Kuchenglocke im Diner, Wasserspender im Tower
-- **Leben**: dünne Lebensleiste (füllt sich nach einer Weile wieder auf) und Zustandsanzeige des Autos. Schaden durch Unfälle, Stürze, angefahren werden und Explosionen. Todesbildschirm mit kurzer Zeitlupe; Wiedereinstieg wählbar: in der Stadt, am Unfallort oder an einem zufälligen Ort (Voreinstellung im Menü, sonst automatisch nach ein paar Sekunden). „Am Unfallort“ klappt überall: stirbt man auf einem Dach, einer Kante oder in der Luft, steht man danach am nächsten freien Platz am Boden in der Nähe (nicht in einem Gebäude) – statt zurück in die Stadt geschickt zu werden
+- **Leben**: dünne Lebensleiste (füllt sich nach einer Weile wieder auf) und Zustandsanzeige des Autos. Schaden durch Unfälle, Stürze, angefahren werden und Explosionen. Todesbildschirm mit kurzer Zeitlupe; Wiedereinstieg wählbar: in der Stadt, am Unfallort oder am Spawnpunkt (seit 0.41.0 statt „Zufällig“; Voreinstellung im Menü, sonst automatisch nach ein paar Sekunden). „Am Unfallort“ klappt überall: stirbt man auf einem Dach, einer Kante oder in der Luft, steht man danach am nächsten freien Platz am Boden in der Nähe (nicht in einem Gebäude) – statt zurück in die Stadt geschickt zu werden
 - **Passanten** werden angefahren und durch die Luft geschleudert, bleiben kurz liegen und stehen mit einer Animation wieder auf. Bei starkem Überfahren sterben sie und verschwinden nach ein paar Sekunden
 - **Zerstörbare Requisiten**: Laternen, Ampeln, Zäune, Hecken, Briefkästen, Schilder, Bänke, Mülleimer und Hydranten (mit Wasserfontäne) brechen bei genug Wucht ab und verschwinden nach ein paar Sekunden – bis zum Neuladen. Zapfsäulen fangen Feuer und explodieren. Palmen, Bäume und Leitplanken bleiben stehen
 - **Heuballen** auf dem Hof und den Feldern liegen lose: langsam angeschoben rollen sie (längs zur Achse rutschen sie nur kurz), bei schnellen Treffern fliegen sie je nach Tempo und Richtung weg, überschlagen sich und kullern aus. Sie stoßen sich gegenseitig an, prallen von Wänden und Autos ab, landen auch mal auf einem Autodach und werden von Explosionen weggeschleudert. Zu Fuß kann man sie langsam wegrollen
@@ -148,6 +148,12 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Kein harter Seilknick mehr**: Kurz vor der Gondel-Bergstation stieg das Seil nach einer Geländekante plötzlich mit 47° an und lief danach fast waagerecht weiter (Knick 44° an einer Stütze). Die Stützen werden jetzt nachträglich ausgeglichen (vorherige höher, die an der Kante niedriger) und an der Kante kommt eine Stütze dazu: steilstes Stück jetzt 35°, stärkster Knick 15°. Die Sesselbahn ist ebenfalls gleichmäßiger (stärkster Knick 7° statt 18°). Der Schlepplift bleibt, wie er ist (das Seil muss dort auf Bügelhöhe bleiben)
   - **Natürliche Sitzhaltung** in Gondel und Sessel: Hände auf den Oberschenkeln, Oberkörper leicht nach vorn, statt nach vorn ausgestreckter Arme
 
+- **Spawnpunkt, Lift-Kamera und Nachlade-Fehler (0.41.0)**:
+  - **Spawnpunkt auf der Karte**: Auf der großen Karte eine Stelle antippen – es erscheint eine kleine Auswahl **„Ziel hierhin“** (Navi wie bisher) oder **„Spawnpunkt hier“**. Spawnpunkte gehen nur an Stellen, die man schon erkundet hat (sonst ist der Knopf grau: „Noch nicht erkundet“). Dort beginnt ab dann jedes Spiel. Solange man keinen eigenen gesetzt hat, ist das **Skidorf** (Dorfplatz, Blick zu Kapelle und Liften) der Spawnpunkt – auch beim ersten Start. Der Spawnpunkt ist ein gelbes Haus-Symbol auf großer Karte und Minimap; antippen → „Spawnpunkt entfernen“ (zurück zum Skidorf). Er bleibt nach dem Neuladen gespeichert. Liegt die Stelle im Wasser, in einem Haus oder auf einer Brücke, spawnt man am nächsten freien Platz am Boden daneben
+  - **Wiedereinstieg nach dem Tod**: „Zufällig“ ist weg, dafür gibt es **„Spawnpunkt“** (darunter steht der Ort). Auswahl jetzt Stadt · Unfallort · Spawnpunkt, ebenso in den Einstellungen („Wiedereinstieg nach dem Tod“); wer dort „Zufällig“ eingestellt hatte, hat jetzt „Spawnpunkt“
+  - **Lift-Kamera**: Während der Fahrt kann man jetzt auf dem **ganzen Bildschirm** wischen, um sich umzusehen (vorher nur rechts – wo jetzt TEMPO und ÜBERSPRINGEN liegen). Mit **zwei Fingern** zoomen (auseinander = näher heran, zusammen = weiter weg; am PC Mausrad), der Zoom bleibt für die nächste Fahrt. Standardmäßig etwas weiter weg (Gondel 9,5 statt 6,8 m, Sessel/Schlepplift 7,5 statt 5,6 m), und die Kamera schaut auf die **Mitte der Kabine bzw. des Sessels** statt auf die Figur – auch von der Seite ist die Gondel mittig. Sie fährt fest mit, hängt also auch bei 4× und 8× nicht mehr hinterher (Abweichung bei 8× unter 2 % der Bildbreite)
+  - **Fehler behoben: „Nachladen“ lud das ganze Spiel neu**: Der Waffen-Knopf „Nachladen“ und der Menüpunkt „Neu laden“ hatten dieselbe interne Kennung. Dadurch hing „Neu laden“ am Waffenknopf – manuelles Nachladen startete die Seite neu – und der Menüpunkt tat nichts. Jetzt lädt der Waffenknopf nur die Waffe nach, und „Neu laden“ im Menü lädt das Spiel neu
+
 - **iPad-Vollbild, zweiter Anlauf (0.39.1)**: Der Balken unten in der iPad-App war mit 0.39.0 noch da. Ursache ist ein bekannter Fehler in iOS/iPadOS 26 (WebKit-Bug 301108): Eine Home-Bildschirm-App mit durchsichtiger Statusleiste bekommt ein Fenster, das um die Höhe der Statusleiste zu kurz ist, und unterhalb davon zeichnet iOS gar nichts – das größere Spielbild aus 0.39.0 konnte deshalb nicht helfen. Neu: Die Seite selbst ist in der App so hoch wie der ganze Bildschirm; dann vergrößert iOS das Fenster etwa eine Sekunde nach dem Start auf den vollen Bildschirm. Ganz unten im Pause-Menü (unter der Versionsnummer) steht in der App jetzt „Bild … · Bildschirm …“ – fehlt etwas, steht dort, wie viel
 
 - **iPad-Vollbild, schnellere Lifte und neue Schneefahrzeuge (0.39.0)**:
@@ -205,7 +211,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - Im Fahrzeug und im Lift wird nicht geschossen, die Waffe ist dann weggesteckt. Schüsse lassen Passanten in der Umgebung fliehen
   - Waffen und Munition bleiben auch nach dem Tod erhalten
 - **Wegpunkt und Navi (0.33.0)**:
-  - Auf der großen Karte ein Ziel antippen. Tippt man ein Symbol (Werkstatt, Autohaus, Tankstelle, Essen, Café, eigenes Auto) oder einen Ortsnamen an, wird genau dieses Ziel gewählt; sonst entsteht ein Wegpunkt an der Stelle.
+  - Auf der großen Karte ein Ziel antippen (seit 0.41.0 erscheint dann eine Auswahl: „Ziel hierhin“ oder „Spawnpunkt hier“). Tippt man ein Symbol (Werkstatt, Autohaus, Tankstelle, Essen, Café, eigenes Auto) oder einen Ortsnamen an, wird genau dieses Ziel gewählt; sonst entsteht ein Wegpunkt an der Stelle.
   - Das Navi berechnet die kürzeste Route über Stadtstraßen und Landstraßen (inklusive Serpentinen). Liegt das Ziel abseits der Straßen, endet die Route mit einem geraden Stück dorthin.
   - Die Route erscheint als violette Linie auf der Minimap und der großen Karte. Der Wegpunkt ist ein Fähnchen; auf der Minimap sitzt er am Rand, wenn er weiter weg ist.
   - Unter dem Lebensbalken steht die Restentfernung. Oben in der großen Karte stehen Ziel und Entfernung, mit einem Knopf zum Entfernen; erneutes Antippen des Fähnchens entfernt es ebenfalls.
@@ -274,10 +280,10 @@ Noch nicht umgesetzt – kommt in den nächsten Updates:
 | Im Auto: Gas / Bremse, Lenkpfeile (Finger darf zum Nachbar-Button gleiten, abschaltbar). Verschluckt das System das Loslassen eines Fingers, wird die Taste trotzdem freigegeben – keine hängende Lenkung mehr | W/S, A/D, Leertaste = Handbremse |
 | Im Stand: LAUNCH halten + Gas, LAUNCH loslassen = Launch-Start (oder Bremse + Gas, dann Bremse loslassen) | L (oder S) halten + W, dann loslassen |
 | Schneemobil / Pistenraupe (Einstellung „Joystick + Tasten“): Joystick links lenkt, rechts GAS und BREMSE (Bremse im Stand = rückwärts). „Nur Joystick“: zur Seite lenken, nach vorne Gas, nach hinten Bremse/rückwärts | A/D lenken, W/S Gas/Bremse, E aussteigen |
-| Lift: im Einstieg „Einsteigen“ antippen; während der Fahrt wischen zum Umsehen, TEMPO (1× / 2× / 4× / 8×) und ÜBERSPRINGEN unten rechts, Aussteigen automatisch | E einsteigen, Maus ziehen, T Tempo, N überspringen |
+| Lift: im Einstieg „Einsteigen“ antippen; während der Fahrt überall wischen zum Umsehen, zwei Finger zoomen, TEMPO (1× / 2× / 4× / 8×) und ÜBERSPRINGEN unten rechts, Aussteigen automatisch | E einsteigen, Maus ziehen, Mausrad zoomen, T Tempo, N überspringen |
 | Flugzeug: Joystick links nicken/rollen (am Boden: Bugrad lenken), rechts Gas-Schieber, BREMSE halten, FAHRWERK, KAMERA; wischen zum Umsehen | W/S nicken, A/D rollen, Shift/R mehr Gas, Strg/Q weniger Gas, Leertaste/B Bremse, G Fahrwerk, C Kamera, E ein-/aussteigen |
 | Auto-Knopf oben rechts: eigene Fahrzeuge, Händler | V |
-| Minimap antippen: große Karte (ziehen, zwei Finger zoomen, doppelt tippen) | M (Maus ziehen, Mausrad, +/−) |
+| Minimap antippen: große Karte (ziehen, zwei Finger zoomen, doppelt tippen); Stelle antippen → „Ziel hierhin“ oder „Spawnpunkt hier“ | M (Maus ziehen, Mausrad, +/−, klicken) |
 | Waffenladen: an der Theke „Waffen kaufen“ antippen | E (Esc schließt) |
 | Waffe: Feuerknopf (halten = Dauerfeuer, Finger verschieben = zielen), ZIELEN an/aus, NACHLADEN, ZOOM (Scharfschützengewehr); Waffen-Anzeige unten links antippen = Waffenrad | X halten = schießen, Q zielen, R nachladen, Z Zoom, Tab Waffenrad, 1 unbewaffnet, 2–6 Waffen |
 
@@ -323,8 +329,8 @@ js/flightui.js      Bedienung im Flugzeug (Gas-Schieber, Bremse, Fahrwerk, Kamer
 js/textures.js      Prozedurale Canvas-Texturen (Fassaden, Boden, Palmen)
 js/character.js     Figuren-Baukasten (Lucas + Zufalls-Outfits), Skinning, Animation
 js/player.js        Bewegung, Physik, Animation
-js/camera.js        Third-Person-Kamera
-js/controls.js      Touch-Joystick, Umsehen, Buttons, Tastatur
+js/camera.js        Third-Person-Kamera (im Lift: fest mitgeführt, zoombar)
+js/controls.js      Touch-Joystick, Umsehen, Buttons, Tastatur, im Lift: ganzer Bildschirm zum Umsehen + Zwei-Finger-/Mausrad-Zoom
 js/npcs.js          Passanten: Spawnen, Laufwege, Dichte, Treffer (Taumeln, Fliehen, Tod)
 js/weapons.js       Waffendaten (Schaden, Feuerrate, Reichweite, Streuung, Magazin) und Inventar mit Munition (gespeichert)
 js/navi.js          Navi: Straßengraph (Stadtraster + Landstraßen), kürzeste Route, Fortschritt, Ankunft, Wegpunkt-Symbol
@@ -345,12 +351,13 @@ js/engine.js        Drehzahl und Automatik-Gänge des gefahrenen Autos (für Anz
 js/audio.js         Motorsound (Web Audio, synthetisch): Zündtakt, Last, Schaltpausen, Begrenzer, Patschen
 js/damage.js        Schadensmodell der Autos: Beulen, lose Teile, Scheiben, Feuer, Explosion
 js/effects.js       Partikel (Rauch, Feuer, Funken, Wasser, Trümmer), Lichtblitze, Trümmerteile
-js/survival.js      Leben, Unfallschaden, Tod, Todesbildschirm, Wiedereinstieg, Reparatur
+js/survival.js      Leben, Unfallschaden, Tod, Todesbildschirm, Wiedereinstieg (Stadt, Unfallort, Spawnpunkt), Start am Spawnpunkt, Reparatur
+js/spawnpoint.js    Spawnpunkt: eigener Punkt (auf der Karte gesetzt, gespeichert) oder Skidorf als Standard
 js/garage.js        Eigene Fahrzeuge und Geld: Kaufen, Anfordern (freien Platz suchen), Zurückrufen, Einparken, Versicherung, Verkauf geklauter Autos, Speichern
 js/garageui.js      Fahrzeug-Menü (Mein Fahrzeug, Garage, Händler), Kontostand, Verkaufen-Knopf, Markierung über dem eigenen Auto
 js/carthumbs.js     Vorschaubilder der Automodelle für das Menü (Studio-Licht, in der Wunschfarbe)
 js/minimap.js       Minimap: Bodenfarbe im Hintergrund berechnen, Kartenkacheln (Straßen, Gebäude, Wasser, Pisten), Drehen/Zoomen, Symbole
-js/bigmap.js        Große Karte: Vollbild, verschieben/zoomen, drei Kachel-Detailstufen, grauer Nebel, Ortsnamen, Legende, Maßstab
+js/bigmap.js        Große Karte: Vollbild, verschieben/zoomen, drei Kachel-Detailstufen, grauer Nebel, Ortsnamen, Legende, Maßstab, Auswahl „Ziel hierhin“ / „Spawnpunkt hier“
 js/explore.js       Erkundung: welche 25-m-Zellen schon gesehen wurden, Speichern/Laden im Browser
 js/fps.js           FPS-Anzeige (Bilder pro Sekunde, auf Wunsch mit Bildzeit und Prozessorzeit)
 js/graphics.js      Grafik-Einstellungen: Auflösung, Schatten, Detailgrad, Effekte, Bildratenbegrenzung, Voreinstellungen

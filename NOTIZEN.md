@@ -208,6 +208,25 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
     `js/rides.js`: Schneemobil `brake` 16 → 24, Pistenraupe 8 → 12.
   - `js/lifts.js`: `portalSign()` und `plate()` im Stationsrahmen; Schlepplift-Schilder mit Platte.
   - `js/ski.js` `layoutLift()`: Glätten der Stützenhöhen und Zusatzstütze (siehe Entscheidungen).
+- **Spawnpunkt, Lift-Kamera, Nachlade-Fehler (0.41.0)** (Wunsch: im Lift auch links umsehen –
+  rechts liegen jetzt die Lift-Knöpfe; im Lift zoomen; standardmäßig weiter weg und die Gondel
+  mittig, auch von der Seite; bei hohem Tempo hängt die Kamera hinterher. Seit dem Waffen-Update
+  lädt „Nachladen“ das Spiel neu und „Neu laden“ im Menü geht nicht. Statt „Zufällig“ beim Tod ein
+  Spawnpunkt: auf der Karte festlegen, nur auf erkundeten Stellen, dort auch beim Spielstart; ohne
+  eigenen das Skigebiet. Rückfragen beantwortet: Auswahl nach dem Antippen, Skidorf als Standard,
+  Tod-Auswahl Stadt · Unfallort · Spawnpunkt, Zoom mit zwei Fingern):
+  - `index.html`/`js/main.js`: Menüknopf heißt jetzt `btn-pagereload` (vorher doppelte ID
+    `btn-reload`, `getElementById` traf den Waffenknopf).
+  - `js/controls.js`: `setLookAll()` (kein Joystick, ganzer Bildschirm schaut), zweiter Finger =
+    Pinch-Zoom (`zoom` in `read()`), Mausrad auf `#touch-layer`, `gesturestart` gesperrt.
+  - `js/camera.js`: Modi `lift`/`gondola` mit `ride: true` (7,5 / 9,5 m), `zoom()` mit Faktor
+    0,35–2,4 (`rideZoom` bleibt), Blickpunkt fährt mit dem Fokus mit (nur der Rest wird geglättet),
+    Zoom ohne Hindernis weich in beide Richtungen.
+  - `js/liftride.js`: Fokus = Mitte von Kabine/Sessel, beim Ein-/Aussteigen von/zur Figur überblendet.
+  - Neu `js/spawnpoint.js` (localStorage `opencity.spawnpoint.v1`); `js/survival.js`: Modus
+    `spawn`, `freeAt()`, `spotAround()`, `spawnSpotNear()`, `placeAtSpawn()`; `js/bigmap.js`:
+    `pick()` mit Auswahl, `resolve()`, Spawn-Symbol; `js/minimap.js`: Symbol `spawn` (gelbes Haus).
+  - `js/settings.js`: Option `random` → `spawn`, gespeichertes `random` wird zu `spawn`.
 
 ## Nicht geschafft
 
@@ -542,6 +561,20 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
     Oberkörper-, Schulter- und Ellbogenwinkel). Oberkörper 0,15 nach vorn, Schulter x −0,05,
     y ∓0,5, z ∓0,05, Ellbogen −0,9. Die Schulter-Drehung um y nutzt sonst niemand – sie wird beim
     Aussteigen auf 0 gesetzt.
+- **Lift-Kamera fährt mit statt nachzuziehen**: Statt die Glättung im Lift abzuschalten (dann
+  springt der Blickpunkt beim Ein- und Aussteigen), verschiebt die Kamera ihren Blickpunkt jedes
+  Bild um genau die Bewegung des Fokus und glättet nur den Rest (Höhenwechsel, Überblenden). Bei
+  einem Sprung über 20 m (Überspringen) wird sie ohnehin neu gesetzt.
+- **Spawnpunkt-Auswahl als kleines Fenster an der Stelle**: Ein Tippen öffnet die Auswahl, ein
+  Tippen daneben schließt sie nur (keine versehentliche neue Auswahl). Auf das Ziel-Fähnchen tippen
+  entfernt es wie bisher sofort. Name des Spawnpunkts: angetippter Ortsname, sonst der nächste
+  entdeckte Ort („Skidorf“ unter 120 m, „Bei …“ bis 450 m, sonst „Eigener Punkt“) – nicht „Essen“
+  o. Ä., wenn man ein Symbol trifft. Gespeichert wird die geprüfte freie Stelle (nicht im Wasser,
+  in Wänden, Gebäuden oder auf Brücken); ist im Umkreis von 60 m nichts frei, kommt eine Meldung.
+- **Start am Spawnpunkt**: `placeAtSpawn()` direkt nach dem Anlegen von `Survival`, also vor
+  Garage, Minimap-Vorbereitung und dem Vorladen rund um den Startpunkt – alles danach lädt schon
+  rund ums Skidorf. Die Testumgebung setzt den Spawnpunkt auf die Stadt (0, 8), damit die alten
+  Tests wie bisher dort beginnen.
 
 ## Bekannte Probleme
 
