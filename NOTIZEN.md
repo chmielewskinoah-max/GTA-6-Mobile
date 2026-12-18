@@ -232,6 +232,14 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
   - Sie haben ein eigenes Material mit `polygonOffset`.
   - Grund: Aus der Ferne (Aussichtspunkt, ~700 m) reichte die Tiefengenauigkeit nicht mehr für 2–5 cm Abstand.
 
+- **Schneewälle (0.32.3)**: Die Wälle der Dorfstraße sind ein einziges Mesh mit gemeinsamen Eckpunkten
+  (≈ 4300). Je Eckpunkt sind Bodenhöhe und Wallhöhe gespeichert.
+  - Nur das gefahrene Fahrzeug verformt sie. KI-Autos bleiben auf der Fahrbahn.
+  - Die Kosten sind sehr gering (≈ 3 µs pro Abfrage, Normalen höchstens 8×/s und nur bei Änderung).
+    Deshalb gibt es keinen Schalter in den Einstellungen; abgeschaltet würde das Auto wieder im Wall
+    verschwinden.
+  - Die Wälle bleiben bis zum Neuladen eingedrückt.
+
 ## Bekannte Probleme
 
 - Kabinen, Sessel und Bügel sind keine Hindernisse.

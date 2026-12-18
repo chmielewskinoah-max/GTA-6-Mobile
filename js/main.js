@@ -31,7 +31,7 @@ import { Combat } from './combat.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.32.2 · Bergauf ohne Ruckeln';
+const VERSION = '0.32.3 · Schneewälle';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 
@@ -411,6 +411,48 @@ let lastClock = '';
 let camFollow = 0; // 0..1, wie stark die Kamera im Auto mitschwenkt
 const rideFocus = new THREE.Vector3();
 
+/**
+ * Schneewälle (Dorfstraße): das gefahrene Fahrzeug schiebt den Schnee beiseite, statt darin zu
+ * verschwinden. Weggeschobener Schnee bremst etwas und stiebt zur Seite.
+ */
+function plowBanks() {
+  const banks = world.ski?.banks;
+  if (!banks) return;
+  let v = null;
+  let hl = 0;
+  let hw = 0;
+  let y = 0;
+  if (carCtl.driving && carCtl.car) {
+    v = carCtl.car;
+    const t = traffic.types[v.type];
+    hl = t.length / 2;
+    hw = t.width / 2;
+    y = (v.y || 0) + 0.12;
+  } else if (carCtl.ride) {
+    v = carCtl.ride;
+    ({ hl, hw } = v.dims);
+    y = v.y + 0.05;
+  }
+  if (!v) return;
+  const ux = Math.sin(v.heading);
+  const uz = Math.cos(v.heading);
+  const moved = banks.plow(v.x, v.z, ux, uz, hl, hw, y);
+  if (moved <= 0) return;
+  const sp = Math.abs(v.speed);
+  // ein Wall bremst ein Auto spürbar, eine Pistenraupe kaum
+  const k = carCtl.ride?.kind === 'groomer' ? 0.01 : 0.05;
+  v.speed *= Math.max(0.6, 1 - moved * k);
+  // Schnee fliegt vom Fahrzeug weg zur Seite und etwas nach vorne
+  let ox = banks.hitX - v.x;
+  let oz = banks.hitZ - v.z;
+  const along = ox * ux + oz * uz;
+  ox -= ux * along;
+  oz -= uz * along;
+  const ol = Math.hypot(ox, oz) || 1;
+  const push = 1.2 + sp * 0.35;
+  fx.snowSpray(banks.hitX, banks.hitY, banks.hitZ, (ox / ol) * push + ux * sp * 0.3, (oz / ol) * push + uz * sp * 0.3, Math.min(8, 2 + Math.round(moved * 3)));
+}
+
 let roomLightV = 0;
 function frame(now) {
   requestAnimationFrame(frame);
@@ -443,6 +485,7 @@ function frame(now) {
   planes.update(dt, camera.position);
   const busy = carCtl.state !== 'foot';
   traffic.update(dt, player, npcs, camera, busy);
+  plowBanks();
   // Heuballen: rollen/fliegen (Autos stoßen sie in traffic.update an, die Figur schiebt sie)
   bales.update(dt, player, carCtl.state === 'foot' && !survival.ragdolled && !survival.dead);
 
@@ -600,4 +643,4 @@ overlay.classList.add('ready');
 overlay.addEventListener('pointerdown', startGame, { once: true });
 
 // für Debugging / Tests
-window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, explore, fpsMeter, gfx, arsenal, combat, playerTarget };
+window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, explore, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks };

@@ -138,6 +138,11 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Schneewälle zum Durchfahren (0.32.3)**: Fährt man mit Auto, Schneemobil oder Pistenraupe in einen Schneewall an der Dorfstraße, wird der Schnee zur Seite geschoben, statt dass das Fahrzeug darin verschwindet:
+  - Der Wall wird unter dem Fahrzeug flachgedrückt, daneben türmt sich der Schnee etwas auf. Die Schneise bleibt sichtbar.
+  - Schnee stiebt in Wölkchen und Brocken zur Seite.
+  - Ein Auto wird dabei spürbar gebremst, eine Pistenraupe kaum.
+  - Kostet kaum Rechenzeit (unter 0,01 ms pro Bild, nur in der Nähe der Wälle), deshalb gibt es keinen Schalter in den Einstellungen.
 - **Fehlerbehebungen (0.32.2)**:
   - Bergauf fährt das Auto jetzt gleichmäßig. Vorher hinkte es bis zu 20 cm hinter dem steigenden Boden her (steckte in der Fahrbahn) und schnellte dann ruckartig hoch.
   - Pistenraupe und Schneemobil: Die Kette ist jetzt auch oben sichtbar und wirkt nicht mehr, als würde sie im Schnee versinken. Ihre Flächen zeigten nach innen, deshalb sah man nur die Innenseite des unteren Trums.
@@ -244,6 +249,7 @@ js/camera.js        Third-Person-Kamera
 js/controls.js      Touch-Joystick, Umsehen, Buttons, Tastatur
 js/npcs.js          Passanten: Spawnen, Laufwege, Dichte, Treffer (Taumeln, Fliehen, Tod)
 js/weapons.js       Waffendaten (Schaden, Feuerrate, Reichweite, Streuung, Magazin) und Inventar mit Munition (gespeichert)
+js/snowbanks.js     Verformbare Schneewälle: Fahrzeuge schieben den Schnee beiseite
 js/combat.js        Treffer-System: Trefferziele (Passanten, Autos, Spieler), Schussbahn gegen Hindernisse/Gelände, Straftaten-Zähler (für später)
 js/carkit.js        Baukasten für Automodelle (Flächen aus Profiltabellen, Aufsätze, Leuchten)
 js/cars.js          Automodelle (6 Sportwagen in zwei Detailstufen, Leistungs-, Fahrwerks- und Motordaten)

@@ -700,6 +700,26 @@ export class Effects {
     }
   }
 
+  /** Schnee, den ein Fahrzeug aus dem Wall schiebt: Wölkchen und ein paar Brocken in Richtung (vx, vz). */
+  snowSpray(x, y, z, vx, vz, n = 4) {
+    _c.set(0xf4f7fb);
+    _c2.set(0xdfe6ee);
+    const gy = this.ground(x, z, y + 1);
+    for (let i = 0; i < n; i++) {
+      this.soft.emit({
+        x: x + (rnd() - 0.5) * 0.6, y: y + rnd() * 0.3, z: z + (rnd() - 0.5) * 0.6,
+        vx: vx * (0.5 + rnd() * 0.7) + (rnd() - 0.5) * 1.2, vy: 1 + rnd() * 1.8, vz: vz * (0.5 + rnd() * 0.7) + (rnd() - 0.5) * 1.2,
+        life: 0.7 + rnd() * 0.6, s0: 0.25, s1: 0.9 + rnd() * 0.6, c0: _c, c1: _c2, a: 0.75, drag: 1.6, acc: -3, gy, fade: 0.05,
+      });
+    }
+    for (let i = 0; i < n >> 1; i++) {
+      this.chunks.emit({
+        x, y: y + 0.2, z, vx: vx * (0.4 + rnd()) + (rnd() - 0.5), vy: 1.5 + rnd() * 2, vz: vz * (0.4 + rnd()) + (rnd() - 0.5),
+        sx: 0.035 + rnd() * 0.045, color: 0xf2f5fa, life: 1.2 + rnd() * 0.6, gy, spin: 6,
+      });
+    }
+  }
+
   /** Wasserfontäne (abgefahrener Hydrant): ein Schwall pro Aufruf. */
   water(x, y, z, strength = 1) {
     const gy = this.ground(x, z, y);

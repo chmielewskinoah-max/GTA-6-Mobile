@@ -5,6 +5,7 @@ import { baseHeight } from './terrain.js';
 import * as TX from './textures.js';
 import { paint, box, cyl, place, flatQuad } from './geom.js';
 import { LIFT_TYPES, buildLiftSystem } from './lifts.js';
+import { SnowBanks } from './snowbanks.js';
 
 // Skigebiet hinter dem Flugplatz: Gondelbahn, Sesselbahn und Schlepplift (laufen, Kabinen und
 // Sessel fahren mit), Pistenmarkierungen, Skidorf mit Hotel, Skiverleih und begehbarer Almhütte,
@@ -1036,7 +1037,18 @@ export function buildSki(scene, renderer, ctx) {
 
   /** Niedrige Schneewälle (vom Räumen) an beiden Straßenrändern, mit Lücken an Wegen und Einfahrten. */
   function buildSnowBanks(D, gaps) {
-    const PROF = [[0.12, 0], [0.45, 0.3], [0.95, 0.5], [1.55, 0.44], [2.15, 0.17], [2.6, 0]];
+    // Querschnitt (Abstand vom Fahrbahnrand, Höhe) – fein genug, dass sich der Wall sauber eindrücken lässt
+    const PROF = [[0.12, 0], [0.3, 0.18], [0.55, 0.36], [0.95, 0.5], [1.3, 0.48], [1.7, 0.38], [2.15, 0.17], [2.6, 0]];
+    const SUB = 3; // Reihen je Straßen-Stützpunkt (alle 2 m) → alle ≈ 0,67 m eine Reihe
+    const all = { pos: [], col: [], index: [], base: [], lift: [] };
+    const addBank = (pos, col, index, bas, lif) => {
+      const o = all.pos.length / 3;
+      for (const v of pos) all.pos.push(v);
+      for (const v of col) all.col.push(v);
+      for (const v of index) all.index.push(v + o);
+      for (const v of bas) all.base.push(v);
+      for (const v of lif) all.lift.push(v);
+    };
     const DIRTY = new THREE.Color('#cfd3d8');
     const CLEAN = new THREE.Color('#f1f4f8');
     const tmp = new THREE.Color();
@@ -1052,33 +1064,33 @@ export function buildSki(scene, renderer, ctx) {
         const d = (b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
         return d(inA) < 0.62 || d(outA) < 0.3;
       };
-      const N = 48;
+      const N = 144;
       const pos = [];
       const col = [];
       const index = [];
+      const bas = [];
+      const lif = [];
       const m = PROF.length;
       let rows = 0;
       const flush = () => {
-        if (rows > 2) {
-          const g = new THREE.BufferGeometry();
-          g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-          g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-          g.setIndex(index);
-          g.computeVertexNormals();
-          put(cx, cz, 'skiBank', snowMat, g.toNonIndexed());
-        }
-        pos.length = col.length = index.length = 0;
+        if (rows > 2) addBank(pos, col, index, bas, lif);
+        pos.length = col.length = index.length = bas.length = lif.length = 0;
         rows = 0;
       };
       for (let k = 0; k <= N; k++) {
         const a = (k / N) * Math.PI * 2;
         if (open(a)) { flush(); continue; }
         const taper = open(a - 0.14) || open(a + 0.14) ? 0.35 : 1;
+        const wob = 0.85 + 0.3 * Math.sin((k / 3) * 0.9);
         for (let c = 0; c < m; c++) {
           const r = R + PROF[c][0];
           const x = cx + Math.cos(a) * r;
           const z = cz + Math.sin(a) * r;
-          pos.push(x, Math.max(heightFn(x, z), D.y[e] + 0.02) + PROF[c][1] * taper * (0.85 + 0.3 * Math.sin(k * 0.9)), z);
+          const y0 = Math.max(heightFn(x, z), D.y[e] + 0.02);
+          const h = PROF[c][1] * taper * wob;
+          pos.push(x, y0 + h, z);
+          bas.push(y0);
+          lif.push(h);
           tmp.copy(DIRTY).lerp(CLEAN, c / (m - 1));
           col.push(tmp.r, tmp.g, tmp.b);
         }
@@ -1102,40 +1114,64 @@ export function buildSki(scene, renderer, ctx) {
           const pos = [];
           const col = [];
           const index = [];
+          const bas = [];
+          const lif = [];
           const m = PROF.length;
-          for (let k = i; k <= j; k++) {
+          const lerp = (arr, k0, f) => arr[k0] + (arr[Math.min(k0 + 1, D.n - 1)] - arr[k0]) * f;
+          for (let q = i * SUB; q <= j * SUB; q++) {
+            const k = q / SUB;
+            const k0 = Math.floor(k);
+            const f = k - k0;
             // an den Enden flach auslaufen
             const taper = Math.min(1, (k - i) / 1.5, (j - k) / 1.5);
             const wob = 0.5 + 0.3 * Math.sin(k * 0.41 + side * 2.1) + 0.2 * Math.sin(k * 1.13 + 0.7);
             const hmul = (0.7 + 0.55 * wob) * (0.25 + 0.75 * taper);
+            const px = lerp(D.x, k0, f);
+            const pz = lerp(D.z, k0, f);
+            let tx = lerp(D.tx, k0, f);
+            let tz = lerp(D.tz, k0, f);
+            const tl = Math.hypot(tx, tz) || 1;
+            tx /= tl;
+            tz /= tl;
+            const hw = lerp(D.hw, k0, f);
+            const py = lerp(D.y, k0, f);
             for (let c = 0; c < m; c++) {
-              const o = side * (D.hw[k] + PROF[c][0]);
-              const x = D.x[k] - D.tz[k] * o;
-              const z = D.z[k] + D.tx[k] * o;
-              const y = Math.max(heightFn(x, z), D.y[k] + 0.02) + PROF[c][1] * hmul;
-              pos.push(x, y, z);
+              const o = side * (hw + PROF[c][0]);
+              const x = px - tz * o;
+              const z = pz + tx * o;
+              const y0 = Math.max(heightFn(x, z), py + 0.02);
+              pos.push(x, y0 + PROF[c][1] * hmul, z);
+              bas.push(y0);
+              lif.push(PROF[c][1] * hmul);
               tmp.copy(DIRTY).lerp(CLEAN, c / (m - 1));
               col.push(tmp.r, tmp.g, tmp.b);
             }
-            if (k < j) {
-              const b = (k - i) * m;
+            if (q < j * SUB) {
+              const b = (q - i * SUB) * m;
               for (let c = 0; c < m - 1; c++) {
                 if (side > 0) index.push(b + c, b + c + 1, b + m + c, b + c + 1, b + m + c + 1, b + m + c);
                 else index.push(b + c, b + m + c, b + c + 1, b + c + 1, b + m + c, b + m + c + 1);
               }
             }
           }
-          const g = new THREE.BufferGeometry();
-          g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-          g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-          g.setIndex(index);
-          g.computeVertexNormals();
-          const mi = (i + j) >> 1;
-          put(D.x[mi], D.z[mi], 'skiBank', snowMat, g.toNonIndexed());
+          addBank(pos, col, index, bas, lif);
         }
         i = j + 1;
       }
     }
+    // alles in ein Mesh mit gemeinsamen Eckpunkten: Fahrzeuge drücken die Wälle beiseite (snowbanks.js)
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(all.pos), 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(all.col, 3));
+    g.setIndex(all.index);
+    g.computeVertexNormals();
+    const mesh = new THREE.Mesh(g, snowMat);
+    mesh.receiveShadow = true;
+    mesh.matrixAutoUpdate = false;
+    mesh.updateMatrix();
+    scene.add(mesh);
+    ski.banks = new SnowBanks(mesh, new Float32Array(all.base), new Float32Array(all.lift));
+    updaters.push((dt) => ski.banks.update(dt));
   }
 
   function buildRental(b) {
