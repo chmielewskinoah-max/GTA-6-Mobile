@@ -898,7 +898,7 @@ export class CarController {
     }, 2400);
   }
 
-  /** Tempo-Stufe weiterschalten (1× → 2× → 4× → 1×). */
+  /** Tempo-Stufe weiterschalten (1× → 2× → 4× → 8× → 1×). */
   liftSpeed() {
     const m = this.lifts.cycleSpeed();
     this.liftMulEl.textContent = `${m}×`;

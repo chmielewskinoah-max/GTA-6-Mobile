@@ -6,7 +6,7 @@ import { LIFT_RATE } from './lifts.js';
 // (Schlepplift) mitfahren, oben automatisch aussteigen. Talfahrt nur mit der Gondel (oben einsteigen,
 // unten aussteigen); Sessel und Schlepplift nur bergauf. Nur zu Fuß – Fahrzeuge können keine Lifte
 // benutzen. Kein Aussteigen während der Fahrt.
-// Kurz nach der Abfahrt erscheinen zwei Knöpfe: Tempo (1× → 2× → 4×, der ganze Lift läuft schneller,
+// Kurz nach der Abfahrt erscheinen zwei Knöpfe: Tempo (1× → 2× → 4× → 8×, der ganze Lift läuft schneller,
 // weil alle Kabinen am selben Seil hängen) und Überspringen (abblenden, kurz vor der Ankunft wieder
 // aufblenden, normal aussteigen). Beim Aussteigen läuft der Lift wieder mit 1×.
 
@@ -14,7 +14,7 @@ const SEAT_DROP = 0.85; // Sitzfläche → Fußpunkt der Figur (Hüfte 0,95 dar�
 const BOARD_T = 0.8; // Sekunden für das Einsteigen
 const SKI_LIFT = 0.08; // Schlepplift: Figur steht auf den Ski (gezeichneter Hang liegt etwas über der Bodenhöhe)
 const EXIT_T = 0.9; // Sekunden für das Aussteigen (Schlepplift: Ausgleiten 1,4 s)
-export const LIFT_SPEEDS = [1, 2, 4]; // Tempo-Stufen
+export const LIFT_SPEEDS = [1, 2, 4, 8]; // Tempo-Stufen
 const CTL_AFTER = 2.2; // Knöpfe erscheinen so viele Sekunden nach dem Einsteigen (Fahrt läuft schon)
 const FADE_T = 0.4; // Abblenden / Aufblenden (s)
 const HOLD_T = 0.3; // schwarz
@@ -53,7 +53,7 @@ export class LiftRider {
     return this.ride ? LIFT_SPEEDS[this.ride.mulIdx] : 1;
   }
 
-  /** Nächste Tempo-Stufe (nach 4× wieder 1×); gilt für den ganzen Lift. */
+  /** Nächste Tempo-Stufe (nach 8× wieder 1×); gilt für den ganzen Lift. */
   cycleSpeed() {
     const R = this.ride;
     if (!R || !this.canControl) return this.speed;
