@@ -197,6 +197,17 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
   Frage, ob Bedienfehler, Spielfehler oder nicht behebbar): iOS-Fehler (WebKit 301108), kein
   Bedienfehler. Umgehung über die Mindesthöhe der Seite, Anzeige „Bild · Bildschirm“ im
   Pause-Menü zum Nachprüfen auf dem Gerät (Entscheidungen: „zweiter Anlauf“).
+- **Lift-Feinschliff, Bremsen (0.40.0)** (Wunsch mit Bildern: TEMPO zusätzlich 8×, 1×/2×/4×
+  bleiben; Bremse vor allem bei Autos ca. 50 % stärker; Schilder an Ein-/Ausgang der Lifte hängen zu
+  tief, schweben in der Luft, sind von hinten unsichtbar; steile Stelle der Gondel vor der
+  Bergstation entschärfen – vorherige Stützen höher und/oder diese niedriger; Sitzhaltung in der
+  Gondel natürlicher, nicht mit nach vorn ausgestreckten Armen):
+  - `js/liftride.js`: `LIFT_SPEEDS = [1, 2, 4, 8]`; Sitzhaltung in `pose()` (Schulter auch um y
+    gedreht, in `finish()` zurückgesetzt).
+  - `js/traffic.js`: `BRAKE_GAIN = 1.5` (Spielerauto, Bremse und Gegenbremsen beim Rückwärtsrollen);
+    `js/rides.js`: Schneemobil `brake` 16 → 24, Pistenraupe 8 → 12.
+  - `js/lifts.js`: `portalSign()` und `plate()` im Stationsrahmen; Schlepplift-Schilder mit Platte.
+  - `js/ski.js` `layoutLift()`: Glätten der Stützenhöhen und Zusatzstütze (siehe Entscheidungen).
 
 ## Nicht geschafft
 
@@ -504,6 +515,33 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
     das Tor der Garage beginnt bei ca. 4,8 m.
   - Die Raupe hat je Seite weiterhin zwei Gummibänder mit Stahlstegen (laufen per Textur); neu
     sichtbar sind die Laufräder dazwischen, weil die Bänder seitlich offen sind.
+
+- **Lift-Feinschliff (0.40.0)**:
+  - **Bremse über einen Faktor statt neuer Modellwerte**: `BRAKE_GAIN` in traffic.js multipliziert
+    `perf.brake` aus cars.js nur beim gefahrenen Auto. So bleiben die Modellwerte untereinander
+    stimmig (Sportwagen bremsen weiter stärker als das SUV), und der KI-Verkehr bremst wie bisher.
+    Gemessen an einem geparkten Auto (Bremswert 14,5): 100 km/h → 0 in 0,87 s / 7,8 m (vorher 1,33 s /
+    12,1 m), 200 km/h in 1,77 s (vorher 2,67 s). Die Handbremse (`HB_DECEL`) bleibt, sie ist zum
+    Driften da. Die Flugzeug-Radbremse bleibt ebenfalls (Rollstrecken sind auf die Landebahn
+    abgestimmt).
+  - **Schilder im Rahmen statt frei an der Wand**: In der Lücke der Brüstung gab es nichts, woran
+    ein Schild hängen konnte. Zwei Pfosten wachsen aus den Brüstungsenden (Kollision ab Boden), oben
+    ein Querträger, das Schild (Breite nach Lücke, höchstens 2,6 m) hängt mit Unterkante ca. 2,8 m.
+    Platte 6 cm dick, Bild vorne und hinten 2 cm vor der Platte (kein Flimmern).
+  - **Seilverlauf glätten statt neu planen**: Die Stützen werden weiter wie bisher von unten nach
+    oben gesetzt (so weit wie möglich, so niedrig wie möglich). Danach wird jede Stütze 60-mal ein
+    Stück Richtung Verbindungslinie ihrer Nachbarn geschoben – höher immer, tiefer nur so weit, wie
+    beide Felder den Bodenabstand behalten (Halbierungssuche), Masthöhe zwischen `towerMin` und
+    `towerMax`. Bleibt ein Knick über ca. 14°, wird das längere angrenzende Feld in der Mitte durch
+    eine neue Stütze geteilt (höchstens 3-mal, Felder nicht kürzer als 0,6 × `minSpan`). Ergebnis
+    Gondel: steilstes Feld 47° → 35°, stärkster Knick 44° → 15°, eine Stütze mehr; die Stützen in
+    der Mitte der Strecke sind dadurch höher (bis 34 m), die Kabinen fahren dort höher über dem
+    Hang. Sessel: stärkster Knick 18° → 7°. Nur kuppelbare Bahnen (`T.detach`), der Schlepplift
+    bleibt unverändert.
+  - **Sitzhaltung**: Lösung für „Hand liegt auf dem Oberschenkel“ per Rechnung (Gittersuche über
+    Oberkörper-, Schulter- und Ellbogenwinkel). Oberkörper 0,15 nach vorn, Schulter x −0,05,
+    y ∓0,5, z ∓0,05, Ellbogen −0,9. Die Schulter-Drehung um y nutzt sonst niemand – sie wird beim
+    Aussteigen auf 0 gesetzt.
 
 ## Bekannte Probleme
 
