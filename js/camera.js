@@ -38,6 +38,14 @@ export class ThirdPersonCamera {
     this.follow = null;    // Blickrichtung, hinter der die Kamera im Auto einschwenkt
     this.indoor = 0;       // > 0: in einem Gebäude – höchstens so weit weg (m)
     this.probe = new THREE.Vector3();
+    // Zielen (Waffen): aim 0..1 = näher heran, side = Blickpunkt seitlich neben dem Kopf (m)
+    this.aim = 0;
+    this.aimDist = 2.8;
+    this.side = 0;
+    this.sideCur = 0;
+    this.pitchMin = PITCH_MIN;          // beim Zielen weiter nach oben schauen
+    this.pivot = new THREE.Vector3();   // Punkt, auf den die Kamera schaut (Bildmitte)
+    this.right = new THREE.Vector3();
   }
 
   setMode(name) {
@@ -50,7 +58,8 @@ export class ThirdPersonCamera {
   rotate(dx, dy) {
     if (dx || dy) this.idle = 0;
     this.yaw -= dx;
-    this.pitch = THREE.MathUtils.clamp(this.pitch + dy, PITCH_MIN, PITCH_MAX);
+    // unter der Grenze (nach dem Zielen) darf es nur zurück nach oben gehen
+    this.pitch = THREE.MathUtils.clamp(this.pitch + dy, Math.min(this.pitchMin, this.pitch), PITCH_MAX);
   }
 
   /** Vorwärts- und Rechtsvektor der Kamera auf der Bodenebene. */
@@ -84,8 +93,11 @@ export class ThirdPersonCamera {
       this.pitch += (0.26 - this.pitch) * (1 - Math.exp(-dt * 1.5 * followStrength));
     }
 
+    // nach dem Zielen weich zurück in den normalen Bereich
+    if (this.pitch < this.pitchMin) this.pitch += (this.pitchMin - this.pitch) * (1 - Math.exp(-dt * 5));
+
     const desiredX = focus.x;
-    let desiredY = focus.y + this.mode.height;
+    let desiredY = focus.y + this.mode.height + 0.12 * this.aim; // beim Zielen etwas höher: Waffe über der Schulter sichtbar
     // unter einer Brücke / in Räumen: Blickpunkt unter der Decke halten
     const ceil0 = this.world.ceilingAt ? this.world.ceilingAt(focus.x, focus.z, focus.y) : Infinity;
     if (desiredY > ceil0 - 0.3) desiredY = Math.max(focus.y + 0.6, ceil0 - 0.3);
@@ -105,9 +117,21 @@ export class ThirdPersonCamera {
     const cp = Math.cos(this.pitch);
     this.dir.set(Math.sin(this.yaw) * cp, Math.sin(this.pitch), Math.cos(this.yaw) * cp);
 
+    // Schulterblick: Blickpunkt seitlich neben den Kopf – nicht in eine Wand hinein
+    const pv = this.pivot.copy(this.target);
+    let sideWant = this.side;
+    this.right.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
+    if (sideWant > 0.001) {
+      const wall = this.world.raycast(this.target, this.right, sideWant + 0.35);
+      if (wall !== null) sideWant = Math.max(0, wall - 0.35);
+    }
+    this.sideCur = sideWant < this.sideCur ? sideWant : this.sideCur + (sideWant - this.sideCur) * (1 - Math.exp(-dt * 6));
+    if (this.sideCur > 0.001) pv.addScaledVector(this.right, this.sideCur);
+
     // Kollision: Strahl vom Spieler zur Kamera gegen Gebäude prüfen (in Räumen näher dran)
-    const maxDist = (this.indoor ? Math.min(this.distance, this.indoor) : this.distance) + extraDist;
-    const hit = this.world.raycast(this.target, this.dir, maxDist + CAM_RADIUS);
+    const dist0 = this.distance + (Math.min(this.aimDist, this.distance) - this.distance) * this.aim;
+    const maxDist = (this.indoor ? Math.min(dist0, this.indoor) : dist0) + extraDist;
+    const hit = this.world.raycast(pv, this.dir, maxDist + CAM_RADIUS);
     // Abstand zur Wand halten – auch wenn das sehr nah am Spieler bedeutet
     const wanted = hit === null ? maxDist : Math.max(Math.min(this.mode.minDist, maxDist), Math.min(maxDist, hit - CAM_RADIUS - 0.1));
     if (wanted < this.currentDist) {
@@ -117,7 +141,7 @@ export class ThirdPersonCamera {
     }
 
     const cam = this.camera;
-    cam.position.copy(this.target).addScaledVector(this.dir, this.currentDist);
+    cam.position.copy(pv).addScaledVector(this.dir, this.currentDist);
     // seitlich aus Hindernissen herausschieben (Wände bei flachem Winkel, Palmen, Baumkronen)
     this.world.pushCamera(cam.position, CAM_RADIUS);
     const minY = this.world.groundHeightAt(cam.position.x, cam.position.z, cam.position.y) + 0.25;
@@ -128,7 +152,7 @@ export class ThirdPersonCamera {
       ceil = this.world.ceilingAt(cam.position.x, cam.position.z, focus.y);
       if (cam.position.y > ceil - 0.25) cam.position.y = Math.max(minY, ceil - 0.25);
     }
-    cam.lookAt(this.target);
+    cam.lookAt(pv);
     this.updateNear(minY - 0.25, ceil);
   }
 

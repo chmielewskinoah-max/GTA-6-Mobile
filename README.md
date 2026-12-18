@@ -138,6 +138,18 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Schießen (0.34.0)** – die Waffen lassen sich jetzt benutzen (kaufen kann man sie erst mit den Waffenläden im nächsten Update):
+  - Die gewählte Waffe ist **in der Hand** zu sehen: entspannt gesenkt beim Gehen, beim Zielen im Anschlag. Pistole beidhändig, Gewehre mit der zweiten Hand am Handschutz; beim Nachladen greift die linke Hand ans Magazin
+  - **Knöpfe rechts** (nur mit Waffe in der Hand): großer **Feuerknopf** (halten = Dauerfeuer bei MP und Sturmgewehr), **Zielen** (an/aus), **Nachladen**; beim Scharfschützengewehr zusätzlich **Zoom** (drei Stufen)
+  - **Zielen**: Die Kamera rückt über die rechte Schulter, das Bild zoomt leicht hinein, man geht langsamer und die Figur dreht sich mit der Kamera. Fadenkreuz in der Mitte, das sich beim Laufen und Dauerfeuer aufweitet und rot wird, wenn es auf einen Passanten zeigt; Treffer- und Abschuss-Markierung
+  - **Zielhilfe** (Menü → Steuerung → „Zielhilfe (Waffen)“): *Automatisch* – beim Zielen rastet das Fadenkreuz auf den nächsten Passanten in Blickrichtung ein, Wischen verschiebt den Zielpunkt fein, weites Wischen löst die Zielhilfe; auch aus der Hüfte trifft man nahe Ziele. *Manuell* – kein Einrasten, man zielt selbst
+  - Den Finger auf dem Feuerknopf verschieben = **gleichzeitig zielen und schießen**
+  - **Scharfschützengewehr**: Zielfernrohr mit Fadenkreuz und drei Zoomstufen, ohne Zielhilfe
+  - **Munition**: Magazin + Reserve unten links neben dem Geld (Antippen öffnet das Waffenrad), leeres Magazin wird automatisch nachgeladen
+  - **Waffenrad**: alle eigenen Waffen und „Unbewaffnet“, mit Munitionsstand; während es offen ist, läuft das Spiel in Zeitlupe
+  - **Effekte**: Mündungsfeuer mit kurzem Lichtblitz (nachts deutlich), ausgeworfene Hülsen (Schrotflinte: rote Patronen), Leuchtspuren, Rückstoß der Kamera
+  - Im Fahrzeug und im Lift wird nicht geschossen, die Waffe ist dann weggesteckt. Schüsse lassen Passanten in der Umgebung fliehen
+  - Waffen und Munition bleiben auch nach dem Tod erhalten
 - **Wegpunkt und Navi (0.33.0)**:
   - Auf der großen Karte ein Ziel antippen. Tippt man ein Symbol (Werkstatt, Autohaus, Tankstelle, Essen, Café, eigenes Auto) oder einen Ortsnamen an, wird genau dieses Ziel gewählt; sonst entsteht ein Wegpunkt an der Stelle.
   - Das Navi berechnet die kürzeste Route über Stadtstraßen und Landstraßen (inklusive Serpentinen). Liegt das Ziel abseits der Straßen, endet die Route mit einem geraden Stück dorthin.
@@ -212,6 +224,7 @@ Noch nicht umgesetzt – kommt in den nächsten Updates:
 | Flugzeug: Joystick links nicken/rollen (am Boden: Bugrad lenken), rechts Gas-Schieber, BREMSE halten, FAHRWERK, KAMERA; wischen zum Umsehen | W/S nicken, A/D rollen, Shift/R mehr Gas, Strg/Q weniger Gas, Leertaste/B Bremse, G Fahrwerk, C Kamera, E ein-/aussteigen |
 | Auto-Knopf oben rechts: eigene Fahrzeuge, Händler | V |
 | Minimap antippen: große Karte (ziehen, zwei Finger zoomen, doppelt tippen) | M (Maus ziehen, Mausrad, +/−) |
+| Waffe: Feuerknopf (halten = Dauerfeuer, Finger verschieben = zielen), ZIELEN an/aus, NACHLADEN, ZOOM (Scharfschützengewehr); Waffen-Anzeige unten links antippen = Waffenrad | X halten = schießen, Q zielen, R nachladen, Z Zoom, Tab Waffenrad, 1 unbewaffnet, 2–6 Waffen |
 
 ## Starten
 
@@ -260,6 +273,8 @@ js/weapons.js       Waffendaten (Schaden, Feuerrate, Reichweite, Streuung, Magaz
 js/navi.js          Navi: Straßengraph (Stadtraster + Landstraßen), kürzeste Route, Fortschritt, Ankunft, Wegpunkt-Symbol
 js/snowbanks.js     Verformbare Schneewälle: Fahrzeuge schieben den Schnee beiseite
 js/combat.js        Treffer-System: Trefferziele (Passanten, Autos, Spieler), Schussbahn gegen Hindernisse/Gelände, Straftaten-Zähler (für später)
+js/gunplay.js       Schießen: Waffe in der Hand (Arm-IK), Zielkamera, Zielhilfe, Feuern/Nachladen, Zielfernrohr, Waffenrad, Munitionsanzeige
+js/gunmodels.js     Waffenmodelle (aus Kästen/Zylindern, ein Mesh pro Waffe) und Waffen-Symbole als SVG
 js/carkit.js        Baukasten für Automodelle (Flächen aus Profiltabellen, Aufsätze, Leuchten)
 js/cars.js          Automodelle (6 Sportwagen in zwei Detailstufen, Leistungs-, Fahrwerks- und Motordaten)
 js/traffic.js       Parkende Autos + Verkehr, Detailstufen, Kreuzungslogik, Fahrphysik

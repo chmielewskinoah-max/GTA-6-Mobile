@@ -260,6 +260,17 @@ export const SETTINGS = [
     format: (v) => `${v} %`,
   },
   {
+    id: 'aimAssist',
+    label: 'Zielhilfe (Waffen)',
+    hint: 'Automatisch: Beim Zielen rastet das Fadenkreuz auf die nächste Person ein und folgt ihr. Wischen verschiebt es fein (z. B. auf den Kopf), weiter wischen löst es. Aus der Hüfte (Feuern ohne Zielen) trifft man die nächste Person vor sich. Manuell: freies Fadenkreuz ohne Hilfe – jeder Schuss geht genau dorthin, wo es hinzeigt. Tipp: Den Finger auf der Feuertaste verschieben = fein zielen, ohne loszulassen.',
+    type: 'choice',
+    options: [
+      { value: 'auto', label: 'Automatisch' },
+      { value: 'manual', label: 'Manuell' },
+    ],
+    default: 'auto',
+  },
+  {
     id: 'uiScale',
     label: 'Größe der Steuerung',
     hint: 'Joystick und Buttons größer oder kleiner machen.',

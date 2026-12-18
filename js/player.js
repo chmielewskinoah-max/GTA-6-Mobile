@@ -31,6 +31,8 @@ export class Player {
     this.onGround = true;
     this.standCar = null;  // Auto, auf dem die Figur steht (fährt mit)
     this.standLocal = { x: 0, z: 0, y: 0, h: 0 };
+    this.aimHeading = null; // beim Zielen/Schießen: Blickrichtung zum Ziel (statt Laufrichtung)
+    this.speedMul = 1;      // beim Zielen langsamer
 
     this.rig = instantiate(buildTemplate(spec));
     this.object.add(this.rig.root);
@@ -68,7 +70,7 @@ export class Player {
 
     // im flachen Wasser (Teich, Bach) langsamer waten
     const wet = world.waterDepthAt ? world.waterDepthAt(this.position.x, this.position.z) : 0;
-    const maxSpeed = (sprint ? SPRINT_SPEED : RUN_SPEED) * (wet > 0.15 ? Math.max(0.45, 1 - wet * 0.8) : 1);
+    const maxSpeed = (sprint ? SPRINT_SPEED : RUN_SPEED) * (wet > 0.15 ? Math.max(0.45, 1 - wet * 0.8) : 1) * this.speedMul;
     const targetSpeed = maxSpeed * mag;
     const tvx = mag > 0 ? (mx / mag) * targetSpeed : 0;
     const tvz = mag > 0 ? (mz / mag) * targetSpeed : 0;
@@ -173,7 +175,10 @@ export class Player {
 
     // Blickrichtung
     const hSpeed = Math.hypot(this.velocity.x, this.velocity.z);
-    if (mag > 0.05) {
+    if (this.aimHeading !== null) {
+      // Waffe im Anschlag: Körper schaut zum Ziel, gelaufen wird seitwärts/rückwärts
+      this.heading = lerpAngle(this.heading, this.aimHeading, 1 - Math.exp(-18 * dt));
+    } else if (mag > 0.05) {
       const desired = Math.atan2(mx, mz);
       this.heading = lerpAngle(this.heading, desired, 1 - Math.exp(-14 * dt));
     }

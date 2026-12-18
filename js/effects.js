@@ -574,6 +574,83 @@ class Decals {
 
 // ---------------------------------------------------------------- Effekte (Schnittstelle)
 
+// ---------------------------------------------------------------- Leuchtspur (instanziert)
+
+const _tq = new THREE.Quaternion();
+const _tz = new THREE.Vector3(0, 0, 1);
+const _td = new THREE.Vector3();
+const _tp = new THREE.Vector3();
+const _ts = new THREE.Vector3();
+const TRACER_SPEED = 330;   // m/s
+const TRACER_LEN = 5;       // Länge des Leuchtstreifens (m)
+
+/** Leuchtspuren von Kugeln: dünne, leuchtende Streifen, die von der Mündung zum Einschlag fliegen. */
+class Tracers {
+  constructor(scene, cap = 40) {
+    const geo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0, -0.5); // Kopf vorne (z = 0), Schweif nach hinten
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+    this.mesh = new THREE.InstancedMesh(geo, mat, cap);
+    this.mesh.frustumCulled = false;
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.mesh.renderOrder = 6;
+    this.list = [];
+    for (let i = 0; i < cap; i++) {
+      this.mesh.setMatrixAt(i, HIDDEN);
+      this.mesh.setColorAt(i, _c.setRGB(0, 0, 0));
+      this.list.push({ on: false, ax: 0, ay: 0, az: 0, dx: 0, dy: 0, dz: 0, len: 0, t: 0, k: 1 });
+    }
+    this.mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    this.next = 0;
+    this.active = 0;
+    this.mesh.visible = false;
+    scene.add(this.mesh);
+  }
+
+  add(ax, ay, az, bx, by, bz, k = 1) {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const dz = bz - az;
+    const len = Math.hypot(dx, dy, dz);
+    if (len < 1.5) return;
+    const T = this.list[this.next];
+    this.next = (this.next + 1) % this.list.length;
+    if (!T.on) this.active++;
+    Object.assign(T, { on: true, ax, ay, az, dx: dx / len, dy: dy / len, dz: dz / len, len, t: 0, k });
+    this.mesh.visible = true;
+  }
+
+  update(dt, cam) {
+    if (this.active <= 0) return;
+    const M = this.mesh;
+    for (let i = 0; i < this.list.length; i++) {
+      const T = this.list[i];
+      if (!T.on) continue;
+      T.t += dt;
+      const head = Math.min(T.len, T.t * TRACER_SPEED);
+      const tail = Math.max(0, T.t * TRACER_SPEED - TRACER_LEN);
+      if (tail >= T.len) {
+        T.on = false;
+        this.active--;
+        M.setMatrixAt(i, HIDDEN);
+        continue;
+      }
+      _tp.set(T.ax + T.dx * head, T.ay + T.dy * head, T.az + T.dz * head);
+      // Breite mit dem Abstand zur Kamera, damit der Streifen auch weit weg noch sichtbar ist
+      const dc = Math.hypot(_tp.x - cam.x, _tp.y - cam.y, _tp.z - cam.z);
+      const w = Math.max(0.014, dc * 0.0034) * T.k;
+      _td.set(T.dx, T.dy, T.dz);
+      _tq.setFromUnitVectors(_tz, _td);
+      _m.compose(_tp, _tq, _ts.set(w, w, Math.max(0.05, head - tail)));
+      M.setMatrixAt(i, _m);
+      const f = 1 - tail / T.len;
+      M.setColorAt(i, _c.setRGB(2.6 * f * T.k, 2.0 * f * T.k, 1.1 * f * T.k));
+    }
+    M.instanceMatrix.needsUpdate = true;
+    M.instanceColor.needsUpdate = true;
+    if (this.active <= 0) M.visible = false;
+  }
+}
+
 const C = (hex) => new THREE.Color(hex);
 const COL = {
   smokeLight: C(0xb9b9b5), smokeGrey: C(0x6d6c69), smokeDark: C(0x1c1b1a), smokeBlack: C(0x0b0b0b),
@@ -603,6 +680,10 @@ export class Effects {
     this.shards = new ChunkPool(scene, tri, new THREE.MeshStandardMaterial({ color: 0xcfe3ee, roughness: 0.08, metalness: 0.4, transparent: true, opacity: 0.85, side: THREE.DoubleSide }), 160);
     this.pieces = new Pieces(scene, world);
     this.decals = new Decals(scene);
+    this.tracers = new Tracers(scene);
+    this.muzzleT = 0;
+    this.muzzlePeak = 0;
+    this.muzzlePos = new THREE.Vector3();
     // ein Licht für Feuer/Explosionen (immer in der Szene, Stärke 0 = aus)
     this.light = new THREE.PointLight(0xff8a3a, 0, 26, 1.7);
     this.light.castShadow = false;
@@ -918,6 +999,47 @@ export class Effects {
     }
   }
 
+  // ----- Waffen
+
+  /** Mündungsfeuer: kurzer, heller Blitz mit Flammenzungen in Schussrichtung und etwas Rauch. */
+  muzzleFlash(x, y, z, dx, dy, dz, k = 1) {
+    this.glow.emit({ x, y, z, life: 0.055, s0: 0.6 * k, s1: 0.22 * k, c0: COL.flash, c1: COL.fireMid, a: 1, drag: 0, acc: 0, fade: 0, spin: 0 });
+    for (let i = 0; i < 3; i++) {
+      const sp = (4 + rnd() * 6) * k;
+      this.glow.emit({
+        x: x + dx * 0.05, y: y + dy * 0.05, z: z + dz * 0.05,
+        vx: dx * sp + (rnd() - 0.5) * 0.8, vy: dy * sp + (rnd() - 0.5) * 0.8, vz: dz * sp + (rnd() - 0.5) * 0.8,
+        life: 0.04 + rnd() * 0.035, s0: 0.24 * k, s1: 0.05, c0: COL.fireCore, c1: COL.fireMid, a: 0.95, drag: 6, acc: 0, fade: 0,
+      });
+    }
+    if (rnd() < 0.6) {
+      this.soft.emit({
+        x, y, z, vx: dx * 0.9 + (rnd() - 0.5) * 0.3, vy: 0.25 + dy * 0.9, vz: dz * 0.9 + (rnd() - 0.5) * 0.3,
+        life: 0.7 + rnd() * 0.4, s0: 0.07 * k, s1: 0.5 * k, c0: COL.smokeLight, c1: COL.smokeGrey, a: 0.16, drag: 2.2, acc: 0.35, fade: 0.05,
+      });
+    }
+    // Lichtblitz (nur bei Effekte „Hoch“)
+    if (this.lightOn !== false) {
+      this.muzzleT = 0.06;
+      this.muzzlePeak = 16 * k;
+      this.muzzlePos.set(x, y, z);
+    }
+  }
+
+  /** Ausgeworfene Hülse (Messing) bzw. Schrotpatrone (rot). */
+  casing(x, y, z, vx, vy, vz, shell = false) {
+    this.chunks.emit({
+      x, y, z, vx, vy, vz,
+      sx: shell ? 0.02 : 0.009, sy: shell ? 0.02 : 0.009, sz: shell ? 0.055 : 0.026,
+      color: shell ? 0xa8231c : 0xc9a24a, life: 3 + rnd(), gy: this.ground(x, z, y), bounce: 0.4, spin: 28,
+    });
+  }
+
+  /** Leuchtspur von a nach b (k = Stärke). */
+  tracer(ax, ay, az, bx, by, bz, k = 1) {
+    this.tracers.add(ax, ay, az, bx, by, bz, k);
+  }
+
   /** Blutfleck (dezent): wächst langsam, verschwindet nach life Sekunden */
   blood(x, y, z, size = 1.1, life = 12) {
     this.decals.add(x, y, z, 0x3a0505, 0.2, size, 2.5, life);
@@ -938,8 +1060,9 @@ export class Effects {
     this.shards.update(dt);
     this.pieces.update(dt);
     this.decals.update(dt);
-    // Punktgröße: Bildschirmhöhe / Sichtfeld
     const cam = this.camera;
+    this.tracers.update(dt, cam.position);
+    // Punktgröße: Bildschirmhöhe / Sichtfeld
     const h = this.renderer.domElement.height;
     const scale = (h * 0.5) / Math.tan((cam.fov * Math.PI) / 360);
     this.soft.mat.uniforms.uScale.value = scale;
@@ -949,6 +1072,15 @@ export class Effects {
     if (this.flashT > 0) {
       this.flashT -= dt;
       I = this.flashPeak * (0.45 + 0.55 * this.night) * Math.max(0, this.flashT / 0.45) ** 2;
+    }
+    // Mündungsblitz (kurz, nachts deutlich heller)
+    if (this.muzzleT > 0) {
+      this.muzzleT -= dt;
+      const mI = this.muzzlePeak * (0.35 + 0.65 * this.night) * Math.max(0, this.muzzleT / 0.06);
+      if (mI > I) {
+        I = mI;
+        this.light.position.copy(this.muzzlePos);
+      }
     }
     if (this.glowBest > 0) {
       const flick = 0.8 + Math.sin(performance.now() * 0.023) * 0.12 + rnd() * 0.15;

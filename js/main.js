@@ -29,10 +29,11 @@ import { FlightUI } from './flightui.js';
 import { Arsenal } from './weapons.js';
 import { Combat } from './combat.js';
 import { Navi, fmtDist } from './navi.js';
+import { Guns } from './gunplay.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.33.0 · Navi';
+const VERSION = '0.34.0 · Schießen';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 
@@ -256,6 +257,11 @@ npcs.onShot = (npc, info, killed) => {
 traffic.onShotCar = (c, info) => {
   if (info.source === playerTarget) combat.heat.report('car', c.x, c.z);
 };
+// Schießen: Waffe in der Hand, Zielen, Feuern, Nachladen, Waffenrad, Munitionsanzeige
+const guns = new Guns({ scene, camera, player, tpCam, controls, carCtl, survival, arsenal, combat, npcs, fx });
+guns.playerTarget = playerTarget;
+guns.isPaused = () => paused;
+settings.watch('aimAssist', (v) => { guns.assist = v; });
 // Minimap oben links (Form und Größe in den Einstellungen)
 const minimap = new Minimap({ world, player, carCtl, garage, camera });
 // Navi: Ziel auf der großen Karte antippen, Route auf Minimap und Karte, Entfernung im HUD
@@ -479,10 +485,12 @@ function frame(now) {
   if (paused) return;
   const frameStart = performance.now();
   // beim Tod kurz Zeitlupe
-  const dt = realDt * survival.timeScale;
+  const dt = realDt * survival.timeScale * guns.timeScale; // (Waffenrad offen: Zeitlupe)
   const input = survival.filter(controls.read());
 
-  tpCam.rotate(input.lookX, input.lookY);
+  // beim Zielen / im Zielfernrohr feiner umsehen
+  tpCam.rotate(input.lookX * guns.lookMul, input.lookY * guns.lookMul);
+  guns.pre(dt, input);
 
   if (carCtl.state === 'foot' && !survival.ragdolled && !survival.dead) {
     // Joystick ist relativ zur Kamera: oben = von der Kamera weg
@@ -554,6 +562,8 @@ function frame(now) {
     // Kamera direkt am Kopf (enge Ecke): Figur ausblenden statt hineinzuschauen
     if (carCtl.state === 'foot') player.object.visible = !tpCam.tooClose || survival.ragdolled;
   }
+  // Waffe: Zielen, Feuern, Haltung (nach der Kamera: geschossen wird dorthin, wo sie hinschaut)
+  guns.update(dt, input);
   npcs.update(dt, player, camera, busy);
   combat.update(dt);
   garageMenu.update(dt);
@@ -576,7 +586,11 @@ function frame(now) {
   if (kickT || fovKick) {
     fovKick += (kickT - fovKick) * Math.min(1, dt * 9);
     if (!kickT && fovKick < 0.02) fovKick = 0;
-    camera.fov = baseFov + fovKick;
+  }
+  // Zielen zoomt etwas heran, das Zielfernrohr stark
+  const fov = guns.fov(baseFov + fovKick);
+  if (Math.abs(fov - camera.fov) > 0.005) {
+    camera.fov = fov;
     camera.updateProjectionMatrix();
   }
 
@@ -661,4 +675,4 @@ overlay.classList.add('ready');
 overlay.addEventListener('pointerdown', startGame, { once: true });
 
 // für Debugging / Tests
-window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, explore, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi };
+window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, explore, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns };

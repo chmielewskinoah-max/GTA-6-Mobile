@@ -120,6 +120,19 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
   - `Heat`: zählt Straftaten (Schüsse, Verletzte, Tote, beschossene Autos), baut über die Zeit ab –
     Andockpunkt für ein späteres Fahndungslevel. Noch ohne Polizei und Anzeige.
 
+- **C2 Schießen (0.34.0)**:
+  - `js/gunmodels.js`: Modelle aus Kästen/Zylindern mit Vertexfarben, je Waffe ein Mesh, ein gemeinsames
+    Material. Punkte für Griff, Mündung, Auswurf, Handschutz und Magazin. Dazu SVG-Symbole (für HUD,
+    Waffenrad und später den Laden).
+  - `js/gunplay.js`: Waffe hängt am Oberkörper der Figur; beide Arme per 2-Knochen-IK an Griff und
+    Handschutz. Haltung gesenkt ↔ Anschlag wird überblendet, der Lauf zeigt genau auf den Zielpunkt
+    (Abweichung im Test < 0,01 rad, Hände < 1 cm am Griff).
+  - Kamera (`camera.js`): Schulterversatz nach rechts (weicht vor Wänden aus), kürzerer Abstand und
+    tieferer Blickwinkel beim Zielen; die Bildmitte ist der Zielpunkt.
+  - Kosten: Zielen + Dauerfeuer ≈ 0,09 ms pro Bild, mit Waffe ohne Schießen ≈ 0,01 ms.
+  - Effekte aus den vorhandenen Pools (Glühen, Rauch, Trümmer); Leuchtspuren als eine InstancedMesh
+    (max. 40). Das Mündungslicht nutzt das eine schon vorhandene Effektlicht – kein zusätzliches Licht.
+
 ## Nicht geschafft
 
 - Aus Block A nichts von dem, was verlangt war. Die Ski verschwinden nach dem Aussteigen wieder,
@@ -250,6 +263,31 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
   - Ziele abseits der Straßen (z. B. Gipfel) bekommen ein gerades Schlussstück.
   - Der Wegpunkt wird nicht gespeichert (nach dem Neuladen weg).
   - Ein Tippen gilt erst nach 0,3 s als Ziel-Tippen, damit Doppeltippen (Zoom) weiter funktioniert.
+
+- **Waffen (0.34.0)**:
+  - **Zielen ist ein Umschalter** statt Halten: Auf dem Handy wären sonst zwei Finger rechts nötig
+    (Zielen halten + Feuern), während der Daumen links läuft.
+  - **Feiner zielen auf dem Feuerknopf**: Wird der Finger auf dem Feuerknopf verschoben, dreht sich die
+    Kamera (70 % der normalen Empfindlichkeit). So kann man schießen und nachführen, ohne umzugreifen.
+  - **Zielhilfe nur auf Passanten**: Autos und Gegenstände ziehen das Fadenkreuz nicht an. Einrasten auf
+    den nächsten Passanten im Kegel von ca. 26°, gewichtet nach Winkel und Entfernung, nur mit freier
+    Sichtlinie. Nach einem Abschuss springt sie innerhalb von 0,35 s zum nächsten Ziel.
+  - **Hüftfeuer mit Zielhilfe** trifft nur bis 45 m. Weiter entfernt muss man zielen.
+  - **Scharfschützengewehr ohne Zielhilfe**: Das Zielfernrohr soll eigenes Zielen belohnen. Kein
+    Schulterblick, die Kamera sitzt am Kopf der Figur, die Figur ist dann ausgeblendet.
+  - **Leuchtspur bei jedem Schuss**, bei der Schrotflinte höchstens 3 pro Schuss (sonst zu unruhig).
+  - **Straftaten und Panik gedrosselt**: Dauerfeuer zählt höchstens alle 2,5 s als Straftat „Schüsse“,
+    Panik in 45 m Umkreis höchstens alle 0,6 s.
+  - **Waffen-Anzeige nur, wenn man eine Waffe besitzt**: Vorher stört sie nur. Schießknöpfe nur, wenn
+    eine Waffe gewählt ist; „Unbewaffnet“ steckt sie weg.
+  - **Feuern erst, wenn die Figur grob in Zielrichtung schaut** (≤ 31°), sonst kämen Kugeln aus dem
+    Rücken. Die Figur dreht sich dafür sehr schnell.
+  - **Sprinten beim Zielen und Schießen aus**; Gehtempo beim Zielen 50 %, im Zielfernrohr 30 %.
+  - **Waffenrad bremst die Zeit** auf 20 %, statt sie anzuhalten (wie üblich in solchen Spielen).
+  - **Tasten am PC**: X schießen (Maus ist schon zum Umsehen belegt), Q zielen, R nachladen, Z Zoom,
+    Tab Waffenrad, 1 unbewaffnet, 2–6 Waffen in Kauf-Reihenfolge.
+  - **Noch keine Waffen erhältlich**: Die Läden kommen in C3. Bis dahin sieht man im Spiel noch nichts
+    davon, außer der neuen Einstellung.
 
 ## Bekannte Probleme
 
