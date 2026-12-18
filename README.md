@@ -138,6 +138,14 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Fliegen (0.30.0)**: Die Flugzeuge auf dem Vorfeld lassen sich fliegen – sechs Kleinflugzeuge **„Vireon Lerche S4“** (Hochdecker mit Propeller) und zwei Privatjets **„Aurex Zenit 9“** (Triebwerke am Heck, T-Leitwerk)
+  - **Einsteigen** an der Tür, **Aussteigen** nur am Boden im Stillstand
+  - **Steuerung**: linker Joystick nicken (zu sich ziehen = Nase hoch) und rollen, das Seitenruder arbeitet automatisch; rechts ein senkrechter **Gas-Schieber 0–100 %**, der seine Stellung hält; am Boden lenkt der Joystick das Bugrad, **Bremse** halten; **Fahrwerk** ein-/ausfahren (mit Animation); **Kamera** Verfolger/Cockpit
+  - **Flugmodell**: Auftrieb wächst mit dem Tempo, Abheben erst ab der Mindestgeschwindigkeit (Kleinflugzeug ca. 100 m Startlauf bei 115 km/h, Jet ca. 230 m bei 200 km/h); Steigen kostet Tempo, Sinken bringt Tempo; losgelassen hält das Flugzeug seine Bahn und richtet die Flügel gerade, Schräglage bis ca. 70° (voller Ausschlag erlaubt eine Rolle)
+  - **Strömungsabriss** bei zu wenig Tempo oder kräftigem Ziehen: Warnung „STALL“, die Nase fällt, das Flugzeug wackelt – Nase runter und Gas geben fängt es wieder
+  - **Landen** nur mit ausgefahrenem Fahrwerk, mäßiger Sinkrate und fast geraden Flügeln. Bauchlandung, zu harte Landung, Aufsetzen mit der Tragfläche oder ein Flug ins Gelände enden mit Explosion, Trümmern und Rauch; man startet am Flughafen neu, das Wrack brennt aus und nach einer Weile steht ein neues Flugzeug auf dem Platz
+  - **Anzeigen**: Tempo, Höhe (über Meer und über Grund), Steigen/Sinken, Gas, Fahrwerk und Warnungen („ZU TIEF“, „FAHRWERK AUSFAHREN“, „SINKRATE“); im Cockpit Rundinstrumente (Fahrtmesser, künstlicher Horizont, Höhenmesser, Kompass, Variometer)
+  - In der Höhe wird es etwas dunstiger
 - **Flugplatz ausgebaut (0.29.0)**: Pisten- und Schwellenbefeuerung als echte Leuchten (nachts weiß, grün und rot), blaue Rollwegbefeuerung, Abstellplätze mit gelben Führungslinien, zwei Jet-Stellplätze vor dem Terminal und eine **Flugzeug-Tankstelle** am Südende des Vorfelds (Tank mit Auffangwanne und Leiter, Zapfsäule, Tankwagen, Schild „FLUGBENZIN“)
 - **Mit den Liften fahren (0.28.0)**: Durchs Drehkreuz zum Einstieg gehen, „Einsteigen“, sitzend (Gondel, Sessel) bzw. stehend auf Ski (Schlepplift) mitfahren, dabei umsehen; oben automatisch aussteigen. Mit der Gondel geht es auch wieder ins Tal (Details oben unter „Skigebiet“)
 - **Lifte detailreicher (0.27.0)**: Tal- und Bergstationen mit Gebäude, Warteschlange, Drehkreuzen, Kasse und Schildern; Stützen mit Rollenbatterien; Gondel und Sessel kuppeln in den Stationen aus, laufen über drehende Reifen langsam durch Ein- und Ausstieg, Türen und Bügel öffnen und schließen; Schlepplift mit Federrollen (Details oben unter „Skigebiet“). Neue Hütte „Panorama-Stüberl“ an der Gondel-Bergstation
@@ -170,6 +178,7 @@ Noch nicht umgesetzt – kommt in den nächsten Updates:
 | Im Stand: LAUNCH halten + Gas, LAUNCH loslassen = Launch-Start (oder Bremse + Gas, dann Bremse loslassen) | L (oder S) halten + W, dann loslassen |
 | Schneemobil / Pistenraupe (Einstellung „Joystick + Tasten“): Joystick links lenkt, rechts GAS und BREMSE (Bremse im Stand = rückwärts). „Nur Joystick“: zur Seite lenken, nach vorne Gas, nach hinten Bremse/rückwärts | A/D lenken, W/S Gas/Bremse, E aussteigen |
 | Lift: im Einstieg „Einsteigen“ antippen; während der Fahrt wischen zum Umsehen, Aussteigen automatisch | E einsteigen, Maus ziehen |
+| Flugzeug: Joystick links nicken/rollen (am Boden: Bugrad lenken), rechts Gas-Schieber, BREMSE halten, FAHRWERK, KAMERA; wischen zum Umsehen | W/S nicken, A/D rollen, Shift/R mehr Gas, Strg/Q weniger Gas, Leertaste/B Bremse, G Fahrwerk, C Kamera, E ein-/aussteigen |
 | Auto-Knopf oben rechts: eigene Fahrzeuge, Händler | V |
 | Minimap antippen: große Karte (ziehen, zwei Finger zoomen, doppelt tippen) | M (Maus ziehen, Mausrad, +/−) |
 
@@ -207,7 +216,9 @@ js/lifts.js         Lifte: Seilführung, Stützen, Tal-/Bergstationen (Warteschl
 js/ski.js           Skigebiet: Planung der Lifte und Pisten, Pistenmarkierung, Skidorf (Häuser an der Dorfstraße, Gärten, Dorfplatz, Kapelle, Läden, Fußwege, Schneewälle), Almhütte, Gipfelrestaurant, Funpark, Aussichtspunkt, Abstellplätze der Pistenraupen und Schneemobile
 js/interiors.js     Begehbare Gebäude: Bausatz (Wände mit Türen/Fenstern, Decken, Treppen, Raum-Zonen, Aktionspunkte) und Diner, Terminal, Werkstatt/Autohaus, Tower, Hangars
 js/geom.js          Kleine Geometrie-Helfer (Vertexfarben, Kästen, Zylinder, flache Rechtecke)
-js/aircraft.js      Flugzeugmodell (Rumpf/Flügel als glatte Profile, Lackierungen) und seine Kollisionskästen
+js/aircraft.js      Flugzeugmodelle (Kleinflugzeug und Privatjet: Rumpf/Flügel als glatte Profile, Lackierungen, bewegliches Fahrwerk, Cockpit) und ihre Kollisionskästen
+js/planes.js        Fliegbare Flugzeuge: Flugmodell (Auftrieb, Widerstand, Schub, Strömungsabriss), Rollen am Boden, Landung und Absturz, Wrack und neues Flugzeug, Verfolger- und Cockpitkamera
+js/flightui.js      Bedienung im Flugzeug (Gas-Schieber, Bremse, Fahrwerk, Kamera, Tastatur), Flug-HUD, Warnungen und Cockpit-Instrumente
 js/textures.js      Prozedurale Canvas-Texturen (Fassaden, Boden, Palmen)
 js/character.js     Figuren-Baukasten (Lucas + Zufalls-Outfits), Skinning, Animation
 js/player.js        Bewegung, Physik, Animation

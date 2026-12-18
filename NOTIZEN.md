@@ -68,6 +68,18 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
     Auffangwanne, Leiter und Laufsteg, Zapfsäule mit Schlauchtrommel, Tankwagen, beleuchtetes Schild
     „FLUGBENZIN“; alles mit Kollision.
   - Abstellplätze und Tankstelle stehen als Daten in `AIRFIELD` (layout.js).
+- **B2 Fliegen** (0.30.0): sechs Kleinflugzeuge und zwei Privatjets auf dem Vorfeld sind fliegbar
+  (`js/planes.js`, Bedienung und Anzeigen in `js/flightui.js`, neuer Steuerzustand `fly` in driving.js).
+  - Ein-/Aussteigen (Aussteigen nur am Boden im Stillstand), Bugradlenkung, Bremse, Gas-Schieber,
+    Fahrwerk mit Animation, Verfolger- und Cockpitkamera mit Rundinstrumenten, HUD und Warnungen.
+  - Flugmodell: Auftrieb ~ Tempo² und Anstellwinkel, Strömungsabriss mit Warnung, Steigen kostet Tempo.
+  - Landung prüft Fahrwerk, Sinkrate, Schräglage, Nicklage, Schiebewinkel, Tempo und Gelände.
+  - Absturz: Explosion, Trümmer, Feuer und Rauch, Tod mit Titel „Flugzeug zerschellt“, Neustart
+    „Flughafen“ vor dem Terminal; das Wrack brennt, nach 75 s steht (unbeobachtet) ein neues Flugzeug da.
+  - Gemessen (Test im Spiel): Kleinflugzeug hebt nach ~100 m bei 115 km/h ab, steigt mit 3–4,5 m/s,
+    fliegt bis ~290 km/h; Jet hebt nach ~230 m bei ~200 km/h ab, steigt mit ~14 m/s, bis ~560 km/h.
+  - Geparkte Flugzeuge sind ein einziges Objekt (Rumpf + Fahrwerk + Propeller): 8 Flugzeuge kosten
+    auf dem Vorfeld ~19 Draw-Calls inkl. Schatten (unzusammengefasst wären es ~58).
 
 ## Nicht geschafft
 
@@ -135,10 +147,31 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
 - **Ski**: Beim Sessel- und Schlepplift trägt die Figur rote Ski, die nach dem Aussteigen wieder verschwinden.
   - Skifahren gibt es noch nicht.
 
-- **Piste bleibt 860 m lang**: Die Flugmodelle sind auf diese Länge abgestimmt.
-  - Kleinflugzeug: Abheben nach ca. 250–350 m.
-  - Jet: Abheben nach ca. 500–600 m.
+- **Piste bleibt 860 m lang**: Sie reicht für beide Flugzeuge deutlich.
+  - Kleinflugzeug: Abheben nach ca. 100 m, Jet nach ca. 230 m (gemessen); Landen inkl. Ausrollen ca. 300 m.
   - Eine längere Piste hätte den Flugplatz in die Berge bzw. in die Schlucht verschoben.
+- **Namen**: frei erfunden – „Vireon Lerche S4“ (Kleinflugzeug) und „Aurex Zenit 9“ (Privatjet).
+- **Statt fester Flugzeuge auf dem Vorfeld** stehen jetzt die fliegbaren auf den Abstellplätzen
+  (sechs Kleinflugzeuge, zwei Jets). Die Flugzeuge in den Hangars bleiben Kulisse.
+- **Höhenruder als „Lastvielfaches“** (wie bei modernen Verkehrsflugzeugen): Ziehen = Nase kommt hoch,
+  loslassen = Flugzeug hält seine Bahn (statt mit der Nase wieder abzukippen). Steile Steig- und
+  Sinkflüge flachen losgelassen langsam auf höchstens ~11° ab. Am Handy ist das viel leichter zu fliegen.
+- **Abrissschutz**: Leichtes Ziehen bleibt knapp unter dem Abriss. Den Strömungsabriss gibt es bei
+  kräftigem Ziehen (über ~60 % Ausschlag) oder wenn das Flugzeug deutlich zu langsam wird.
+- **Querruder**: losgelassen richten sich die Flügel von selbst gerade. Schräglage bis ~70°; nur mit
+  vollem Ausschlag geht es weiter (Rolle). Seitenruder arbeitet immer automatisch (kein Schieben).
+- **Fahrwerk auch beim Kleinflugzeug einziehbar**, damit der Knopf bei beiden Flugzeugen gleich wirkt
+  (das Vorbild-Muster hätte ein festes Fahrwerk). Am Boden lässt es sich nicht einfahren.
+- **Joystick-Richtung**: zu sich ziehen (nach unten) = Nase hoch, wie ein Steuerknüppel.
+  Tastatur: W drückt (Nase runter), S zieht.
+- **Landen abseits der Piste** ist erlaubt (Notlandung auf einem Feld), wenn Tempo, Sinkrate und
+  Gelände passen. Außerhalb des Flugplatzes rollt es dreimal so schwer. Über 1,9-facher
+  Mindestgeschwindigkeit aufsetzen = Absturz.
+- **Cockpitansicht**: Die Innenwände werden dann beidseitig gezeichnet und die Scheiben fast
+  durchsichtig, das 3D-Armaturenbrett liegt tief – die Rundinstrumente kommen als Anzeige darüber.
+  Sichtfeld im Cockpit 10° weiter.
+- **Absturz-Neustart**: Bei „Unfallort“ startet man nach einem Flugzeugabsturz vor dem Terminal
+  (der Knopf heißt dann „Flughafen“), statt mitten im Wald an der Absturzstelle.
 - **Tankstelle ohne Spritverbrauch**: Es gibt im Spiel keinen Treibstoff.
   - Die Tankstelle ist Kulisse und Orientierungspunkt.
   - Eine Tankfunktion kann später an der Zapfsäule angehängt werden.

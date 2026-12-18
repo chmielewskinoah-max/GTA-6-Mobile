@@ -250,8 +250,10 @@ function wingSection(x) {
 export function buildLightPlane(livery, split = false) {
   const body = makeSink();
   const glass = makeSink();
-  // split: Fahrwerk und Propeller als eigene Teile (Einfahren, Drehen) – für fliegbare Flugzeuge
-  const gearS = split ? makeSink() : body;
+  // split: Fahrwerk (Bugrad, links, rechts) und Propeller als eigene Teile (Einfahren, Drehen) – für
+  // fliegbare Flugzeuge
+  const gearN = split ? makeSink() : body;
+  const gearSide = { 1: split ? makeSink() : body, [-1]: split ? makeSink() : body }; // +x = links
   const propS = split ? makeSink() : body;
   const { main, accent } = livery;
 
@@ -356,29 +358,30 @@ export function buildLightPlane(livery, split = false) {
   for (const s of [-1, 1]) rod(body, [s * 0.62, 1.05, 1.38], [s * 3.1, 2.38, 1.52], 0.055, 0.03, '#e6e6e2');
 
   // --- Fahrwerk (Bugrad, zwei Haupträder mit Radverkleidungen)
-  const wheel = (x, y, z, r, w) => {
-    addGeo(gearS, new THREE.CylinderGeometry(r, r, w, 16).rotateZ(Math.PI / 2).translate(x, y, z), '#1c1c1d');
-    addGeo(gearS, new THREE.CylinderGeometry(r * 0.45, r * 0.45, w + 0.02, 10).rotateZ(Math.PI / 2).translate(x, y, z), '#9fa3a6');
+  const wheel = (g, x, y, z, r, w) => {
+    addGeo(g, new THREE.CylinderGeometry(r, r, w, 16).rotateZ(Math.PI / 2).translate(x, y, z), '#1c1c1d');
+    addGeo(g, new THREE.CylinderGeometry(r * 0.45, r * 0.45, w + 0.02, 10).rotateZ(Math.PI / 2).translate(x, y, z), '#9fa3a6');
   };
   for (const s of [-1, 1]) {
-    wheel(s * 1.28, 0.3, 0.55, 0.3, 0.15);
-    addGeo(gearS, new THREE.SphereGeometry(1, 14, 9).scale(0.14, 0.26, 0.6).translate(s * 1.28, 0.4, 0.47), main);
-    rod(gearS, [s * 0.5, 0.92, 0.66], [s * 1.26, 0.45, 0.56], 0.06, 0.03, '#d8d8d4');
+    const g = gearSide[s];
+    wheel(g, s * 1.28, 0.3, 0.55, 0.3, 0.15);
+    addGeo(g, new THREE.SphereGeometry(1, 14, 9).scale(0.14, 0.26, 0.6).translate(s * 1.28, 0.4, 0.47), main);
+    rod(g, [s * 0.5, 0.92, 0.66], [s * 1.26, 0.45, 0.56], 0.06, 0.03, '#d8d8d4');
   }
-  wheel(0, 0.24, 3.95, 0.24, 0.12);
-  addGeo(gearS, new THREE.SphereGeometry(1, 12, 8).scale(0.11, 0.21, 0.44).translate(0, 0.32, 3.9), main);
-  rod(gearS, [0, 0.95, 3.72], [0, 0.36, 3.9], 0.045, 0.045, '#9a9da0');
+  wheel(gearN, 0, 0.24, 3.95, 0.24, 0.12);
+  addGeo(gearN, new THREE.SphereGeometry(1, 12, 8).scale(0.11, 0.21, 0.44).translate(0, 0.32, 3.9), main);
+  rod(gearN, [0, 0.95, 3.72], [0, 0.36, 3.9], 0.045, 0.045, '#9a9da0');
   if (split) {
     // Cockpit: Instrumentenbrett, zwei Sitze, Steuerhörner (sichtbar durch die Scheiben und in der Cockpitansicht)
-    addGeo(body, new THREE.BoxGeometry(1.2, 0.34, 0.16).translate(0, 1.78, 2.12), '#26282c');
-    addGeo(body, new THREE.BoxGeometry(1.15, 0.05, 0.4).translate(0, 1.96, 2.25), '#1b1c1f');
+    addGeo(body, new THREE.BoxGeometry(1.2, 0.3, 0.16).translate(0, 1.7, 2.12), '#26282c');
+    addGeo(body, new THREE.BoxGeometry(1.15, 0.05, 0.3).translate(0, 1.87, 2.22), '#1b1c1f');
     for (const sx of [-0.34, 0.34]) {
       addGeo(body, new THREE.BoxGeometry(0.48, 0.12, 0.5).translate(sx, 1.12, 1.25), '#5a4a3a');
       addGeo(body, new THREE.BoxGeometry(0.48, 0.62, 0.1).rotateX(-0.15).translate(sx, 1.45, 0.98), '#5a4a3a');
       addGeo(body, new THREE.BoxGeometry(0.28, 0.05, 0.05).translate(sx, 1.66, 1.9), '#1b1c1f');
       addGeo(body, new THREE.BoxGeometry(0.04, 0.04, 0.22).translate(sx, 1.66, 2.0), '#1b1c1f');
     }
-    for (let k = 0; k < 5; k++) addGeo(body, new THREE.CylinderGeometry(0.05, 0.05, 0.02, 10).rotateX(Math.PI / 2).translate(-0.4 + k * 0.2, 1.8, 2.03), '#d9e0e6');
+    for (let k = 0; k < 5; k++) addGeo(body, new THREE.CylinderGeometry(0.05, 0.05, 0.02, 10).rotateX(Math.PI / 2).translate(-0.4 + k * 0.2, 1.72, 2.03), '#d9e0e6');
   }
 
   // --- Kleinteile: Auspuff, Antenne, Trittstufen
@@ -387,7 +390,15 @@ export function buildLightPlane(livery, split = false) {
   for (const s of [-1, 1]) addGeo(body, new THREE.BoxGeometry(0.22, 0.03, 0.14).translate(s * 0.82, 0.78, 1.25), '#8d9094');
 
   if (!split) return { body: sinkGeometry(body), glass: sinkGeometry(glass) };
-  return { body: sinkGeometry(body), glass: sinkGeometry(glass), gear: sinkGeometry(gearS), prop: sinkGeometry(propS), propAxis: [0, noseY, 4.62], propR: 1.06 };
+  return {
+    body: sinkGeometry(body), glass: sinkGeometry(glass), prop: sinkGeometry(propS), propAxis: [0, noseY, 4.62], propR: 1.06,
+    // Fahrwerk: Teile mit Drehpunkt (Flugzeug-Koordinaten); Hauptfahrwerk klappt nach hinten, Bugrad nach vorne
+    gear: [
+      { geo: sinkGeometry(gearN), pivot: [0, 0.95, 3.72], axis: 'x', angle: -Math.PI / 2, hide: true },
+      { geo: sinkGeometry(gearSide[1]), pivot: [0.5, 0.92, 0.62], axis: 'x', angle: Math.PI * 0.45, hide: true },
+      { geo: sinkGeometry(gearSide[-1]), pivot: [-0.5, 0.92, 0.62], axis: 'x', angle: Math.PI * 0.45, hide: true },
+    ],
+  };
 }
 
 /**
@@ -476,7 +487,8 @@ function nacelle(s, cx, cy, prof, hex, seg = 16) {
 export function buildJet(livery) {
   const body = makeSink();
   const glass = makeSink();
-  const gearS = makeSink();
+  const gearN = makeSink();
+  const gearSide = { 1: makeSink(), [-1]: makeSink() };
   const { main, accent } = livery;
   const W = '#f4f4f2';
   // --- Rumpf
@@ -587,18 +599,27 @@ export function buildJet(livery) {
   }
 
   // --- Fahrwerk: Bugfahrwerk (Doppelrad), Hauptfahrwerk unter den Flügeln
-  const wheel = (x, y, z, r, w) => {
-    addGeo(gearS, new THREE.CylinderGeometry(r, r, w, 16).rotateZ(Math.PI / 2).translate(x, y, z), '#1c1c1d');
-    addGeo(gearS, new THREE.CylinderGeometry(r * 0.5, r * 0.5, w + 0.02, 10).rotateZ(Math.PI / 2).translate(x, y, z), '#b9bec3');
+  const wheel = (g, x, y, z, r, w) => {
+    addGeo(g, new THREE.CylinderGeometry(r, r, w, 16).rotateZ(Math.PI / 2).translate(x, y, z), '#1c1c1d');
+    addGeo(g, new THREE.CylinderGeometry(r * 0.5, r * 0.5, w + 0.02, 10).rotateZ(Math.PI / 2).translate(x, y, z), '#b9bec3');
   };
-  for (const sx of [-0.13, 0.13]) wheel(sx, 0.28, 5.6, 0.28, 0.16);
-  rod(gearS, [0, 1.02, 5.62], [0, 0.3, 5.6], 0.06, 0.06, '#c9ccd0');
+  for (const sx of [-0.13, 0.13]) wheel(gearN, sx, 0.28, 5.6, 0.28, 0.16);
+  rod(gearN, [0, 1.02, 5.62], [0, 0.3, 5.6], 0.06, 0.06, '#c9ccd0');
   for (const sx of [-1, 1]) {
-    wheel(sx * 2.05, 0.36, 0.05, 0.36, 0.22);
-    rod(gearS, [sx * 1.95, 1.18, 0.25], [sx * 2.0, 0.38, 0.05], 0.08, 0.08, '#c9ccd0');
-    addGeo(gearS, new THREE.BoxGeometry(0.06, 0.5, 0.5).translate(sx * 1.82, 0.75, 0.2), '#d8dbde'); // Fahrwerksklappe
+    const g = gearSide[sx];
+    wheel(g, sx * 2.05, 0.36, 0.05, 0.36, 0.22);
+    rod(g, [sx * 1.95, 1.18, 0.15], [sx * 2.0, 0.38, 0.05], 0.08, 0.08, '#c9ccd0');
+    addGeo(g, new THREE.BoxGeometry(0.06, 0.5, 0.5).translate(sx * 2.2, 0.75, 0.1), '#d8dbde'); // Fahrwerksklappe
   }
-  return { body: sinkGeometry(body), glass: sinkGeometry(glass), gear: sinkGeometry(gearS), prop: null };
+  return {
+    body: sinkGeometry(body), glass: sinkGeometry(glass), prop: null,
+    // Hauptfahrwerk klappt nach innen unter den Rumpf, Bugrad nach vorne in die Nase
+    gear: [
+      { geo: sinkGeometry(gearN), pivot: [0, 1.02, 5.62], axis: 'x', angle: -Math.PI / 2, hide: false },
+      { geo: sinkGeometry(gearSide[1]), pivot: [1.95, 1.18, 0.15], axis: 'z', angle: -Math.PI * 0.49, hide: false },
+      { geo: sinkGeometry(gearSide[-1]), pivot: [-1.95, 1.18, 0.15], axis: 'z', angle: Math.PI * 0.49, hide: false },
+    ],
+  };
 }
 
 /** Kollisionskästen des Jets (Flugzeug-Koordinaten, wie PLANE_BOXES). */

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import * as Rag from './ragdoll.js';
 import { SPEED_DISPLAY } from './traffic.js';
 import { BLOCK, HALF_BLOCKS } from './world.js';
+import { AIRFIELD } from './layout.js';
 
 // Leben des Spielers, Tod und Wiedereinstieg, Reparatur (Werkstatt / Tankstelle) und alles,
 // was bei Unfällen um den Spieler herum passiert: Explosionen mit Druckwelle, Fahrer, die aus
@@ -79,6 +80,8 @@ export class Survival {
       const vz = Math.cos(r.heading) * r.speed - Math.sin(r.heading) * r.slip;
       this.npcs.hit(npc, r.x, r.z, vx, vz, sp * (r.T.mass > 2 ? 1.4 : 0.8));
     };
+    // Flugzeug: harte Landung, Absturz
+    carCtl.onPlaneEvent = (ev, pl) => this.planeEvent(ev, pl);
     traffic.damage.onFire = (c) => this.onCarFire(c);
     traffic.damage.onExplosion = (x, y, z, power, car) => this.explosion(x, y, z, power, car);
     if (breakables) breakables.onExplosion = (x, y, z, power) => this.explosion(x, y, z, power, null);
@@ -149,6 +152,22 @@ export class Survival {
     }
     const dmg = (heavy ? 0.4 : 1.4) * Math.pow(Math.max(0, v - (heavy ? 6 : 4)), 1.6) * lvl.mult;
     if (dmg > 0.5) this.hurt(dmg, 'crash', `${name}: Aufprall mit ${kmh(v)} km/h`);
+  }
+
+  /** Landung (Ruck je nach Sinkrate) oder Absturz: Explosion, Tod, Wiedereinstieg am Flughafen. */
+  planeEvent(ev, pl) {
+    if (ev.type === 'land') {
+      const k = ev.sink / pl.T.sinkMax;
+      if (k > 0.45) this.fx.shake(0.15 + k * 0.35);
+      return;
+    }
+    if (ev.type !== 'crash' || this.dead) return;
+    const v = ev.speed;
+    this.planeDeath = true;
+    this.hp = 0;
+    this.die('plane', ev.detail || `Absturz mit ${kmh(v)} km/h`);
+    // Druckwelle für alles in der Nähe (Passanten, Autos, Requisiten)
+    this.explosion(pl.pos.x, pl.wreckY ?? pl.pos.y, pl.pos.z, pl.kind === 'jet' ? 1.6 : 1.2, null);
   }
 
   /** Spieler zu Fuß von einem Auto erfasst. */
@@ -297,6 +316,7 @@ export class Survival {
       car: ['Unfall', 'Überfahren'],
       fall: ['Sturz', 'Zu tief gefallen'],
       explosion: ['Explosion', 'In die Luft geflogen'],
+      plane: ['Absturz', 'Flugzeug zerschellt'],
     };
     const [kicker, title] = titles[cause] || ['', 'Du bist gestorben'];
     this.el.kicker.textContent = kicker;
@@ -307,6 +327,16 @@ export class Survival {
     this.carCtl.frozen = true;
     // im Lift: loslassen (Figur fällt vom Sitz)
     if (this.carCtl.state === 'lift') this.carCtl.forceExit(true);
+    // im Flugzeug: aus dem Wrack geschleudert; weiter geht es am Flughafen
+    this.planeDeath = cause === 'plane';
+    if (this.carCtl.state === 'fly') {
+      this.carCtl.forceExit(true);
+      this.player.velocity.set((rnd() - 0.5) * 4, 3, (rnd() - 0.5) * 4);
+    }
+    if (this.planeDeath) this.deathPos.set(-972, AIRFIELD.y, 10);
+    this.el.nearLabel ||= this.el.death.querySelector('.death-btn[data-spawn="near"]');
+    this.el.nearLabel.querySelector('b').textContent = this.planeDeath ? 'Flughafen' : 'Unfallort';
+    this.el.nearLabel.querySelector('small').textContent = this.planeDeath ? 'Vor dem Terminal' : 'In der Nähe';
     // vom Schneemobil / aus der Pistenraupe: mit dem Schwung des Fahrzeugs herunterfallen
     if (this.carCtl.state === 'ride') {
       const r = this.carCtl.ride;
@@ -478,7 +508,7 @@ export class Survival {
       if (this.deathT > 1.6 && this.el.death.classList.contains('hidden')) this.showDeathScreen();
       if (this.deathT > 1.6) {
         this.autoT -= realDt;
-        const label = { city: 'Stadt', near: 'Unfallort', random: 'Zufällig' }[this.settings.get('respawn')] || 'Stadt';
+        const label = { city: 'Stadt', near: this.planeDeath ? 'Flughafen' : 'Unfallort', random: 'Zufällig' }[this.settings.get('respawn')] || 'Stadt';
         this.el.auto.textContent = `Automatisch in ${Math.max(0, Math.ceil(this.autoT))} s · ${label}`;
         if (this.autoT <= 0) this.respawn();
       }

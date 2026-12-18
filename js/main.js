@@ -24,10 +24,12 @@ import { Graphics, PRESETS, SHADOW_LEVELS } from './graphics.js';
 import { analyseType } from './damage.js';
 import { Rides } from './rides.js';
 import { LiftRider } from './liftride.js';
+import { Planes, PlaneCam } from './planes.js';
+import { FlightUI } from './flightui.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.29.0 · Flugplatz';
+const VERSION = '0.30.0 · Fliegen';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 
@@ -127,6 +129,29 @@ const rides = new Rides({ scene, world, traffic, npcs });
 const liftRider = new LiftRider({ world, scene });
 carCtl.rides = rides;
 carCtl.lifts = liftRider;
+// Flugzeuge am Flugplatz (fliegbar), Flug-Bedienung und -Kamera
+const planes = new Planes({ scene, world, fx });
+const planeCam = new PlaneCam(camera, world);
+const flightUI = new FlightUI(controls);
+carCtl.planes = planes;
+carCtl.planeCam = planeCam;
+carCtl.flight = flightUI;
+flightUI.onGear = () => {
+  const pl = carCtl.plane;
+  if (!pl || pl.destroyed) return;
+  if (pl.onGround) {
+    survival.flash('Am Boden bleibt das Fahrwerk ausgefahren');
+    return;
+  }
+  pl.gearDown = !pl.gearDown;
+};
+flightUI.onCam = () => {
+  if (!carCtl.plane) return;
+  planeCam.toggle();
+  flightUI.setCockpit(planeCam.mode === 'cockpit');
+  carCtl.plane.setInside(planeCam.mode === 'cockpit');
+  player.object.visible = planeCam.mode !== 'cockpit';
+};
 const dayNight = new DayNight({ renderer, scene, sun, hemi, world, traffic });
 const breakables = world.breakables;
 breakables.fx = fx;
@@ -400,6 +425,7 @@ function frame(now) {
   // Einbrechen / Einsteigen / Fahren (im Auto steuert der Joystick das Auto)
   carCtl.update(dt, input);
   rides.update(dt, camera.position);
+  planes.update(dt, camera.position);
   const busy = carCtl.state !== 'foot';
   traffic.update(dt, player, npcs, camera, busy);
   // Heuballen: rollen/fliegen (Autos stoßen sie in traffic.update an, die Figur schiebt sie)
@@ -446,6 +472,9 @@ function frame(now) {
   } else if (carCtl.state === 'lift') {
     // im Lift: frei umsehen (Wischen), die Kamera folgt dem Sitz
     tpCam.update(dt, liftRider.focus);
+  } else if (carCtl.state === 'fly') {
+    // Flugzeug: Verfolger- oder Cockpitkamera
+    planeCam.update(dt, carCtl.plane, input.lookX, input.lookY);
   } else {
     tpCam.update(dt, survival.focus());
     // Kamera direkt am Kopf (enge Ecke): Figur ausblenden statt hineinzuschauen
@@ -467,7 +496,8 @@ function frame(now) {
   // Kamerawackeln bei Explosionen / harten Aufprallen
   if (fx.shakeAmp > 0.001) camera.position.add(fx.shakeOffset);
   // Launch-Kick: Sichtfeld weitet sich beim Start und geht langsam zurück
-  const kickT = carCtl.driving ? carCtl.kick * 10 : 0;
+  // im Cockpit etwas weiteres Sichtfeld
+  const kickT = carCtl.driving ? carCtl.kick * 10 : carCtl.state === 'fly' && planeCam.mode === 'cockpit' ? 10 : 0;
   if (kickT || fovKick) {
     fovKick += (kickT - fovKick) * Math.min(1, dt * 9);
     if (!kickT && fovKick < 0.02) fovKick = 0;
@@ -475,6 +505,9 @@ function frame(now) {
     camera.updateProjectionMatrix();
   }
 
+  // beim Fliegen in der Höhe etwas mehr Dunst (verdeckt das Ende der Sichtweite)
+  const flyHaze = carCtl.state === 'fly' && !carCtl.plane.onGround ? 1 + 0.18 * Math.min(1, Math.max(0, (carCtl.plane.agl() - 40) / 160)) : 1;
+  dayNight.fogMul += (flyHaze - dayNight.fogMul) * Math.min(1, dt * 0.8);
   // Tageszeit, Licht und Schattenkamera (folgt dem Spieler)
   dayNight.update(dt, player.position);
   dayNight.follow(camera.position);
@@ -551,4 +584,4 @@ overlay.classList.add('ready');
 overlay.addEventListener('pointerdown', startGame, { once: true });
 
 // für Debugging / Tests
-window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, explore, fpsMeter, gfx };
+window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, explore, fpsMeter, gfx };

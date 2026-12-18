@@ -4,7 +4,6 @@ import { SITES, AIRFIELD, TURBINES, POND, GORGE, WORLD } from './layout.js';
 import { fbm, vnoise, cityDistance, waterLevelAt, gorgeBed, snowCover, smooth } from './terrain.js';
 import * as TX from './textures.js';
 import { PROP_GEOS } from './breakables.js';
-import { buildLightPlane, PLANE_LIVERIES, PLANE_BOXES } from './aircraft.js';
 import { paint, box, cyl, place, flatQuad } from './geom.js';
 import { createInteriorKit, buildDiner, buildAirfieldBuildings } from './interiors.js';
 import { planSki, buildSki } from './ski.js';
@@ -681,24 +680,7 @@ export function buildOutskirts(scene, renderer, ctx) {
     const sock = paint(new THREE.CylinderGeometry(0.5, 0.22, 3, 12, 1, true).rotateZ(Math.PI / 2).translate(1.6, 6.6, 0), '#ff7a1c');
     put(-1058, -230, 'props', propMat, place(sock, -1058, y, -230, 0.5));
     aabb(-1058, -230, 0.2, y - 1, y + 7);
-    // Kleinflugzeuge auf dem Vorfeld
-    for (const [k, st] of A.stands.filter((s) => s.type === 'prop').entries()) {
-      const px = st.x;
-      const pz = st.z;
-      const rot = -Math.PI / 2 + (rand() - 0.5) * 0.2;
-      const { body, glass } = buildLightPlane(PLANE_LIVERIES[k % PLANE_LIVERIES.length]);
-      put(px, pz, 'props', propMat, place(body, px, y + 0.05, pz, rot));
-      put(px, pz, 'planeGlass', planeGlassMat, place(glass, px, y + 0.05, pz, rot));
-      // Kollision: Kästen in Flugzeug-Koordinaten drehen (lokal x → (cos, −sin), lokal z → (sin, cos))
-      const cs = Math.cos(rot);
-      const sn = Math.sin(rot);
-      for (const [lx, lz, hx, hz, minY, maxY] of PLANE_BOXES) {
-        const cx = px + lx * cs + lz * sn;
-        const cz = pz - lx * sn + lz * cs;
-        if (hz >= hx) obb(cx, cz, sn, cs, hz, hx, y + minY, y + maxY, true);
-        else obb(cx, cz, cs, -sn, hx, hz, y + minY, y + maxY, true);
-      }
-    }
+    // Flugzeuge auf den Abstellplätzen: fliegbar, siehe planes.js
     // Pisten- und Rollwegbefeuerung: kleine Lampen auf Stielen (tags sichtbar, nachts leuchten die Glows)
     const lampParts = [];
     const lamp = (x, z, hex, c) => {

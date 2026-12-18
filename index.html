@@ -86,6 +86,22 @@
     </div>
   </div>
 
+  <!-- Flugzeug: Gas-Schieber (bleibt stehen), Bremse, Fahrwerk, Kamera -->
+  <div id="fly-ui">
+    <div id="fly-thr" aria-label="Gas"><span class="fly-lbl">GAS</span><div class="fly-fill"></div><div class="fly-thumb"></div><span class="fly-val">0 %</span></div>
+    <button id="btn-fbrake" class="fly-btn fly-brake" aria-label="Bremse"><b>BREMSE</b><small>halten</small></button>
+    <button id="btn-gear" class="fly-btn fly-gear" aria-label="Fahrwerk"><b>FAHRWERK</b><small>ausgefahren</small></button>
+    <button id="btn-fcam" class="fly-btn fly-cam" aria-label="Kamera"><b>KAMERA</b><small>Cockpit / außen</small></button>
+  </div>
+  <div id="fly-hud" class="hidden">
+    <div class="fh-spd"><b>0</b><span>km/h</span></div>
+    <div class="fh-col"><div class="fh-alt">Höhe <b>0</b> m</div><div class="fh-agl">am Boden</div></div>
+    <div class="fh-col"><div class="fh-vs">• 0.0 m/s</div><div class="fh-thr">GAS 0 %</div></div>
+    <div class="fh-gear" data-state="down">FAHRWERK ▼</div>
+  </div>
+  <div id="fly-warn" class="hidden"></div>
+  <canvas id="fly-panel" class="hidden"></canvas>
+
   <!-- Uhrzeit im Spiel -->
   <div id="clock">--:--</div>
   <!-- Minimap (Form und Größe in den Einstellungen) -->

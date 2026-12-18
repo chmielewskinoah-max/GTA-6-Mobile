@@ -152,6 +152,7 @@ export class DayNight {
     this.hour = TIMES.evening;
     this.running = true;
     this.fogScale = 1;
+    this.fogMul = 1; // zusätzlicher Dunst (z. B. beim Fliegen in der Höhe)
     this.time = 0;
 
     this.uniforms = {
@@ -280,7 +281,7 @@ export class DayNight {
 
     this.scene.fog.color.copy(s.fog);
     u.uFog.value.copy(s.fog);
-    this.scene.fog.density = s.fogD * this.fogScale;
+    this.scene.fog.density = s.fogD * this.fogScale * this.fogMul;
     this.renderer.toneMappingExposure = s.exposure;
     this.scene.environmentIntensity = s.env;
     this.envGround.material.color.copy(s.ground).multiplyScalar(1.2);

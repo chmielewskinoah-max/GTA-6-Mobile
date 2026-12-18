@@ -25,6 +25,7 @@ const LC_FADE = [150, 210]; // Boost voll bis ..., ausgeblendet bei ... km/h
 const LC_JOLT = 0.45;     // so lange (s) gibt es beim Loslassen einen extra Ruck
 const MOTOR_DEFAULT = { cyl: 8, idle: 900, red: 7500, launch: 4000, gears: 7, sub: 0.3, rasp: 0.5, bright: 1 };
 const _probe = new THREE.Vector3();
+const _e = new THREE.Euler(0, 0, 0, 'YXZ');
 
 /** Glassplitter, die beim Einschlagen der Scheibe herausfliegen. */
 class Shards {
@@ -185,6 +186,13 @@ export class CarController {
     this.onRideImpact = null;    // (Aufprall m/s, Fahrzeug) – Schaden am Spieler (survival.js)
     // Lifte (liftride.js): Zustand 'lift' – mitfahren ohne Steuerung, Aussteigen automatisch
     this.lifts = null;           // setzt main.js
+    // Flugzeuge (planes.js): Zustand 'fly'
+    this.planes = null;          // setzt main.js
+    this.plane = null;           // gerade geflogenes Flugzeug
+    this.flight = null;          // FlightUI (Gas-Schieber, Tasten, HUD)
+    this.planeCam = null;        // Verfolger-/Cockpitkamera
+    this.onPlaneEvent = null;    // (Ereignis, Flugzeug) – Landung/Absturz (survival.js)
+    this.planeWarn = null;       // (Flugzeug) → Warntext (z. B. Kartenrand), setzt main.js
   }
 
   get driving() {
@@ -279,11 +287,16 @@ export class CarController {
         const pp = this.player.position;
         const it = this.player.onGround && this.world.interactAt ? this.world.interactAt(pp) : null;
         if (it && e && Math.hypot(pp.x - it.x, pp.z - it.z) < e.d) e = null;
-        // Schneemobil / Pistenraupe in Reichweite (und näher als Autotür bzw. Aktionspunkt)
-        const rn = this.rides && this.player.onGround ? this.rides.near(pp) : null;
+        // Schneemobil / Pistenraupe / Flugzeug in Reichweite (und näher als Autotür bzw. Aktionspunkt)
+        let rn = this.rides && this.player.onGround ? this.rides.near(pp) : null;
+        const pn = this.planes && this.player.onGround ? this.planes.near(pp) : null;
+        if (pn && (!rn || pn.d < rn.d)) rn = pn;
         if (rn && (!e || rn.d < e.d) && !(it && Math.hypot(pp.x - it.x, pp.z - it.z) < rn.d)) {
           this.setButton('Einsteigen');
-          if (pressed || pick >= 0) this.enterRide(rn.ride);
+          if (pressed || pick >= 0) {
+            if (rn.plane) this.enterPlane(rn.plane);
+            else this.enterRide(rn.ride);
+          }
         } else {
           this.setButton(e ? actionLabel(e.car) : it ? it.label : '', !e && !!it);
           if ((pressed || pick >= 0) && e) this.startAction(e.car, e.side);
@@ -294,6 +307,12 @@ export class CarController {
       this.setButton('Aussteigen');
       this.updateRide(dt, input);
       if (pressed) this.exitRide();
+    } else if (this.state === 'fly') {
+      // Aussteigen nur am Boden im Stillstand
+      const can = this.plane.canExit;
+      this.setButton(can ? 'Aussteigen' : '');
+      this.updateFly(dt, input);
+      if (pressed && can && this.state === 'fly') this.exitPlane();
     } else if (this.state === 'lift') {
       // kein Aussteigen während der Fahrt
       this.setButton('');
@@ -755,6 +774,85 @@ export class CarController {
     this.carName.classList.add('hidden');
   }
 
+  // ---------- Flugzeug ----------
+
+  enterPlane(pl) {
+    this.state = 'fly';
+    this.plane = pl;
+    this.planes.active = pl;
+    this.action = null;
+    pl.driven = true;
+    const p = this.player;
+    p.velocity.set(0, 0, 0);
+    p.standCar = null;
+    p.object.visible = true;
+    this.flight.show(true, 0);
+    this.planeCam.reset();
+    this.flight.setCockpit(this.planeCam.mode === 'cockpit');
+    pl.setInside(this.planeCam.mode === 'cockpit');
+    p.object.visible = this.planeCam.mode !== 'cockpit';
+    pl.seatPlayer(p, { pitch: 0, roll: 0 }, 1);
+    // Name kurz einblenden
+    const T = pl.T;
+    this.carName.innerHTML = '';
+    const brand = document.createElement('small');
+    brand.textContent = `${T.brand} · ${T.name}`;
+    const model = document.createElement('b');
+    model.textContent = T.model;
+    this.carName.append(brand, model);
+    this.carName.classList.remove('hidden', 'fade');
+    clearTimeout(this.carNameTimer);
+    this.carNameTimer = setTimeout(() => {
+      this.carName.classList.add('fade');
+      this.carNameTimer = setTimeout(() => this.carName.classList.add('hidden'), 600);
+    }, 2400);
+  }
+
+  /** Steuern, Flugmodell rechnen, Figur auf dem Sitz halten, Anzeigen. */
+  updateFly(dt, input) {
+    const pl = this.plane;
+    const ctl = this.frozen ? { pitch: 0, roll: 0, throttle: 0, brake: true } : this.flight.read(input, dt);
+    const ev = pl.fly(dt, ctl);
+    if (this.state !== 'fly') return;
+    pl.seatPlayer(this.player, ctl, dt);
+    this.flight.update(pl, dt, this.planeWarn?.(pl) || '');
+    if (ev) this.onPlaneEvent?.(ev, pl);
+  }
+
+  /** Aussteigen (nur am Boden im Stillstand). keepPos: Figur bleibt, wo sie ist (Absturz). */
+  exitPlane(keepPos = false) {
+    const pl = this.plane;
+    if (!pl) return;
+    const p = this.player;
+    const ep = keepPos ? null : pl.exitPoint();
+    pl.driven = false;
+    pl.setInside(false);
+    if (!pl.destroyed) {
+      pl.brake = true;
+      pl.thr = 0;
+    }
+    this.planes.active = null;
+    this.plane = null;
+    this.state = 'foot';
+    this.action = null;
+    const rig = p.rig;
+    rig.upper.rotation.z = 0;
+    _e.setFromQuaternion(p.object.quaternion, 'YXZ');
+    p.heading = ep ? ep.heading : _e.y;
+    p.object.rotation.set(0, p.heading, 0);
+    if (ep) p.position.set(ep.x, ep.y, ep.z);
+    p.velocity.set(0, 0, 0);
+    p.onGround = !keepPos;
+    p.object.visible = true;
+    this.flight.show(false);
+    this.flight.setCockpit(false);
+    this.tpCam.setMode('foot');
+    this.tpCam.yaw = p.heading + Math.PI;
+    this.tpCam.initialized = false;
+    clearTimeout(this.carNameTimer);
+    this.carName.classList.add('hidden');
+  }
+
   // ---------- Lifte ----------
 
   enterLift(c) {
@@ -791,6 +889,10 @@ export class CarController {
 
   /** Sofort raus aus dem Auto (Wiedereinstieg nach dem Tod) – ohne Animation. */
   forceExit(keepPos = false) {
+    if (this.state === 'fly') {
+      this.exitPlane(keepPos);
+      return;
+    }
     if (this.state === 'ride') {
       this.exitRide(keepPos);
       return;
