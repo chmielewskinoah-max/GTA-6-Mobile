@@ -20,15 +20,17 @@ export const PLANE_LIVERIES = [
 
 const WHITE = '#f3f3f0';
 const BELLY = '#c4c8cc';
-const GLASS = null;
+export const GLASS = null;
+/** loft(): dieses Viereck auslassen (z. B. wo ein eigenes Teil mit Fensterlöchern sitzt) */
+export const SKIP = 'skip';
 
 // ---------------------------------------------------------------- Sammler
 
-function makeSink() {
+export function makeSink() {
   return { pos: [], nor: [], col: [] };
 }
 
-function sinkGeometry(s) {
+export function sinkGeometry(s) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(s.pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(s.nor, 3));
@@ -38,7 +40,7 @@ function sinkGeometry(s) {
 }
 
 /** Beliebige Three-Geometrie einfarbig in den Sammler übernehmen. */
-function addGeo(s, geo, hex) {
+export function addGeo(s, geo, hex) {
   const g = geo.index ? geo.toNonIndexed() : geo;
   if (!g.attributes.normal) g.computeVertexNormals();
   _c.set(hex);
@@ -65,9 +67,10 @@ function centroid(ring) {
 
 /**
  * Loft durch geschlossene Ringe (gleich viele Punkte). Glatte Normalen über die ganze Fläche,
- * Farbe pro Viereck: colorOf(i, j) → Hex-Farbe oder GLASS (landet im Glas-Sammler).
+ * Farbe pro Viereck: colorOf(i, j) → Hex-Farbe, GLASS (landet im Glas-Sammler) oder SKIP.
+ * inward: Flächen zeigen nach innen (Innenverkleidung).
  */
-function loft(rings, colorOf, body, glass) {
+export function loft(rings, colorOf, body, glass, inward = false) {
   const n = rings.length;
   const m = rings[0].length;
   const pos = new Float32Array(n * m * 3);
@@ -95,7 +98,7 @@ function loft(rings, colorOf, body, glass) {
     const k = (mid * m + j) * 3;
     dot += (pos[k] - cen[0]) * nor[k] + (pos[k + 1] - cen[1]) * nor[k + 1] + (pos[k + 2] - cen[2]) * nor[k + 2];
   }
-  const flip = dot < 0 ? -1 : 1;
+  const flip = (dot < 0 ? -1 : 1) * (inward ? -1 : 1);
   const emit = (s, hex, tri) => {
     if (hex !== GLASS) _c.set(hex);
     for (const v of tri) {
@@ -111,6 +114,7 @@ function loft(rings, colorOf, body, glass) {
       const c = (i + 1) * m + ((j + 1) % m);
       const d = (i + 1) * m + j;
       const hex = colorOf(i, j);
+      if (hex === SKIP) continue;
       const s = hex === GLASS ? glass : body;
       if (hex === GLASS) _c.set('#ffffff');
       if (flip > 0) {
@@ -125,7 +129,7 @@ function loft(rings, colorOf, body, glass) {
 }
 
 /** Flacher Deckel über einen Ring; outward = ungefähre Blickrichtung nach außen. */
-function cap(ring, hex, s, outward) {
+export function cap(ring, hex, s, outward) {
   const c = centroid(ring);
   const len = Math.hypot(outward[0], outward[1], outward[2]);
   const nx = outward[0] / len;
@@ -150,7 +154,7 @@ function cap(ring, hex, s, outward) {
 }
 
 /** Stab von a nach b (Streben, Fahrwerksbeine), elliptischer Querschnitt. */
-function rod(s, a, b, rx, rz, hex, seg = 8) {
+export function rod(s, a, b, rx, rz, hex, seg = 8) {
   const dir = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
   const len = dir.length();
   const g = new THREE.CylinderGeometry(1, 1, len, seg, 1, true).scale(rx, 1, rz);
@@ -164,7 +168,7 @@ function rod(s, a, b, rx, rz, hex, seg = 8) {
 // Profilschnitt (NACA-ähnlich): Punkte [u längs der Sehne ab Nase, v quer], geschlossen,
 // von der Hinterkante über die Oberseite zur Nase und unten zurück.
 const AIRFOIL_S = [1, 0.8, 0.6, 0.42, 0.27, 0.15, 0.07, 0.025, 0];
-function airfoil(c, t, m) {
+export function airfoil(c, t, m) {
   const yt = (s) => 5 * t * c * (0.2969 * Math.sqrt(s) - 0.126 * s - 0.3516 * s * s + 0.2843 * s ** 3 - 0.1036 * s ** 4) + 0.002;
   const yc = (s) => (m === 0 ? 0 : s < 0.4 ? (m * c * (0.8 * s - s * s)) / 0.16 : (m * c * (0.2 + 0.8 * s - s * s)) / 0.36);
   const pts = [];
@@ -472,7 +476,7 @@ function jetRing(z) {
 }
 
 /** Rotationskörper längs z (Triebwerksgondel): prof = [[z, r], …] von vorne nach hinten. */
-function nacelle(s, cx, cy, prof, hex, seg = 16) {
+export function nacelle(s, cx, cy, prof, hex, seg = 16) {
   // Lathe dreht um y (Profil aufsteigend); rotateX(+90°) legt die Profilhöhe auf +z
   const pts = [...prof].sort((a, b) => a[0] - b[0]).map(([z, r]) => new THREE.Vector2(r, z));
   const g = new THREE.LatheGeometry(pts, seg).rotateX(Math.PI / 2);

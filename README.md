@@ -138,6 +138,14 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Mehr Flugleistung (0.36.0)**:
+  - Doppelter Schub für Kleinflugzeug und Jet: Bei halbem Gas fliegen sie so wie früher bei Vollgas, bei Vollgas mit doppeltem Schub
+  - Höchsttempo: Kleinflugzeug ca. 300 → 375 km/h, Jet ca. 570 → 800 km/h. Steigflug: Kleinflugzeug bis ca. 25°, Jet bis ca. 40° (vorher ca. 8° bzw. 13°)
+  - Kürzere Starts: Kleinflugzeug ca. 50 m statt 100 m, Jet ca. 100 m statt 230 m
+  - **Kein Strömungsabriss mehr beim losgelassenen Steigflug**: Wird es dabei zu langsam, senkt sich die Nase von selbst. Vorher hielt das Flugzeug bis zu 11° Steigwinkel, das Kleinflugzeug schaffte aber nur ca. 8° – es wurde immer langsamer bis zum Abriss
+  - **Kurven straffer**: Bei hohem Tempo erreichte das Höhenruder nur etwa die Hälfte der gewollten Last, das Flugzeug kurvte träge und sackte ab
+  - Mit getretener Bremse bleibt das Flugzeug auch bei Vollgas stehen (Triebwerke vor dem Start hochfahren)
+  - **Kartenrand**: Statt Countdown und Auseinanderbrechen erst „KEHRE UM!“, dann übernimmt der **Autopilot** (Gas weg, Luftbremsen, enge Kurve zur Kartenmitte) und gibt die Steuerung danach wieder ab. Der Abstand wächst mit dem Tempo. Über 950 m Höhe sinkt das Flugzeug losgelassen langsam wieder
 - **Waffenläden (0.35.0)** – drei begehbare Läden mit Neonschild (frei erfundene Namen):
   - **„Kaliber“** in der Innenstadt (Ost) und **„Zielwerk“** (West): dunkle Fassade, Gitter vor den Schaufenstern, rotes bzw. türkisfarbenes Neonschild mit Pistole und ein leuchtendes Ausleger-Schild an der Ecke
   - **„Jagdhaus Firnwald“** im Skidorf hinter Café und Bäckerei (Fußweg vom Parkplatz): Holzfassade, Fensterläden, Schnee auf dem Dach, grünes Neonschild
@@ -187,7 +195,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - Straftaten werden bereits mitgezählt – Grundlage für ein späteres Fahndungslevel (noch keine Polizei)
 - **Abstürze und Grenzen (0.31.0)**:
   - In der Luft zerschellt das Flugzeug an **Gebäuden, Bäumen, Masten, Liftstützen, Liftseilen und anderen Flugzeugen** (Explosion, Trümmer, Rauch; der Todesbildschirm nennt den Grund, z. B. „In ein Liftseil geflogen“)
-  - **Kartenrand und Höhengrenze** (ab 950 m): Warnung „KEHRE UM!“ mit Countdown – wer nicht umdreht, dessen Flugzeug bricht nach 7 s in der Luft auseinander (am äußersten Rand bzw. über 1150 m sofort)
+  - **Kartenrand und Höhengrenze** (ab 950 m): Warnung „KEHRE UM!“ mit Countdown – wer nicht umdreht, dessen Flugzeug bricht nach 7 s in der Luft auseinander (am äußersten Rand bzw. über 1150 m sofort). Seit 0.36.0 kehrt am Kartenrand stattdessen der Autopilot um
   - Zerstörte Flugzeuge stehen nach einer Weile wieder auf ihrem Platz; irgendwo abgestellte Flugzeuge kehren nach 2 Minuten zurück (jeweils nur, wenn man gerade nicht hinschaut)
   - Behoben: Nach dem Aussteigen blieb die Flug-Anzeige unten stehen
 - **Fliegen (0.30.0)**: Die Flugzeuge auf dem Vorfeld lassen sich fliegen – sechs Kleinflugzeuge **„Vireon Lerche S4“** (Hochdecker mit Propeller) und zwei Privatjets **„Aurex Zenit 9“** (Triebwerke am Heck, T-Leitwerk)

@@ -155,6 +155,21 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
 - Drei Waffenläden mit Neonschild, Kartensymbol und Kaufmenü (0.35.0).
 - Keine Sounds (kommen später). Noch keine Polizei/Fahndung (die Straftaten werden schon gezählt).
 
+### Wünsche nach Block C
+
+- **Flugleistung (0.36.0)** (Wunsch: doppelt so viel Power, kaum Auftrieb, schneller Strömungsabriss):
+  - Ursache: kein Programmfehler, sondern die Abstimmung. Vollgas gab nur ca. 0,37 g (Kleinflugzeug)
+    bzw. 0,44 g (Jet); beim Kleinflugzeug ließ der Schub mit dem Tempo um bis zu 45 % nach.
+  - Der Formwiderstand wird aus Schub und Höchsttempo berechnet. Mehr Schub allein hätte die
+    Flugzeuge darum nie schneller gemacht.
+  - Losgelassen hielt das Flugzeug bis zu 11,5° Steigwinkel, das Kleinflugzeug schaffte aber
+    dauerhaft nur ca. 8° → es wurde langsamer bis zum Abriss (im Test 132 → 91 km/h).
+  - Neu: `POWER = 2` (Schub = Grundschub × 2 × Gas), `vref` = bisheriges Höchsttempo (daraus der
+    Widerstand), `vmax` wird für die Anzeige ausgerechnet (375 bzw. 804 km/h).
+  - Tempo-Schutz im losgelassenen Steigflug, Vorsteuerung der Nickrate in Kurven (die Regelung
+    erreichte bei hohem Tempo nur ca. die halbe Last).
+  - Kartenrand-Autopilot (siehe Entscheidungen).
+
 ## Nicht geschafft
 
 - Aus Block A nichts von dem, was verlangt war. Die Ski verschwinden nach dem Aussteigen wieder,
@@ -329,6 +344,20 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
     flachen Handys (390 px hoch) unter der Waffenanzeige und war nicht antippbar.
   - **Keine Verkäuferfigur** hinter der Theke. Figuren kosten Leistung, und die Theke ist auch so
     eindeutig.
+- **Flugleistung (0.36.0)**:
+  - **Doppelter Schub statt nur mehr Beschleunigung**: Bei halbem Gas fliegen die Flugzeuge wie vorher
+    bei Vollgas (so gewünscht); dadurch steigen auch die Höchsttempi (vom Nutzer so bestätigt).
+  - **Autopilot am Kartenrand statt 7-s-Countdown**: Mit 800 km/h ist der Wendekreis des Jets
+    ~700 m bis über 1 km groß, die Karte ist in Nord-Süd-Richtung nur 2,9 km breit. Eine Wende
+    dauert länger als 7 s – der alte Countdown hätte fast immer zum Bruch geführt.
+    - Erst „KEHRE UM! Kartenrand“, dann fliegt der Autopilot eine enge Kurve zur Kartenmitte
+      (Gas weg, Luftbremsen, kräftig ziehen, nahe der Höhengrenze nicht weiter steigen) und gibt
+      danach geradeaus fliegend ab.
+    - Der Bereich wächst mit dem Tempo (2 s Flugstrecke + Wendekreis). Ganz am Rand (25 m) bricht
+      das Flugzeug weiterhin auseinander.
+  - **Höhengrenze** bleibt mit Countdown (Nase runter geht schnell). Losgelassen sinkt das
+    Flugzeug über 950 m aber jetzt von selbst.
+  - **Bremse hält bei Vollgas**: Mit doppeltem Schub wäre das Flugzeug sonst trotz Bremse losgerollt.
 
 ## Bekannte Probleme
 

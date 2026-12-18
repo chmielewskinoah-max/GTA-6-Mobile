@@ -34,7 +34,7 @@ import { GunShopMenu } from './gunshopui.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.35.0 · Waffenläden';
+const VERSION = '0.36.0 · Flugleistung';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 

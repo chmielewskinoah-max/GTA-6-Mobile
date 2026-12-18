@@ -8,7 +8,8 @@ import { buildLightPlane, buildJet, PLANE_LIVERIES, JET_LIVERIES, PLANE_BOXES, J
 // Eigenes, einfaches Flugmodell:
 //   – Auftrieb wächst mit dem Quadrat der Geschwindigkeit und mit dem Anstellwinkel; über dem
 //     kritischen Anstellwinkel reißt die Strömung ab (Auftrieb bricht ein, die Nase fällt)
-//   – Widerstand (Form + induziert + Fahrwerk), Schub (Propeller lässt mit dem Tempo nach)
+//   – Widerstand (Form + induziert + Fahrwerk), Schub (Propeller lässt mit dem Tempo nach);
+//     Schub = Grundschub × POWER × Gashebel – bei halbem Gas so viel wie früher bei Vollgas
 //   – Steigen kostet Tempo, Sinken bringt Tempo (Schwerkraft entlang der Bahn)
 //   – Höhenruder wählt das Lastvielfache (losgelassen: Bahn halten), Querruder die Rollrate,
 //     automatisches Seitenruder hält den Schiebewinkel bei null
@@ -19,11 +20,14 @@ import { buildLightPlane, buildJet, PLANE_LIVERIES, JET_LIVERIES, PLANE_BOXES, J
 
 const G = 9.8;
 const kmhToMs = (k) => k / 3.6 / SPEED_DISPLAY;
+// Leistungsfaktor: Vollgas liefert das Doppelte des Grundschubs (vref ist das Höchsttempo mit
+// einfachem Grundschub; daraus wird der Formwiderstand bestimmt)
+const POWER = 2;
 
 export const PLANE_TYPES = {
   prop: {
     key: 'prop', name: 'Kleinflugzeug', brand: 'Vireon', model: 'Lerche S4',
-    vs: kmhToMs(90), vmax: kmhToMs(290), rotate: kmhToMs(98),
+    vs: kmhToMs(90), vref: kmhToMs(290), rotate: kmhToMs(98),
     thrust: 3.6, fade: 0.45, spool: 2.8,
     clMax: 1.55, cl0: 0.28, clA: 5, alphaStall: 0.255, incidence: 0.035,
     cdi: 0.004, gearDrag: 0.00012, kY: 0.0016, nMax: 4.2,
@@ -42,7 +46,7 @@ export const PLANE_TYPES = {
   },
   jet: {
     key: 'jet', name: 'Privatjet', brand: 'Aurex', model: 'Zenit 9',
-    vs: kmhToMs(150), vmax: kmhToMs(560), rotate: kmhToMs(168),
+    vs: kmhToMs(150), vref: kmhToMs(560), rotate: kmhToMs(168),
     thrust: 4.3, fade: 0.05, spool: 0.9,
     clMax: 1.5, cl0: 0.22, clA: 5.2, alphaStall: 0.245, incidence: 0.03,
     cdi: 0.0022, gearDrag: 0.00009, kY: 0.0012, nMax: 3.6,
@@ -59,16 +63,24 @@ export const PLANE_TYPES = {
     cam: { dist: 19, height: 4.6 },
   },
 };
-// Grenzen: so hoch darf man fliegen, so nah an den Kartenrand; danach „Kehre um!“ und nach
-// BREAK_T Sekunden bricht das Flugzeug auseinander (sofort, wenn es den Rand erreicht)
+// Grenzen: über warnAlt „Kehre um!“ und nach breakT Sekunden bricht das Flugzeug auseinander
+// (über maxAlt sofort); am Kartenrand kehrt der Autopilot um (edgeWarn = Mindestabstand)
 export const FLIGHT_LIMITS = { warnAlt: 950, maxAlt: 1150, edgeWarn: 320, breakT: 7 };
 
-// abgeleitete Größen: Auftriebsfaktor (bei vs und clMax trägt der Flügel genau das Gewicht) und
-// Formwiderstand (bei vmax und Vollgas sind Schub und Widerstand gleich)
+// abgeleitete Größen: Auftriebsfaktor (bei vs und clMax trägt der Flügel genau das Gewicht),
+// Formwiderstand (bei vref und einfachem Grundschub sind Schub und Widerstand gleich) und das
+// echte Höchsttempo mit vollem Schub (Geradeausflug, Fahrwerk eingefahren) für die Anzeige
 for (const T of Object.values(PLANE_TYPES)) {
+  T.power ??= POWER;
   T.kL = G / (T.vs * T.vs * T.clMax);
-  const clV = G / (T.kL * T.vmax * T.vmax);
-  T.cd0 = (T.thrust * (1 - T.fade)) / (T.vmax * T.vmax) - T.cdi * clV * clV;
+  const clV = G / (T.kL * T.vref * T.vref);
+  T.cd0 = (T.thrust * (1 - T.fade)) / (T.vref * T.vref) - T.cdi * clV * clV;
+  let v = T.vref;
+  for (let i = 0; i < 40; i++) {
+    const cl = G / (T.kL * v * v);
+    v = (v + Math.sqrt((T.thrust * T.power * Math.max(0.2, 1 - (T.fade * v) / T.vref)) / (T.cd0 + T.cdi * cl * cl))) / 2;
+  }
+  T.vmax = v;
 }
 
 const _F = new THREE.Vector3();
@@ -180,6 +192,8 @@ export class Plane {
     this.gHold = null;
     this.outT = 0;
     this.warnText = '';
+    this.autoTurn = false;
+    this.edgeNear = false;
     this.idleT = 0;
     this.probePrev = null;
     this.destroyed = false;
@@ -243,7 +257,7 @@ export class Plane {
 
   thrust(V) {
     const T = this.T;
-    return T.thrust * this.rpm * Math.max(0.2, 1 - (T.fade * V) / T.vmax);
+    return T.thrust * T.power * this.rpm * Math.max(0.2, 1 - (T.fade * V) / T.vref);
   }
 
   // ------------------------------------------------------------ Bodenlage
@@ -299,6 +313,7 @@ export class Plane {
     } else {
       const n = Math.max(1, Math.ceil(dt * 90));
       const h = dt / n;
+      ctl = this.edgeAssist(ctl);
       for (let i = 0; i < n && !ev; i++) ev = this.stepAir(h, ctl);
       if (!ev && !this.onGround) ev = this.airHit() || this.limits(dt);
     }
@@ -327,8 +342,9 @@ export class Plane {
     const A = AIRFIELD;
     this.surface = this.pos.x > A.x0 && this.pos.x < A.x1 && this.pos.z > A.z0 && this.pos.z < A.z1 ? 1 : 3;
     const fric = T.roll * this.surface * (load / G) + (this.brake ? (T.brakeAcc * load) / G : 0);
-    // Haftreibung: steht es, bleibt es stehen, bis der Schub die Bremse überwindet
-    if (Math.abs(u) < 0.05 && Math.abs(acc) <= fric) u = 0;
+    // Haftreibung: steht es, bleibt es stehen, bis der Schub die Rollreibung überwindet; mit
+    // getretener Bremse hält es auch bei Vollgas (Triebwerke vor dem Start hochfahren)
+    if (Math.abs(u) < 0.05 && (this.brake || Math.abs(acc) <= fric)) u = 0;
     else {
       const s = Math.sign(u) || Math.sign(acc);
       const nu = u + (acc - s * fric) * h;
@@ -392,13 +408,20 @@ export class Plane {
     this.alpha = alpha;
     _a.set(0, -G, 0);
     let liftAcc = 0;
+    let qPath = 0;
     if (V > 0.5) {
       // Auftrieb senkrecht zur Anströmung, in der Ebene aus Hochachse und Bahn
       _t.copy(_U).addScaledVector(v, -_U.dot(v) / (V * V));
       const tl = _t.length();
       liftAcc = T.kL * cl * V * V;
-      if (tl > 1e-4) _a.addScaledVector(_t, liftAcc / tl);
-      const cd = T.cd0 + T.cdi * cl * cl + T.gearDrag * this.gearT + (this.stalled ? T.cd0 * 3 : 0);
+      if (tl > 1e-4) {
+        _a.addScaledVector(_t, liftAcc / tl);
+        // so schnell dreht sich die Bahn in der Nickebene (Auftrieb gegen Schwerkraft) – die Nase
+        // dreht mit, damit der Anstellwinkel und damit die Last in Kurven gehalten werden
+        if (V > 5) qPath = THREE.MathUtils.clamp((liftAcc - (G * _t.y) / tl) / V, -1, 1);
+      }
+      // Autopilot am Kartenrand: Luftbremsen aus, damit der Wendekreis kleiner wird
+      const cd = T.cd0 + T.cdi * cl * cl + T.gearDrag * this.gearT + (this.stalled ? T.cd0 * 3 : 0) + (this.autoTurn ? T.cd0 * 1.5 : 0);
       _a.addScaledVector(v, -cd * V);
       _a.addScaledVector(_L, -T.kY * beta * V * V);
     }
@@ -420,6 +443,12 @@ export class Plane {
       if (this.gHold == null) this.gHold = gamma;
       const lim = 0.2;
       if (Math.abs(this.gHold) > lim) this.gHold -= Math.sign(this.gHold) * Math.min(Math.abs(this.gHold) - lim, h * 0.12);
+      // Tempo-Schutz: wird es im Steigflug zu langsam, senkt sich die Nase von selbst (bis knapp
+      // unter den Horizont), statt bis zum Strömungsabriss weiter zu steigen
+      const slow = THREE.MathUtils.clamp((1.4 - V / T.vs) / 0.35, 0, 1);
+      if (slow > 0 && this.gHold > -0.04) this.gHold = Math.max(-0.04, this.gHold - h * 0.3 * slow);
+      // über der Höhengrenze: losgelassen sinkt es langsam wieder
+      if (this.pos.y > FLIGHT_LIMITS.warnAlt && this.gHold > -0.1) this.gHold = Math.max(-0.1, this.gHold - h * 0.3);
       nNeutral += THREE.MathUtils.clamp(((this.gHold - gamma) * V) / (G * 1.5), -0.35, 0.35) * Math.max(0.3, Math.cos(bank));
     } else this.gHold = null;
     const nCmd = sp >= 0 ? nNeutral + sp * (T.nMax - nNeutral) : nNeutral + sp * (nNeutral + 1);
@@ -428,7 +457,7 @@ export class Plane {
     // viel zu wenig Tempo bringt die Strömung zum Abreißen
     const cap = T.alphaStall - 0.035 + (sp > 0.6 ? (0.15 * (sp - 0.6)) / 0.4 : 0) + Math.max(0, 0.9 - V / T.vs) * 0.6;
     aCmd = THREE.MathUtils.clamp(aCmd, -0.28, cap);
-    let pitchUp = THREE.MathUtils.clamp(T.kAlpha * (aCmd - alpha), -T.pitchRate * auth, T.pitchRate * auth);
+    let pitchUp = THREE.MathUtils.clamp(qPath + T.kAlpha * (aCmd - alpha), -T.pitchRate * auth, T.pitchRate * auth);
     if (this.stalled) pitchUp -= T.stallDrop * Math.min(1, (alpha - T.alphaStall) / 0.06 + 0.3);
     const sr = THREE.MathUtils.clamp(ctl.roll || 0, -1, 1);
     let rollRight = sr * T.rollRate * Math.min(1, auth);
@@ -531,23 +560,70 @@ export class Plane {
   }
 
   /** Kartenrand und Höhengrenze: warnen, dann bricht das Flugzeug auseinander. */
+  /**
+   * Kartenrand: Fliegt das Flugzeug darauf zu, kommt erst „KEHRE UM!“, dann übernimmt der
+   * Autopilot und fliegt eine Kurve zur Kartenmitte; danach steuert man wieder selbst. Der Bereich
+   * wächst mit dem Tempo (Wendekreis), damit es auch mit Höchsttempo noch reicht.
+   */
+  edgeAssist(ctl) {
+    const p = this.pos;
+    const v = this.vel;
+    const vh = Math.hypot(v.x, v.z);
+    const dx0 = p.x - PLAY.x0;
+    const dx1 = PLAY.x1 - p.x;
+    const dz0 = p.z - PLAY.z0;
+    const dz1 = PLAY.z1 - p.z;
+    const edge = Math.min(dx0, dx1, dz0, dz1);
+    // Richtung zum nächsten Rand und wie schnell es darauf zufliegt
+    const ex = edge === dx0 ? -1 : edge === dx1 ? 1 : 0;
+    const ez = ex ? 0 : edge === dz0 ? -1 : 1;
+    const closing = v.x * ex + v.z * ez;
+    const zone = Math.max(FLIGHT_LIMITS.edgeWarn * 0.6, vh * 2 + (vh * vh) / (G * 2.8));
+    const want = Math.atan2((PLAY.x0 + PLAY.x1) / 2 - p.x, (PLAY.z0 + PLAY.z1) / 2 - p.z);
+    let d = want - Math.atan2(v.x, v.z);
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    if (this.autoTurn && (Math.abs(d) < 0.5 || edge > zone + 200 || vh < 1)) {
+      // Übergabe: Gas wie vorher, losgelassen fliegt es danach geradeaus weiter
+      this.autoTurn = false;
+      this.gHold = 0;
+    }
+    else if (!this.autoTurn && edge < zone && closing > vh * 0.1) this.autoTurn = true;
+    this.edgeNear = !this.autoTurn && edge < zone + vh * 2.5 && closing > vh * 0.1;
+    if (!this.autoTurn) return ctl;
+    // Kurve zur Mitte: rechts herum, wenn der Kurs dafür kleiner werden muss
+    _e.setFromQuaternion(this.quat, 'YXZ');
+    const bank = _e.z;
+    const tb = d < 0 ? 1.2 : -1.2;
+    const roll = THREE.MathUtils.clamp((tb - bank) * 1.8, -0.85, 0.85);
+    // kräftig ziehen (bei wenig Tempo nur so weit, dass der Abrissschutz greift); nahe der
+    // Höhengrenze nicht weiter steigen
+    const vyMax = p.y > FLIGHT_LIMITS.warnAlt - 250 ? -3 : 15;
+    const base = vh > this.T.vs * 1.7 ? 0.9 : 0.6;
+    const pull = THREE.MathUtils.clamp(base - Math.max(0, v.y - vyMax) * 0.06, -0.2, base);
+    const pitch = Math.abs(bank) > 0.5 ? pull : THREE.MathUtils.clamp(-v.y * 0.03, -0.3, 0.3);
+    // Gas weg (dazu die Luftbremsen in stepAir): langsamer wird der Wendekreis kleiner
+    return { ...ctl, roll, pitch, throttle: Math.min(ctl.throttle ?? 0, 0.15) };
+  }
+
   limits(dt) {
     const L = FLIGHT_LIMITS;
     const p = this.pos;
     const edge = Math.min(p.x - PLAY.x0, PLAY.x1 - p.x, p.z - PLAY.z0, PLAY.z1 - p.z);
-    const high = p.y > L.warnAlt;
-    const far = edge < L.edgeWarn;
-    if (!high && !far) {
-      this.outT = Math.max(0, this.outT - dt * 2);
+    if (edge < 25) {
       this.warnText = '';
+      return this.crash('breakup', 'Am Kartenrand auseinandergebrochen', true);
+    }
+    if (p.y <= L.warnAlt) {
+      this.outT = Math.max(0, this.outT - dt * 2);
+      this.warnText = this.autoTurn ? 'KARTENRAND – Autopilot kehrt um' : this.edgeNear ? 'KEHRE UM! Kartenrand' : '';
       return null;
     }
     this.outT += dt;
     const left = Math.max(0, Math.ceil(L.breakT - this.outT));
-    this.warnText = `KEHRE UM! ${far ? 'Kartenrand' : 'Zu hoch'} – ${left} s`;
-    if (this.outT >= L.breakT || edge < 25 || p.y > L.maxAlt) {
+    this.warnText = `KEHRE UM! Zu hoch – ${left} s`;
+    if (this.outT >= L.breakT || p.y > L.maxAlt) {
       this.warnText = '';
-      return this.crash('breakup', far ? 'Am Kartenrand auseinandergebrochen' : 'In zu großer Höhe auseinandergebrochen', true);
+      return this.crash('breakup', 'In zu großer Höhe auseinandergebrochen', true);
     }
     return null;
   }
