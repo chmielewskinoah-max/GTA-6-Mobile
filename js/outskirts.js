@@ -682,8 +682,9 @@ export function buildOutskirts(scene, renderer, ctx) {
     put(-1058, -230, 'props', propMat, place(sock, -1058, y, -230, 0.5));
     aabb(-1058, -230, 0.2, y - 1, y + 7);
     // Kleinflugzeuge auf dem Vorfeld
-    for (const [k, pz] of [-130, -95, -45, 45, 95, 130].entries()) {
-      const px = -1017;
+    for (const [k, st] of A.stands.filter((s) => s.type === 'prop').entries()) {
+      const px = st.x;
+      const pz = st.z;
       const rot = -Math.PI / 2 + (rand() - 0.5) * 0.2;
       const { body, glass } = buildLightPlane(PLANE_LIVERIES[k % PLANE_LIVERIES.length]);
       put(px, pz, 'props', propMat, place(body, px, y + 0.05, pz, rot));
@@ -698,9 +699,87 @@ export function buildOutskirts(scene, renderer, ctx) {
         else obb(cx, cz, cs, -sn, hx, hz, y + minY, y + maxY, true);
       }
     }
-    // Pistenbefeuerung (nachts)
-    for (let z = -L; z <= L; z += 60) for (const s of [-1, 1]) glows.push({ x: rx + s * (A.runwayHalfW + 1.5), y: y + 0.4, z, c: [1, 0.92, 0.75] });
-    for (const end of [-1, 1]) for (let x = -14; x <= 14; x += 4) glows.push({ x: rx + x, y: y + 0.4, z: end * (L + 2), c: end < 0 ? [0.3, 1, 0.45] : [1, 0.2, 0.15] });
+    // Pisten- und Rollwegbefeuerung: kleine Lampen auf Stielen (tags sichtbar, nachts leuchten die Glows)
+    const lampParts = [];
+    const lamp = (x, z, hex, c) => {
+      lampParts.push(place(cyl(0.05, 0.06, 0.3, 5, '#cfd0cc'), x, y + 0.05, z), place(cyl(0.1, 0.12, 0.1, 6, hex), x, y + 0.35, z));
+      glows.push({ x, y: y + 0.45, z, c });
+    };
+    for (let z = -L; z <= L; z += 60) for (const s of [-1, 1]) lamp(rx + s * (A.runwayHalfW + 1.5), z, '#f2ecd2', [1, 0.92, 0.75]);
+    for (const end of [-1, 1]) for (let x = -14; x <= 14; x += 4) lamp(rx + x, end * (L + 2), end < 0 ? '#7fe39a' : '#ef7a6a', end < 0 ? [0.3, 1, 0.45] : [1, 0.2, 0.15]);
+    const conn = [-L + 12, 0, L - 12];
+    for (let z = -L + 14; z <= L - 14; z += 36) {
+      for (const s of [-1, 1]) {
+        if (s < 0 && conn.some((c) => Math.abs(z - c) < 10)) continue; // Abzweig zur Piste
+        if (s > 0 && ((z > A.apron.z0 - 4 && z < A.apron.z1 + 4) || (z > A.fuel.z0 - 4 && z < A.fuel.z1 + 4))) continue; // Vorfeld, Tankstelle
+        lamp(A.taxiX + s * (A.taxiHalfW + 0.8), z, '#6f8ff0', [0.25, 0.45, 1]);
+      }
+    }
+    put(rx, 0, 'props', propMat, mergeGeometries(lampParts));
+    // Abstellplätze: gelbe Führungslinie vom Rollweg, Haltebalken am Bugrad, Flügelspitzen-Markierungen
+    for (const st of A.stands) {
+      const jet = st.type === 'jet';
+      const nose = st.x - (jet ? 5.6 : 3.95);
+      yellow((A.apron.x0 + st.x + 6) / 2, st.z, 1, 0, (st.x + 6 - A.apron.x0) / 2, 0.12);
+      yellow(nose - 0.6, st.z, 0, 1, 1.6, 0.18);
+      const half = jet ? 7.6 : 7.2;
+      for (const s of [-1, 1]) yellow(st.x - 1, st.z + s * half, 1, 0, jet ? 8.5 : 5.5, 0.08);
+    }
+
+    // Flugzeug-Tankstelle: Betonplatz, Tank auf Sätteln, Zapfsäule mit Schlauchtrommel, Tankwagen, Schild
+    {
+      const F = A.fuel;
+      const fx = (F.x0 + F.x1) / 2;
+      const fz = (F.z0 + F.z1) / 2;
+      put(fx, fz, 'concrete', mats.concrete, flatQuad(fx, fz, 0, 1, (F.z1 - F.z0) / 2, (F.x1 - F.x0) / 2, y + 0.05, 4));
+      for (const s of [-1, 1]) yellow(fx + s * ((F.x1 - F.x0) / 2 - 0.5), fz, 0, 1, (F.z1 - F.z0) / 2 - 0.5, 0.15);
+      for (const zz of [F.z0 + 0.5, F.z1 - 0.5]) yellow(fx, zz, 1, 0, (F.x1 - F.x0) / 2 - 0.5, 0.15);
+      yellow(fx - 2, fz - 2, 1, 0, 6, 0.15); // Halteposition für Flugzeuge
+      const parts = [];
+      // Tank (liegend, längs z) auf zwei Sätteln, mit Leiter und Laufsteg
+      const tx = F.x1 - 4.5;
+      const tz = F.z1 - 9;
+      parts.push(paint(new THREE.CylinderGeometry(1.6, 1.6, 10, 16).rotateX(Math.PI / 2).translate(tx, y + 2.3, tz), '#e9e6dc'));
+      for (const e of [-1, 1]) parts.push(paint(new THREE.SphereGeometry(1.6, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.35, 1).rotateX(e * Math.PI / 2).translate(tx, y + 2.3, tz + e * 5), '#e9e6dc'));
+      parts.push(paint(new THREE.CylinderGeometry(1.62, 1.62, 0.5, 16, 1, true).rotateX(Math.PI / 2).translate(tx, y + 2.3, tz), '#c8302c'));
+      for (const e of [-3.2, 3.2]) parts.push(place(box(2.6, 1.1, 0.6, '#8d8f8c'), tx, y + 0.05, tz + e));
+      parts.push(place(box(0.5, 0.08, 7, '#6d7073'), tx, y + 3.95, tz));
+      for (const s of [-0.25, 0.25]) parts.push(place(box(0.05, 3.9, 0.05, '#6d7073'), tx - 1.75, y + 0.05, tz + 3.6 + s));
+      for (let k = 1; k < 9; k++) parts.push(place(box(0.05, 0.04, 0.5, '#6d7073'), tx - 1.75, y + 0.05 + k * 0.45, tz + 3.6));
+      // Auffangwanne
+      for (const [cx, cz, w, d] of [[tx, tz - 6, 4.2, 0.2], [tx, tz + 6, 4.2, 0.2], [tx - 2.1, tz, 0.2, 12], [tx + 2.1, tz, 0.2, 12]]) parts.push(place(box(w, 0.45, d, '#a9aaa6'), cx, y + 0.05, cz));
+      // Zapfsäule auf Insel mit Anfahrschutz
+      const px = fx + 3;
+      const pz = fz - 2;
+      parts.push(place(box(1.4, 0.2, 3.6, '#b7b8b4'), px, y + 0.05, pz));
+      parts.push(place(box(0.8, 1.7, 0.6, '#c8302c'), px, y + 0.25, pz - 0.6));
+      parts.push(place(box(0.05, 0.4, 0.5, '#20252b'), px - 0.42, y + 1.3, pz - 0.6));
+      parts.push(paint(new THREE.CylinderGeometry(0.45, 0.45, 0.35, 14).rotateZ(Math.PI / 2).translate(px, y + 0.95, pz + 0.7), '#2a2b2d'));
+      parts.push(paint(new THREE.CylinderGeometry(0.2, 0.2, 0.38, 10).rotateZ(Math.PI / 2).translate(px, y + 0.95, pz + 0.7), '#d8d8d4'));
+      for (const e of [-1.6, 1.6]) parts.push(place(cyl(0.1, 0.1, 1.0, 8, '#e3a21a'), px - 0.8, y + 0.05, pz + e));
+      // Schild auf zwei Pfosten
+      for (const s of [-1.6, 1.6]) parts.push(place(box(0.14, 3.6, 0.14, '#5c5f63'), F.x0 + 1.5, y + 0.05, F.z0 + 6 + s));
+      // Tankwagen (Fahrerhaus, Tank, Räder)
+      const wx = F.x0 + 6;
+      const wz = F.z1 - 7;
+      parts.push(place(box(2.3, 0.6, 7.6, '#3a3c40'), wx, y + 0.65, wz));
+      parts.push(place(box(2.3, 1.9, 1.9, '#e3a21a'), wx, y + 1.0, wz + 2.75));
+      parts.push(place(box(2.2, 0.75, 0.06, '#1d2b37'), wx, y + 2.0, wz + 3.72));
+      parts.push(paint(new THREE.CylinderGeometry(1.05, 1.05, 4.9, 14).rotateX(Math.PI / 2).scale(1, 0.85, 1).translate(wx, y + 2.15, wz - 1.0), '#e9e6dc'));
+      parts.push(paint(new THREE.CylinderGeometry(1.07, 1.07, 0.3, 14, 1, true).rotateX(Math.PI / 2).scale(1, 0.85, 1).translate(wx, y + 2.15, wz - 1.0), '#c8302c'));
+      for (const [ox, oz] of [[-1, 2.7], [1, 2.7], [-1, -1.6], [1, -1.6], [-1, -2.8], [1, -2.8]]) {
+        parts.push(paint(new THREE.CylinderGeometry(0.5, 0.5, 0.36, 12).rotateZ(Math.PI / 2).translate(wx + ox * 1.02, y + 0.5, wz + oz), '#1c1c1d'));
+      }
+      put(fx, fz, 'props', propMat, mergeGeometries(parts));
+      put(F.x0 + 1.5, F.z0 + 6, 'signFuel', sign('FLUGBENZIN', { bg: '#c8302c', glow: '#fff1c8', w: 256, h: 64, font: 'bold 40px sans-serif' }),
+        new THREE.BoxGeometry(0.25, 1.1, 4.4).translate(F.x0 + 1.5, y + 3.2, F.z0 + 6));
+      // Kollision: Tank, Wanne, Säule, Wagen, Schild
+      obb(tx, tz, 0, 1, 6.1, 2.2, y - 1, y + 4.1);
+      obb(px, pz, 0, 1, 1.8, 0.7, y - 1, y + 2.0);
+      obb(wx, wz, 0, 1, 3.8, 1.2, y - 1, y + 3.0);
+      obb(F.x0 + 1.5, F.z0 + 6, 0, 1, 2.2, 0.15, y - 1, y + 3.8);
+      glows.push({ x: px, y: y + 2.4, z: pz, c: [1, 0.85, 0.6] }, { x: tx - 1.75, y: y + 4.3, z: tz + 3.6, c: [1, 0.85, 0.6] });
+    }
     walks.push([[-979, -16], [-979, 42], [-952, 42], [-952, -16], [-979, -16]]);
   }
 

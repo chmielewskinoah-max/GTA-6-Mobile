@@ -247,9 +247,12 @@ function wingSection(x) {
  * Baut ein Kleinflugzeug. Gibt { body, glass } zurück (nicht indiziert, mit Vertexfarben).
  * @param {{main:string, accent:string}} livery
  */
-export function buildLightPlane(livery) {
+export function buildLightPlane(livery, split = false) {
   const body = makeSink();
   const glass = makeSink();
+  // split: Fahrwerk und Propeller als eigene Teile (Einfahren, Drehen) – für fliegbare Flugzeuge
+  const gearS = split ? makeSink() : body;
+  const propS = split ? makeSink() : body;
   const { main, accent } = livery;
 
   // --- Rumpf
@@ -339,10 +342,14 @@ export function buildLightPlane(livery) {
       const t = (p.getY(i) + 0.475) / 0.95;
       p.setX(i, p.getX(i) * (1 - 0.45 * t));
     }
-    blade.translate(0, 0.62, 0).rotateY(0.3).rotateZ(0.5 + k * Math.PI).translate(0, noseY, 4.62);
-    addGeo(body, blade, '#2a2b2d');
-    const tipG = new THREE.BoxGeometry(0.1, 0.1, 0.038).translate(0, 1.04, 0).rotateY(0.3).rotateZ(0.5 + k * Math.PI).translate(0, noseY, 4.62);
-    addGeo(body, tipG, '#e8c21a');
+    blade.translate(0, 0.62, 0).rotateY(0.3).rotateZ(0.5 + k * Math.PI);
+    const tipG = new THREE.BoxGeometry(0.1, 0.1, 0.038).translate(0, 1.04, 0).rotateY(0.3).rotateZ(0.5 + k * Math.PI);
+    if (!split) {
+      blade.translate(0, noseY, 4.62);
+      tipG.translate(0, noseY, 4.62);
+    }
+    addGeo(propS, blade, '#2a2b2d');
+    addGeo(propS, tipG, '#e8c21a');
   }
 
   // --- Streben
@@ -350,24 +357,37 @@ export function buildLightPlane(livery) {
 
   // --- Fahrwerk (Bugrad, zwei Haupträder mit Radverkleidungen)
   const wheel = (x, y, z, r, w) => {
-    addGeo(body, new THREE.CylinderGeometry(r, r, w, 16).rotateZ(Math.PI / 2).translate(x, y, z), '#1c1c1d');
-    addGeo(body, new THREE.CylinderGeometry(r * 0.45, r * 0.45, w + 0.02, 10).rotateZ(Math.PI / 2).translate(x, y, z), '#9fa3a6');
+    addGeo(gearS, new THREE.CylinderGeometry(r, r, w, 16).rotateZ(Math.PI / 2).translate(x, y, z), '#1c1c1d');
+    addGeo(gearS, new THREE.CylinderGeometry(r * 0.45, r * 0.45, w + 0.02, 10).rotateZ(Math.PI / 2).translate(x, y, z), '#9fa3a6');
   };
   for (const s of [-1, 1]) {
     wheel(s * 1.28, 0.3, 0.55, 0.3, 0.15);
-    addGeo(body, new THREE.SphereGeometry(1, 14, 9).scale(0.14, 0.26, 0.6).translate(s * 1.28, 0.4, 0.47), main);
-    rod(body, [s * 0.5, 0.92, 0.66], [s * 1.26, 0.45, 0.56], 0.06, 0.03, '#d8d8d4');
+    addGeo(gearS, new THREE.SphereGeometry(1, 14, 9).scale(0.14, 0.26, 0.6).translate(s * 1.28, 0.4, 0.47), main);
+    rod(gearS, [s * 0.5, 0.92, 0.66], [s * 1.26, 0.45, 0.56], 0.06, 0.03, '#d8d8d4');
   }
   wheel(0, 0.24, 3.95, 0.24, 0.12);
-  addGeo(body, new THREE.SphereGeometry(1, 12, 8).scale(0.11, 0.21, 0.44).translate(0, 0.32, 3.9), main);
-  rod(body, [0, 0.95, 3.72], [0, 0.36, 3.9], 0.045, 0.045, '#9a9da0');
+  addGeo(gearS, new THREE.SphereGeometry(1, 12, 8).scale(0.11, 0.21, 0.44).translate(0, 0.32, 3.9), main);
+  rod(gearS, [0, 0.95, 3.72], [0, 0.36, 3.9], 0.045, 0.045, '#9a9da0');
+  if (split) {
+    // Cockpit: Instrumentenbrett, zwei Sitze, Steuerhörner (sichtbar durch die Scheiben und in der Cockpitansicht)
+    addGeo(body, new THREE.BoxGeometry(1.2, 0.34, 0.16).translate(0, 1.78, 2.12), '#26282c');
+    addGeo(body, new THREE.BoxGeometry(1.15, 0.05, 0.4).translate(0, 1.96, 2.25), '#1b1c1f');
+    for (const sx of [-0.34, 0.34]) {
+      addGeo(body, new THREE.BoxGeometry(0.48, 0.12, 0.5).translate(sx, 1.12, 1.25), '#5a4a3a');
+      addGeo(body, new THREE.BoxGeometry(0.48, 0.62, 0.1).rotateX(-0.15).translate(sx, 1.45, 0.98), '#5a4a3a');
+      addGeo(body, new THREE.BoxGeometry(0.28, 0.05, 0.05).translate(sx, 1.66, 1.9), '#1b1c1f');
+      addGeo(body, new THREE.BoxGeometry(0.04, 0.04, 0.22).translate(sx, 1.66, 2.0), '#1b1c1f');
+    }
+    for (let k = 0; k < 5; k++) addGeo(body, new THREE.CylinderGeometry(0.05, 0.05, 0.02, 10).rotateX(Math.PI / 2).translate(-0.4 + k * 0.2, 1.8, 2.03), '#d9e0e6');
+  }
 
   // --- Kleinteile: Auspuff, Antenne, Trittstufen
   rod(body, [0.3, 0.92, 3.75], [0.32, 0.72, 3.55], 0.035, 0.035, '#3a3330');
   addGeo(body, new THREE.BoxGeometry(0.025, 0.3, 0.1).rotateX(-0.25).translate(0, 2.5, -0.35), '#2a2a2a');
   for (const s of [-1, 1]) addGeo(body, new THREE.BoxGeometry(0.22, 0.03, 0.14).translate(s * 0.82, 0.78, 1.25), '#8d9094');
 
-  return { body: sinkGeometry(body), glass: sinkGeometry(glass) };
+  if (!split) return { body: sinkGeometry(body), glass: sinkGeometry(glass) };
+  return { body: sinkGeometry(body), glass: sinkGeometry(glass), gear: sinkGeometry(gearS), prop: sinkGeometry(propS), propAxis: [0, noseY, 4.62], propR: 1.06 };
 }
 
 /**
@@ -384,4 +404,211 @@ export const PLANE_BOXES = [
   [1.28, 0.5, 0.14, 0.62, -1, 0.66],
   [-1.6, 1.45, 0.98, 0.07, 0.9, 2.4], // Streben (unterer Teil)
   [1.6, 1.45, 0.98, 0.07, 0.9, 2.4],
+];
+
+// ---------------------------------------------------------------- Privatjet
+
+export const JET_LIVERIES = [
+  { main: '#1d3c66', accent: '#b9975b' },
+  { main: '#7a1f2b', accent: '#c9ccd0' },
+];
+
+// Rumpf: (z, halbe Breite, Oberkante, Unterkante, Rundungsexponent); Nase bei +7,7, Heck bei −8,45
+const JET_KEYS = [
+  [7.7, 0.06, 1.78, 1.62, 2.0],
+  [7.35, 0.4, 2.02, 1.28, 2.1],
+  [6.7, 0.7, 2.38, 1.06, 2.3],
+  [5.9, 0.9, 2.64, 0.99, 2.5],
+  [5.0, 0.99, 2.8, 0.96, 2.7],
+  [3.8, 1.02, 2.9, 0.96, 2.8],
+  [0.0, 1.02, 2.92, 0.96, 2.8],
+  [-3.0, 1.0, 2.9, 1.0, 2.8],
+  [-4.8, 0.88, 2.84, 1.2, 2.6],
+  [-6.3, 0.62, 2.74, 1.55, 2.4],
+  [-7.5, 0.36, 2.64, 1.95, 2.2],
+  [-8.2, 0.14, 2.58, 2.3, 2.1],
+  [-8.45, 0.05, 2.55, 2.42, 2.0],
+];
+const JET_Z = [7.7, 7.55, 7.35, 7.0, 6.7, 6.3, 5.9, 5.5, 5.0, 4.6, 4.2, 3.6, 3.1, 2.6, 2.1, 1.6, 1.1, 0.6, 0.1, -0.4, -0.9, -1.4, -2.0, -3.0, -4.0, -4.8, -5.6, -6.3, -7.0, -7.5, -8.0, -8.2, -8.45];
+
+function keyAt(K, z) {
+  let k = 0;
+  while (k < K.length - 2 && z < K[k + 1][0]) k++;
+  const t = Math.min(1, Math.max(0, (K[k][0] - z) / (K[k][0] - K[k + 1][0])));
+  const p0 = K[Math.max(0, k - 1)];
+  const p1 = K[k];
+  const p2 = K[k + 1];
+  const p3 = K[Math.min(K.length - 1, k + 2)];
+  const out = [];
+  for (let q = 1; q < 5; q++) {
+    const a = p0[q]; const b = p1[q]; const c = p2[q]; const d = p3[q];
+    out.push(0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t * t * t));
+  }
+  return out;
+}
+
+function jetRing(z) {
+  const [hw, top, bot, n] = keyAt(JET_KEYS, z);
+  const cy = (top + bot) / 2;
+  const hh = (top - bot) / 2;
+  const e = 2 / n;
+  return RING_ANG.map((deg) => {
+    const a = (deg * Math.PI) / 180;
+    const s = Math.sin(a);
+    const c = Math.cos(a);
+    return [hw * Math.sign(s) * Math.abs(s) ** e, cy + hh * Math.sign(c) * Math.abs(c) ** e, z];
+  });
+}
+
+/** Rotationskörper längs z (Triebwerksgondel): prof = [[z, r], …] von vorne nach hinten. */
+function nacelle(s, cx, cy, prof, hex, seg = 16) {
+  // Lathe dreht um y (Profil aufsteigend); rotateX(+90°) legt die Profilhöhe auf +z
+  const pts = [...prof].sort((a, b) => a[0] - b[0]).map(([z, r]) => new THREE.Vector2(r, z));
+  const g = new THREE.LatheGeometry(pts, seg).rotateX(Math.PI / 2);
+  g.translate(cx, cy, 0);
+  addGeo(s, g, hex);
+}
+
+/**
+ * Privatjet (zwei Triebwerke am Heck, T-Leitwerk, Tiefdecker mit Winglets), Nase +z, Räder auf y = 0.
+ * Gibt { body, glass, gear, prop: null } zurück – Fahrwerk als eigenes Teil zum Einfahren.
+ */
+export function buildJet(livery) {
+  const body = makeSink();
+  const glass = makeSink();
+  const gearS = makeSink();
+  const { main, accent } = livery;
+  const W = '#f4f4f2';
+  // --- Rumpf
+  const rings = JET_Z.map(jetRing);
+  const angMid = RING_ANG.map((a, j) => {
+    const b = j + 1 < RING_ANG.length ? RING_ANG[j + 1] : 360;
+    const mid = (a + b) / 2;
+    return mid > 180 ? 360 - mid : mid;
+  });
+  const winRows = new Set([12, 14, 16, 18, 20]);
+  loft(rings, (i, j) => {
+    const am = angMid[j];
+    const z = JET_Z[i];
+    if (i >= 4 && i <= 6 && am < 64) return GLASS; // Frontscheiben
+    if (i === 7 && am > 50 && am < 74) return GLASS; // Cockpit-Seitenfenster
+    if (winRows.has(i) && am > 60 && am < 78) return GLASS; // Kabinenfenster
+    if (i <= 1) return '#2b2e33'; // Radom
+    if (am > 88 && am < 95 && z < 6.4) return main; // Zierlinie
+    if (am > 95 && am < 105 && z < 6.4) return accent;
+    if (am > 150) return '#c9cdd1';
+    if (z < -5.6 && am < 92) return main; // Heck in Hausfarbe
+    return W;
+  }, body, glass);
+  cap(rings[0], '#2b2e33', body, [0, 0, 1]);
+  cap(rings[rings.length - 1], main, body, [0, 0, -1]);
+
+  // --- Tragflügel (gepfeilt, V-Stellung) mit Winglets
+  const wingX = [-6.75, -6.6, -4.2, -1.0, 1.0, 4.2, 6.6, 6.75];
+  const wsec = (x) => {
+    const ax = Math.min(Math.abs(x), 6.6);
+    const f = Math.max(0, (ax - 1.0) / 5.6);
+    return { le: lerp(1.75, -0.65, f), c: lerp(3.3, 1.15, f), y: 1.12 + Math.max(0, ax - 1.0) * 0.055 };
+  };
+  const wingRings = wingX.map((x) => {
+    const sec = wsec(x);
+    const tip = Math.abs(x) > 6.6;
+    const prof = airfoil(tip ? sec.c * 0.9 : sec.c, 0.12, 0.02);
+    return prof.map(([u, v]) => [x, sec.y + v * (tip ? 0.6 : 1), sec.le - u]);
+  });
+  loft(wingRings, (i) => (i === 0 || i === 6 ? main : W), body, glass);
+  cap(wingRings[0], main, body, [-1, 0, 0]);
+  cap(wingRings[wingRings.length - 1], main, body, [1, 0, 0]);
+  for (const sx of [-1, 1]) {
+    const base = wsec(6.6);
+    const wl = [0, 0.3, 1.05, 1.15].map((h) => {
+      const f = h / 1.15;
+      const c = lerp(1.0, 0.45, f);
+      const le = base.le - 0.1 - h * 0.55;
+      return airfoil(c, 0.1, 0).map(([u, v]) => [sx * (6.66 + h * 0.06) + v, base.y + h, le - u]);
+    });
+    loft(wl, () => main, body, glass);
+    cap(wl[wl.length - 1], main, body, [0, 1, 0]);
+    // Positionslicht an der Flügelspitze (links rot, rechts grün)
+    addGeo(body, new THREE.BoxGeometry(0.06, 0.08, 0.16).translate(sx * 6.7, base.y + 0.02, base.le - 0.15), sx > 0 ? '#e0241b' : '#1fbf4a');
+  }
+
+  // --- Triebwerke am Heck mit Pylonen
+  for (const sx of [-1, 1]) {
+    const cx = sx * 1.62;
+    const cy = 2.62;
+    nacelle(body, cx, cy, [[-3.85, 0.36], [-3.95, 0.45], [-4.3, 0.49], [-5.4, 0.48], [-6.3, 0.4], [-6.75, 0.3]], main);
+    addGeo(body, new THREE.CylinderGeometry(0.38, 0.38, 0.05, 16).rotateX(Math.PI / 2).translate(cx, cy, -3.9), '#1a1b1d'); // Einlauf
+    addGeo(body, new THREE.CylinderGeometry(0.15, 0.15, 0.06, 10).rotateX(Math.PI / 2).translate(cx, cy, -3.92), '#9aa1a8'); // Spinner
+    addGeo(body, new THREE.CylinderGeometry(0.27, 0.27, 0.05, 14).rotateX(Math.PI / 2).translate(cx, cy, -6.74), '#3a3330'); // Düse
+    addGeo(body, new THREE.BoxGeometry(0.75, 0.12, 1.4).translate(sx * 1.08, 2.5, -5.0), W); // Pylon
+  }
+
+  // --- Seitenleitwerk mit Höhenleitwerk oben (T-Leitwerk)
+  const finY = [2.45, 2.9, 3.55, 3.8, 4.85, 4.98];
+  const finRings = finY.map((y) => {
+    const f = Math.min(1, (y - 2.45) / 2.4);
+    const c = lerp(2.7, 1.45, f);
+    const le = lerp(-5.55, -7.35, f);
+    return airfoil(c, 0.11, 0).map(([u, v]) => [v, y, le - u]);
+  });
+  loft(finRings, (i) => (i === 2 ? accent : main), body, glass);
+  cap(finRings[finRings.length - 1], main, body, [0, 1, 0]);
+  const stabX = [-2.75, -2.65, -0.3, 0.3, 2.65, 2.75];
+  const stabRings = stabX.map((x) => {
+    const f = Math.min(1, Math.abs(x) / 2.65);
+    const tip = Math.abs(x) > 2.65;
+    const c = tip ? 0.55 : lerp(1.55, 0.8, f);
+    const le = lerp(-7.25, -8.0, f);
+    return airfoil(c, 0.1, 0).map(([u, v]) => [x, 4.95 + Math.abs(x) * 0.04 + v * (tip ? 0.5 : 1), le - u]);
+  });
+  loft(stabRings, () => main, body, glass);
+  cap(stabRings[0], main, body, [-1, 0, 0]);
+  cap(stabRings[stabRings.length - 1], main, body, [1, 0, 0]);
+  addGeo(body, new THREE.BoxGeometry(0.08, 0.08, 0.2).translate(0, 5.06, -8.55), '#d0201a'); // Blitzlicht
+
+  // --- Tür (Umriss) und Trittstufen-Andeutung links vorne
+  addGeo(body, new THREE.BoxGeometry(0.03, 1.35, 0.06).translate(1.0, 1.85, 4.55), '#9aa1a8');
+  addGeo(body, new THREE.BoxGeometry(0.03, 1.35, 0.06).translate(1.0, 1.85, 3.75), '#9aa1a8');
+
+  // --- Cockpit innen: Instrumentenbrett, Sitze, Steuerhörner
+  addGeo(body, new THREE.BoxGeometry(1.4, 0.36, 0.2).translate(0, 1.95, 5.75), '#24262a');
+  addGeo(body, new THREE.BoxGeometry(1.4, 0.05, 0.5).translate(0, 2.15, 5.85), '#18191b');
+  for (let k = 0; k < 4; k++) addGeo(body, new THREE.BoxGeometry(0.26, 0.18, 0.02).translate(-0.48 + k * 0.32, 2.0, 5.64), '#1f5f8f');
+  for (const sx of [-0.42, 0.42]) {
+    addGeo(body, new THREE.BoxGeometry(0.5, 0.14, 0.52).translate(sx, 1.3, 4.6), '#c9b89a');
+    addGeo(body, new THREE.BoxGeometry(0.5, 0.7, 0.12).rotateX(-0.12).translate(sx, 1.66, 4.3), '#c9b89a');
+    addGeo(body, new THREE.BoxGeometry(0.3, 0.05, 0.05).translate(sx, 1.82, 5.3), '#18191b');
+  }
+  // Kabine: Clubsessel
+  for (const z of [2.6, 1.0, -0.6]) for (const sx of [-0.5, 0.5]) {
+    addGeo(body, new THREE.BoxGeometry(0.55, 0.16, 0.55).translate(sx, 1.3, z), '#d8cbb2');
+    addGeo(body, new THREE.BoxGeometry(0.55, 0.6, 0.12).translate(sx, 1.46, z - 0.3), '#d8cbb2');
+  }
+
+  // --- Fahrwerk: Bugfahrwerk (Doppelrad), Hauptfahrwerk unter den Flügeln
+  const wheel = (x, y, z, r, w) => {
+    addGeo(gearS, new THREE.CylinderGeometry(r, r, w, 16).rotateZ(Math.PI / 2).translate(x, y, z), '#1c1c1d');
+    addGeo(gearS, new THREE.CylinderGeometry(r * 0.5, r * 0.5, w + 0.02, 10).rotateZ(Math.PI / 2).translate(x, y, z), '#b9bec3');
+  };
+  for (const sx of [-0.13, 0.13]) wheel(sx, 0.28, 5.6, 0.28, 0.16);
+  rod(gearS, [0, 1.02, 5.62], [0, 0.3, 5.6], 0.06, 0.06, '#c9ccd0');
+  for (const sx of [-1, 1]) {
+    wheel(sx * 2.05, 0.36, 0.05, 0.36, 0.22);
+    rod(gearS, [sx * 1.95, 1.18, 0.25], [sx * 2.0, 0.38, 0.05], 0.08, 0.08, '#c9ccd0');
+    addGeo(gearS, new THREE.BoxGeometry(0.06, 0.5, 0.5).translate(sx * 1.82, 0.75, 0.2), '#d8dbde'); // Fahrwerksklappe
+  }
+  return { body: sinkGeometry(body), glass: sinkGeometry(glass), gear: sinkGeometry(gearS), prop: null };
+}
+
+/** Kollisionskästen des Jets (Flugzeug-Koordinaten, wie PLANE_BOXES). */
+export const JET_BOXES = [
+  [0, -0.4, 1.02, 8.05, -1, 2.95], // Rumpf
+  [0, 1.4, 3.8, 1.6, 0.9, 1.45], // Flügel innen
+  [-5.3, -0.1, 1.5, 1.2, 1.05, 1.6], // Flügel außen
+  [5.3, -0.1, 1.5, 1.2, 1.05, 1.6],
+  [-1.62, -5.3, 0.5, 1.5, 2.1, 3.12], // Triebwerke
+  [1.62, -5.3, 0.5, 1.5, 2.1, 3.12],
+  [0, -7.0, 0.15, 1.45, 2.6, 5.0], // Seitenleitwerk
+  [0, -7.9, 2.75, 0.6, 4.85, 5.15], // Höhenleitwerk
 ];

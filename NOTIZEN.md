@@ -56,6 +56,19 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
   Liftkarten an der Kasse (die Kasse steht, verkauft aber noch nichts).
 - **Entscheidungen und bekannte Probleme**: siehe die beiden Abschnitte unten.
 
+### Block B – Flughafen und Flugzeuge
+
+- **B1 Infrastruktur** (0.29.0): Der Flugplatz hatte schon Piste (860 m) mit Markierungen und Nummern,
+  Rollweg mit drei Abzweigen, Vorfeld, Windsack, Parkplatz mit Zufahrt (Westallee), Terminal, Tower und Hangars.
+  - Neu: Lampen der Pistenrandbefeuerung als echte kleine Leuchten (vorher nur Lichtpunkte bei Nacht).
+  - Neu: Schwellenbefeuerung (grün/rot) und blaue Rollwegbefeuerung.
+  - Neu: Abstellplätze mit gelber Führungslinie, Haltebalken und Flügelspitzen-Linien.
+  - Neu: zwei Jet-Stellplätze vor dem Terminal (z ±16).
+  - Neu: **Flugzeug-Tankstelle** am Südende des Vorfelds: Betonplatz mit Markierung, liegender Tank mit
+    Auffangwanne, Leiter und Laufsteg, Zapfsäule mit Schlauchtrommel, Tankwagen, beleuchtetes Schild
+    „FLUGBENZIN“; alles mit Kollision.
+  - Abstellplätze und Tankstelle stehen als Daten in `AIRFIELD` (layout.js).
+
 ## Nicht geschafft
 
 - Aus Block A nichts von dem, was verlangt war. Die Ski verschwinden nach dem Aussteigen wieder,
@@ -121,6 +134,14 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
   - Sessel: Platz auf der Gehwegseite. Schlepplift: rechte Seite des Bügels; ein Mitfahrer kann links dazukommen.
 - **Ski**: Beim Sessel- und Schlepplift trägt die Figur rote Ski, die nach dem Aussteigen wieder verschwinden.
   - Skifahren gibt es noch nicht.
+
+- **Piste bleibt 860 m lang**: Die Flugmodelle sind auf diese Länge abgestimmt.
+  - Kleinflugzeug: Abheben nach ca. 250–350 m.
+  - Jet: Abheben nach ca. 500–600 m.
+  - Eine längere Piste hätte den Flugplatz in die Berge bzw. in die Schlucht verschoben.
+- **Tankstelle ohne Spritverbrauch**: Es gibt im Spiel keinen Treibstoff.
+  - Die Tankstelle ist Kulisse und Orientierungspunkt.
+  - Eine Tankfunktion kann später an der Zapfsäule angehängt werden.
 
 ## Bekannte Probleme
 
