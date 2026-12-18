@@ -6,6 +6,7 @@ import * as TX from './textures.js';
 import { paint, box, cyl, place, flatQuad } from './geom.js';
 import { LIFT_TYPES, buildLiftSystem } from './lifts.js';
 import { SnowBanks } from './snowbanks.js';
+import { buildGunShop } from './gunshops.js';
 
 // Skigebiet hinter dem Flugplatz: Gondelbahn, Sesselbahn und Schlepplift (laufen, Kabinen und
 // Sessel fahren mit), Pistenmarkierungen, Skidorf mit Hotel, Skiverleih und begehbarer Almhütte,
@@ -142,6 +143,8 @@ export function planSki(net, pads) {
   ski.rental = addB({ type: 'rental', x: -1828, z: -48, w: 10, d: 16, rot: 0 });
   ski.hut = addB({ type: 'hut', x: -1812, z: 100, w: 16, d: 12, rot: Math.PI });
   ski.garage = addB({ type: 'garage', x: -1806, z: -206, w: 16, d: 12, rot: 0 });
+  // Waffenladen „Jagdhaus Firnwald“ hinter Café und Bäckerei, Front nach Osten zum Fußweg vom Parkplatz
+  ski.gunShop = addB({ type: 'gunshop', x: -1768, z: -40, w: 12, d: 10, rot: Math.PI / 2 });
   // Schneemobile: Abstellplatz südöstlich der Gondel-Talstation, Blick zum Berg
   ski.sleds = [-1867, -1864.2, -1861.4, -1858.6].map((x) => ({ x, z: 30, rot: 0.05 }));
 
@@ -496,6 +499,7 @@ export function buildSki(scene, renderer, ctx) {
       else if (b.type === 'rental') buildRental(b);
       else if (b.type === 'hut') buildHut(b);
       else if (b.type === 'garage') buildGarage(b);
+      else if (b.type === 'gunshop') ski.gunShopInfo = buildGunShop(K, { id: 'firnwald', x: b.x, z: b.z, y: b.y, rot: b.rot }, { glows });
     }
     for (const b of ski.homes) buildGarden(b, paths, gaps);
 
@@ -528,6 +532,8 @@ export function buildSki(scene, renderer, ctx) {
       [[-1781, 145], [-1806, 152], [-1832, 158], [-1849, 161]],
       // Parkplatz → Dorfplatz (westlich der Straße)
       [[-1750, P.cz + P.hd - 0.5], [-1749.5, -40], [-1749, -20], [-1749, sq.z0 + 0.5]],
+      // Abzweig zum Waffenladen
+      [[ski.gunShop.x + 5.4, ski.gunShop.z], [-1756, ski.gunShop.z], [-1749.5, -40]],
       // Hotel → Parkplatz
       [[-1746, ski.hotel.z + ski.hotel.d / 2 + 2.5], [-1746, P.cz - P.hd + 0.5]],
     ];

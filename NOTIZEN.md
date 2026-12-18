@@ -133,6 +133,28 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
   - Effekte aus den vorhandenen Pools (Glühen, Rauch, Trümmer); Leuchtspuren als eine InstancedMesh
     (max. 40). Das Mündungslicht nutzt das eine schon vorhandene Effektlicht – kein zusätzliches Licht.
 
+- **C3 Waffenläden (0.35.0)**:
+  - `js/gunshops.js` baut einen Laden (12 × 10 m, eingeschossig) mit dem Innenraum-Bausatz. Zwei
+    Stile: Stadt (dunkle Fassade, Gitter) und Skidorf (Holz, Fensterläden, Schnee auf dem Dach).
+  - Stadt: zwei Viertel eines Blocks werden wie bei der Werkstatt „verworfen“ (gleiche Zufallsfolge,
+    der Rest der Stadt bleibt unverändert). „Kaliber“ Block (1, 0), „Zielwerk“ Block (−2, −1).
+  - Skidorf: eigener Bauplatz in `planSki` (ebnet das Gelände, keine Bäume), Fußweg-Abzweig.
+  - Neonschilder: Canvas-Textur mit Leuchtröhren-Optik (Glühen + heller Kern), `MeshBasicMaterial`
+    (leuchtet auch tagsüber), mit `polygonOffset` vor der Tafel (kein Flimmern aus der Ferne). Nachts
+    zusätzlich farbige Leuchtpunkte. Keine echten Lichtquellen.
+  - Waffen an der Wand: dieselben Modelle wie in der Hand (`gunGeometry`), in die Gebäude-Töpfe
+    eingefügt – keine zusätzlichen Meshes.
+  - Kosten: in der Nähe eines Ladens 10–20 Draw-Calls mehr (mit Schatten), Bildzeit unverändert.
+  - Kaufmenü `js/gunshopui.js` nutzt die Optik des Fahrzeug-Menüs (`gm-*`), Geld aus `garage.js`,
+    Waffen und Munition aus `weapons.js` (gespeichert).
+
+### Zusammenfassung Block C
+
+- Treffer-System: Waffendaten, Inventar mit Speicherung, Treffer an Passanten, Autos, Gelände (0.32.0).
+- Schießen: Waffe in der Hand, Zielen, Zielhilfe, Feuern, Nachladen, Waffenrad, Zielfernrohr, Effekte (0.34.0).
+- Drei Waffenläden mit Neonschild, Kartensymbol und Kaufmenü (0.35.0).
+- Keine Sounds (kommen später). Noch keine Polizei/Fahndung (die Straftaten werden schon gezählt).
+
 ## Nicht geschafft
 
 - Aus Block A nichts von dem, was verlangt war. Die Ski verschwinden nach dem Aussteigen wieder,
@@ -289,8 +311,28 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
   - **Noch keine Waffen erhältlich**: Die Läden kommen in C3. Bis dahin sieht man im Spiel noch nichts
     davon, außer der neuen Einstellung.
 
+- **Waffenläden (0.35.0)**:
+  - **Drei Läden** statt zwei: zwei in der Stadt (Ost und West, damit immer einer in der Nähe ist) und
+    einer im Skidorf.
+  - **Lage im Skidorf**: hinter Café und Bäckerei, Front zum Fußweg vom Parkplatz. So muss kein
+    bestehendes Haus weichen, und man sieht das Schild, wenn man vom Parkplatz ins Dorf geht.
+  - **Begehbar** wie Diner und Autohaus. Gekauft wird an der Theke, nicht schon an der Tür.
+  - **Munition separat**: Eine neue Waffe hat nur das volle Magazin. Munition gibt es in Packungen
+    (Preis je Waffe aus `weapons.js`). „Auffüllen“ rechnet angefangene Packungen ganz.
+  - **Neu gekaufte Waffe ist gleich in der Hand**, damit man sie direkt ausprobieren kann.
+  - **„In die Hand nehmen“** im Menü für Waffen, die man schon hat.
+  - **Grauer Kaufknopf**: Er ist bei zu wenig Geld grau statt halbdurchsichtig gelb und nennt den
+    fehlenden Betrag.
+  - **Kartensymbol**: dunkles Rund mit weißer Pistole (keine Farbe war mehr frei, die sich deutlich
+    von den anderen unterscheidet). Das Navi-Ziel heißt „Waffenladen „Name““.
+  - **Aktionsknopf mit Waffe**: sitzt jetzt links neben Nachladen/Zielen. Weiter oben lag er auf
+    flachen Handys (390 px hoch) unter der Waffenanzeige und war nicht antippbar.
+  - **Keine Verkäuferfigur** hinter der Theke. Figuren kosten Leistung, und die Theke ist auch so
+    eindeutig.
+
 ## Bekannte Probleme
 
+- Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.
 - Kabinen, Sessel und Bügel sind keine Hindernisse.
   - Wer über das Geländer in die Fahrbahn bzw. in die Schleppspur läuft, wird nicht angestoßen.
 - Am Sessellift steigt man oben direkt auf die Plattform aus, statt eine Rampe hinunterzufahren.

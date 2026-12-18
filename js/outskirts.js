@@ -7,6 +7,7 @@ import { PROP_GEOS } from './breakables.js';
 import { paint, box, cyl, place, flatQuad } from './geom.js';
 import { createInteriorKit, buildDiner, buildAirfieldBuildings } from './interiors.js';
 import { planSki, buildSki } from './ski.js';
+import { buildGunShop } from './gunshops.js';
 
 // Umland im Westen: Vorstadt (Übergang zur Stadt), Tankstelle, Diner, Bauernhof mit Feldern,
 // Flugplatz, Windräder, Teich und Bach, Wälder. Zuerst wird geplant (Grundstücke, die das
@@ -856,6 +857,10 @@ export function buildOutskirts(scene, renderer, ctx) {
   // ---------- Skigebiet: Lifte, Pisten, Dorf, Hütten, Funpark, Aussichtspunkt ----------
   buildSki(scene, renderer, { plan: plan.ski, heightFn, put, colliders, K, propMat, propMatInst, metalMat, mats, parking, walks, updaters, glows, nightLights });
 
+  // ---------- Waffenläden (Stadt; der im Skidorf entsteht in buildSki) ----------
+  const gunShops = (ctx.gunSites || []).map((s) => buildGunShop(K, s, { glows }));
+  if (plan.ski.gunShopInfo) gunShops.push(plan.ski.gunShopInfo);
+
   // ---------- Leuchtpunkte (nachts) ----------
   const gGeo = new THREE.BufferGeometry();
   gGeo.setAttribute('position', new THREE.Float32BufferAttribute(glows.flatMap((g) => [g.x, g.y, g.z]), 3));
@@ -873,6 +878,7 @@ export function buildOutskirts(scene, renderer, ctx) {
     parking,
     walks,
     interiors: { zones: K.zones, interactions: K.interactions, repairZones: K.repairZones, dealer: K.dealer || null },
+    gunShops,
     update(dt, cam) {
       for (const u of updaters) u(dt, cam);
     },

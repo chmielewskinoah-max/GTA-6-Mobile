@@ -24,6 +24,11 @@ const GROUND_FLOOR = 4.5;     // Höhe der Ladenzeile
 const FLOOR = 3;
 // Werkstatt in der Stadt: Block (i, j), Viertel (ox, oz) – Einfahrt zur Straße in oz-Richtung
 const WORKSHOP = { i: 0, j: 1, ox: 1, oz: -1 };
+// Waffenläden in der Stadt: Block (i, j), Viertel (ox, oz); die Front zeigt in ox-Richtung zur Straße
+const GUNSHOPS = [
+  { id: 'kaliber', i: 1, j: 0, ox: -1, oz: 1 },
+  { id: 'zielwerk', i: -2, j: -1, ox: 1, oz: -1 },
+];
 
 // ---------------------------------------------------------------- Geometrie-Helfer
 
@@ -430,6 +435,7 @@ export function buildWorld(scene, renderer) {
 
   // ---------- Blöcke ----------
   const parkLawns = [];
+  const gunSites = []; // Waffenläden in der Stadt (Bauplätze)
   const treeSpots = [];
   const palmSpots = [];
   const lampSpots = [];
@@ -474,6 +480,23 @@ export function buildWorld(scene, renderer) {
         for (const ox of [-1, 1]) {
           for (const oz of [-1, 1]) {
             const r = rand();
+            const gs = GUNSHOPS.find((g) => g.i === i && g.j === j && g.ox === ox && g.oz === oz);
+            if (gs) {
+              // hier steht ein Waffenladen (gebaut mit dem Innenraum-Bausatz im Umland-Teil):
+              // was sonst hier wäre, nur „verwerfen“ (gleiche Zufallsfolge)
+              sink = true;
+              if (r < 0.08) rand();
+              else {
+                const w = q * (0.78 + rand() * 0.2);
+                const d = q * (0.78 + rand() * 0.2);
+                const h = r < 0.4 ? 8 + rand() * 8 : 14 + rand() * 24;
+                addBuilding(bx + ox * (q - w / 2 - 0.3), bz + oz * (q - d / 2 - 0.3), w, d, h);
+              }
+              sink = false;
+              // Front 0,3 m hinter der Gehweg-Kante, Tiefe 10 m, mittig im Viertel
+              gunSites.push({ id: gs.id, x: bx + ox * (q - 0.3 - 5), z: bz + oz * (q / 2), y: CURB, rot: Math.atan2(ox, 0) });
+              continue;
+            }
             if (i === WORKSHOP.i && j === WORKSHOP.j && ox === WORKSHOP.ox && oz === WORKSHOP.oz) {
               // hier steht die Werkstatt: was sonst hier wäre, nur „verwerfen“ (gleiche Zufallsfolge)
               sink = true;
@@ -616,7 +639,7 @@ export function buildWorld(scene, renderer) {
     colliders.push(...roadParts.colliders);
 
     const treeSpots = [];
-    const out = buildOutskirts(scene, renderer, { net, plan, heightFn, put, colliders, palmSpots, nightLights, mats, treeSpots, brk, bales });
+    const out = buildOutskirts(scene, renderer, { net, plan, heightFn, put, colliders, palmSpots, nightLights, mats, treeSpots, brk, bales, gunSites });
 
     const fields = plan.fields;
     const trees = buildTrees(scene, treeSpots, {
@@ -648,7 +671,7 @@ export function buildWorld(scene, renderer) {
       scene.add(m);
       meshes.push({ m, x0: b.ci * OCELL, z0: b.cj * OCELL });
     }
-    return { net, plan, terrain, heightFn, colorFn, mapSurf, trees, meshes, lamps: roadParts.lamps, walks: [...roadParts.walks, ...out.walks], parking: out.parking, interiors: out.interiors, update: out.update };
+    return { net, plan, terrain, heightFn, colorFn, mapSurf, trees, meshes, lamps: roadParts.lamps, walks: [...roadParts.walks, ...out.walks], parking: out.parking, interiors: out.interiors, gunShops: out.gunShops, update: out.update };
   }
 
   // zusammengeführte Gebäude-Meshes
@@ -1450,6 +1473,8 @@ export function buildWorld(scene, renderer) {
     interactAt,
     repairZones: interiors.repairZones,
     dealer: interiors.dealer || null, // Autohaus am Flugplatz (Abholplätze für gekaufte Autos)
+    /** Waffenläden: { id, name, sub, where, x, z (vor der Tür), y } */
+    gunShops: outer.gunShops || [],
     /** Kein Parken vor der Werkstatt-Einfahrt */
     noParking: (x, z) => !!workshop && x > workshop.x0 - 3 && x < workshop.x1 + 3 && Math.abs(z - workshop.frontZ) < 7,
     /** Daten für die Minimap (Bodenfarbe, Flächen, Felder, Häuser, Parks) */

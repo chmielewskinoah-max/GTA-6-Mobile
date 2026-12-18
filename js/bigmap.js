@@ -43,6 +43,7 @@ const LEGEND = [
   ['gas', 'Tankstelle'],
   ['food', 'Essen'],
   ['coffee', 'Café'],
+  ['gun', 'Waffenladen'],
   ['car', 'Dein Auto'],
 ];
 
@@ -348,7 +349,7 @@ export class BigMap {
       if (d < Math.min(bd, r)) { bd = d; best = { x, z, name }; }
     };
     for (const bl of this.mm.blips) {
-      if (this.explore.known(bl.x, bl.z)) consider(bl.x, bl.z, BLIP_NAMES[bl.type] || 'Ziel');
+      if (this.explore.known(bl.x, bl.z)) consider(bl.x, bl.z, bl.name || BLIP_NAMES[bl.type] || 'Ziel');
     }
     const out = this.garage?.outVehicle?.();
     const pc = out && out.status === 'out' ? this.garage.carOf(out) : null;

@@ -30,10 +30,11 @@ import { Arsenal } from './weapons.js';
 import { Combat } from './combat.js';
 import { Navi, fmtDist } from './navi.js';
 import { Guns } from './gunplay.js';
+import { GunShopMenu } from './gunshopui.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.34.0 · Schießen';
+const VERSION = '0.35.0 · Waffenläden';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 
@@ -240,6 +241,8 @@ carCtl.onInteract = (id) => {
     survival.flash(full ? '🍲 Kaiserschmarrn – köstlich!' : '🍲 Aufgewärmt – Leben voll');
   } else if (id === 'dealer') {
     garageMenu.open('dealer', 'dealer'); // Autohaus am Flugplatz: Auto steht danach vor der Tür
+  } else if (id.startsWith('gunshop:')) {
+    gunMenu.open(id.slice(8)); // Waffenladen: Kaufmenü an der Theke
   }
 };
 // Eigene Fahrzeuge, Geld, Händler
@@ -316,14 +319,14 @@ const bigMap = new BigMap({
     document.getElementById('hint').classList.add('hidden');
   },
   onClose() {
-    if (menu.isOpen || garageMenu.isOpen) return;
+    if (menu.isOpen || garageMenu.isOpen || gunMenu.isOpen) return;
     paused = false;
     engineAudio.setPaused(false);
     clock.getDelta();
     fpsMeter.reset();
   },
 });
-const canOpenMap = () => overlay.classList.contains('hidden') && !survival.dead && !menu.isOpen && !garageMenu.isOpen;
+const canOpenMap = () => overlay.classList.contains('hidden') && !survival.dead && !menu.isOpen && !garageMenu.isOpen && !gunMenu.isOpen;
 {
   // Antippen der Minimap (Tippen, nicht Wischen)
   const mmEl = document.getElementById('minimap');
@@ -346,7 +349,7 @@ const menu = new Menu(settings, {
     document.getElementById('hint').classList.add('hidden');
   },
   onClose() {
-    if (bigMap.isOpen) return; // die große Karte bleibt offen und pausiert weiter
+    if (bigMap.isOpen || gunMenu.isOpen) return; // die große Karte bzw. der Waffenladen bleibt offen und pausiert weiter
     paused = false;
     engineAudio.setPaused(false);
     clock.getDelta(); // Pausenzeit nicht als Zeitsprung werten
@@ -371,10 +374,27 @@ const garageMenu = new GarageMenu({
     fpsMeter.reset();
   },
 });
+// Waffenladen: Kaufmenü (pausiert ebenfalls)
+const gunMenu = new GunShopMenu({
+  garage, arsenal, survival,
+  onOpen() {
+    paused = true;
+    engineAudio.setPaused(true);
+    controls.reset();
+    document.getElementById('hint').classList.add('hidden');
+  },
+  onClose() {
+    if (menu.isOpen || bigMap.isOpen) return;
+    paused = false;
+    engineAudio.setPaused(false);
+    clock.getDelta();
+    fpsMeter.reset();
+  },
+});
 // App im Hintergrund -> automatisch pausieren
 document.addEventListener('visibilitychange', () => {
   const started = document.getElementById('overlay').classList.contains('hidden');
-  if (document.hidden && started && !garageMenu.isOpen && !bigMap.isOpen) menu.open();
+  if (document.hidden && started && !garageMenu.isOpen && !bigMap.isOpen && !gunMenu.isOpen) menu.open();
 });
 window.addEventListener('keydown', (e) => {
   if (bigMap.isOpen && !menu.isOpen) {
@@ -385,6 +405,10 @@ window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (garageMenu.isOpen) {
     if (e.code === 'Escape' || e.code === 'KeyV') garageMenu.close();
+    return;
+  }
+  if (gunMenu.isOpen) {
+    if (e.code === 'Escape' || e.code === 'KeyE') gunMenu.close();
     return;
   }
   if (e.code === 'Escape' || e.code === 'KeyP') (menu.isOpen ? menu.close() : menu.open());
@@ -675,4 +699,4 @@ overlay.classList.add('ready');
 overlay.addEventListener('pointerdown', startGame, { once: true });
 
 // für Debugging / Tests
-window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, explore, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns };
+window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, explore, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu };

@@ -1190,7 +1190,7 @@ body.dying #btn-garage, body.dying #hud-money, body.dying #pv-marker, body.dying
 #pv-marker.hidden { display: none; }
 
 /* ---------- Fahrzeug-Menü ---------- */
-#garage {
+#garage, #gunshop {
   position: fixed;
   inset: 0;
   display: flex;
@@ -1203,7 +1203,7 @@ body.dying #btn-garage, body.dying #hud-money, body.dying #pv-marker, body.dying
   touch-action: pan-y;
   z-index: 10;
 }
-#garage.hidden { display: none; }
+#garage.hidden, #gunshop.hidden { display: none; }
 .gm-panel {
   display: flex;
   flex-direction: column;
@@ -1368,6 +1368,64 @@ body.dying #btn-garage, body.dying #hud-money, body.dying #pv-marker, body.dying
   .gm-btn { min-height: 42px; }
 }
 
+/* ---------- Waffenladen ---------- */
+.gs-panel { width: min(860px, 100%); }
+.gs-titles { min-width: 0; line-height: 1.15; }
+.gs-titles small { display: block; font-size: 12px; font-weight: 700; letter-spacing: .08em; opacity: .6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gs-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.25fr); border-top: 1px solid rgba(255,255,255,.08); }
+.gs-list { overflow-y: auto; padding: 12px 8px 12px 14px; display: grid; gap: 7px; align-content: start; -webkit-overflow-scrolling: touch; }
+.gs-item {
+  display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 6px 12px 6px 8px;
+  border: 1px solid rgba(255,255,255,.12); border-radius: 13px; background: rgba(255,255,255,.05);
+  color: #fff; text-align: left; touch-action: manipulation;
+}
+.gs-item.on { border-color: #ffc400; background: rgba(255,196,0,.1); }
+.gs-ico { width: 76px; height: 42px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 9px; background: linear-gradient(#e9e7e1, #c9c6bd); padding: 4px 6px; }
+.gs-ico svg { width: 100%; height: 100%; }
+.gs-txt { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.2; }
+.gs-txt small { font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; opacity: .55; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gs-txt b { font: italic 900 17px system-ui, -apple-system, sans-serif; white-space: nowrap; }
+.gs-item em { font: italic 800 15px system-ui, -apple-system, sans-serif; color: #7fe08a; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gs-item em.gs-short { color: rgba(255,255,255,.4); }
+.gs-item em.gs-own { color: #ffc400; font-style: normal; font-size: 13px; }
+.gs-detail { overflow-y: auto; padding: 12px 16px 16px 10px; -webkit-overflow-scrolling: touch; }
+.gs-top { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
+.gs-hero { flex: 0 0 46%; display: flex; align-items: center; justify-content: center; height: 104px; padding: 10px 16px; border-radius: 14px; background: radial-gradient(ellipse at 50% 60%, #f4f2ec, #c4c0b5); }
+.gs-hero svg { width: 100%; height: 100%; filter: drop-shadow(0 6px 6px rgba(0,0,0,.35)); }
+.gs-head { min-width: 0; }
+.gs-head .gm-name { margin-bottom: 2px; }
+.gs-head .gm-price-big { font-weight: 800; font-size: 21px; }
+.gs-badge { display: inline-block; margin-top: 2px; padding: 2px 9px; border-radius: 999px; background: #ffc400; color: #111; font-size: 11px; font-weight: 900; letter-spacing: .05em; text-transform: uppercase; }
+.gs-desc { margin: 0 0 10px; font-size: 14px; line-height: 1.4; opacity: .75; }
+.gs-detail .gm-tip { margin: 6px 0 0; }
+.gs-detail .gm-row > span { width: 86px; }
+.gs-detail .gm-btn.primary:disabled { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.12); color: rgba(255,255,255,.5); }
+.gs-detail .gm-msg { margin: 8px 0 0; }
+.gs-stats { display: grid; gap: 6px; margin: 14px 0 12px; }
+.gs-stat { display: flex; align-items: center; gap: 10px; }
+.gs-stat span { width: 86px; flex: none; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; opacity: .6; }
+.gs-stat i { flex: 1; height: 8px; border-radius: 4px; background: rgba(255,255,255,.1); overflow: hidden; }
+.gs-stat b { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #ffb300, #ffd84a); }
+.gs-ammo { margin-bottom: 10px; padding: 10px 12px 12px; border-radius: 12px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); }
+.gs-ammo-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.gs-ammo-head span { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; opacity: .6; margin-right: auto; }
+.gs-ammo-head b { font: 800 17px system-ui, -apple-system, sans-serif; font-variant-numeric: tabular-nums; }
+.gs-ammo-head small { font-size: 13px; opacity: .55; font-variant-numeric: tabular-nums; }
+.gs-ammo-bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.1); overflow: hidden; margin-bottom: 10px; }
+.gs-ammo-bar b { display: block; height: 100%; background: linear-gradient(90deg, #3fbf66, #7fe08a); }
+@media (max-width: 620px) {
+  .gs-body { grid-template-columns: 1fr; overflow-y: auto; }
+  .gs-list, .gs-detail { overflow: visible; padding: 10px 12px; }
+}
+@media (max-height: 460px) {
+  .gs-item { min-height: 50px; padding: 4px 10px 4px 6px; }
+  .gs-ico { width: 64px; height: 36px; }
+  .gs-hero { height: 78px; padding: 6px 12px; }
+  .gs-head .gm-name { font-size: 22px; }
+  .gs-desc { margin-bottom: 8px; font-size: 13px; }
+  .gs-txt b { font-size: 16px; }
+}
+
 /* ---------- Flugzeug ---------- */
 #fly-ui { display: none; }
 body.in-plane #fly-ui { display: block; }
@@ -1510,8 +1568,12 @@ body.gun-reloading .btn-reload svg { animation: gun-spin .8s linear infinite; }
   right: calc(196px * var(--ui) + env(safe-area-inset-right));
   bottom: calc(118px * var(--ui) + env(safe-area-inset-bottom));
 }
-/* Kontext-Aktion (Einsteigen …) rückt mit Waffe nach oben, über Feuer- und Nachladetaste */
-body.gun-armed .btn-action, body.gun-armed .enter-pair { bottom: calc(238px * var(--ui) + env(safe-area-inset-bottom)); }
+/* Kontext-Aktion (Einsteigen, Waffen kaufen …) rückt mit Waffe links neben Nachlade- und Zieltaste
+   (weiter oben läge sie auf flachen Handys unter der Waffenanzeige) */
+body.gun-armed .btn-action, body.gun-armed .enter-pair {
+  right: calc(190px * var(--ui) + env(safe-area-inset-right));
+  bottom: calc(178px * var(--ui) + env(safe-area-inset-bottom));
+}
 body.dying .btn-fire, body.dying .btn-aim, body.dying .btn-reload, body.dying .btn-zoom { display: none; }
 
 #crosshair, #hitmark, #lockmark {

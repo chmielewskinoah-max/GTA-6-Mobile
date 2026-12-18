@@ -289,10 +289,11 @@ export class Minimap {
     const w = this.world;
     const list = [];
     const near = (x, z, type) => list.some((b) => b.type === type && Math.hypot(b.x - x, b.z - z) < 40);
-    const add = (type, x, z) => { if (Number.isFinite(x) && Number.isFinite(z) && !near(x, z, type)) list.push({ type, x, z }); };
+    const add = (type, x, z, name) => { if (Number.isFinite(x) && Number.isFinite(z) && !near(x, z, type)) list.push({ type, x, z, name }); };
     if (w.workshop) add('repair', w.workshop.cx, w.workshop.cz);
     for (const z of w.repairZones || []) if (z.cx !== undefined) add('repair', z.cx, z.cz);
     if (w.dealer) add('dealer', w.dealer.x, w.dealer.z);
+    for (const g of w.gunShops || []) add('gun', g.x, g.z, `Waffenladen „${g.name}“`);
     const gas = w.sites?.gas;
     if (gas) add('gas', gas.cx, gas.cz);
     for (const it of this.mapInteractions()) {
@@ -950,7 +951,7 @@ const GORGE_BOX = (() => {
 
 /** Rundes Symbol mit kleinem Bildchen. */
 export function drawBlip(g, type, x, y, r) {
-  const bg = { repair: '#e2852a', dealer: '#2f9b58', gas: '#d24a3c', food: '#3f7fd1', coffee: '#8a5a3c', car: '#18a8e8' }[type] || '#555';
+  const bg = { repair: '#e2852a', dealer: '#2f9b58', gas: '#d24a3c', food: '#3f7fd1', coffee: '#8a5a3c', car: '#18a8e8', gun: '#353b47' }[type] || '#555';
   g.beginPath();
   g.arc(x, y, r, 0, Math.PI * 2);
   g.fillStyle = bg;
@@ -1018,6 +1019,25 @@ export function drawBlip(g, type, x, y, r) {
     g.beginPath();
     g.moveTo(-s * 0.4, -s * 0.6); g.lineTo(-s * 0.4, -s * 0.95);
     g.moveTo(0, -s * 0.6); g.lineTo(0, -s * 0.95);
+    g.stroke();
+  } else if (type === 'gun') {
+    // Pistole (Lauf nach rechts)
+    g.beginPath();
+    g.moveTo(-s * 0.9, -s * 0.52);
+    g.lineTo(s * 0.92, -s * 0.52);
+    g.lineTo(s * 0.92, -s * 0.12);
+    g.lineTo(-s * 0.05, -s * 0.12);
+    g.lineTo(-s * 0.12, s * 0.08);
+    g.lineTo(-s * 0.3, s * 0.08);
+    g.lineTo(-s * 0.22, s * 0.88);
+    g.lineTo(-s * 0.7, s * 0.88);
+    g.lineTo(-s * 0.84, s * 0.1);
+    g.lineTo(-s * 0.9, -s * 0.12);
+    g.closePath();
+    g.fill();
+    g.lineWidth = s * 0.13;
+    g.beginPath();
+    g.arc(-s * 0.15, s * 0.08, s * 0.2, 0, Math.PI);
     g.stroke();
   } else if (type === 'car') {
     // Auto von oben

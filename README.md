@@ -138,6 +138,15 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Waffenläden (0.35.0)** – drei begehbare Läden mit Neonschild (frei erfundene Namen):
+  - **„Kaliber“** in der Innenstadt (Ost) und **„Zielwerk“** (West): dunkle Fassade, Gitter vor den Schaufenstern, rotes bzw. türkisfarbenes Neonschild mit Pistole und ein leuchtendes Ausleger-Schild an der Ecke
+  - **„Jagdhaus Firnwald“** im Skidorf hinter Café und Bäckerei (Fußweg vom Parkplatz): Holzfassade, Fensterläden, Schnee auf dem Dach, grünes Neonschild
+  - Drinnen: Theke mit Glasvitrine und Kasse, Lochwand mit allen Waffen, Munitionsregal, Gewehrständer, Auslage hinter den Schaufenstern. Nachts leuchten die Schilder
+  - Auf **Minimap und großer Karte** mit eigenem Symbol (Legende „Waffenladen“); antippen setzt das Navi-Ziel
+  - An der Theke **„Waffen kaufen“** öffnet das Kaufmenü (das Spiel pausiert): links alle Waffen mit Bild, Name und Preis, rechts Bild, Art, Beschreibung, Werte (Schaden, Feuerrate, Reichweite, Präzision, Magazin) und **Kaufen**. Reicht das Geld nicht, ist der Knopf grau und zeigt, wie viel fehlt
+  - Eine gekaufte Waffe kommt mit vollem Magazin und ist gleich in der Hand. **Munition separat**: je Waffe eine Packung (z. B. 24 Schuss für 90 $) oder **Auffüllen** bis zur vollen Reserve
+  - Käufe bleiben gespeichert (auch nach dem Neuladen und dem Tod)
+  - Behoben: Mit Waffe in der Hand lag der Aktionsknopf (Einsteigen, Kaufen …) auf flachen Handys unter der Waffenanzeige; er sitzt jetzt links neben Nachladen und Zielen
 - **Schießen (0.34.0)** – die Waffen lassen sich jetzt benutzen (kaufen kann man sie erst mit den Waffenläden im nächsten Update):
   - Die gewählte Waffe ist **in der Hand** zu sehen: entspannt gesenkt beim Gehen, beim Zielen im Anschlag. Pistole beidhändig, Gewehre mit der zweiten Hand am Handschutz; beim Nachladen greift die linke Hand ans Magazin
   - **Knöpfe rechts** (nur mit Waffe in der Hand): großer **Feuerknopf** (halten = Dauerfeuer bei MP und Sturmgewehr), **Zielen** (an/aus), **Nachladen**; beim Scharfschützengewehr zusätzlich **Zoom** (drei Stufen)
@@ -224,6 +233,7 @@ Noch nicht umgesetzt – kommt in den nächsten Updates:
 | Flugzeug: Joystick links nicken/rollen (am Boden: Bugrad lenken), rechts Gas-Schieber, BREMSE halten, FAHRWERK, KAMERA; wischen zum Umsehen | W/S nicken, A/D rollen, Shift/R mehr Gas, Strg/Q weniger Gas, Leertaste/B Bremse, G Fahrwerk, C Kamera, E ein-/aussteigen |
 | Auto-Knopf oben rechts: eigene Fahrzeuge, Händler | V |
 | Minimap antippen: große Karte (ziehen, zwei Finger zoomen, doppelt tippen) | M (Maus ziehen, Mausrad, +/−) |
+| Waffenladen: an der Theke „Waffen kaufen“ antippen | E (Esc schließt) |
 | Waffe: Feuerknopf (halten = Dauerfeuer, Finger verschieben = zielen), ZIELEN an/aus, NACHLADEN, ZOOM (Scharfschützengewehr); Waffen-Anzeige unten links antippen = Waffenrad | X halten = schießen, Q zielen, R nachladen, Z Zoom, Tab Waffenrad, 1 unbewaffnet, 2–6 Waffen |
 
 ## Starten
@@ -275,6 +285,8 @@ js/snowbanks.js     Verformbare Schneewälle: Fahrzeuge schieben den Schnee beis
 js/combat.js        Treffer-System: Trefferziele (Passanten, Autos, Spieler), Schussbahn gegen Hindernisse/Gelände, Straftaten-Zähler (für später)
 js/gunplay.js       Schießen: Waffe in der Hand (Arm-IK), Zielkamera, Zielhilfe, Feuern/Nachladen, Zielfernrohr, Waffenrad, Munitionsanzeige
 js/gunmodels.js     Waffenmodelle (aus Kästen/Zylindern, ein Mesh pro Waffe) und Waffen-Symbole als SVG
+js/gunshops.js      Waffenläden: Namen und Stil, begehbares Gebäude (Theke, Lochwand, Regale, Neonschilder) mit dem Innenraum-Bausatz
+js/gunshopui.js     Kaufmenü im Waffenladen: Waffenliste, Werte, Kaufen, Munition, In die Hand nehmen
 js/carkit.js        Baukasten für Automodelle (Flächen aus Profiltabellen, Aufsätze, Leuchten)
 js/cars.js          Automodelle (6 Sportwagen in zwei Detailstufen, Leistungs-, Fahrwerks- und Motordaten)
 js/traffic.js       Parkende Autos + Verkehr, Detailstufen, Kreuzungslogik, Fahrphysik

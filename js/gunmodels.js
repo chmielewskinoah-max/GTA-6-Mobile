@@ -105,8 +105,8 @@ export function gunModel(id) {
 
 const MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.2 });
 
-/** Mesh einer Waffe (ein Draw-Call). */
-export function buildGunMesh(id) {
+/** Geometrie einer Waffe mit Vertexfarben (auch für die Auslage im Waffenladen). */
+export function gunGeometry(id) {
   const m = MODELS[id];
   const col = new THREE.Color();
   const geos = m.parts.map(([t, x, y, z, w, h, l, rx, c]) => {
@@ -122,7 +122,12 @@ export function buildGunMesh(id) {
   });
   const geo = mergeGeometries(geos);
   geos.forEach((g) => g.dispose());
-  const mesh = new THREE.Mesh(geo, MAT);
+  return geo;
+}
+
+/** Mesh einer Waffe (ein Draw-Call). */
+export function buildGunMesh(id) {
+  const mesh = new THREE.Mesh(gunGeometry(id), MAT);
   mesh.castShadow = true;
   mesh.name = `gun-${id}`;
   return mesh;
