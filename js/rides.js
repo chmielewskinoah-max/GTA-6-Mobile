@@ -37,7 +37,22 @@ export const RIDE_TYPES = {
   },
 };
 
-const SLED_COLORS = [['#c81e2a', '#f2f2f0'], ['#e8b40e', '#1b1c1f'], ['#1f5fc8', '#f2f2f0'], ['#2f9a44', '#1b1c1f']];
+/**
+ * Drei Schneemobil-Bauformen (Modell in snowcraft.js). Alle gleich schnell; sie unterscheiden sich
+ * im Aussehen, in der Wendigkeit und darin, wie gut sie Hänge hinaufkommen (slope).
+ */
+const SLED_VARIANTS = {
+  sport: { model: 'Vektor 600 R' },
+  mountain: { model: 'Gipfel 850', turn: 2.05, slope: 0.5, probes: [[0.8, 0.6], [-1.0, 0.6]] },
+  touring: { model: 'Fernweh LX', turn: 1.75, turnHigh: 0.38, probes: [[0.8, 0.66], [-0.95, 0.66]] },
+};
+/** Aufstellung am Parkplatz: Bauform und Farben (Haube, Akzent). */
+const SLED_LINEUP = [
+  { variant: 'sport', colors: ['#c81e2a', '#f2f2f0'] },
+  { variant: 'mountain', colors: ['#9bd21e', '#1b1c1f'] },
+  { variant: 'touring', colors: ['#1f5fc8', '#d9dde2'] },
+  { variant: 'sport', colors: ['#e8b40e', '#1b1c1f'] },
+];
 
 const _p = new THREE.Vector3();
 const _v = new THREE.Vector3();
@@ -47,9 +62,11 @@ const _v = new THREE.Vector3();
 class Ride {
   constructor(kind, spot, world, scene, opts = {}) {
     this.kind = kind;
-    this.T = RIDE_TYPES[kind];
+    const variant = kind === 'sled' ? opts.variant || 'sport' : null;
+    this.T = variant ? { ...RIDE_TYPES.sled, ...SLED_VARIANTS[variant] } : RIDE_TYPES[kind];
+    this.variant = variant;
     this.world = world;
-    const built = kind === 'sled' ? buildSnowmobile(...(opts.colors || SLED_COLORS[0])) : buildGroomer();
+    const built = kind === 'sled' ? buildSnowmobile(variant, ...(opts.colors || SLED_LINEUP[0].colors)) : buildGroomer();
     Object.assign(this, built);
     this.home = { ...spot };
     this.x = spot.x;
@@ -418,7 +435,7 @@ export class Rides {
     this.list = [];
     const ski = world.ski;
     if (ski) {
-      (ski.sleds || []).forEach((s, i) => this.list.push(new Ride('sled', s, world, scene, { colors: SLED_COLORS[i % SLED_COLORS.length] })));
+      (ski.sleds || []).forEach((s, i) => this.list.push(new Ride('sled', s, world, scene, SLED_LINEUP[i % SLED_LINEUP.length])));
       for (const s of ski.groomers || []) this.list.push(new Ride('groomer', s, world, scene));
     }
     for (const r of this.list) r.traffic = traffic;
