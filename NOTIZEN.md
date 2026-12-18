@@ -22,6 +22,18 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
   - Kettenantrieb: Ketten laufen sichtbar, dreht auf der Stelle (Ketten gegenläufig).
   - Kamera höher und weiter hinten; Figur sitzt sichtbar in der Kabine.
   - Räumschild nur als Modellteil (eigene Gruppe `blade`), ohne Funktion – siehe Entscheidungen.
+- **A4 Lifte detailreicher** (0.27.0): neues Modul `js/lifts.js`, `ski.js` plant nur noch Trasse und Stützen.
+  - Talstationen: Gebäude mit Maschinenhaus, sichtbares Umlenkrad, Warteschlange (3 Gassen mit Gittern),
+    Eingangsbogen, Drehkreuze, Kassenhäuschen, Liftwärter-Häuschen, Schilder, Lampen, Bänke.
+  - Bergstationen: Ausstiegsplattform mit Rampe, Wegweiser mit Pistenschildern; Gondel oben zusätzlich
+    „Panorama-Stüberl“ mit Aussichtsterrasse.
+  - Stützen mit Rollenbatterien (Gondel 8, Sessel 6, Schlepp 4 Rollen), Seil liegt sichtbar auf den Rollen.
+  - Gondel und Sessel kuppelbar: Reifenförderer mit drehenden Reifen, Abbremsen auf 0,3 bzw. 1 m/s,
+    Beschleunigen auf 5 m/s; Gondeltüren öffnen/schließen, Sesselbügel öffnen/schließen.
+  - Schlepplift: Bügel an Federrollen, Seil fährt beim Einsteigen aus und schnellt oben zurück;
+    Einstiegsgasse mit Matte und Häuschen, Schild „Ausstieg“, Schleppspur.
+  - Leistung: Kabinen, Sessel, Bügel, Türen, Reifen und Mitfahrer sind instanziert (je Lift wenige
+    Draw-Calls); Lift-Update ca. 0,3 ms pro Bild, ferne Lifte werden seltener aktualisiert.
 
 ## Nicht geschafft
 
@@ -55,6 +67,25 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
   statt fester Hindernisse. Wer eine Raupe wegfährt, findet sie nach dem Neuladen wieder am Platz.
 - **Gaspedal-Lage**: Gas liegt im Schneefahrzeug immer ganz rechts außen.
   - Die Einstellung „Gas und Bremse tauschen“ gilt nur für Autos, weil dort die Pedale links sitzen.
+
+- **Lift-Bewegung über eine Fahrplan-Tabelle**: Jeder Lift hat ein Geschwindigkeitsprofil pro Station.
+  - Daraus wird einmal eine Zeit-Weg-Tabelle berechnet; jede Kabine liegt um einen festen Zeitabstand versetzt.
+  - Kabinen können sich so nie berühren, Bremsen und Anfahren sind weich (v² mit Glättung).
+  - Gemessen: Gondel max. 2,5 m/s² und 0,3 m/s im Einstieg; Sessel 1 m/s im Ein-/Ausstieg.
+- **Abstände**: Gondel alle 42 m (67 Kabinen), Sessel alle 24 m (61 Sessel), Schlepp alle 12 m.
+  - Sesselbahn ebenfalls mit 5 m/s, damit sie als kuppelbare Bahn wirkt.
+- **Türen der Gondel**: Die Türen öffnen erst kurz vor der langsamsten Stelle (unter 0,4 m/s) und
+  schließen vor dem Beschleunigen; Aus- und Einstieg liegen auf beiden Seiten der Wende.
+- **Gehänge nach außen versetzt**: Die Gehänge sitzen etwas außerhalb des Seils.
+  - So streifen sie weder die Rollen noch den Querträger der Stützen.
+  - Der Querträger reicht nur bis zur Innenseite.
+- **Mitfahrer als Platzhalter**: Auf Sessel und Schlepplift sitzen bzw. stehen bunte Skifahrer-Figuren.
+  - Sie wechseln mit jeder Runde zufällig; der Sitz des Spielers (A5) bleibt frei.
+  - Gondeln fahren ohne sichtbare Mitfahrer.
+- **Warteschlangen-Fläche**: Neben den Talstationen wird das Gelände für die Warteschlange eingeebnet.
+  - Die Fußwege des Dorfs führen jetzt bis zum Eingangsbogen.
+- **Laterne am Gipfel entfernt**: Die Laterne neben dem Gipfelrestaurant stand im neuen Panorama-Stüberl
+  und wurde entfernt.
 
 ## Bekannte Probleme
 
