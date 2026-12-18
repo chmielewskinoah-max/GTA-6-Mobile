@@ -18,7 +18,14 @@ import { ALPS } from './layout.js';
 
 const FURN = { cam: false };
 
-/** Lift-Arten. Längen in m, Geschwindigkeiten in m/s. Stationsangaben in Stations-Koordinaten (z ab Umlenkrad). */
+/** Lift-Arten. Längen in m, Geschwindigkeiten in m/s (bei Grundtempo 1, tatsächlich × LIFT_RATE). Stationsangaben in Stations-Koordinaten (z ab Umlenkrad). */
+/**
+ * Grundtempo aller Lifte: Uhr der Liftlinien läuft so viel schneller als die Spielzeit (Strecke,
+ * Stationen, Türen und Bügel gleichermaßen; die Abstände der Kabinen in Metern bleiben). Die
+ * Tempo-Stufen beim Mitfahren (liftride.js, L.mul) kommen noch obendrauf.
+ */
+export const LIFT_RATE = 2;
+
 export const LIFT_TYPES = {
   gondola: {
     key: 'gondola', label: 0, gauge: 6.4, cableH: 5.4, clear: 13, span: 190, minSpan: 40, towerMin: 10, towerMax: 34,
@@ -841,8 +848,8 @@ export function buildLiftSystem(ski, H) {
     update(dt, cam) {
       acc += dt;
       for (const L of lines) {
-        // L.mul: Tempo-Stufe beim Mitfahren (liftride.js) – das ganze Seil läuft schneller
-        const dl = dt * (L.mul || 1);
+        // LIFT_RATE: Grundtempo; L.mul: Tempo-Stufe beim Mitfahren (liftride.js) – das ganze Seil läuft schneller
+        const dl = dt * LIFT_RATE * (L.mul || 1);
         L.clock = (L.clock + dl) % L.Tcyc;
         L.pending += dl;
         const w = (dl * L.T.speed) / L.g2;

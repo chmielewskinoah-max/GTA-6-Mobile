@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LIFT_RATE } from './lifts.js';
 
 // Mitfahren mit den Liften (lifts.js): durchs Drehkreuz in den Einstieg gehen, „Einsteigen“, wenn eine
 // Kabine / ein Sessel / ein Bügel in der Zone ist, sitzend (Gondel, Sessel) bzw. stehend gezogen
@@ -17,7 +18,7 @@ export const LIFT_SPEEDS = [1, 2, 4]; // Tempo-Stufen
 const CTL_AFTER = 2.2; // Knöpfe erscheinen so viele Sekunden nach dem Einsteigen (Fahrt läuft schon)
 const FADE_T = 0.4; // Abblenden / Aufblenden (s)
 const HOLD_T = 0.3; // schwarz
-const SKIP_LEAD = 5; // nach dem Überspringen so viele Lift-Sekunden vor der Ankunft wieder aufblenden
+const SKIP_LEAD = 5; // nach dem Überspringen so viele Sekunden (Grundtempo) vor der Ankunft wieder aufblenden
 
 const NAMES = {
   gondola: ['Gondelbahn', 'Bergbahn'],
@@ -141,10 +142,12 @@ export class LiftRider {
       const g2 = L.g2;
       if (Math.abs(loc.x + g2) > 1.15 || loc.z < T.board - 3.2 || loc.z > T.board + 0.7) return null;
       if (Math.abs(p.y - this.world.groundHeightAt(p.x, p.z, p.y + 1)) > 0.6) return null;
+      // auch Bügel, die noch kommen (bis ein Bügelabstand zurück): man wartet dann kurz in der Spur
+      const back = T.spacing + 0.5;
       let best = null;
       for (let i = 0; i < L.n; i++) {
         const e = L.e[i];
-        if (e < loc.z - 2.4 || e > loc.z + 0.35) continue;
+        if (e < loc.z - back || e > loc.z + 0.35) continue;
         const d = Math.abs(e - loc.z);
         if (!best || d < best.d) best = { L, i, seat: 0, end, d };
       }
@@ -188,6 +191,11 @@ export class LiftRider {
     const dz = player.position.z - o.z;
     const from = { x: dx * ch - dz * sh, y: player.position.y - o.y, z: dx * sh + dz * ch };
     this.ride = { L, i: c.i, seat: c.seat, end: c.end, key, phase: 'board', t: 0, from, h0: player.heading, mulIdx: 0, skip: null };
+    if (key === 'tbar') {
+      // Bügel noch nicht da: in der Spur stehen bleiben, bis er kommt (Phase „wait“)
+      const loc = L.toLocal(c.end, player.position.x, player.position.z, {});
+      if (L.e[c.i] < loc.z - 0.9) Object.assign(this.ride, { phase: 'wait', waitZ: loc.z, wpos: player.position.clone() });
+    }
     L.mul = 1;
     L.player = { i: c.i, seat: c.seat, cabin: null };
     if (key === 'gondola') {
@@ -218,8 +226,8 @@ export class LiftRider {
     const L = R.L;
     R.t += dt;
     if (R.skip) this.stepSkip(dt);
-    // Lage nach diesem Bild (die Lifte rücken danach um dt × Tempo weiter)
-    const o = L.poseAhead(R.i, dt * (L.mul || 1), _o);
+    // Lage nach diesem Bild (die Lifte rücken danach um dt × Grundtempo × Stufe weiter)
+    const o = L.poseAhead(R.i, dt * LIFT_RATE * (L.mul || 1), _o);
     const ch = Math.cos(o.h);
     const sh = Math.sin(o.h);
     const toW = (lx, ly, lz, out) => {
@@ -243,7 +251,22 @@ export class LiftRider {
       toW(a.x, a.y - SEAT_DROP, a.z, tgt);
     }
 
-    if (R.phase === 'board') {
+    if (R.phase === 'wait') {
+      // Schlepplift: stehen bleiben, zur Spur drehen, bis der Bügel da ist
+      player.position.copy(R.wpos);
+      player.heading = lerpAngle(player.heading, o.h, Math.min(1, dt * 5));
+      this.pose(player, 'tbar', dt, 0.2);
+      if (o.e >= R.waitZ - 0.7 || R.t > 8) {
+        const ch0 = Math.cos(o.h);
+        const sh0 = Math.sin(o.h);
+        const dx = player.position.x - o.x;
+        const dz = player.position.z - o.z;
+        R.from = { x: dx * ch0 - dz * sh0, y: player.position.y - o.y, z: dx * sh0 + dz * ch0 };
+        R.h0 = player.heading;
+        R.phase = 'board';
+        R.t = 0;
+      }
+    } else if (R.phase === 'board') {
       const k = sstep(Math.min(1, R.t / BOARD_T));
       // Startpunkt (mitbewegt) → bei der Gondel durch die Tür → Sitz
       const f = toW(R.from.x, 0, R.from.z, {});
@@ -305,7 +328,7 @@ export class LiftRider {
       // alle Fahrzeuge dieses Lifts rücken gemeinsam vor (Seil), bis kurz vor die Ankunft
       const L = R.L;
       const a = this.arrivalAhead();
-      const jump = Math.max(0, a - SKIP_LEAD);
+      const jump = Math.max(0, a - SKIP_LEAD * LIFT_RATE);
       L.clock = (((L.clock + jump) % L.Tcyc) + L.Tcyc) % L.Tcyc;
       this.teleported = true; // Kamera springt mit (driving.js)
       S.jumped = true;
