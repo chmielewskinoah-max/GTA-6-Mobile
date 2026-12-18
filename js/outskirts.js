@@ -9,6 +9,9 @@ import { createInteriorKit, buildDiner, buildAirfieldBuildings } from './interio
 import { planSki, buildSki } from './ski.js';
 import { buildGunShop } from './gunshops.js';
 
+// Markierungen der Abstellplätze je Flugzeugtyp: [Bugrad vor dem Ursprung, Flügelspitzen-Linie, halbe Linienlänge]
+const STAND_MARKS = { prop: [3.95, 7.2, 5.5], jet: [8.0, 9.7, 9.0], jetS: [6.1, 8.5, 7.5] };
+
 // Umland im Westen: Vorstadt (Übergang zur Stadt), Tankstelle, Diner, Bauernhof mit Feldern,
 // Flugplatz, Windräder, Teich und Bach, Wälder. Zuerst wird geplant (Grundstücke, die das
 // Gelände ebnen), danach gebaut.
@@ -701,12 +704,12 @@ export function buildOutskirts(scene, renderer, ctx) {
     put(rx, 0, 'props', propMat, mergeGeometries(lampParts));
     // Abstellplätze: gelbe Führungslinie vom Rollweg, Haltebalken am Bugrad, Flügelspitzen-Markierungen
     for (const st of A.stands) {
-      const jet = st.type === 'jet';
-      const nose = st.x - (jet ? 5.6 : 3.95);
+      // Bugrad-Abstand, Abstand der Flügelspitzen-Linien, deren halbe Länge (wie planes.js / jets.js)
+      const [noseZ, half, len] = STAND_MARKS[st.type] || STAND_MARKS.prop;
+      const nose = st.x - noseZ;
       yellow((A.apron.x0 + st.x + 6) / 2, st.z, 1, 0, (st.x + 6 - A.apron.x0) / 2, 0.12);
       yellow(nose - 0.6, st.z, 0, 1, 1.6, 0.18);
-      const half = jet ? 7.6 : 7.2;
-      for (const s of [-1, 1]) yellow(st.x - 1, st.z + s * half, 1, 0, jet ? 8.5 : 5.5, 0.08);
+      for (const s of [-1, 1]) yellow(st.x - 1, st.z + s * half, 1, 0, len, 0.08);
     }
 
     // Flugzeug-Tankstelle: Betonplatz, Tank auf Sätteln, Zapfsäule mit Schlauchtrommel, Tankwagen, Schild

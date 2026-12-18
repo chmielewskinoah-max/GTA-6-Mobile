@@ -138,6 +138,13 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Zwei neue Privatjets (0.37.0)** – ersetzen die beiden „Zenit 9“ auf dem Vorfeld, beide dunkel metallic mit Gold (frei erfundene Modelle):
+  - **„Aurex Empyra 12“** (Stellplatz Nord): großer Langstreckenjet, 21 m lang, 17 m Spannweite, schwarzer Klarlack mit goldenen Zierstreifen, acht ovale Fenster je Seite mit Goldrahmen, hochgezogene Winglets mit Goldspitzen, T-Leitwerk mit Goldband, Triebwerke mit Chromlippe und Goldring. Ruhig und etwas träge, Höchsttempo ca. 800 km/h
+  - **„Aurex Velura S“** (Stellplatz Süd): sportlicher Midsize-Jet, 17 m lang, graphitfarben mit Gold, spitzere Nase, fünf Fenster je Seite. Kräftiger, wendiger, rollt schneller ein, Höchsttempo ca. 830 km/h, Start nach ca. 85 m
+  - **Luxus-Kabine**: Clubsessel aus hellem Leder um Tische aus Nussholz, Sofa mit Goldkissen, Bordküche mit Marmorplatte, Sideboard mit Bildschirm, Holzschotts mit Goldkanten, Teppich mit Läufer, Lichtband an der Decke. Die Fenster sind echte Öffnungen mit getöntem Glas – von außen sieht man hinein, nachts leuchtet die Kabine
+  - **Cockpit**: Ledersitze, Steuerhörner, Instrumentenbrett mit vier Bildschirmen, Blendschutz, Mittelkonsole mit Schubhebeln; große, weit herumgezogene Frontscheibe für gute Sicht in der Cockpitansicht
+  - **Geparkt**: Tür offen, Treppe ausgeklappt – eingestiegen wird an der Treppe. Fliegt man los, schließt die Tür; nach dem Aussteigen laufen die Triebwerke aus und die Treppe klappt wieder aus
+  - Kollisionskästen, Aufsetzpunkte und Kamera passen zur neuen Größe; die Stellplatz-Markierungen auch
 - **Mehr Flugleistung (0.36.0)**:
   - Doppelter Schub für Kleinflugzeug und Jet: Bei halbem Gas fliegen sie so wie früher bei Vollgas, bei Vollgas mit doppeltem Schub
   - Höchsttempo: Kleinflugzeug ca. 300 → 375 km/h, Jet ca. 570 → 800 km/h. Steigflug: Kleinflugzeug bis ca. 25°, Jet bis ca. 40° (vorher ca. 8° bzw. 13°)
@@ -198,7 +205,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Kartenrand und Höhengrenze** (ab 950 m): Warnung „KEHRE UM!“ mit Countdown – wer nicht umdreht, dessen Flugzeug bricht nach 7 s in der Luft auseinander (am äußersten Rand bzw. über 1150 m sofort). Seit 0.36.0 kehrt am Kartenrand stattdessen der Autopilot um
   - Zerstörte Flugzeuge stehen nach einer Weile wieder auf ihrem Platz; irgendwo abgestellte Flugzeuge kehren nach 2 Minuten zurück (jeweils nur, wenn man gerade nicht hinschaut)
   - Behoben: Nach dem Aussteigen blieb die Flug-Anzeige unten stehen
-- **Fliegen (0.30.0)**: Die Flugzeuge auf dem Vorfeld lassen sich fliegen – sechs Kleinflugzeuge **„Vireon Lerche S4“** (Hochdecker mit Propeller) und zwei Privatjets **„Aurex Zenit 9“** (Triebwerke am Heck, T-Leitwerk)
+- **Fliegen (0.30.0)**: Die Flugzeuge auf dem Vorfeld lassen sich fliegen – sechs Kleinflugzeuge **„Vireon Lerche S4“** (Hochdecker mit Propeller) und zwei Privatjets **„Aurex Zenit 9“** (Triebwerke am Heck, T-Leitwerk; seit 0.37.0 ersetzt durch „Empyra 12“ und „Velura S“)
   - **Einsteigen** an der Tür, **Aussteigen** nur am Boden im Stillstand
   - **Steuerung**: linker Joystick nicken (zu sich ziehen = Nase hoch) und rollen, das Seitenruder arbeitet automatisch; rechts ein senkrechter **Gas-Schieber 0–100 %**, der seine Stellung hält; am Boden lenkt der Joystick das Bugrad, **Bremse** halten; **Fahrwerk** ein-/ausfahren (mit Animation); **Kamera** Verfolger/Cockpit
   - **Flugmodell**: Auftrieb wächst mit dem Tempo, Abheben erst ab der Mindestgeschwindigkeit (Kleinflugzeug ca. 100 m Startlauf bei 115 km/h, Jet ca. 230 m bei 200 km/h); Steigen kostet Tempo, Sinken bringt Tempo; losgelassen hält das Flugzeug seine Bahn und richtet die Flügel gerade, Schräglage bis ca. 70° (voller Ausschlag erlaubt eine Rolle)
@@ -278,7 +285,8 @@ js/lifts.js         Lifte: Seilführung, Stützen, Tal-/Bergstationen (Warteschl
 js/ski.js           Skigebiet: Planung der Lifte und Pisten, Pistenmarkierung, Skidorf (Häuser an der Dorfstraße, Gärten, Dorfplatz, Kapelle, Läden, Fußwege, Schneewälle), Almhütte, Gipfelrestaurant, Funpark, Aussichtspunkt, Abstellplätze der Pistenraupen und Schneemobile
 js/interiors.js     Begehbare Gebäude: Bausatz (Wände mit Türen/Fenstern, Decken, Treppen, Raum-Zonen, Aktionspunkte) und Diner, Terminal, Werkstatt/Autohaus, Tower, Hangars
 js/geom.js          Kleine Geometrie-Helfer (Vertexfarben, Kästen, Zylinder, flache Rechtecke)
-js/aircraft.js      Flugzeugmodelle (Kleinflugzeug und Privatjet: Rumpf/Flügel als glatte Profile, Lackierungen, bewegliches Fahrwerk, Cockpit) und ihre Kollisionskästen
+js/aircraft.js      Kleinflugzeug (Rumpf/Flügel als glatte Profile, Lackierungen, bewegliches Fahrwerk, Cockpit), Kollisionskästen und Bausteine (Loft, Profile) für die Jets
+js/jets.js          Privatjets „Empyra 12“ und „Velura S“: Rumpf mit echten Fensteröffnungen, Luxus-Kabine, Cockpit, Winglets, Treppe; Maße und Kollisionskästen aus dem Bauplan
 js/planes.js        Fliegbare Flugzeuge: Flugmodell (Auftrieb, Widerstand, Schub, Strömungsabriss), Rollen am Boden, Landung und Absturz, Wrack und neues Flugzeug, Verfolger- und Cockpitkamera
 js/flightui.js      Bedienung im Flugzeug (Gas-Schieber, Bremse, Fahrwerk, Kamera, Tastatur), Flug-HUD, Warnungen und Cockpit-Instrumente
 js/textures.js      Prozedurale Canvas-Texturen (Fassaden, Boden, Palmen)

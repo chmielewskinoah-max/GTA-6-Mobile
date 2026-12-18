@@ -169,6 +169,13 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
   - Tempo-Schutz im losgelassenen Steigflug, Vorsteuerung der Nickrate in Kurven (die Regelung
     erreichte bei hohem Tempo nur ca. die halbe Last).
   - Kartenrand-Autopilot (siehe Entscheidungen).
+- **Privatjets (0.37.0)** (Wunsch: hochwertige Privatjets; Rückfragen beantwortet: zwei
+  verschiedene Jets, dunkel mit Gold, Luxus-Kabine, Höchsttempo ca. 800 km/h passt):
+  - `js/jets.js`: „Aurex Empyra 12“ (`jet`, groß) und „Aurex Velura S“ (`jetS`, sportlich).
+  - Fensterlöcher werden aus der Rumpfhaut ausgeschnitten (Dreiecksnetz in der Abwicklung,
+    `THREE.ShapeUtils.triangulateShape`), daher keine übereinanderliegenden Flächen.
+  - Maße für Flugmodell, Kollision, Aufsetz- und Prüfpunkte rechnet `jetLayout()` aus dem
+    Bauplan aus – Modell und Hitbox passen immer zusammen.
 
 ## Nicht geschafft
 
@@ -358,6 +365,30 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
   - **Höhengrenze** bleibt mit Countdown (Nase runter geht schnell). Losgelassen sinkt das
     Flugzeug über 950 m aber jetzt von selbst.
   - **Bremse hält bei Vollgas**: Mit doppeltem Schub wäre das Flugzeug sonst trotz Bremse losgerollt.
+- **Privatjets (0.37.0)**:
+  - **Beide Jets ersetzen die zwei alten „Zenit 9“** (gleiche Stellplätze, 1 m weiter auseinander,
+    weil der große Jet 17 m Spannweite hat). Das alte Jet-Modell ist aus `aircraft.js` entfernt.
+  - **Eigene Flugleistung**: Empyra 12 behält die Werte des alten Jets (ruhiger, Rollrate 1,0),
+    Velura S hat mehr Schub (4,8 statt 4,3), kleinere Mindestgeschwindigkeit, Rollrate 1,45,
+    Lastvielfaches 4,2 → ca. 830 km/h.
+  - **Lack**: Metallic mit Klarlack (spiegelt den Himmel). Die Scheiben sind halbdurchsichtig
+    getönt, damit man die Kabine sieht.
+  - **Kabine leuchtet in ihrer eigenen Farbe** (Shader-Zusatz): Innenflächen bekommen kaum
+    Sonnenlicht und wirkten im bläulichen Himmelslicht grau. So sieht sie warm beleuchtet aus und
+    ist nachts durch die Fenster zu sehen.
+  - **Kabine nur bis 170 m sichtbar**, weiter weg sieht man durch das getönte Glas ohnehin nichts.
+    Pro Jet ca. 9 000 Dreiecke außen und 5 000 innen.
+  - **Cockpit**: Die erste Fassung hatte eine kleine Frontscheibe – in der Cockpitansicht sah man
+    vor allem Nase und Decke. Jetzt reicht die Scheibe weiter nach unten und vorne, die Nase ist
+    flacher, der Sitz weiter vorne, und ein Blendschutz deckt die Nase von innen ab. Die
+    Cockpitkamera der Jets ist 0,1 statt 0,06 rad nach unten geneigt, damit man etwas vom
+    Instrumentenbrett sieht.
+  - **Geparkt mit offener Tür und Treppe** (eigenes Park-Modell). Damit die Treppe nach dem
+    Aussteigen wieder erscheint, laufen die Triebwerke abgestellter Flugzeuge jetzt aus (vorher
+    blieb die Drehzahl stehen, wenn das Flugzeug nicht rollte).
+  - **Einsteigen** an der Treppe: Der Türpunkt liegt 1,3 m vor der Türschwelle, der Knopf erscheint
+    neben und vor der Treppe. Die Treppe selbst hat keine Kollision (man läuft hindurch) –
+    Hinaufgehen gibt es nicht.
 
 ## Bekannte Probleme
 

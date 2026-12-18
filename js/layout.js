@@ -19,10 +19,10 @@ export const AIRFIELD = {
   runwayX: -1085, runwayHalfLen: 430, runwayHalfW: 15,
   taxiX: -1040, taxiHalfW: 7,
   apron: { x0: -1033, x1: -1000, z0: -150, z1: 150 },
-  // Abstellplätze (Nase nach Westen zum Rollweg): Kleinflugzeuge und zwei Privatjets
+  // Abstellplätze (Nase nach Westen zum Rollweg): Kleinflugzeuge, großer (jet) und sportlicher Privatjet (jetS)
   stands: [
     { x: -1017, z: -130, type: 'prop' }, { x: -1017, z: -95, type: 'prop' }, { x: -1017, z: -45, type: 'prop' },
-    { x: -1018, z: -16, type: 'jet' }, { x: -1018, z: 16, type: 'jet' },
+    { x: -1018, z: -17, type: 'jet' }, { x: -1018, z: 17, type: 'jetS' },
     { x: -1017, z: 45, type: 'prop' }, { x: -1017, z: 95, type: 'prop' }, { x: -1017, z: 130, type: 'prop' },
   ],
   // Flugzeug-Tankstelle am Südende des Vorfelds

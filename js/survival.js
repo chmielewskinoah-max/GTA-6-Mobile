@@ -168,7 +168,7 @@ export class Survival {
     this.hp = 0;
     this.die('plane', ev.detail || `Absturz mit ${kmh(v)} km/h`);
     // Druckwelle für alles in der Nähe (Passanten, Autos, Requisiten)
-    this.explosion(pl.pos.x, pl.wreckY ?? pl.pos.y, pl.pos.z, pl.kind === 'jet' ? 1.6 : 1.2, null);
+    this.explosion(pl.pos.x, pl.wreckY ?? pl.pos.y, pl.pos.z, pl.T.lux ? 1.6 : 1.2, null);
   }
 
   /** Spieler zu Fuß von einem Auto erfasst. */

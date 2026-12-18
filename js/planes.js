@@ -2,9 +2,11 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SPEED_DISPLAY } from './traffic.js';
 import { AIRFIELD, PLAY } from './layout.js';
-import { buildLightPlane, buildJet, PLANE_LIVERIES, JET_LIVERIES, PLANE_BOXES, JET_BOXES } from './aircraft.js';
+import { buildLightPlane, PLANE_LIVERIES, PLANE_BOXES } from './aircraft.js';
+import { buildLuxuryJet, JET_LIVERY, jetLayout } from './jets.js';
 
-// Fliegbare Flugzeuge: Kleinflugzeug (Hochdecker mit Propeller) und Privatjet (Hecktriebwerke, T-Leitwerk).
+// Fliegbare Flugzeuge: Kleinflugzeug (Hochdecker mit Propeller) und zwei Privatjets (Hecktriebwerke,
+// T-Leitwerk): groß und ruhig (jet) bzw. sportlich und wendig (jetS), Modelle in jets.js.
 // Eigenes, einfaches Flugmodell:
 //   – Auftrieb wächst mit dem Quadrat der Geschwindigkeit und mit dem Anstellwinkel; über dem
 //     kritischen Anstellwinkel reißt die Strömung ab (Auftrieb bricht ein, die Nase fällt)
@@ -42,25 +44,31 @@ export const PLANE_TYPES = {
     // Prüfpunkte gegen Hindernisse in der Luft (Nase, Flügel, Leitwerk, Bauch, Kabinendach)
     probes: [[0, 1.3, 4.75], [6.4, 2.5, 1.2], [-6.4, 2.5, 1.2], [3.2, 2.55, 1.25], [-3.2, 2.55, 1.25], [0, 3.3, -4.5],
       [2, 1.72, -4.5], [-2, 1.72, -4.5], [0, 0.75, 1.2], [0, 2.4, 2.2]],
-    cam: { dist: 12.5, height: 3.2 },
+    cam: { dist: 12.5, height: 3.2 }, boom: 1.6,
   },
+  // großer Langstreckenjet: ruhig, etwas träger
   jet: {
-    key: 'jet', name: 'Privatjet', brand: 'Aurex', model: 'Zenit 9',
+    key: 'jet', name: 'Privatjet', brand: 'Aurex', model: 'Empyra 12', lux: true,
     vs: kmhToMs(150), vref: kmhToMs(560), rotate: kmhToMs(168),
     thrust: 4.3, fade: 0.05, spool: 0.9,
     clMax: 1.5, cl0: 0.22, clA: 5.2, alphaStall: 0.245, incidence: 0.03,
-    cdi: 0.0022, gearDrag: 0.00009, kY: 0.0012, nMax: 3.6,
-    pitchRate: 0.85, rollRate: 1.1, kAlpha: 3.0, kBeta: 2.2, stallDrop: 0.8,
-    pitchMaxGround: 0.19, mainZ: 0.05, noseZ: 5.6, track: 4.1, wheelBase: 5.55,
-    brakeAcc: 5.0, roll: 0.15, gearTime: 2.6, sinkMax: 4.0,
-    seat: [0.42, 1.37, 4.6], eye: [0.42, 2.33, 4.85],
-    doors: [{ x: 1.25, z: 4.15 }],
-    boxes: JET_BOXES, hl: 8.2, hw: 6.8,
-    belly: [[0, 0.98, 5.4], [0, 0.96, 1.0], [0, 1.1, -3.6]],
-    strikes: [[6.7, 1.5, -0.7], [-6.7, 1.5, -0.7], [0, 2.3, -8.2], [1.62, 2.13, -5.3], [-1.62, 2.13, -5.3]],
-    probes: [[0, 1.6, 7.7], [6.7, 1.5, -0.7], [-6.7, 1.5, -0.7], [3.4, 1.25, 0.8], [-3.4, 1.25, 0.8], [0, 5.0, -7.4],
-      [2.7, 5.0, -8.0], [-2.7, 5.0, -8.0], [0, 0.95, 1.0], [0, 2.9, 3.0], [1.9, 2.6, -5.3], [-1.9, 2.6, -5.3]],
-    cam: { dist: 19, height: 4.6 },
+    cdi: 0.0022, gearDrag: 0.00009, kY: 0.0012, nMax: 3.4,
+    pitchRate: 0.8, rollRate: 1.0, kAlpha: 3.0, kBeta: 2.2, stallDrop: 0.8,
+    pitchMaxGround: 0.19, brakeAcc: 5.0, roll: 0.15, gearTime: 2.6, sinkMax: 4.0,
+    ...jetLayout('jet'),
+    cam: { dist: 22, height: 5.4 }, boom: 2.4,
+  },
+  // sportlicher Midsize-Jet: kräftiger, schneller, wendiger
+  jetS: {
+    key: 'jetS', name: 'Privatjet', brand: 'Aurex', model: 'Velura S', lux: true,
+    vs: kmhToMs(140), vref: kmhToMs(585), rotate: kmhToMs(156),
+    thrust: 4.8, fade: 0.05, spool: 1.15,
+    clMax: 1.5, cl0: 0.22, clA: 5.2, alphaStall: 0.245, incidence: 0.03,
+    cdi: 0.0022, gearDrag: 0.00009, kY: 0.0012, nMax: 4.2,
+    pitchRate: 1.0, rollRate: 1.45, kAlpha: 3.2, kBeta: 2.3, stallDrop: 0.8,
+    pitchMaxGround: 0.19, brakeAcc: 5.2, roll: 0.15, gearTime: 2.2, sinkMax: 4.0,
+    ...jetLayout('jetS'),
+    cam: { dist: 19, height: 4.8 }, boom: 2.1,
   },
 };
 // Grenzen: über warnAlt „Kehre um!“ und nach breakT Sekunden bricht das Flugzeug auseinander
@@ -107,6 +115,15 @@ function mats() {
     // Cockpitansicht: Innenwände beidseitig, Scheiben fast durchsichtig
     bodyIn: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.05, side: THREE.DoubleSide }),
     glassIn: new THREE.MeshBasicMaterial({ color: 0xa8cde4, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide }),
+    // Privatjets: Metallic-Lack mit Klarlack, getönte (durchsichtige) Scheiben, matte Kabine
+    paint: new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.45, clearcoat: 1, clearcoatRoughness: 0.08 }),
+    tint: new THREE.MeshStandardMaterial({ color: 0x1a2630, roughness: 0.05, metalness: 0.4, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide }),
+    cabin: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0 }),
+  };
+  // Kabinenbeleuchtung: der Innenraum leuchtet etwas in seiner eigenen Farbe (warm statt im
+  // bläulichen Himmelslicht, auch nachts durch die Fenster zu sehen)
+  MATS.cabin.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * 0.42;');
   };
   return MATS;
 }
@@ -122,26 +139,36 @@ export class Plane {
     this.stand = stand;
     this.livery = livery;
     const M = mats();
-    const built = kind === 'jet' ? buildJet(livery) : buildLightPlane(livery, true);
+    const lux = !!this.T.lux;
+    const built = lux ? buildLuxuryJet(kind, livery) : buildLightPlane(livery, true);
+    this.paint = lux ? M.paint : M.body;
+    this.tint = lux ? M.tint : M.glass;
     // geparkt (Motor aus, Fahrwerk unten, niemand drin): Rumpf, Fahrwerk und Propeller als ein
-    // Objekt – spart Draw-Calls auf dem Vorfeld
-    const parkParts = [built.body, ...built.gear.map((gp) => gp.geo.clone())];
+    // Objekt – spart Draw-Calls auf dem Vorfeld (Jets: Tür offen, Treppe ausgeklappt)
+    const parkParts = [built.bodyPark || built.body, ...built.gear.map((gp) => gp.geo.clone())];
     if (built.prop) parkParts.push(built.prop.clone().translate(...built.propAxis));
     this.geoFly = built.body;
     this.geoPark = mergeGeometries(parkParts, false);
     for (const g of parkParts.slice(1)) g.dispose();
+    if (built.bodyPark) built.bodyPark.dispose();
     this.parked = false;
     this.root = new THREE.Group();
-    this.body = new THREE.Mesh(built.body, M.body);
+    this.body = new THREE.Mesh(built.body, this.paint);
     this.body.castShadow = true;
-    this.glass = new THREE.Mesh(built.glass, M.glass);
+    this.glass = new THREE.Mesh(built.glass, this.tint);
     this.root.add(this.body, this.glass);
+    // Innenraum der Jets (Kabine + Cockpit): nur aus der Nähe sichtbar
+    this.cabin = null;
+    if (built.cabin) {
+      this.cabin = new THREE.Mesh(built.cabin, M.cabin);
+      this.root.add(this.cabin);
+    }
     // Fahrwerk: Teile an ihren Drehpunkten
     this.gearParts = built.gear.map((gp) => {
       const pivot = new THREE.Group();
       pivot.position.set(...gp.pivot);
       gp.geo.translate(-gp.pivot[0], -gp.pivot[1], -gp.pivot[2]);
-      const mesh = new THREE.Mesh(gp.geo, M.body);
+      const mesh = new THREE.Mesh(gp.geo, this.paint);
       mesh.castShadow = true;
       pivot.add(mesh);
       this.root.add(pivot);
@@ -200,11 +227,12 @@ export class Plane {
     this.wreckT = 0;
     this.load = 1;
     this.driven = false;
-    const M = mats();
-    this.body.material = M.body;
-    this.glass.material = M.glass;
+    this.body.material = this.paint;
+    this.glass.material = this.tint;
+    for (const g of this.gearParts) g.pivot.children[0].material = this.paint;
     this.root.visible = true;
     this.glass.visible = true;
+    if (this.cabin) this.cabin.visible = true;
     for (const g of this.gearParts) g.pivot.visible = true;
     if (this.prop) this.prop.visible = true;
     this.placeOnGround(s.x, s.z);
@@ -216,8 +244,8 @@ export class Plane {
   setInside(on) {
     if (this.destroyed) return;
     const M = mats();
-    this.body.material = on ? M.bodyIn : M.body;
-    this.glass.material = on ? M.glassIn : M.glass;
+    this.body.material = on ? M.bodyIn : this.paint;
+    this.glass.material = on ? M.glassIn : this.tint;
   }
 
   get V() {
@@ -746,7 +774,7 @@ export class Plane {
     const fx = this.fx;
     if (fx) {
       const cols = [new THREE.Color(this.livery.main).getHex(), 0xeeeeea, 0x2b2d30, 0x8a8f94];
-      const s = this.kind === 'jet' ? 2.2 : 1.6;
+      const s = this.T.boom;
       fx.explosion(this.pos.x, y, this.pos.z, s, cols);
       fx.debris(this.pos.x, y + 1, this.pos.z, 26, { color: cols, size: 0.45, flat: 0.12, long: 2.2, speed: 6 + speed * 0.25, up: 7, life: 25, spread: 3, vx: this.vel.x * 0.35, vz: this.vel.z * 0.35 });
       fx.debris(this.pos.x, y + 1, this.pos.z, 14, { color: cols, size: 0.9, flat: 0.1, long: 2.5, speed: 3 + speed * 0.15, up: 4, life: 40, spread: 2, vx: this.vel.x * 0.25, vz: this.vel.z * 0.25 });
@@ -757,6 +785,7 @@ export class Plane {
     this.body.geometry = this.geoFly;
     this.parked = false;
     this.glass.visible = false;
+    if (this.cabin) this.cabin.visible = false;
     for (const g of this.gearParts) g.pivot.visible = false;
     if (this.prop) {
       this.prop.visible = false;
@@ -936,12 +965,10 @@ export class Planes {
     this.list = [];
     this.active = null;
     let kp = 0;
-    let kj = 0;
     for (const st of AIRFIELD.stands || []) {
       // Nase nach Westen zum Rollweg
       const stand = { x: st.x, z: st.z, heading: -Math.PI / 2 };
-      const jet = st.type === 'jet';
-      const livery = jet ? JET_LIVERIES[kj++ % JET_LIVERIES.length] : PLANE_LIVERIES[kp++ % PLANE_LIVERIES.length];
+      const livery = PLANE_TYPES[st.type].lux ? JET_LIVERY[st.type] : PLANE_LIVERIES[kp++ % PLANE_LIVERIES.length];
       // Abstellplatz = Ursprung des Modells; gespeichert wird die Mitte des Hauptfahrwerks davor
       const T = PLANE_TYPES[st.type];
       stand.x = st.x + Math.sin(stand.heading) * T.mainZ;
@@ -983,6 +1010,13 @@ export class Planes {
         // ohne Pilot: Gas weg, Ruder los – rollt aus bzw. gleitet zu Boden
         p.fly(dt, { pitch: 0, roll: 0, throttle: 0, brake: true });
       } else if (p !== this.active) {
+        // Motor läuft nach dem Aussteigen aus (danach: Tür auf, Treppe draußen)
+        if (p.rpm > 0 || !p.parked) {
+          p.thr = 0;
+          p.rpm = p.rpm < 0.015 ? 0 : p.rpm * Math.exp(-dt * p.T.spool);
+          p.propAng += p.rpm * dt * 60;
+          p.place();
+        }
         // irgendwo abgestellt: nach 2 Minuten zurück auf den Platz (wenn niemand hinschaut)
         const s = p.stand;
         const away = Math.hypot(p.pos.x - s.x, p.pos.z - s.z) > 15;
@@ -994,6 +1028,8 @@ export class Planes {
       }
       const d = Math.hypot(p.pos.x - camPos.x, p.pos.z - camPos.z);
       if (!p.destroyed || (p.wreckT <= 75 && !p.inAirBreak)) p.root.visible = d < 1600;
+      // Kabine nur aus der Nähe (durch die Fenster bzw. im Cockpit)
+      if (p.cabin && !p.destroyed) p.cabin.visible = d < 170;
     }
   }
 
@@ -1079,7 +1115,7 @@ export class PlaneCam {
       cam.position.copy(_p);
       // Kamera schaut entlang −z: um 180° drehen, dann Blick nach links/rechts/oben/unten
       const yaw = THREE.MathUtils.clamp(this.yawOff, -2.4, 2.4);
-      _q.setFromEuler(_e.set(-this.pitchOff * 0.8 - 0.06, Math.PI + yaw, 0, 'YXZ'));
+      _q.setFromEuler(_e.set(-this.pitchOff * 0.8 - (plane.T.camTilt ?? 0.06), Math.PI + yaw, 0, 'YXZ'));
       cam.quaternion.copy(plane.quat).multiply(_q);
       this.setNear(0.08);
       return;
