@@ -341,6 +341,71 @@ function layoutLift(lift, ground) {
     sc = best.s;
     hc = best.h;
   }
+  // Glätten (Gondel, Sessel): jede Stütze ein Stück Richtung Verbindungslinie ihrer Nachbarn schieben –
+  // vor einer Geländekante werden die Stützen höher, die Stütze am Knick niedriger –, solange beide
+  // Felder genug Bodenabstand behalten und die Masthöhe im erlaubten Bereich bleibt. Sonst entsteht
+  // hinter steilen Kanten ein sehr steiles Seilfeld mit hartem Knick an der Stütze.
+  // (Schlepplift nicht: dort muss das Seil auf Bügelhöhe bleiben.)
+  if (T.detach && towers.length) {
+    const kn = (i) => (i < 0 ? [s0, hA] : i >= towers.length ? [s1, hB] : [towers[i].s, towers[i].h]);
+    const smooth = () => {
+      for (let it = 0; it < 60; it++) {
+        for (let i = 0; i < towers.length; i++) {
+          const t = towers[i];
+          const [sa, ha] = kn(i - 1);
+          const [sb, hb] = kn(i + 1);
+          const want = ha + ((hb - ha) * (t.s - sa)) / (sb - sa);
+          let h = Math.min(t.g + T.towerMax, Math.max(t.g + T.towerMin, t.h + (want - t.h) * 0.5));
+          if (h < t.h) {
+            // tiefer nur so weit, wie beide Felder frei bleiben (Halbierungssuche)
+            const ok = (y) => lineOK(sa, ha, t.s, y) && lineOK(t.s, y, sb, hb);
+            if (!ok(h)) {
+              let a = h;
+              let b = t.h;
+              for (let q = 0; q < 10; q++) {
+                const m = (a + b) / 2;
+                if (ok(m)) b = m;
+                else a = m;
+              }
+              h = b;
+            }
+          }
+          t.h = h;
+        }
+      }
+    };
+    smooth();
+    // bleibt über einer Kuppe trotzdem ein harter Knick, eine Stütze dazwischen setzen
+    // (das Seil biegt sich dann über zwei Stützen) und noch einmal glätten
+    const ang = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]);
+    for (let extra = 0; extra < 3; extra++) {
+      let worst = -1;
+      let wk = 0.24; // ab ≈ 14° Knick
+      for (let i = 0; i < towers.length; i++) {
+        const k = Math.abs(ang(kn(i), kn(i + 1)) - ang(kn(i - 1), kn(i)));
+        if (k > wk) {
+          wk = k;
+          worst = i;
+        }
+      }
+      if (worst < 0) break;
+      // längeres der beiden angrenzenden Felder teilen
+      const before = kn(worst)[0] - kn(worst - 1)[0];
+      const after = kn(worst + 1)[0] - kn(worst)[0];
+      const i0 = before > after ? worst - 1 : worst;
+      const [sa, ha] = kn(i0);
+      const [sb, hb] = kn(i0 + 1);
+      if (sb - sa < T.minSpan * 1.2) break;
+      const s = (sa + sb) / 2;
+      const g = gAt(s);
+      // auf das bisherige Seil setzen (etwas höher, falls die kürzeren Felder sonst den Boden streifen)
+      let h = Math.max(g + T.towerMin, (ha + hb) / 2 - sagAt(sb - sa, 0.5));
+      for (let q = 0; q < 20 && !(lineOK(sa, ha, s, h) && lineOK(s, h, sb, hb)); q++) h += 0.5;
+      if (h > g + T.towerMax || !lineOK(sa, ha, s, h) || !lineOK(s, h, sb, hb)) break;
+      towers.splice(i0 + 1, 0, { s, h, g });
+      smooth();
+    }
+  }
   // Seilverlauf entlang der Strecke (s, Höhe), Spannfelder mit leichtem Durchhang
   const prof = [[0, hA], [s0, hA]];
   const knots = [[s0, hA], ...towers.map((t) => [t.s, t.h]), [s1, hB]];
