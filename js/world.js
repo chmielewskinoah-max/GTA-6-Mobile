@@ -1219,6 +1219,88 @@ export function buildWorld(scene, renderer) {
     return best;
   }
 
+  /**
+   * Strecke a→b gegen Hindernisse: feste (Gebäude, Mauern, Masten, Liftstützen, Bäume samt Krone,
+   * Dächer) und bewegliche (z. B. andere Flugzeuge). Decken von Innenräumen zählen nicht.
+   * skip(c) → true überspringt ein Hindernis. Ergebnis: getroffenes Hindernis oder null;
+   * segHit.t = Anteil der Strecke bis zum Treffer.
+   */
+  const segHit = { c: null, t: 1 };
+  function segTest(c, ax, ay, az, dx, dy, dz) {
+    let ox = ax;
+    let oz = az;
+    let ddx = dx;
+    let ddz = dz;
+    let mnX = c.minX; let mxX = c.maxX; let mnZ = c.minZ; let mxZ = c.maxZ;
+    if (c.obb) {
+      const rx = ax - c.cx;
+      const rz = az - c.cz;
+      ox = rx * c.ux + rz * c.uz;
+      oz = -rx * c.uz + rz * c.ux;
+      ddx = dx * c.ux + dz * c.uz;
+      ddz = -dx * c.uz + dz * c.ux;
+      mnX = -c.hl; mxX = c.hl; mnZ = -c.hw; mxZ = c.hw;
+    }
+    axes[0][0] = ox; axes[0][1] = ddx; axes[0][2] = mnX; axes[0][3] = mxX;
+    axes[1][0] = ay; axes[1][1] = dy; axes[1][2] = c.minY; axes[1][3] = c.maxY;
+    axes[2][0] = oz; axes[2][1] = ddz; axes[2][2] = mnZ; axes[2][3] = mxZ;
+    let tmin = 0;
+    let tmax = 1;
+    for (const [o, d, mn, mx] of axes) {
+      if (Math.abs(d) < 1e-8) {
+        if (o < mn || o > mx) return -1;
+      } else {
+        let t1 = (mn - o) / d;
+        let t2 = (mx - o) / d;
+        if (t1 > t2) [t1, t2] = [t2, t1];
+        if (t1 > tmin) tmin = t1;
+        if (t2 < tmax) tmax = t2;
+        if (tmin > tmax) return -1;
+      }
+    }
+    return tmin;
+  }
+  function segmentHit(ax, ay, az, bx, by, bz, skip = null) {
+    segHit.c = null;
+    segHit.t = 1;
+    rayStamp++;
+    const dx = bx - ax;
+    const dy = by - ay;
+    const dz = bz - az;
+    const i0 = Math.floor(Math.min(ax, bx) / CELL);
+    const i1 = Math.floor(Math.max(ax, bx) / CELL);
+    const j0 = Math.floor(Math.min(az, bz) / CELL);
+    const j1 = Math.floor(Math.max(az, bz) / CELL);
+    const yLo = Math.min(ay, by);
+    const yHi = Math.max(ay, by);
+    for (let i = i0; i <= i1; i++) {
+      for (let j = j0; j <= j1; j++) {
+        const list = grid.get(key(i, j));
+        if (!list) continue;
+        for (const c of list) {
+          if (c.stamp === rayStamp) continue;
+          c.stamp = rayStamp;
+          if (c.noPush || c.ceil || yLo > c.maxY || yHi < c.minY || (skip && skip(c))) continue;
+          const t = segTest(c, ax, ay, az, dx, dy, dz);
+          if (t >= 0 && t < segHit.t) {
+            segHit.t = t;
+            segHit.c = c;
+          }
+        }
+      }
+    }
+    for (const c of dynamic) {
+      if (c.solid === false || yLo > c.maxY || yHi < c.minY || (skip && skip(c))) continue;
+      if (Math.max(ax, bx) < c.minX || Math.min(ax, bx) > c.maxX || Math.max(az, bz) < c.minZ || Math.min(az, bz) > c.maxZ) continue;
+      const t = segTest(c, ax, ay, az, dx, dy, dz);
+      if (t >= 0 && t < segHit.t) {
+        segHit.t = t;
+        segHit.c = c;
+      }
+    }
+    return segHit.c;
+  }
+
   // ---------- Innenräume ----------
   const interiors = outer.interiors || { zones: [], interactions: [], repairZones: [] };
   /** Kameraabstand in einem Innenraum (0 = draußen). */
@@ -1344,6 +1426,8 @@ export function buildWorld(scene, renderer) {
     carSupport: null, // (x, z, yMax) → { y, car } – Autodächer (setzt main.js)
     pushCamera,
     raycast,
+    segmentHit,
+    segHit,
     nightLights,
     roads: net,
     terrain,

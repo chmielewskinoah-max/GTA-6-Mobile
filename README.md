@@ -138,6 +138,11 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Abstürze und Grenzen (0.31.0)**:
+  - In der Luft zerschellt das Flugzeug an **Gebäuden, Bäumen, Masten, Liftstützen, Liftseilen und anderen Flugzeugen** (Explosion, Trümmer, Rauch; der Todesbildschirm nennt den Grund, z. B. „In ein Liftseil geflogen“)
+  - **Kartenrand und Höhengrenze** (ab 950 m): Warnung „KEHRE UM!“ mit Countdown – wer nicht umdreht, dessen Flugzeug bricht nach 7 s in der Luft auseinander (am äußersten Rand bzw. über 1150 m sofort)
+  - Zerstörte Flugzeuge stehen nach einer Weile wieder auf ihrem Platz; irgendwo abgestellte Flugzeuge kehren nach 2 Minuten zurück (jeweils nur, wenn man gerade nicht hinschaut)
+  - Behoben: Nach dem Aussteigen blieb die Flug-Anzeige unten stehen
 - **Fliegen (0.30.0)**: Die Flugzeuge auf dem Vorfeld lassen sich fliegen – sechs Kleinflugzeuge **„Vireon Lerche S4“** (Hochdecker mit Propeller) und zwei Privatjets **„Aurex Zenit 9“** (Triebwerke am Heck, T-Leitwerk)
   - **Einsteigen** an der Tür, **Aussteigen** nur am Boden im Stillstand
   - **Steuerung**: linker Joystick nicken (zu sich ziehen = Nase hoch) und rollen, das Seitenruder arbeitet automatisch; rechts ein senkrechter **Gas-Schieber 0–100 %**, der seine Stellung hält; am Boden lenkt der Joystick das Bugrad, **Bremse** halten; **Fahrwerk** ein-/ausfahren (mit Animation); **Kamera** Verfolger/Cockpit

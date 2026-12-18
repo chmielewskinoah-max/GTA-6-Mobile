@@ -105,9 +105,9 @@ export class FlightUI {
 
   setCockpit(on) {
     this.cockpit = on;
-    document.body.classList.toggle('plane-cockpit', on);
-    this.el.panel.classList.toggle('hidden', !on);
-    this.el.hud.classList.toggle('hidden', on);
+    document.body.classList.toggle('plane-cockpit', on && this.active);
+    this.el.panel.classList.toggle('hidden', !on || !this.active);
+    this.el.hud.classList.toggle('hidden', on || !this.active);
   }
 
   /** Eingaben in Steuerbefehle übersetzen. */

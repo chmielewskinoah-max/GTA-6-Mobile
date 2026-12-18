@@ -80,6 +80,28 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
     fliegt bis ~290 km/h; Jet hebt nach ~230 m bei ~200 km/h ab, steigt mit ~14 m/s, bis ~560 km/h.
   - Geparkte Flugzeuge sind ein einziges Objekt (Rumpf + Fahrwerk + Propeller): 8 Flugzeuge kosten
     auf dem Vorfeld ~19 Draw-Calls inkl. Schatten (unzusammengefasst wären es ~58).
+- **B3 Abstürze und Grenzen** (0.31.0):
+  - Hindernisse in der Luft: 10–12 Prüfpunkte je Flugzeug (Nase, Flügel, Leitwerk, Bauch, Dach)
+    fahren jedes Bild die Strecke seit dem letzten Bild ab (`world.segmentHit`, kein Durchtunneln
+    auch bei 500 km/h). Getroffen werden Gebäude, Mauern, Masten, Liftstützen, Baumstämme und
+    -kronen, Dächer und andere Flugzeuge. Kosten: ~0,04 ms pro Bild.
+  - Liftseile: Die vom Flügel, vom Rumpf (Bauch–Seitenleitwerk, Nase–Bauch) und vom Höhenleitwerk
+    überstrichenen Flächen werden gegen die Seilstücke geprüft (`liftSys.cables`).
+  - Kartenrand (320 m vor dem Rand) und Höhe über 950 m: „KEHRE UM!“ mit Countdown, nach 7 s
+    bricht das Flugzeug in der Luft auseinander; am Rand (25 m) bzw. über 1150 m sofort.
+  - Zerstörte Flugzeuge: Wrack brennt, nach 75 s (in der Luft zerbrochen: 35 s) steht ein neues auf
+    dem Platz, sobald niemand in der Nähe ist. Irgendwo abgestellte Flugzeuge kehren nach 2 Minuten
+    zurück, wenn weder sie noch ihr Platz im Blick sind.
+  - Getestet: Gebäude, Baum, Liftstütze, Liftseil, geparkter Jet, Kartenrand, Höhengrenze, Umkehren
+    (Warnung erlischt), neues Flugzeug nach Absturz, Rückkehr eines verlassenen Flugzeugs; Start und
+    Landung beider Typen weiterhin ohne Fehlalarm.
+
+### Zusammenfassung Block B
+
+- Flugplatz mit Befeuerung, Abstellplätzen und Flugzeug-Tankstelle (0.29.0).
+- Sechs Kleinflugzeuge und zwei Privatjets fliegbar: Steuerung, Flugmodell, HUD, Cockpit (0.30.0).
+- Abstürze an allem, was im Weg steht, Kartenrand/Höhengrenze, Respawn der Flugzeuge (0.31.0).
+- Keine Sounds (kommen später).
 
 ## Nicht geschafft
 
@@ -170,6 +192,11 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
 - **Cockpitansicht**: Die Innenwände werden dann beidseitig gezeichnet und die Scheiben fast
   durchsichtig, das 3D-Armaturenbrett liegt tief – die Rundinstrumente kommen als Anzeige darüber.
   Sichtfeld im Cockpit 10° weiter.
+- **Höhengrenze 950/1150 m**: Der höchste Berg ist ~555 m hoch, darüber bleibt genug Luft.
+- **Zerbrechen statt unsichtbarer Wand**: Am Kartenrand gibt es keine Mauer für Flugzeuge, sondern
+  die Warnung mit 7 s Zeit zum Umdrehen; erst dann bricht das Flugzeug auseinander.
+- **Verlassene Flugzeuge kehren zurück** (2 Minuten, unbeobachtet), damit die Abstellplätze nicht
+  dauerhaft leer bleiben. Persönliche Flugzeuge gibt es noch nicht.
 - **Absturz-Neustart**: Bei „Unfallort“ startet man nach einem Flugzeugabsturz vor dem Terminal
   (der Knopf heißt dann „Flughafen“), statt mitten im Wald an der Absturzstelle.
 - **Tankstelle ohne Spritverbrauch**: Es gibt im Spiel keinen Treibstoff.

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SPEED_DISPLAY } from './traffic.js';
-import { AIRFIELD } from './layout.js';
+import { AIRFIELD, PLAY } from './layout.js';
 import { buildLightPlane, buildJet, PLANE_LIVERIES, JET_LIVERIES, PLANE_BOXES, JET_BOXES } from './aircraft.js';
 
 // Fliegbare Flugzeuge: Kleinflugzeug (Hochdecker mit Propeller) und Privatjet (Hecktriebwerke, T-Leitwerk).
@@ -35,6 +35,9 @@ export const PLANE_TYPES = {
     boxes: PLANE_BOXES, hl: 4.8, hw: 6.4,
     belly: [[0, 0.82, 3.2], [0, 0.8, 0.6], [0, 1.25, -3.6]],
     strikes: [[6.4, 2.5, 1.2], [-6.4, 2.5, 1.2], [0, 1.6, -4.9], [0, 1.72, -4.4], [2, 1.72, -4.5], [-2, 1.72, -4.5]],
+    // Prüfpunkte gegen Hindernisse in der Luft (Nase, Flügel, Leitwerk, Bauch, Kabinendach)
+    probes: [[0, 1.3, 4.75], [6.4, 2.5, 1.2], [-6.4, 2.5, 1.2], [3.2, 2.55, 1.25], [-3.2, 2.55, 1.25], [0, 3.3, -4.5],
+      [2, 1.72, -4.5], [-2, 1.72, -4.5], [0, 0.75, 1.2], [0, 2.4, 2.2]],
     cam: { dist: 12.5, height: 3.2 },
   },
   jet: {
@@ -51,9 +54,15 @@ export const PLANE_TYPES = {
     boxes: JET_BOXES, hl: 8.2, hw: 6.8,
     belly: [[0, 0.98, 5.4], [0, 0.96, 1.0], [0, 1.1, -3.6]],
     strikes: [[6.7, 1.5, -0.7], [-6.7, 1.5, -0.7], [0, 2.3, -8.2], [1.62, 2.13, -5.3], [-1.62, 2.13, -5.3]],
+    probes: [[0, 1.6, 7.7], [6.7, 1.5, -0.7], [-6.7, 1.5, -0.7], [3.4, 1.25, 0.8], [-3.4, 1.25, 0.8], [0, 5.0, -7.4],
+      [2.7, 5.0, -8.0], [-2.7, 5.0, -8.0], [0, 0.95, 1.0], [0, 2.9, 3.0], [1.9, 2.6, -5.3], [-1.9, 2.6, -5.3]],
     cam: { dist: 19, height: 4.6 },
   },
 };
+// Grenzen: so hoch darf man fliegen, so nah an den Kartenrand; danach „Kehre um!“ und nach
+// BREAK_T Sekunden bricht das Flugzeug auseinander (sofort, wenn es den Rand erreicht)
+export const FLIGHT_LIMITS = { warnAlt: 950, maxAlt: 1150, edgeWarn: 320, breakT: 7 };
+
 // abgeleitete Größen: Auftriebsfaktor (bei vs und clMax trägt der Flügel genau das Gewicht) und
 // Formwiderstand (bei vmax und Vollgas sind Schub und Widerstand gleich)
 for (const T of Object.values(PLANE_TYPES)) {
@@ -151,6 +160,8 @@ export class Plane {
   /** Auf den Abstellplatz: Fahrwerk unten, Motor aus, Bremse an. */
   reset() {
     const s = this.stand;
+    this.inAirBreak = false;
+    this.probeOk = false;
     this.gh = s.heading;
     this.gp = 0;
     this.gr = 0;
@@ -167,6 +178,10 @@ export class Plane {
     this.wobble = 0;
     this.airT = 0;
     this.gHold = null;
+    this.outT = 0;
+    this.warnText = '';
+    this.idleT = 0;
+    this.probePrev = null;
     this.destroyed = false;
     this.wreckT = 0;
     this.load = 1;
@@ -278,10 +293,14 @@ export class Plane {
     let ev = null;
     if (this.onGround) {
       ev = this.stepGround(dt, ctl);
+      this.probeOk = false;
+      this.outT = 0;
+      this.warnText = '';
     } else {
       const n = Math.max(1, Math.ceil(dt * 90));
       const h = dt / n;
       for (let i = 0; i < n && !ev; i++) ev = this.stepAir(h, ctl);
+      if (!ev && !this.onGround) ev = this.airHit() || this.limits(dt);
     }
     if (this.destroyed) return ev;
     this.propAng += this.rpm * dt * 60;
@@ -435,6 +454,104 @@ export class Plane {
     return this.contact();
   }
 
+  /**
+   * In der Luft gegen Hindernisse: Jeder Prüfpunkt fährt die Strecke seit dem letzten Bild ab
+   * (Gebäude, Bäume, Masten, Liftstützen, andere Flugzeuge). Dazu die Liftseile gegen die vom
+   * Flügel und vom Rumpf überstrichenen Flächen.
+   */
+  airHit() {
+    const T = this.T;
+    const W = this.world;
+    _m.makeRotationFromQuaternion(this.quat);
+    const n = T.probes.length;
+    if (!this.probePrev) this.probePrev = T.probes.map(() => new THREE.Vector3());
+    const prev = this.probePrev;
+    const fresh = !this.probeOk;
+    const cur = (this.probeCur ||= T.probes.map(() => new THREE.Vector3()));
+    for (let i = 0; i < n; i++) cur[i].set(T.probes[i][0], T.probes[i][1], T.probes[i][2]).applyMatrix4(_m).add(this.pos);
+    let res = null;
+    if (!fresh && W.segmentHit) {
+      const skip = (c) => c.plane === this;
+      let best = 1;
+      let hitC = null;
+      for (let i = 0; i < n; i++) {
+        const a = prev[i];
+        const b = cur[i];
+        const c = W.segmentHit(a.x, a.y, a.z, b.x, b.y, b.z, skip);
+        if (c && W.segHit.t < best) {
+          best = W.segHit.t;
+          hitC = c;
+        }
+      }
+      if (hitC) {
+        const kmhV = Math.round(this.vel.length() * 3.6 * SPEED_DISPLAY);
+        const tall = hitC.maxY - hitC.minY;
+        const wide = hitC.obb ? 2 * Math.max(hitC.hl, hitC.hw) : Math.max(hitC.maxX - hitC.minX, hitC.maxZ - hitC.minZ);
+        const tree = !hitC.cam && hitC.camPush && (hitC.solid === false || wide < 2);
+        const what = hitC.plane ? 'in ein anderes Flugzeug' : tree ? 'in einen Baum'
+          : wide < 2.5 && tall > 6 ? 'gegen einen Mast' : tall > 3 ? 'in ein Gebäude' : 'gegen ein Hindernis';
+        res = this.crash('obstacle', `${what[0].toUpperCase()}${what.slice(1)} geflogen (${kmhV} km/h)`);
+      } else if (this.cableHit(prev, cur)) {
+        const kmhV = Math.round(this.vel.length() * 3.6 * SPEED_DISPLAY);
+        res = this.crash('cable', `In ein Liftseil geflogen (${kmhV} km/h)`);
+      }
+    }
+    if (!res) {
+      for (let i = 0; i < n; i++) prev[i].copy(cur[i]);
+      this.probeOk = true;
+    }
+    return res;
+  }
+
+  /** Liftseile: von Flügel (Spitze–Spitze) und Rumpf (Nase–Leitwerk) überstrichene Flächen. */
+  cableHit(prev, cur) {
+    const segs = this.world.ski?.liftSys?.cables;
+    if (!segs) return false;
+    const x = this.pos.x;
+    const z = this.pos.z;
+    const y = this.pos.y;
+    // Paare: Flügelspitzen, Bauch–Seitenleitwerk, Nase–Bauch, Höhenleitwerk
+    const pairs = [[1, 2], [8, 5], [0, 8], [6, 7]];
+    for (let k = 0; k < segs.length; k += 6) {
+      const x1 = segs[k];
+      const y1 = segs[k + 1];
+      const z1 = segs[k + 2];
+      const x2 = segs[k + 3];
+      const y2 = segs[k + 4];
+      const z2 = segs[k + 5];
+      if (Math.min(x1, x2) > x + 14 || Math.max(x1, x2) < x - 14 || Math.min(z1, z2) > z + 14 || Math.max(z1, z2) < z - 14) continue;
+      if (Math.min(y1, y2) > y + 14 || Math.max(y1, y2) < y - 14) continue;
+      _t.set(x1, y1, z1);
+      _w.set(x2, y2, z2);
+      for (const [a, b] of pairs) {
+        if (segTri(_t, _w, prev[a], prev[b], cur[b]) || segTri(_t, _w, prev[a], cur[b], cur[a])) return true;
+      }
+    }
+    return false;
+  }
+
+  /** Kartenrand und Höhengrenze: warnen, dann bricht das Flugzeug auseinander. */
+  limits(dt) {
+    const L = FLIGHT_LIMITS;
+    const p = this.pos;
+    const edge = Math.min(p.x - PLAY.x0, PLAY.x1 - p.x, p.z - PLAY.z0, PLAY.z1 - p.z);
+    const high = p.y > L.warnAlt;
+    const far = edge < L.edgeWarn;
+    if (!high && !far) {
+      this.outT = Math.max(0, this.outT - dt * 2);
+      this.warnText = '';
+      return null;
+    }
+    this.outT += dt;
+    const left = Math.max(0, Math.ceil(L.breakT - this.outT));
+    this.warnText = `KEHRE UM! ${far ? 'Kartenrand' : 'Zu hoch'} – ${left} s`;
+    if (this.outT >= L.breakT || edge < 25 || p.y > L.maxAlt) {
+      this.warnText = '';
+      return this.crash('breakup', far ? 'Am Kartenrand auseinandergebrochen' : 'In zu großer Höhe auseinandergebrochen', true);
+    }
+    return null;
+  }
+
   /** Bodenberührung in der Luft: Landung oder Absturz. */
   contact() {
     if (this.airT < 0.3 && this.vel.y > -0.5) return null;
@@ -536,17 +653,20 @@ export class Plane {
 
   // ------------------------------------------------------------ Absturz
 
-  crash(reason, detail) {
+  /** inAir: bricht in der Luft auseinander (Explosion dort, Trümmer fallen, kein Wrack am Boden). */
+  crash(reason, detail, inAir = false) {
     const speed = this.vel.length();
     this.destroyed = true;
     this.wreckT = 0;
     this.respawnT = 0;
     this.rpm = 0;
     this.thr = 0;
+    this.warnText = '';
+    this.probeOk = false;
     // Trümmerhaufen liegt am Boden
     const W = this.world;
     const gy = W.groundHeightAt(this.pos.x, this.pos.z, this.pos.y + 2);
-    const y = Math.max(gy, Math.min(this.pos.y, gy + 1));
+    const y = inAir ? this.pos.y : Math.max(gy, Math.min(this.pos.y, gy + 1));
     const fx = this.fx;
     if (fx) {
       const cols = [new THREE.Color(this.livery.main).getHex(), 0xeeeeea, 0x2b2d30, 0x8a8f94];
@@ -568,9 +688,14 @@ export class Plane {
     }
     _e.setFromQuaternion(this.quat, 'YXZ');
     this.quat.setFromEuler(_e.set(0.05 * (rnd() - 0.5), _e.y, (rnd() - 0.5) * 0.3, 'YXZ'));
-    this.pos.y = y - 0.6;
-    this.vel.set(0, 0, 0);
     this.wreckY = y;
+    this.inAirBreak = inAir;
+    if (inAir) {
+      // zerbrochen: nichts bleibt am Boden liegen
+      this.root.visible = false;
+      this.wreckT = 40;
+    } else this.pos.y = y - 0.6;
+    this.vel.set(0, 0, 0);
     this.place();
     this.updateColliders();
     return { type: 'crash', reason, detail, speed };
@@ -578,6 +703,10 @@ export class Plane {
 
   /** Brennendes Wrack, später wieder ein neues Flugzeug auf dem Abstellplatz. */
   updateWreck(dt) {
+    if (this.inAirBreak) {
+      this.wreckT += dt;
+      return;
+    }
     this.wreckT += dt;
     const fx = this.fx;
     if (fx && this.root.visible) {
@@ -777,9 +906,18 @@ export class Planes {
       } else if (p !== this.active && (!p.onGround || p.vel.lengthSq() > 0.01)) {
         // ohne Pilot: Gas weg, Ruder los – rollt aus bzw. gleitet zu Boden
         p.fly(dt, { pitch: 0, roll: 0, throttle: 0, brake: true });
+      } else if (p !== this.active) {
+        // irgendwo abgestellt: nach 2 Minuten zurück auf den Platz (wenn niemand hinschaut)
+        const s = p.stand;
+        const away = Math.hypot(p.pos.x - s.x, p.pos.z - s.z) > 15;
+        p.idleT = away ? p.idleT + dt : 0;
+        if (p.idleT > 120) {
+          const seen = (x, z) => Math.hypot(camPos.x - x, camPos.z - z) < 180;
+          if (!seen(p.pos.x, p.pos.z) && !seen(s.x, s.z) && !this.occupied(s, p)) p.reset();
+        }
       }
       const d = Math.hypot(p.pos.x - camPos.x, p.pos.z - camPos.z);
-      if (!p.destroyed || p.wreckT <= 75) p.root.visible = d < 1600;
+      if (!p.destroyed || (p.wreckT <= 75 && !p.inAirBreak)) p.root.visible = d < 1600;
     }
   }
 
@@ -787,6 +925,31 @@ export class Planes {
   occupied(s, self) {
     return this.list.some((o) => o !== self && !o.destroyed && Math.hypot(o.pos.x - s.x, o.pos.z - s.z) < 12);
   }
+}
+
+/** Schneidet die Strecke p→q das Dreieck (a, b, c)? (Möller–Trumbore) */
+const _e1 = new THREE.Vector3();
+const _e2 = new THREE.Vector3();
+const _h = new THREE.Vector3();
+const _s = new THREE.Vector3();
+const _qq = new THREE.Vector3();
+const _d = new THREE.Vector3();
+function segTri(p, q, a, b, c) {
+  _d.subVectors(q, p);
+  _e1.subVectors(b, a);
+  _e2.subVectors(c, a);
+  _h.crossVectors(_d, _e2);
+  const det = _e1.dot(_h);
+  if (Math.abs(det) < 1e-9) return false;
+  const inv = 1 / det;
+  _s.subVectors(p, a);
+  const u = inv * _s.dot(_h);
+  if (u < 0 || u > 1) return false;
+  _qq.crossVectors(_s, _e1);
+  const v = inv * _d.dot(_qq);
+  if (v < 0 || u + v > 1) return false;
+  const t = inv * _e2.dot(_qq);
+  return t >= 0 && t <= 1;
 }
 
 // ---------------------------------------------------------------- Kamera

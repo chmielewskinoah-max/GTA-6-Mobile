@@ -836,6 +836,8 @@ export function buildLiftSystem(ski, H) {
       return cabin;
     },
     byKey: Object.fromEntries(lines.map((l) => [l.key, l])),
+    /** Seilstücke [x1, y1, z1, x2, y2, z2, …] (Flugzeuge prüfen, ob sie hineinfliegen). */
+    cables: Float32Array.from(cableLines),
     update(dt, cam) {
       acc += dt;
       for (const L of lines) {

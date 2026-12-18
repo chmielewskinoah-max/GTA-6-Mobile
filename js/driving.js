@@ -815,7 +815,7 @@ export class CarController {
     const ev = pl.fly(dt, ctl);
     if (this.state !== 'fly') return;
     pl.seatPlayer(this.player, ctl, dt);
-    this.flight.update(pl, dt, this.planeWarn?.(pl) || '');
+    this.flight.update(pl, dt, pl.warnText || this.planeWarn?.(pl) || '');
     if (ev) this.onPlaneEvent?.(ev, pl);
   }
 
