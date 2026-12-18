@@ -308,7 +308,7 @@ todDef.current = () => {
 todDef.status = () => dayNight.clock;
 
 // Als PWA gibt es keinen Neu-laden-Knopf vom Browser
-document.getElementById('btn-reload').addEventListener('click', () => location.reload());
+document.getElementById('btn-pagereload').addEventListener('click', () => location.reload());
 
 let paused = false;
 // Große Karte: Minimap antippen oder Taste M (pausiert das Spiel)
