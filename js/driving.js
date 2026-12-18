@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SPEED_DISPLAY, ACCEL_SCALE } from './traffic.js';
+import { SPEED_DISPLAY, ACCEL_SCALE, BRAKE_GAIN } from './traffic.js';
 import { EngineSim } from './engine.js';
 
 // Auto übernehmen und fahren:
@@ -606,7 +606,7 @@ export class CarController {
     let sqT = 0;
     if (!c.air && !dead) {
       const aRef = t.perf.aT / ACCEL_SCALE;
-      sqT = this.aF > 0 ? Math.min(1.3, this.aF / aRef) * 0.016 : Math.max(-1.2, this.aF / t.perf.brake) * 0.02;
+      sqT = this.aF > 0 ? Math.min(1.3, this.aF / aRef) * 0.016 : Math.max(-1.2, this.aF / (t.perf.brake * BRAKE_GAIN)) * 0.02;
       if (c.hold) sqT = gasIn > 0.6 ? 0.03 : 0.005;
       sqT += 0.028 * (c.lspin || 0);
       sqT *= 1 + Math.max(0, (t.handling.roll - 0.004) * 90); // SUV federt weicher

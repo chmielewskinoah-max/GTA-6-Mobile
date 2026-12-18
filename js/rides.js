@@ -23,14 +23,14 @@ const kmhToMs = (k) => k / 3.6 / SPEED_DISPLAY;
 export const RIDE_TYPES = {
   sled: {
     name: 'Schneemobil', brand: 'Nordwind', model: 'Kufe 600',
-    vmax: kmhToMs(240), accel: 14.4, brake: 16, rev: kmhToMs(25), roll: 1.1, drag: 0.004,
+    vmax: kmhToMs(240), accel: 14.4, brake: 24, rev: kmhToMs(25), roll: 1.1, drag: 0.004,
     turn: 1.9, turnHigh: 0.42, yawResp: 7, slideLag: 0.38, grip: 2.6,
     slope: 0.62, cam: 'sled', probes: [[0.75, 0.62], [-0.75, 0.62]], mass: 1,
     enterDist: 2.1, exitSide: 1.25, follow: 0.12,
   },
   groomer: {
     name: 'Pistenraupe', brand: 'Bergbär', model: 'PR 480',
-    vmax: kmhToMs(70), accel: 4.6, brake: 8, rev: kmhToMs(15), roll: 2.2, drag: 0,
+    vmax: kmhToMs(70), accel: 4.6, brake: 12, rev: kmhToMs(15), roll: 2.2, drag: 0,
     turn: 0.78, turnHigh: 0.55, turnDrop: 0.5, yawResp: 3, slideLag: 0, grip: 14, pivot: true,
     slope: 0.22, cam: 'groomer', probes: [[2.35, 2.3], [0, 2.4], [-2.35, 2.3]], mass: 8,
     enterDist: 3.6, exitSide: 3.1, follow: 0.4,

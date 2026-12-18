@@ -44,6 +44,8 @@ const TIME_SCALE = 0.7;
 export const ACCEL_SCALE = TIME_SCALE * SPEED_DISPLAY;
 const MAX_REV = 12.5; // rückwärts höchstens (Spielwelt; ≈ 68 km/h auf dem Tacho)
 const HB_DECEL = 5;        // Verzögerung mit blockierten Hinterrädern (m/s²)
+/** Bremse des gefahrenen Autos: 1,5 × der Modellwert aus cars.js (perf.brake) – kürzerer Bremsweg. */
+export const BRAKE_GAIN = 1.5;
 const MAX_SKIDS = 700;     // Bremsspur-Segmente (Ringpuffer)
 const SKIN_TONES = ['#f2cdb0', '#e5b48f', '#d09a72', '#b57d56', '#8d5b3c', '#634029'];
 const SHIRTS = ['#c0392b', '#2c6fbb', '#f2f2f0', '#222326', '#e3b23c', '#5b8c5a', '#8e44ad', '#16a085', '#7f8c8d', '#1f3a5f'];
@@ -1297,7 +1299,7 @@ export class Traffic {
       // Launch Control scharf: das Auto steht auf der Bremse, Gas dreht nur den Motor hoch
       sp -= Math.sign(sp) * Math.min(Math.abs(sp), P.brake * dt);
     } else if (throttle > 0.05) {
-      if (sp < -0.3) sp += P.brake * brakeG * throttle * dt;
+      if (sp < -0.3) sp += P.brake * BRAKE_GAIN * brakeG * throttle * dt;
       else {
         // wenig Gas = niedrige Endgeschwindigkeit (halbes Gas ≈ halbe Höchstgeschwindigkeit)
         const limit = vmax * throttle;
@@ -1305,7 +1307,7 @@ export class Traffic {
         else sp -= Math.min(sp - limit, (1.4 + drag(sp)) * dt); // Motorbremse bis aufs Limit
       }
     } else if (throttle < -0.05) {
-      if (sp > 0.3) sp += P.brake * brakeG * throttle * dt;
+      if (sp > 0.3) sp += P.brake * BRAKE_GAIN * brakeG * throttle * dt;
       else sp = Math.max(sp + 6 * throttle * dt, Math.min(sp, -MAX_REV * -throttle));
     } else {
       // kein Gas: zügig ausrollen (Rollwiderstand + Luftwiderstand)
