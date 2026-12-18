@@ -1055,6 +1055,19 @@ function frame(H, x, z, y, rot) {
       const [wx, wz] = W(lx, lz);
       H.signAt(slot, wx, y + ly, wz, rot + face, sw, sh, both);
     },
+    /**
+     * Schild auf einer Platte mit Rahmen (Dicke t), von beiden Seiten lesbar; Mitte (lx, ly, lz),
+     * Blick nach face (0, ±π/2 oder π im Stationsrahmen).
+     */
+    plate(slot, lx, ly, lz, face, sw, sh, t = 0.06, hex = '#2d3136') {
+      const nx = Math.round(Math.sin(face));
+      const nz = Math.round(Math.cos(face));
+      const across = Math.abs(nx) > 0;
+      this.box(lx, ly - sh / 2 - 0.05, lz, across ? t : sw + 0.1, sh + 0.1, across ? sw + 0.1 : t, hex, true);
+      const o = t / 2 + 0.02;
+      this.sign(slot, lx + nx * o, ly, lz + nz * o, face, sw, sh);
+      this.sign(slot, lx - nx * o, ly, lz - nz * o, face + Math.PI, sw, sh);
+    },
     glow(lx, ly, lz, col = [1, 0.95, 0.85]) {
       const [wx, wz] = W(lx, lz);
       H.glows.push({ x: wx, y: y + ly, z: wz, c: col });
@@ -1069,6 +1082,31 @@ function frame(H, x, z, y, rot) {
       H.putLocal(x, y, z, rot, 'skiWin', H.winMat, w);
     },
   };
+}
+
+/**
+ * Schilderrahmen über einer Lücke in der Seitenwand (Ein- bzw. Ausgang): zwei Pfosten wachsen aus den
+ * Brüstungsenden, oben ein Querträger, darunter hängt das Schild an zwei kurzen Stangen – deutlich über
+ * Kopfhöhe und von innen wie außen lesbar.
+ */
+function portalSign(F, slot, sx, gap, hw) {
+  const STEEL = '#4a5058';
+  const x = sx * (hw - 0.12);
+  const z0 = gap[0] - 0.07;
+  const z1 = gap[1] + 0.07;
+  const zm = (z0 + z1) / 2;
+  const top = 3.75;
+  for (const z of [z0, z1]) {
+    F.box(x, 0, z, 0.14, top, 0.14, STEEL, true);
+    F.col(x, z, 0.08, 0.08, -1, top);
+  }
+  F.box(x, top - 0.14, zm, 0.16, 0.14, z1 - z0 + 0.14, STEEL, true);
+  const sw = Math.min(2.6, gap[1] - gap[0] - 0.3);
+  const sh = sw / 4;
+  const hang = top - 0.14;
+  const cy = hang - 0.16 - 0.05 - sh / 2;
+  for (const o of [-1, 1]) F.rod(x, cy + sh / 2 + 0.05, zm + o * sw * 0.36, x, hang, zm + o * sw * 0.36, 0.025, STEEL);
+  F.plate(slot, x, cy, zm, (sx * Math.PI) / 2, sw, sh);
 }
 
 /** Absperrung aus Pfosten und zwei Stangen zwischen zwei Punkten (lokal), mit Kollision. */
@@ -1250,12 +1288,9 @@ function buildDetachStation(line, end, H) {
         line.gates.push({ x: gx, y: y + 1.1, z: gz, h: rot, lx: xw, lz: lz + 0.1 + pitch / 2, st: end, w: pitch });
       }
     }
-    F.sign(atlas.slots.entry, -hw - 0.14, 2.35, (e0 + e1) / 2, -Math.PI / 2, 2.4, 0.6);
+    portalSign(F, atlas.slots.entry, -1, T.entry, hw);
   }
-  if (hasExit) {
-    const [x0e, x1e] = T.exit;
-    F.sign(top ? atlas.slots.exitTop : atlas.slots.exitOut, hw + 0.14, 2.35, (x0e + x1e) / 2, Math.PI / 2, 2.4, 0.6);
-  }
+  if (hasExit) portalSign(F, top ? atlas.slots.exitTop : atlas.slots.exitOut, 1, T.exit, hw);
 
   // ---------- Liftwart-Häuschen ----------
   const bw = gondola ? 2.0 : 1.7;
@@ -1435,16 +1470,17 @@ function buildTbarStation(line, end, H) {
     }
     F.box(-g2, 0.01, bz, 1.6, 0.03, 1.2, '#2b2e33'); // Gummimatte am Einstiegspunkt
     F.box(-g2, 0.04, bz - 0.55, 1.6, 0.02, 0.12, '#f0c020');
-    F.box(-g2 - 1.9, 0, bz - 1, 0.12, 2.6, 0.12, '#5b3a22');
-    F.sign(atlas.slots.entry, -g2 - 1.9, 2.3, bz - 1, Math.PI, 1.8, 0.45, true);
+    F.box(-g2 - 1.9, 0, bz - 1, 0.12, 2.95, 0.12, '#5b3a22');
+    F.col(-g2 - 1.9, bz - 1, 0.1, 0.1, -1, 2.95);
+    F.plate(atlas.slots.entry, -g2 - 1.9, 2.8, bz - 1, Math.PI, 1.8, 0.45, 0.16, '#5b3a22');
     bench(F, hx, -2.4, Math.PI);
     F.lamp(-g2 - 2.6, -4.6, 3.8);
   } else {
     // Bergstation: Ausstiegsstelle vor dem Rad (rechts der Spur ist die Ausfahrt)
     const rz = T.release;
-    F.box(g2 + 1.9, 0, rz, 0.12, 2.8, 0.12, '#5b3a22');
-    F.col(g2 + 1.9, rz, 0.1, 0.1, -1, 2.8);
-    F.sign(atlas.slots.exitTop, g2 + 1.9, 2.45, rz, 0, 2.0, 0.5, true);
+    F.box(g2 + 1.9, 0, rz, 0.12, 3.05, 0.12, '#5b3a22');
+    F.col(g2 + 1.9, rz, 0.1, 0.1, -1, 3.05);
+    F.plate(atlas.slots.exitTop, g2 + 1.9, 2.85, rz, 0, 2.0, 0.5, 0.16, '#5b3a22');
     F.box(g2, 0.02, rz, 2.0, 0.03, 0.14, '#f0c020');
     F.lamp(g2 + 3.2, rz + 3, 3.6);
   }
