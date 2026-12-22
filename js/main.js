@@ -24,6 +24,7 @@ import { Graphics, PRESETS, SHADOW_LEVELS } from './graphics.js';
 import { analyseType } from './damage.js';
 import { Rides } from './rides.js';
 import { LiftRider } from './liftride.js';
+import { Skiing } from './skiing.js';
 import { Planes, PlaneCam } from './planes.js';
 import { FlightUI } from './flightui.js';
 import { Arsenal } from './weapons.js';
@@ -139,6 +140,15 @@ const rides = new Rides({ scene, world, traffic, npcs });
 const liftRider = new LiftRider({ world, scene });
 carCtl.rides = rides;
 carCtl.lifts = liftRider;
+// Skifahren: eigene Physik (skiing.js); vorläufige Steuerung über Tastatur/Joystick
+const skiing = new Skiing({ world, player, tpCam, traffic });
+carCtl.skiing = skiing;
+carCtl.skiInput = (input) => ({
+  steer: input.steer || (Math.abs(input.moveX) > 0.15 ? input.moveX : 0),
+  brake: input.brake,
+  tuck: input.gas,
+  jump: input.jump,
+});
 // Flugzeuge am Flugplatz (fliegbar), Flug-Bedienung und -Kamera
 const planes = new Planes({ scene, world, fx });
 const planeCam = new PlaneCam(camera, world);
@@ -600,6 +610,9 @@ function frame(now) {
     camFollow = want === 0 ? 0 : camFollow + (want - camFollow) * Math.min(1, dt * 0.8);
     rideFocus.set(r.x, r.y, r.z);
     tpCam.update(dt, rideFocus, followYaw, Math.min(2.5, Math.abs(r.speed) * 0.08), camFollow);
+  } else if (carCtl.state === 'ski') {
+    // Skifahren: hinter der Figur, Blick in Fahrtrichtung
+    skiing.updateCamera(dt);
   } else if (carCtl.state === 'lift') {
     // im Lift: überall frei umsehen (Wischen), zwei Finger / Mausrad zoomen; die Kamera fährt mit
     tpCam.zoom(input.zoom);
@@ -727,4 +740,4 @@ overlay.classList.add('ready');
 overlay.addEventListener('pointerdown', startGame, { once: true });
 
 // für Debugging / Tests
-window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu };
+window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing };

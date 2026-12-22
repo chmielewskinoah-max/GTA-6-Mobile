@@ -1465,6 +1465,8 @@ export function buildWorld(scene, renderer) {
     groundHeightAt,
     waterDepthAt,
     snowAt,
+    /** Präparierte Piste: 1 = mitten drauf, 0 = daneben (Skifahren). */
+    pisteAt: (x, z) => (x < -1780 ? pisteMask(x, z) : 0),
     resolveCollisions,
     /** Bewegliches Hindernis anmelden (obb-Kasten; solid = false schaltet es kurz ab). */
     addDynamic: (c) => dynamic.push(c),

@@ -1,0 +1,1007 @@
+import * as THREE from 'three';
+import { SPEED_DISPLAY } from './traffic.js';
+import { CELL, CHUNK } from './terrain.js';
+import { WORLD } from './layout.js';
+
+// Skifahren: eigene Physik mit festem Zeitschritt (unabhängig von der Bildrate), geglätteter Boden,
+// Ski- und Fahrtrichtung getrennt (die Kanten ziehen die Fahrt nach), Carven/Rutschen, Anschieben,
+// Abheben an Kanten und Kuppen, Körperhaltung. Zustand 'ski' in driving.js; Steuerung, Kamera,
+// Effekte, Tricks und Laden hängen sich über die Schnittstelle unten an.
+
+// ================================================================ Stellwerte
+// Alle Fahrwerte an einer Stelle. Geschwindigkeiten in m/s der Spielwelt (Tacho = × 3,6 × 1,5).
+export const SKI = {
+  DT: 1 / 120,            // fester Physik-Zeitschritt (s)
+  G: 9.8,
+
+  // --- Gleiten -------------------------------------------------------------
+  FRICTION: 0.03,         // Gleitreibung auf der Piste (× Normalkraft)
+  FRICTION_OFF: 0.06,     // im Tiefschnee neben der Piste
+  DEEP_DRAG: 0.03,        // Tiefschnee: zusätzlich × v (bremst schnelle Fahrt stärker)
+  FRICTION_PLOWED: 0.3,   // geräumte Flächen, Straßen, Wege
+  FRICTION_GRASS: 0.55,   // Gras, Erde (kaum Schnee)
+  DRAG_UP: 0.0124,        // Luftwiderstand aufrecht (× v²) → 33 % Gefälle ≈ 15 m/s
+  DRAG_TUCK: 0.0058,      // in der Hocke (× v²)       → 33 % Gefälle ≈ 22 m/s
+  AIR_DRAG: 0.006,        // im Flug (× v²)
+
+  // --- Lenken --------------------------------------------------------------
+  STEER_IN: 0.035,        // s: so schnell baut sich die Lenkung auf (Zeitkonstante; sichtbar sofort)
+  STEER_OUT: 0.07,        // s: so schnell geht sie zurück
+  TURN_SLOW: 2.7,         // rad/s höchste Drehrate der Ski bei wenig Tempo (voll gelenkt)
+  TURN_LAT: 24,           // m/s²: bei Tempo dreht man voll gelenkt so scharf, dass diese Querbeschleunigung nötig wäre
+                          //       (Drehrate = TURN_LAT / Tempo) → mehr als die Kante hält: rutschen
+  HOLD_STEER: 0.52,       // Taste nur halten = so stark gelenkt (sauberes Carven); nach außen ziehen bis 1 (Rutschen)
+  GRIP: 1.6,              // Kantengriff: höchste Querbeschleunigung = GRIP × Normalkraft
+  CARVE_LOSS: 0.035,      // Carven kostet so viel Tempo je m/s Richtungsänderung
+  SKID_LOSS: 0.55,        // Rutschen: zusätzliche Bremsung je m/s Querrutschen (1/s)
+
+  // --- Bremsen, Anschieben, Hocke ------------------------------------------
+  BRAKE: 6.5,             // m/s² Bremsen (beide Tasten)
+  BRAKE_ANGLE: 1.2,       // rad: so quer stehen die Ski beim Bremsen
+  HOLD_STILL: 0.6,        // m/s: darunter bleibt man beim Bremsen stehen (auch am Hang)
+  PUSH_V: 3.4,            // m/s: bis zu diesem Tempo schiebt die Figur mit den Stöcken an
+  PUSH_A: 2.4,            // m/s² Anschieben
+  PUSH_SLOPE: 1.0,        // nur wenn der Hang weniger als so viel antreibt (m/s²)
+  UPHILL_TURN: 1.6,       // rad/s: steht man bergauf und kommt nicht weiter, drehen die Ski talwärts
+  TUCK_T: 0.14,           // s: in die Hocke / heraus
+  TUCK_TURN: 0.82,        // in der Hocke dreht man etwas langsamer
+
+  // --- Springen, Fliegen, Landen -------------------------------------------
+  POP: 3.3,               // m/s Absprung (nach oben wischen) → gut einen halben Meter hoch
+  POP_LIP: 2.2,           // m/s zusätzlich an der Schanzenkante (die Schanze wirft schon nach oben)
+  LIP_WINDOW: 0.15,       // s: auf der Schanzenrampe wird der Absprung bis zur Kante aufgehoben (so lange nach dem Verlassen der Rampe noch)
+  COYOTE: 0.12,           // s: nach dem Abheben zählt ein Absprung noch
+  LIFT_MARGIN: 1.5,       // m/s²: Abheben erst, wenn der Boden um so viel schneller wegfällt als g
+  MICRO_AIR: 0.16,        // s: kürzere Flüge zählen nicht als Sprung (kein Zittern, keine Landung)
+  LAND_HARD: 7,           // m/s senkrecht zum Hang: darüber wackelt man und verliert Tempo
+  STEP_UP: 0.32,          // m: so hohe Kanten (Bordstein, Wegrand) fährt man hinauf
+
+  // --- Körper ----------------------------------------------------------------
+  LEAN_MAX: 0.62,         // rad: höchste Schräglage in Kurven
+  RADIUS: 0.32,           // Kollision (m)
+  HEIGHT: 1.75,
+};
+
+/**
+ * Ski-Modelle (Laden: Sporthaus Firngrat). Faktoren auf die Stellwerte oben.
+ *  drag    Luftwiderstand (kleiner = schneller)
+ *  turn    Drehrate        grip   Kantengriff       steady  Lenkung ruhiger bei Tempo (0..1)
+ *  spin    Drehen in der Luft (Tricks)     pop  Absprung     land  Landungen verzeihen mehr
+ */
+export const SKI_MODELS = {
+  allround: {
+    id: 'allround', name: 'Bergfink 78', kind: 'Allround', price: 1500,
+    info: 'Gutmütig und leicht zu fahren – für alle Pisten.',
+    drag: 1, turn: 1, grip: 1, steady: 0, spin: 1, pop: 1, land: 1.2,
+    colors: ['#2a7fd4', '#f2f4f6', '#1b1c1f'],
+  },
+  race: {
+    id: 'race', name: 'Steilblitz RS', kind: 'Race', price: 6500,
+    info: 'Schnell und ruhig bei hohem Tempo, hält die Kante – braucht mehr Platz zum Drehen.',
+    drag: 0.86, turn: 0.84, grip: 1.18, steady: 0.35, spin: 0.85, pop: 0.95, land: 0.9,
+    colors: ['#d4232c', '#f4f4f4', '#18191c'],
+  },
+  freestyle: {
+    id: 'freestyle', name: 'Twister Park', kind: 'Freestyle', price: 4500,
+    info: 'Wendig, springt höher und dreht schneller – ideal für den Funpark.',
+    drag: 1.05, turn: 1.12, grip: 1.0, steady: 0, spin: 1.3, pop: 1.12, land: 1.15, twin: true,
+    colors: ['#9bd21e', '#1b1c1f', '#ff4fa3'],
+  },
+};
+
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const sstep = (a, b, v) => {
+  const t = clamp((v - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+const damp = (cur, tgt, rate, dt) => cur + (tgt - cur) * (1 - Math.exp(-rate * dt));
+export const kmh = (v) => Math.round(Math.abs(v) * 3.6 * SPEED_DISPLAY);
+
+// ================================================================ Boden
+
+/**
+ * Geglätteter Boden fürs Skifahren. Das Gelände ist ein 4-m-Dreiecksraster – darauf springt die
+ * Neigung an jeder Dreieckskante. Hier läuft durch dieselben Rasterpunkte eine glatte Fläche
+ * (bikubisch, Catmull-Rom): Höhe und Neigung ändern sich stetig, Figur und Kamera ruckeln nicht.
+ * Die Funpark-Elemente (Schanzen, Halfpipe) kommen exakt obendrauf – ihre Kanten bleiben scharf.
+ * Brücken, Mauern, Boxen und Rails: wo sie höher sind, zählt ihre Oberfläche.
+ */
+export class SkiGround {
+  constructor(world) {
+    this.world = world;
+    this.terrain = world.terrain;
+    this.ski = world.ski;
+    this.N = CHUNK / CELL;
+    this.CX = (WORLD.x1 - WORLD.x0) / CHUNK;
+    this.CZ = (WORLD.z1 - WORLD.z0) / CHUNK;
+    this.MAXI = this.CX * this.N;
+    this.MAXJ = this.CZ * this.N;
+    this.lastKey = -1;
+    this.lastGrid = null;
+    this.p = new Float32Array(16);
+  }
+
+  /** Höhe des Rasterpunkts (I, J) (dieselben Werte wie das Gelände-Mesh). */
+  vtx(I, J) {
+    const N = this.N;
+    I = I < 0 ? 0 : I > this.MAXI ? this.MAXI : I;
+    J = J < 0 ? 0 : J > this.MAXJ ? this.MAXJ : J;
+    const ci = Math.min(this.CX - 1, Math.floor(I / N));
+    const cj = Math.min(this.CZ - 1, Math.floor(J / N));
+    const key = ci * 1000 + cj;
+    if (key !== this.lastKey) {
+      this.lastKey = key;
+      this.lastGrid = this.terrain.grid(ci, cj);
+    }
+    return this.lastGrid[(J - cj * N) * (N + 1) + (I - ci * N)];
+  }
+
+  /** Glattes Gelände: out.h, out.gx (dh/dx), out.gz (dh/dz). */
+  smooth(x, z, out) {
+    const gx = (x - WORLD.x0) / CELL;
+    const gz = (z - WORLD.z0) / CELL;
+    const I = Math.floor(gx);
+    const J = Math.floor(gz);
+    const tx = gx - I;
+    const tz = gz - J;
+    const p = this.p;
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) p[j * 4 + i] = this.vtx(I - 1 + i, J - 1 + j);
+    const wx = cr(tx, W0);
+    const dx = crd(tx, D0);
+    const wz = cr(tz, W1);
+    const dz = crd(tz, D1);
+    let h = 0;
+    let hx = 0;
+    let hz = 0;
+    for (let j = 0; j < 4; j++) {
+      let row = 0;
+      let rowD = 0;
+      for (let i = 0; i < 4; i++) {
+        const v = p[j * 4 + i];
+        row += wx[i] * v;
+        rowD += dx[i] * v;
+      }
+      h += wz[j] * row;
+      hx += wz[j] * rowD;
+      hz += dz[j] * row;
+    }
+    out.h = h;
+    out.gx = hx / CELL;
+    out.gz = hz / CELL;
+    return out;
+  }
+
+  /**
+   * Boden unter (x, z) für jemanden auf Höhe y: out.h, out.n (Normale), out.feat (Funpark-Höhe
+   * über dem Hang), out.kind ('snow' | 'support' | 'deck').
+   */
+  sample(x, z, y, out, dx = 0, dz = 1) {
+    this.smooth(x, z, out);
+    let h = out.h;
+    let gx = out.gx;
+    let gz = out.gz;
+    out.kind = 'snow';
+    out.feat = 0;
+    const S = this.ski;
+    if (S?.surfaceAt) {
+      const b = S.park?.box;
+      if (b && x > b[0] - 1 && x < b[1] + 1 && z > b[2] - 1 && z < b[3] + 1) {
+        // Neigung in Fahrtrichtung von hinten gemessen: an einer Kante (Schanze, Tisch) zählt die Fläche,
+        // auf der man gerade ist, nicht ein Mittel aus beiden
+        const e = 0.05;
+        const f0 = S.surfaceAt(x, z);
+        const back = (f0 - S.surfaceAt(x - dx * e, z - dz * e)) / e;
+        const side = (S.surfaceAt(x + dz * e, z - dx * e) - S.surfaceAt(x - dz * e, z + dx * e)) / (2 * e);
+        h += f0;
+        gx += back * dx + side * dz;
+        gz += back * dz - side * dx;
+        out.feat = f0;
+      }
+    }
+    // Brücken und Gelände-Ausnahmen (Felder, Straßen auf Dämmen): dann zählt der echte Boden
+    const W = this.world;
+    const exact = W.groundHeightAt(x, z, y + 1.2);
+    const tri = this.terrain.heightAt(x, z) + out.feat;
+    // nah am sichtbaren Gelände bleiben (an scharfen Kanten von Bauplätzen weicht die glatte Fläche ab)
+    if (h < tri - 0.04) h = tri - 0.04;
+    else if (h > tri + 0.1) h = tri + 0.1;
+    if (exact > tri + 0.2) {
+      h = exact;
+      const e = 0.4;
+      gx = (W.groundHeightAt(x + e, z, y + 1.2) - W.groundHeightAt(x - e, z, y + 1.2)) / (2 * e);
+      gz = (W.groundHeightAt(x, z + e, y + 1.2) - W.groundHeightAt(x, z - e, y + 1.2)) / (2 * e);
+      out.kind = 'deck';
+    }
+    // Oberkanten fester Hindernisse (Boxen, Rails, Mauern), wenn man darauf ist
+    if (W.supportAt) {
+      const top = W.supportAt(x, z, y + SKI.STEP_UP, 0.05);
+      if (top > h + 0.02) {
+        h = top;
+        gx = 0;
+        gz = 0;
+        out.kind = 'support';
+      }
+    }
+    out.h = h;
+    out.gx = gx;
+    out.gz = gz;
+    const inv = 1 / Math.sqrt(1 + gx * gx + gz * gz);
+    out.n.set(-gx * inv, inv, -gz * inv);
+    return out;
+  }
+}
+
+// Catmull-Rom-Gewichte und Ableitungen
+const W0 = new Float32Array(4);
+const W1 = new Float32Array(4);
+const D0 = new Float32Array(4);
+const D1 = new Float32Array(4);
+function cr(t, w) {
+  const t2 = t * t;
+  const t3 = t2 * t;
+  w[0] = (-t3 + 2 * t2 - t) * 0.5;
+  w[1] = (3 * t3 - 5 * t2 + 2) * 0.5;
+  w[2] = (-3 * t3 + 4 * t2 + t) * 0.5;
+  w[3] = (t3 - t2) * 0.5;
+  return w;
+}
+function crd(t, w) {
+  const t2 = t * t;
+  w[0] = (-3 * t2 + 4 * t - 1) * 0.5;
+  w[1] = (9 * t2 - 10 * t) * 0.5;
+  w[2] = (-9 * t2 + 8 * t + 1) * 0.5;
+  w[3] = (3 * t2 - 2 * t) * 0.5;
+  return w;
+}
+
+const newSample = () => ({ h: 0, gx: 0, gz: 0, n: new THREE.Vector3(0, 1, 0), feat: 0, kind: 'snow' });
+
+// ================================================================ Physik
+
+const _s = new THREE.Vector3();
+const _r = new THREE.Vector3();
+const _t = new THREE.Vector3();
+const _prev = new THREE.Vector3();
+const _col = new THREE.Vector3();
+
+/**
+ * Der Skifahrer als Massepunkt am Boden (bzw. in der Luft). Kennt Ski-Richtung (yaw) und
+ * Geschwindigkeit getrennt. step(dt, ctl) mit ctl = { steer −1..1 (rechts +), brake, tuck, jump }.
+ */
+export class Skier {
+  constructor(world) {
+    this.world = world;
+    this.ground = new SkiGround(world);
+    this.model = SKI_MODELS.allround;
+    this.pos = new THREE.Vector3();
+    this.vel = new THREE.Vector3();
+    this.n = new THREE.Vector3(0, 1, 0);
+    this.gs = newSample();
+    this.gs2 = newSample();
+    this.yaw = 0;          // Richtung der Ski (vorne = sin, cos)
+    this.u = 0;            // geglättete Lenkung
+    this.tuck = 0;         // 0 aufrecht … 1 Hocke
+    this.air = false;
+    this.airT = 0;         // Sekunden in der Luft
+    this.groundT = 0;      // Sekunden am Boden
+    this.latAcc = 0;       // Querbeschleunigung (+ = Kurve nach rechts) → Schräglage
+    this.skid = 0;         // m/s Querrutschen → Schneestaub, Kratzen
+    this.carve = 0;        // 0..1 wie sauber die Kante greift
+    this.braking = false;
+    this.pushing = false;
+    this.pushArmed = false; // Anschieben erst nach der ersten Eingabe (nach dem Anschnallen, nach dem Bremsen)
+    this.popQueued = 0;    // s: aufgehobener Absprung (kurz vor der Schanzenkante)
+    this.coyote = 0;       // s: Absprung nach dem Abheben noch möglich
+    this.lipPop = false;
+    this.events = [];      // { type: 'takeoff'|'land'|'wall'|'pop', … } – liest Skiing nach jedem Bild
+    this.surface = 1;      // 1 Piste … 0 Tiefschnee (für Effekte)
+    this.plowed = false;
+    this.feat = 0;
+    this.featKind = null;  // Funpark-Element unter den Füßen ('kicker' | 'pipe' | null)
+    this.takeoff = null;   // { y, feat, kicker, n } beim Abheben
+    this.stuckT = 0;
+    this.maxY = 0;
+  }
+
+  get speed() {
+    return this.vel.length();
+  }
+
+  /** Auf (x, z) mit Blick yaw abstellen (steht still). */
+  reset(x, z, yaw, y = null) {
+    const g = this.ground.sample(x, z, y ?? this.world.groundHeightAt(x, z, Infinity), this.gs);
+    this.pos.set(x, g.h, z);
+    this.vel.set(0, 0, 0);
+    this.n.copy(g.n);
+    this.yaw = yaw;
+    this.u = 0;
+    this.tuck = 0;
+    this.air = false;
+    this.airT = 0;
+    this.groundT = 1;
+    this.latAcc = 0;
+    this.skid = 0;
+    this.braking = false;
+    this.pushing = false;
+    this.pushArmed = false;
+    this.popQueued = 0;
+    this.coyote = 0;
+    this.events.length = 0;
+  }
+
+  /** Mit Schwung starten (z. B. oben am Schlepplift). */
+  launch(speed) {
+    this.vel.set(Math.sin(this.yaw) * speed, 0, Math.cos(this.yaw) * speed);
+    this.projectVel(this.n);
+    this.pushArmed = true;
+  }
+
+  /** Ski-Richtung auf der Hangebene (out) und rechts davon (r). */
+  basis(n, s, r) {
+    s.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+    s.addScaledVector(n, -s.dot(n)).normalize();
+    r.crossVectors(s, n); // rechts (Modell: +x = links)
+  }
+
+  /** Geschwindigkeit in die Hangebene drehen (Betrag bleibt bei kleinen Knicken erhalten). */
+  projectVel(n) {
+    const v = this.vel;
+    const sp = v.length();
+    if (sp < 1e-6) return;
+    const vn = v.dot(n);
+    v.addScaledVector(n, -vn);
+    const l = v.length();
+    if (l < 1e-6) return;
+    // kleiner Knick (Wellen, Übergänge, Halfpipe): Tempo bleibt; großer Knick: Aufprall
+    const keep = Math.abs(vn) / sp < 0.42 ? sp : l;
+    v.multiplyScalar(keep / l);
+  }
+
+  /** Reibung je nach Untergrund (Piste, Tiefschnee, geräumt, Gras); neu bestimmt alle 0,8 m. */
+  friction(x, z) {
+    const fc = this.fcache ||= { x: Infinity, z: 0, feat: -1, mu: SKI.FRICTION };
+    if (Math.abs(x - fc.x) + Math.abs(z - fc.z) < 0.8 && (this.feat > 0.05) === (fc.feat > 0.05) && this.gs.kind === fc.kind) return fc.mu;
+    fc.x = x;
+    fc.z = z;
+    fc.feat = this.feat;
+    fc.kind = this.gs.kind;
+    fc.mu = this.frictionAt(x, z);
+    return fc.mu;
+  }
+
+  frictionAt(x, z) {
+    const W = this.world;
+    const snow = W.snowAt ? W.snowAt(x, z) : { snow: 1, plowed: false };
+    const pm = this.pisteAt ? this.pisteAt(x, z) : 1;
+    this.surface = pm;
+    this.plowed = snow.plowed;
+    let mu = SKI.FRICTION_OFF + (SKI.FRICTION - SKI.FRICTION_OFF) * pm;
+    if (this.feat > 0.05) mu = SKI.FRICTION; // Funpark-Elemente sind präpariert
+    if (snow.plowed && this.gs.kind !== 'support') mu = Math.max(mu, SKI.FRICTION_PLOWED);
+    if (snow.snow < 0.6) mu = Math.max(mu, SKI.FRICTION_GRASS * (1 - snow.snow / 0.6) + mu * (snow.snow / 0.6));
+    this.deep = (1 - pm) * (snow.plowed ? 0 : 1) * (this.feat > 0.05 ? 0 : 1);
+    return mu;
+  }
+
+  step(dt, c) {
+    // Lenkung: baut sich sofort sichtbar und weich auf, geht weich zurück
+    const tgt = clamp(c.steer || 0, -1, 1);
+    const growing = Math.abs(tgt) > Math.abs(this.u) || Math.sign(tgt) !== Math.sign(this.u);
+    const steady = this.model.steady * sstep(8, 24, this.speed);
+    const tau = (growing ? SKI.STEER_IN : SKI.STEER_OUT) * (1 + steady * 1.6);
+    this.u += (tgt - this.u) * (1 - Math.exp(-dt / tau));
+    this.tuck = damp(this.tuck, c.tuck ? 1 : 0, 1 / SKI.TUCK_T, dt);
+    if (c.steer || c.tuck || c.jump) this.pushArmed = true;
+    if (this.popQueued > 0) this.popQueued -= dt;
+    if (this.coyote > 0) this.coyote -= dt;
+    if (this.air) this.stepAir(dt, c);
+    else this.stepGround(dt, c);
+  }
+
+  stepGround(dt, c) {
+    const S = SKI;
+    const M = this.model;
+    const v = this.vel;
+    const n = this.n;
+    const G = S.G;
+    this.groundT += dt;
+    this.airT = 0;
+    let speed = v.length();
+
+    // ---- Ski drehen ----
+    this.braking = !!c.brake && speed > 0.05;
+    const vYaw = speed > 0.4 ? Math.atan2(v.x, v.z) : this.yaw;
+    let yawRate;
+    if (c.brake) {
+      // Quer stellen (Seite: wohin man gerade lenkt, sonst bergauf drehen)
+      if (!this.brakeSide) {
+        let side = Math.sign(this.u);
+        if (!side) {
+          // die Seite, deren Querrichtung bergauf zeigt
+          const rx = -Math.cos(vYaw);
+          const rz = Math.sin(vYaw);
+          side = rx * -n.x + rz * -n.z > 0 ? 1 : -1;
+        }
+        this.brakeSide = side;
+      }
+      const target = speed > S.HOLD_STILL ? vYaw - this.brakeSide * S.BRAKE_ANGLE : this.yaw;
+      yawRate = clamp(wrap(target - this.yaw) * 9, -5, 5);
+    } else {
+      this.brakeSide = 0;
+      const turn = Math.min(S.TURN_SLOW, S.TURN_LAT / Math.max(0.5, speed)) * M.turn * (1 - (1 - S.TUCK_TURN) * this.tuck);
+      yawRate = -this.u * turn;
+    }
+    this.yaw = wrap(this.yaw + yawRate * dt);
+    this.yawRate = yawRate;
+
+    // ---- Schwerkraft entlang des Hangs ----
+    const N = Math.max(0.25, n.y) * G; // Normalkraft je kg
+    v.x += G * n.y * n.x * dt;
+    v.y += (-G + G * n.y * n.y) * dt;
+    v.z += G * n.y * n.z * dt;
+
+    this.basis(n, _s, _r);
+    let vs = v.dot(_s);
+    let vl = v.dot(_r);
+    const slopeAlong = G * n.y * (n.x * _s.x + n.z * _s.z); // Hangabtrieb entlang der Ski (m/s²)
+    const mu = this.friction(this.pos.x, this.pos.z);
+
+    // ---- Kanten: Querrutschen abbauen (bis zum Grip-Limit), sonst rutschen ----
+    if (this.braking) {
+      // Bremsen: Ski quer, Tempo wird in Fahrtrichtung abgebaut
+      speed = Math.hypot(vs, vl);
+      const dec = Math.min(speed, S.BRAKE * dt);
+      if (speed > 1e-4) {
+        const k = (speed - dec) / speed;
+        vs *= k;
+        vl *= k;
+      }
+      this.skid = speed;
+      this.carve = 0;
+      this.latAcc = 0;
+    } else {
+      const aMax = S.GRIP * M.grip * N * (this.plowed ? 0.7 : 1);
+      const dl = clamp(vl, -aMax * dt, aMax * dt);
+      vl -= dl;
+      // Querbeschleunigung: vl < 0 (Fahrt links der Ski) wird nach rechts gezogen → Kurve rechts (+)
+      this.latAcc = damp(this.latAcc, -dl / dt, 30, dt);
+      // Carven kostet etwas Tempo, Rutschen deutlich mehr
+      const loss = S.CARVE_LOSS * Math.abs(dl) + S.SKID_LOSS * Math.abs(vl) * dt;
+      vs -= Math.sign(vs) * Math.min(Math.abs(vs), loss);
+      this.skid = Math.abs(vl);
+      this.carve = clamp(1 - Math.abs(vl) / 1.5, 0, 1);
+    }
+    // ---- rückwärts rutschen gibt es nicht: abbremsen, dann dreht man talwärts ----
+    if (vs < 0) vs = Math.min(0, vs + 6 * dt);
+
+    // ---- Reibung, Luftwiderstand, Tiefschnee ----
+    const fr = (mu * N + S.DEEP_DRAG * this.deep * Math.abs(vs)) * dt;
+    vs -= Math.sign(vs) * Math.min(Math.abs(vs), fr);
+    const sp2 = vs * vs + vl * vl;
+    const cd = (S.DRAG_UP + (S.DRAG_TUCK - S.DRAG_UP) * this.tuck) * M.drag;
+    const dk = 1 / (1 + cd * Math.sqrt(sp2) * dt);
+    vs *= dk;
+    vl *= dk;
+
+    // ---- Stockschub auf Flachstücken und leicht bergauf ----
+    this.pushing = false;
+    if (!this.braking && this.pushArmed && vs < S.PUSH_V && slopeAlong < S.PUSH_SLOPE && this.tuck < 0.5) {
+      vs += S.PUSH_A * (1 - Math.max(0, vs) / S.PUSH_V) * dt;
+      this.pushing = true;
+    }
+    // ---- steht bergauf und kommt nicht weiter: Ski talwärts drehen (nie feststecken) ----
+    // (zu steil zum Anschieben, oder trotz Anschieben seit einer Weile kein Vorankommen)
+    if (!this.braking && Math.abs(this.u) < 0.1 && vs < 0.6) this.stuckT += dt;
+    else this.stuckT = 0;
+    if (this.stuckT > 0 && (slopeAlong < -1.4 || (this.stuckT > 0.8 && slopeAlong < -0.3))) {
+      const fall = Math.atan2(n.x, n.z);
+      this.yaw = wrap(this.yaw + clamp(wrap(fall - this.yaw), -S.UPHILL_TURN * dt, S.UPHILL_TURN * dt));
+    }
+    // ---- stehen bleiben (beim Bremsen und wenn nichts antreibt) ----
+    if (this.braking && Math.hypot(vs, vl) < S.HOLD_STILL) {
+      vs = 0;
+      vl = 0;
+      this.pushArmed = false;
+    }
+
+    v.copy(_s).multiplyScalar(vs).addScaledVector(_r, vl);
+
+    // ---- bewegen ----
+    _prev.copy(this.pos);
+    this.pos.addScaledVector(v, dt);
+    this.collide(_prev);
+
+    // ---- Boden folgen oder abheben ----
+    const hv = Math.hypot(v.x, v.z);
+    const g2 = hv > 0.05
+      ? this.ground.sample(this.pos.x, this.pos.z, this.pos.y, this.gs2, v.x / hv, v.z / hv)
+      : this.ground.sample(this.pos.x, this.pos.z, this.pos.y, this.gs2, Math.sin(this.yaw), Math.cos(this.yaw));
+    const yPlane = this.pos.y;
+    const below = yPlane - g2.h; // > 0: Boden fällt weg (Kuppe, Kante)
+    if (below > 0) {
+      // nötige Abwärtsbeschleunigung, um am Boden zu bleiben
+      const need = (2 * below) / (dt * dt);
+      if (need > G * n.y + S.LIFT_MARGIN && speed > 2) {
+        this.takeOff(g2);
+        return;
+      }
+    }
+    this.pos.y = g2.h;
+    this.setGround(g2);
+    this.projectVel(this.n);
+    // aufgehobener Absprung: auf der Rampe bis zur Kante warten, sonst gleich springen
+    if (this.popQueued > 0 || c.jump) {
+      if (this.onKickerRamp()) this.popQueued = S.LIP_WINDOW;
+      else this.pop(false);
+    }
+  }
+
+  setGround(g) {
+    const t = this.gs;
+    this.gs = g;
+    this.gs2 = t;
+    this.n.copy(g.n);
+    this.feat = g.feat;
+  }
+
+  /** Auf der Rampe einer Schanze, die Kante voraus (für den aufgehobenen Absprung)? */
+  onKickerRamp() {
+    const P = this.world.ski?.park;
+    if (!P || this.feat < 0.05) return false;
+    const dx = this.pos.x - P.x0;
+    const dz = this.pos.z - P.z0;
+    const s = dx * P.ux + dz * P.uz;
+    const l = dx * P.lx + dz * P.lz;
+    const fwd = Math.sin(this.yaw) * P.ux + Math.cos(this.yaw) * P.uz;
+    for (const f of this.world.ski.features) {
+      if (f.type !== 'kicker' || s < f.s0 || s > f.s0 + f.ramp || Math.abs(l) > f.w + f.side) continue;
+      return fwd > 0.3 && s > f.s0 + f.ramp * 0.25;
+    }
+    return false;
+  }
+
+  /** Abheben (über eine Kante, Kuppe oder per Absprung). */
+  takeOff(g) {
+    this.air = true;
+    this.airT = 0;
+    this.coyote = SKI.COYOTE;
+    this.takeoff = { y: this.pos.y, feat: this.feat, kicker: this.feat > 0.3, nx: this.n.x, ny: this.n.y, nz: this.n.z };
+    this.maxY = this.pos.y;
+    if (this.popQueued > 0) {
+      this.popQueued = 0;
+      this.pop(true);
+    }
+    this.events.push({ type: 'takeoff', kicker: this.takeoff.kicker, feat: g.feat });
+  }
+
+  /** Absprung (nach oben wischen). lip = an der Schanzenkante: höher. */
+  pop(lip) {
+    const k = (lip ? SKI.POP_LIP : SKI.POP) * this.model.pop;
+    const n = this.air ? _t.set(0, 1, 0) : this.n;
+    this.vel.addScaledVector(n, k);
+    this.popQueued = 0;
+    this.coyote = 0;
+    if (!this.air) {
+      this.air = true;
+      this.airT = 0;
+      this.takeoff = { y: this.pos.y, feat: this.feat, kicker: lip, nx: this.n.x, ny: this.n.y, nz: this.n.z };
+      this.maxY = this.pos.y;
+      this.events.push({ type: 'takeoff', kicker: lip, pop: true });
+    }
+    this.events.push({ type: 'pop', lip });
+  }
+
+  stepAir(dt, c) {
+    const S = SKI;
+    const v = this.vel;
+    this.airT += dt;
+    this.groundT = 0;
+    this.skid = 0;
+    this.pushing = false;
+    this.braking = false;
+    this.latAcc = damp(this.latAcc, 0, 6, dt);
+    // kurz nach dem Abheben zählt der Absprung noch
+    if (c.jump && this.coyote > 0) this.pop(!!this.takeoff?.kicker);
+    v.y -= S.G * dt;
+    const sp = v.length();
+    v.multiplyScalar(1 / (1 + S.AIR_DRAG * sp * dt));
+    _prev.copy(this.pos);
+    this.pos.addScaledVector(v, dt);
+    this.collide(_prev);
+    if (this.pos.y > this.maxY) this.maxY = this.pos.y;
+    const hv = Math.hypot(v.x, v.z) || 1;
+    const g = this.ground.sample(this.pos.x, this.pos.z, this.pos.y, this.gs2, v.x / hv, v.z / hv);
+    if (this.pos.y <= g.h) this.land(g);
+  }
+
+  /** Landen: Aufprall senkrecht zum Hang abfangen, Ski in Fahrtrichtung, Qualität melden. */
+  land(g) {
+    const S = SKI;
+    const v = this.vel;
+    const n = g.n;
+    this.pos.y = g.h;
+    this.setGround(g);
+    const vn = v.dot(n);
+    const impact = Math.max(0, -vn);
+    v.addScaledVector(n, -vn);
+    const air = this.airT;
+    const height = this.maxY - Math.min(this.takeoff?.y ?? this.pos.y, this.pos.y);
+    this.air = false;
+    this.groundT = 0;
+    // Ski zur Fahrtrichtung: rückwärts gelandet = umdrehen
+    const sp = v.length();
+    let off = 0;
+    if (sp > 1) {
+      const vYaw = Math.atan2(v.x, v.z);
+      off = wrap(this.yaw - vYaw);
+      if (Math.abs(off) > Math.PI / 2) {
+        this.yaw = wrap(this.yaw + Math.PI);
+        off = wrap(this.yaw - vYaw);
+        this.switchLand = true;
+      } else this.switchLand = false;
+    }
+    let loss = 0;
+    if (impact > S.LAND_HARD) loss = Math.min(0.35, (impact - S.LAND_HARD) * 0.04);
+    if (loss) v.multiplyScalar(1 - loss);
+    const ev = { type: 'land', air, height, impact, off, micro: air < S.MICRO_AIR && height < 0.25, loss };
+    this.events.push(ev);
+    this.lastLand = ev;
+  }
+
+  /** Bäume, Häuser, Stützen, Autos: herausschieben, Tempo in die Wand abbauen. */
+  collide(prev) {
+    const W = this.world;
+    _col.copy(this.pos);
+    const ox = _col.x;
+    const oz = _col.z;
+    W.resolveCollisions(_col, SKI.RADIUS, SKI.HEIGHT, SKI.STEP_UP, prev);
+    // Autos (geparkt und fahrend)
+    const T = this.traffic;
+    if (T) {
+      for (const list of [T.parked, T.cars]) {
+        for (const c of list) {
+          if (!T.constructor.present(c) || Math.abs(c.x - _col.x) > 9 || Math.abs(c.z - _col.z) > 9 || Math.abs((c.y || 0) - _col.y) > 3) continue;
+          T.pushOut(c, _col, SKI.RADIUS);
+        }
+      }
+    }
+    const dx = _col.x - ox;
+    const dz = _col.z - oz;
+    const d = Math.hypot(dx, dz);
+    if (d < 1e-5) return;
+    this.pos.x = _col.x;
+    this.pos.z = _col.z;
+    const nx = dx / d;
+    const nz = dz / d;
+    const v = this.vel;
+    const vn = -(v.x * nx + v.z * nz);
+    if (vn > 0) {
+      v.x += nx * vn * 1.15;
+      v.z += nz * vn * 1.15;
+      this.wallHit(vn, nx, nz);
+    }
+  }
+
+  wallHit(vn, nx, nz) {
+    const sp = this.vel.length() + vn;
+    if (vn > 1.5) this.events.push({ type: 'wall', vn, frontal: sp > 0 ? vn / sp : 1, nx, nz });
+  }
+}
+
+// ================================================================ Ausrüstung (Ski, Stöcke)
+
+/** Ski und Stöcke an den Knochen der Figur (Knie bzw. Ellbogen). */
+export class SkiGear {
+  constructor(player) {
+    this.player = player;
+    this.model = null;
+    this.skis = [];
+    this.poles = [];
+    this.meshes = [];
+  }
+
+  build(model) {
+    if (this.model === model) return;
+    this.dispose();
+    this.model = model;
+    const rig = this.player.rig;
+    const [c1, c2, c3] = model.colors;
+    const mat = (c, r = 0.45, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+    const top = mat(c1, 0.35);
+    const deco = mat(c2, 0.4);
+    const edge = mat(c3, 0.6, 0.3);
+    // Ski: Länge 1,7 m, Bindung am Fuß; Spitze (bei Freestyle auch das Ende) aufgebogen
+    const L = 1.7;
+    const back = model.twin ? 0.8 : 0.72;
+    const body = new THREE.BoxGeometry(0.085, 0.022, L - 0.2);
+    body.translate(0, 0.011, (L - 0.2) / 2 - back + 0.05);
+    const stripe = new THREE.BoxGeometry(0.03, 0.004, L - 0.5);
+    stripe.translate(0, 0.024, (L - 0.5) / 2 - back + 0.2);
+    const tip = new THREE.BoxGeometry(0.085, 0.022, 0.2);
+    tip.translate(0, 0.011, 0.1);
+    tip.rotateX(-0.42);
+    tip.translate(0, 0.0, L - back - 0.15);
+    const tail = new THREE.BoxGeometry(0.085, 0.022, 0.14);
+    tail.translate(0, 0.011, -0.07);
+    tail.rotateX(model.twin ? 0.42 : 0.12);
+    tail.translate(0, 0, -back + 0.05);
+    const binding = new THREE.BoxGeometry(0.1, 0.06, 0.34);
+    binding.translate(0, 0.05, 0.02);
+    const boot = new THREE.BoxGeometry(0.13, 0.16, 0.3);
+    boot.translate(0, 0.1, 0.03);
+    for (const leg of [rig.legL, rig.legR]) {
+      const g = new THREE.Group();
+      const parts = [[body, top], [stripe, deco], [tip, top], [tail, top], [binding, edge], [boot, deco]];
+      for (const [geo, m] of parts) {
+        const mesh = new THREE.Mesh(geo, m);
+        mesh.castShadow = true;
+        g.add(mesh);
+      }
+      g.position.set(0, -0.5, 0);
+      leg.knee.add(g);
+      this.skis.push({ g, leg });
+    }
+    // Stöcke: Griff in der Hand, Teller unten
+    const shaft = new THREE.CylinderGeometry(0.009, 0.009, 1.12, 5);
+    shaft.translate(0, -0.56, 0);
+    const grip = new THREE.CylinderGeometry(0.018, 0.016, 0.12, 6);
+    grip.translate(0, -0.02, 0);
+    const basket = new THREE.CylinderGeometry(0.05, 0.05, 0.01, 8);
+    basket.translate(0, -1.02, 0);
+    const pm = mat('#c9ced3', 0.3, 0.6);
+    for (const arm of [rig.armL, rig.armR]) {
+      const g = new THREE.Group();
+      for (const [geo, m] of [[shaft, pm], [grip, edge], [basket, edge]]) g.add(new THREE.Mesh(geo, m));
+      g.position.set(0, -0.31, 0.01);
+      arm.elbow.add(g);
+      this.poles.push({ g, arm });
+    }
+    this.mats = [top, deco, edge, pm];
+    this.geos = [body, stripe, tip, tail, binding, boot, shaft, grip, basket];
+    this.show(false);
+  }
+
+  show(on) {
+    for (const { g } of this.skis) g.visible = on;
+    for (const { g } of this.poles) g.visible = on;
+    this.visible = on;
+  }
+
+  /** Ski flach auf dem Boden halten (gegen die Beinwinkel), Stöcke schräg nach hinten. */
+  align(polePitch = 0.45) {
+    if (!this.visible) return;
+    for (const { g, leg } of this.skis) g.rotation.x = -(leg.thigh.rotation.x + leg.knee.rotation.x);
+    const up = this.player.rig.upper.rotation.x;
+    for (const { g, arm } of this.poles) {
+      g.rotation.x = -(arm.shoulder.rotation.x + arm.elbow.rotation.x) - up + polePitch;
+      g.rotation.z = -arm.shoulder.rotation.z * 0.8;
+    }
+  }
+
+  dispose() {
+    for (const { g } of [...this.skis, ...this.poles]) g.parent?.remove(g);
+    this.skis = [];
+    this.poles = [];
+    for (const m of this.mats || []) m.dispose();
+    for (const g of this.geos || []) g.dispose();
+    this.mats = null;
+    this.geos = null;
+    this.model = null;
+  }
+}
+
+// ================================================================ Haltung
+
+/** Beinwinkel für eine Hockhöhe: Fuß bleibt unter der Hüfte. Liefert Knie- und Hüftwerte. */
+function legPose(thigh, out) {
+  // Oberschenkel 0,45 m, Unterschenkel bis zur Sohle 0,5 m (character.js)
+  const a = Math.asin(clamp((0.45 * Math.sin(-thigh)) / 0.5, -1, 1)); // Schienbein nach vorn geneigt
+  out.knee = a - thigh;
+  out.hip = 0.45 * Math.cos(thigh) + 0.5 * Math.cos(a);
+  return out;
+}
+const _leg = { knee: 0, hip: 0.95 };
+
+// ================================================================ Verwaltung
+
+/**
+ * Skifahren im Spiel: Physik im festen Takt, Figur und Ski darstellen (zwischen zwei Schritten
+ * interpoliert), Kamera. Wird von driving.js im Zustand 'ski' aufgerufen.
+ */
+export class Skiing {
+  constructor({ world, player, tpCam, traffic = null }) {
+    this.world = world;
+    this.player = player;
+    this.tpCam = tpCam;
+    this.skier = new Skier(world);
+    this.skier.traffic = traffic;
+    this.skier.pisteAt = world.pisteAt || null;
+    this.gear = new SkiGear(player);
+    this.active = false;
+    this.acc = 0;
+    this.prevPos = new THREE.Vector3();
+    this.prevYaw = 0;
+    this.renderPos = new THREE.Vector3();
+    this.ctl = { steer: 0, brake: false, tuck: false, jump: false };
+    this.jumpPending = false;
+    // Darstellung
+    this.dispYaw = 0;
+    this.lean = 0;
+    this.pitch = 0;
+    this.roll = 0;
+    this.comp = 0;     // Einfedern (Landung, Wellen) 0..1
+    this.compV = 0;
+    this.pole = 0;     // Stockschub-Phase
+    this.focus = new THREE.Vector3();
+    this.camFollow = 0;
+    this.listeners = [];   // (event, skiing) – Effekte, Tricks, Ton
+  }
+
+  get speed() {
+    return this.skier.speed;
+  }
+
+  get kmh() {
+    return kmh(this.skier.speed);
+  }
+
+  /** Anschnallen: Figur steht, Ski in Blickrichtung. */
+  start(model) {
+    const p = this.player;
+    this.model = model;
+    this.skier.model = model;
+    this.skier.reset(p.position.x, p.position.z, p.heading, p.position.y);
+    this.prevPos.copy(this.skier.pos);
+    this.prevYaw = this.skier.yaw;
+    this.dispYaw = this.skier.yaw;
+    this.renderPos.copy(this.skier.pos);
+    this.acc = 0;
+    this.lean = 0;
+    this.comp = 0;
+    this.compV = 0;
+    this.gear.build(model);
+    this.gear.show(true);
+    this.active = true;
+    p.velocity.set(0, 0, 0);
+    p.standCar = null;
+    p.onGround = true;
+  }
+
+  /** Abschnallen: wieder zu Fuß. */
+  stop() {
+    if (!this.active) return;
+    this.active = false;
+    this.gear.show(false);
+    const p = this.player;
+    const rig = p.rig;
+    rig.upper.rotation.set(0, 0, 0);
+    rig.hips.position.set(0, 0.95, 0);
+    p.heading = this.dispYaw;
+    p.object.rotation.set(0, p.heading, 0);
+    p.velocity.set(0, 0, 0);
+    p.onGround = true;
+  }
+
+  /**
+   * Jedes Bild (Zustand 'ski'). input wie controls.read(); ctl (optional, Ski-Steuerung) hat
+   * Vorrang. Rechnet die Physik in festen Schritten und stellt die Figur dazwischen dar.
+   */
+  update(dt, ctl) {
+    if (!this.active) return;
+    const K = this.skier;
+    const c = this.ctl;
+    c.steer = ctl.steer;
+    c.brake = ctl.brake;
+    c.tuck = ctl.tuck;
+    if (ctl.jump) this.jumpPending = true;
+    this.acc += Math.min(dt, 0.1);
+    const DT = SKI.DT;
+    let steps = 0;
+    while (this.acc >= DT && steps < 16) {
+      this.acc -= DT;
+      steps++;
+      this.prevPos.copy(K.pos);
+      this.prevYaw = K.yaw;
+      c.jump = this.jumpPending;
+      this.jumpPending = false;
+      K.step(DT, c);
+    }
+    if (steps >= 16) this.acc = 0;
+    // Ereignisse weitergeben (Effekte, Tricks, Ton, Schaden)
+    if (K.events.length) {
+      for (const ev of K.events) {
+        if (ev.type === 'land' && !ev.micro) this.bump(clamp(0.25 + ev.impact / 9, 0.25, 1));
+        for (const fn of this.listeners) fn(ev, this);
+      }
+      K.events.length = 0;
+    }
+    // zwischen den letzten beiden Schritten darstellen
+    const a = this.acc / DT;
+    this.renderPos.lerpVectors(this.prevPos, K.pos, a);
+    const yaw = this.prevYaw + wrap(K.yaw - this.prevYaw) * a;
+    this.pose(dt, yaw);
+  }
+
+  /** Figur auf die Ski stellen: Neigung, Schräglage, Knie, Arme. */
+  pose(dt, yaw) {
+    const K = this.skier;
+    const p = this.player;
+    const rig = p.rig;
+    // Körperrichtung folgt den Ski (beim Wenden am Rand weich)
+    this.dispYaw += wrap(yaw - this.dispYaw) * (1 - Math.exp(-dt * 30));
+    p.heading = this.dispYaw;
+    // Hangneigung längs und quer zur Skirichtung
+    const n = K.n;
+    const sp = K.speed;
+    const fx = Math.sin(this.dispYaw);
+    const fz = Math.cos(this.dispYaw);
+    const along = -(n.x * fx + n.z * fz) / Math.max(0.2, n.y); // Steigung (+ = bergauf)
+    const across = (n.x * fz - n.z * fx) / Math.max(0.2, n.y); // + = links höher
+    const pitchT = K.air ? this.pitch * 0.98 : Math.atan(along);
+    // Schräglage aus der Querbeschleunigung, bei wenig Tempo kaum (da steht man aufrechter)
+    const leanT = K.air ? 0 : clamp(Math.atan2(K.latAcc, SKI.G) * (0.25 + 0.75 * sstep(2, 9, sp)), -SKI.LEAN_MAX, SKI.LEAN_MAX);
+    const rollT = K.air ? 0 : Math.atan(-across) * 0.6;
+    this.pitch = damp(this.pitch, pitchT, K.air ? 3 : 14, dt);
+    this.lean = damp(this.lean, leanT, 9, dt);
+    this.roll = damp(this.roll, rollT, 14, dt);
+    // Einfedern: Feder-Dämpfer, angestoßen von Landungen und Wellen
+    this.compV += (-this.comp * 120 - this.compV * 16) * dt;
+    this.comp = clamp(this.comp + this.compV * dt, -0.2, 1);
+    p.position.copy(this.renderPos);
+    p.object.rotation.set(-this.pitch, this.dispYaw, this.roll + this.lean, 'YXZ');
+
+    // Beine: Grundhaltung leicht gebeugt, Hocke tief, Einfedern
+    const tuck = K.tuck;
+    const k = Math.min(1, dt * 14);
+    const lerp = (o, key, v) => { o[key] += (v - o[key]) * k; };
+    const flex = 0.5 + 0.42 * tuck + 0.1 * sstep(8, 20, sp) * (1 - tuck) + 0.35 * Math.max(0, this.comp) + (K.braking ? 0.12 : 0) + (K.air ? 0.15 : 0);
+    const thigh = -clamp(flex, 0.2, 1.35);
+    legPose(thigh, _leg);
+    // in der Kurve: Innenbein etwas mehr gebeugt
+    const inner = clamp(this.lean / SKI.LEAN_MAX, -1, 1) * 0.12;
+    lerp(rig.legL.thigh.rotation, 'x', thigh - inner);
+    lerp(rig.legR.thigh.rotation, 'x', thigh + inner);
+    lerp(rig.legL.knee.rotation, 'x', _leg.knee + inner * 1.6);
+    lerp(rig.legR.knee.rotation, 'x', _leg.knee - inner * 1.6);
+    const hipY = _leg.hip;
+    lerp(rig.hips.position, 'y', hipY);
+    // Oberkörper: nach vorn, in der Hocke tief; Kopf schaut voraus
+    lerp(rig.upper.rotation, 'x', 0.3 + 0.5 * tuck + 0.1 * Math.max(0, this.comp));
+    lerp(rig.upper.rotation, 'z', -this.lean * 0.25);
+    lerp(rig.upper.rotation, 'y', 0);
+    lerp(rig.head.rotation, 'y', clamp(-K.u * 0.25, -0.3, 0.3));
+    // Arme: Stöcke vorne-außen; Hocke: Hände vor dem Gesicht; Anschieben: Stockschub
+    this.pole = K.pushing ? this.pole + dt * 5.5 : 0;
+    const push = K.pushing ? Math.sin(this.pole) : 0;
+    const sx = -0.45 - 0.55 * tuck + push * 0.6;
+    const bal = this.lean * 0.5;
+    lerp(rig.armL.shoulder.rotation, 'x', sx);
+    lerp(rig.armR.shoulder.rotation, 'x', sx);
+    lerp(rig.armL.shoulder.rotation, 'z', 0.32 - 0.15 * tuck + Math.max(0, bal));
+    lerp(rig.armR.shoulder.rotation, 'z', -0.32 + 0.15 * tuck + Math.min(0, bal));
+    lerp(rig.armL.elbow.rotation, 'x', -0.7 - 0.7 * tuck);
+    lerp(rig.armR.elbow.rotation, 'x', -0.7 - 0.7 * tuck);
+    this.gear.align(K.pushing ? 0.7 - push * 0.5 : 0.55 + 0.4 * tuck + Math.min(0.3, sp * 0.01));
+  }
+
+  /** Landung/Welle: Knie federn ein (k 0..1). */
+  bump(k) {
+    this.compV += k * 9;
+  }
+
+  /** Kamera hinter der Figur, schaut in Fahrtrichtung. */
+  updateCamera(dt) {
+    const K = this.skier;
+    const sp = K.speed;
+    let followYaw = null;
+    let want = 0;
+    if (sp > 0.6) {
+      followYaw = Math.atan2(K.vel.x, K.vel.z);
+      want = Math.min(1, (sp - 0.6) / 3);
+    } else followYaw = this.dispYaw;
+    this.camFollow = this.camFollow + (Math.max(want, 0.3) - this.camFollow) * Math.min(1, dt * 1.5);
+    this.focus.copy(this.player.position);
+    this.tpCam.update(dt, this.focus, followYaw, Math.min(2.2, sp * 0.06), this.camFollow);
+  }
+}

@@ -117,6 +117,8 @@ const AUTO_INPUT = Object.freeze({
   moveX: 0, moveY: 0, lookX: 0, lookY: 0, jump: false, sprint: false, zoom: 1,
 });
 
+const SKI_IDLE = Object.freeze({ steer: 0, brake: false, tuck: false, jump: false });
+
 export class CarController {
   constructor({ scene, world, player, traffic, npcs, tpCam, controls }) {
     this.world = world;
@@ -220,6 +222,9 @@ export class CarController {
     this.planeCam = null;        // Verfolger-/Cockpitkamera
     this.onPlaneEvent = null;    // (Ereignis, Flugzeug) – Landung/Absturz (survival.js)
     this.planeWarn = null;       // (Flugzeug) → Warntext (z. B. Kartenrand), setzt main.js
+    // Skifahren (skiing.js): Zustand 'ski'
+    this.skiing = null;          // setzt main.js
+    this.skiInput = null;        // (input) → { steer, brake, tuck, jump } – Ski-Steuerung (setzt main.js)
   }
 
   get driving() {
@@ -279,6 +284,7 @@ export class CarController {
       this.setButton('');
       if (this.state === 'drive') this.updateDrive(dt, input);
       else if (this.state === 'ride') this.updateRide(dt, { moveX: 0, moveY: 0, gas: false, brake: false });
+      else if (this.state === 'ski') this.updateSki(dt, null);
       this.shards.update(dt);
       return;
     }
@@ -334,6 +340,9 @@ export class CarController {
       this.setButton('Aussteigen');
       this.updateRide(dt, input);
       if (pressed) this.exitRide();
+    } else if (this.state === 'ski') {
+      this.setButton('');
+      this.updateSki(dt, input);
     } else if (this.state === 'fly') {
       // Aussteigen nur am Boden im Stillstand
       const can = this.plane.canExit;
@@ -827,6 +836,44 @@ export class CarController {
     this.carName.classList.add('hidden');
   }
 
+  // ---------- Skifahren ----------
+
+  /** Ski anschnallen (zu Fuß auf Schnee). model: Eintrag aus SKI_MODELS. */
+  enterSki(model) {
+    if (this.state !== 'foot') return false;
+    this.state = 'ski';
+    this.action = null;
+    this.setPair(null);
+    this.skiing.start(model);
+    this.tpCam.setMode('ski');
+    document.body.classList.add('in-ski');
+    this.speedo.classList.remove('hidden');
+    this.lastKmh = -1;
+    return true;
+  }
+
+  /** Steuern (input = null: tot/ohne Eingaben), Tacho. */
+  updateSki(dt, input) {
+    const ctl = input && this.skiInput ? this.skiInput(input, dt) : SKI_IDLE;
+    this.skiing.update(dt, ctl);
+    const kmh = this.skiing.kmh;
+    if (kmh !== this.lastKmh) {
+      this.lastKmh = kmh;
+      this.speedo.firstChild.textContent = kmh;
+    }
+  }
+
+  /** Ski abschnallen: wieder zu Fuß. */
+  exitSki() {
+    if (this.state !== 'ski') return;
+    this.skiing.stop();
+    this.state = 'foot';
+    this.action = null;
+    this.tpCam.setMode('foot');
+    document.body.classList.remove('in-ski');
+    this.speedo.classList.add('hidden');
+  }
+
   // ---------- Flugzeug ----------
 
   enterPlane(pl) {
@@ -975,6 +1022,10 @@ export class CarController {
     }
     if (this.state === 'ride') {
       this.exitRide(keepPos);
+      return;
+    }
+    if (this.state === 'ski') {
+      this.exitSki();
       return;
     }
     if (this.state === 'lift') {

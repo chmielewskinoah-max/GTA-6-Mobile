@@ -17,6 +17,7 @@ const MODES = {
   foot: { height: 1.6, distance: 5.2, minDist: 0.35 },
   car: { height: 1.7, distance: 8.5, minDist: 1.2 },
   sled: { height: 1.55, distance: 6.6, minDist: 1.2 },      // Schneemobil
+  ski: { height: 1.45, distance: 5.6, minDist: 0.8 },       // Skifahren (skiing.js)
   groomer: { height: 3.6, distance: 15, minDist: 3 },       // Pistenraupe: höher und weiter hinten
   // Lifte: weiter weg, zoombar (zwei Finger / Mausrad) und fest mit dem Fahrzeug mitgeführt
   lift: { height: 1.35, distance: 7.5, minDist: 0.8, ride: true },   // Sessel / Schlepplift
