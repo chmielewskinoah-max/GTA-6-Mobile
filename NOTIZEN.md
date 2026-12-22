@@ -228,6 +228,26 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
     `pick()` mit Auswahl, `resolve()`, Spawn-Symbol; `js/minimap.js`: Symbol `spawn` (gelbes Haus).
   - `js/settings.js`: Option `random` → `spawn`, gespeichertes `random` wird zu `spawn`.
 
+- **Werkstatt-Tuning (0.42.0)** (Wunsch: Auto-Upgrades, vorher Rückfragen; Antworten: in der
+  Werkstatt mit Kamera aufs Auto; Leistung Motor, Turbo mit Ladedruck-Anzeige, Bremsen, Reifen &
+  Fahrwerk; Optik Lack mit Lackart und Zweitfarbe fürs Dach, Felgen mit Farbe, Spoiler,
+  Tieferlegung, Scheibentönung, Neon; Reparieren kostet Geld, Gratis-Reparatur fällt weg, auch für
+  geklaute Autos. Nachtrag: Rolltor, das sich beim Ranfahren in einer Animation öffnet,
+  Einfahr-Animation, zuerst „Reparieren“ wenn beschädigt, dann Upgrades, Ausfahr-Animation):
+  alles umgesetzt. Rolltore an Stadt- und Flugplatz-Werkstatt, dazu eine neue Halle mit Rolltor
+  an der Tankstelle. Gemessen (Fiamma, alles Stufe 3): 0–200 3,8 statt 5,3 s, Bremsweg aus
+  150 km/h 11,6 statt 15,2 m.
+  - Neu: `js/tuning.js` (Teile, Preise, `applyTune` → `c.perfT`/`c.handT`/`c.turbo`/`c.snowK`),
+    `js/workshop.js` (Tore, Ein-/Ausfahrt, Kamera), `js/tuningui.js` (Menü), `js/carlook.js`.
+  - `js/traffic.js`: Physik liest `c.perfT || t.perf`, Turbo-Ladedruck `c.boost`, `setLook()`.
+    `js/driving.js`: `carCtl.auto` (Werkstatt fährt), `refreshTune()`, BOOST-Balken im Tacho.
+  - `js/damage.js`: `CLEAN`-Zustand, Lackarten/Tönungen, `setLook()`, `rimGeo()`, `lookCars`.
+  - `js/world.js`, `js/interiors.js`, `js/outskirts.js`: Toröffnung, Tor-Kollision und `bays`
+    (Tor, Halteplatz, Hallenmaße); neue Halle an der Tankstelle. `js/daynight.js`: `studio`.
+  - `js/garage.js`: `buyPerf`, `buyLook`, `refreshCar`, `saleOffer`/`sellCar` statt
+    `offer`/`sellCurrent`. Entfernt: Gratis-Reparatur (`survival.js`), Verkaufen-Knopf
+    (`garageui.js`, `#btn-sell`). Minimap-Symbole der Werkstätten kommen aus `world.bays`.
+
 ## Nicht geschafft
 
 - Aus Block A nichts von dem, was verlangt war. Die Ski verschwinden nach dem Aussteigen wieder,
@@ -575,6 +595,27 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
   Garage, Minimap-Vorbereitung und dem Vorladen rund um den Startpunkt – alles danach lädt schon
   rund ums Skidorf. Die Testumgebung setzt den Spawnpunkt auf die Stadt (0, 8), damit die alten
   Tests wie bisher dort beginnen.
+
+- **Werkstatt-Modus ohne Pause** (workshop.js): Das Spiel läuft im Werkstatt-Menü weiter (sonst
+  stünde das Bild), nur die Fahrsteuerung ist weg. `carCtl.auto` ersetzt die Fahrphysik durch
+  einen Weg (Bézierkurve bis vor das Tor, geradeaus zur Hebebühne; raus rückwärts gerade, dann
+  Viertelkreis mit 5 m Radius zu der Seite, auf der `garage.fits` Platz findet). Das Tor ist ein
+  Kasten, der von oben gestaucht wird (Lamellen-Textur wiederholt sich passend), Kollision aus ab
+  82 % offen. Ausgelöst wird nur langsamer als 9 m/s, mit der Nase zum Tor (±60°), bis 14 m davor;
+  nach dem Rausfahren erst wieder, wenn man die Zone verlassen hat.
+- **Kamera und Licht in der Halle**: feste Einstellung schräg vor dem Tor bei der Ein-/Ausfahrt,
+  drinnen kreisend ums Auto, durch die Hallenwände begrenzt; Übergänge mit Zwischenpunkt in der
+  Toröffnung. Das Menü liegt rechts, `camera.setViewOffset` schiebt das Bild, damit das Auto in
+  der freien linken Fläche mittig steht. Hallenlicht über das Himmelslicht (Hemisphere) statt einer
+  zusätzlichen Lampe – eine neue Lichtquelle würde alle Shader neu übersetzen (Ruckler).
+- **Optik über das Schadensmodell**: Getunte eigene Autos bekommen dasselbe eigene Modell wie
+  beschädigte (`DamageVisual`, mit unbeschädigtem Zustand), statt die Instanzen für alle Autos zu
+  erweitern. Lackarten nutzen den Shader des Serienlacks (nur Werte anders), nur der Perleffekt
+  (Iridescence) braucht einen eigenen und wird beim Laden vorab übersetzt. Tönungen ebenso über den
+  Scheiben-Shader. Felgen über die vorhandene Felgen-Funktion mit anderem Stil (zwischengespeichert
+  pro Modell, Design und Farbe). Tieferlegung nur optisch, höchstens Radhaus-Spalt + 1,8 cm.
+- **Reparaturpreis**: 150 $ + 5 % vom Neupreis × Schadensmaß (höchstens 1,5), auf 50 $ gerundet.
+  Leistungsteile kosten einen festen Anteil vom Neupreis, damit teure Autos teurer zu tunen sind.
 
 ## Bekannte Probleme
 

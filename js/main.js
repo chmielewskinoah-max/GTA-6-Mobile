@@ -38,7 +38,7 @@ import { TuningMenu } from './tuningui.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.41.0 · Spawnpunkt';
+const VERSION = '0.42.0 · Werkstatt-Tuning';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 
