@@ -603,8 +603,8 @@ export class Workshops {
     const V = {
       rear: { yaw: h + Math.PI + 0.55, pitch: 0.3, dist: 6.4 },
       front: { yaw: h + 0.65, pitch: 0.26, dist: 6.2 },
-      side: { yaw: h + Math.PI / 2 + 0.15, pitch: 0.14, dist: 5.6 },
-      low: { yaw: h + 0.8, pitch: 0.07, dist: 6 },
+      side: { yaw: h + 0.72, pitch: 0.08, dist: 5.1 },
+      low: { yaw: h + 0.85, pitch: 0.06, dist: 6 },
       top: { yaw: h + Math.PI + 0.9, pitch: 0.6, dist: 6.6 },
     }[view];
     if (V) this.focus = { ...V, t: 1.6 };

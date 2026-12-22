@@ -444,6 +444,7 @@ export class Garage {
       c.baseColor = c.color;
       this.traffic.recolor(c);
       if (c.vis) this.traffic.damage.dropVisual(c); // eigenes Modell mit neuer Farbe neu aufbauen
+      if (c.look) this.traffic.setLook(c, v.up);    // Werkstatt-Optik mit neuer Farbe
     }
     this.save();
     this.changed();
@@ -652,6 +653,7 @@ export class Garage {
     this.traffic.placePersonal(c, spot, v.color);
     v.up = normUp(v.up);
     applyTune(c, this.type(v), v.up); // Upgrades wirken auf das Auto in der Welt
+    this.traffic.setLook(c, v.up);    // und sind zu sehen (Optik)
     v.status = 'out';
     v.pos = { x: spot.x, y: c.y || 0, z: spot.z, heading: spot.heading };
   }

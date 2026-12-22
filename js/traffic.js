@@ -381,6 +381,22 @@ export class Traffic {
   }
 
   /** Lackfarbe neu setzen (z. B. ausgebranntes Wrack). */
+  /**
+   * Werkstatt-Optik (Lackart, Felgen, Spoiler, … – carlook.js) für ein Auto setzen.
+   * color (optional): Lackfarbe, z. B. für die Vorschau im Werkstatt-Menü.
+   */
+  setLook(c, up, color) {
+    if (color) {
+      const col = new THREE.Color(color);
+      if (!c.color.equals(col)) {
+        c.color = col;
+        this.recolor(c);
+      }
+    }
+    this.damage.setLook(c, up);
+    this.writeMatrices(c);
+  }
+
   recolor(c) {
     const t = this.types[c.type];
     c.color.toArray(t.loCol, c.slot * 3);
@@ -1169,6 +1185,7 @@ export class Traffic {
     c.pitch = g.pitch;
     c.groll = g.roll;
     if (c.vis) this.damage.dropVisual(c); // eigenes Modell wird am neuen Ort neu aufgebaut
+    if (c.look) this.damage.wantVisual(c, true); // Werkstatt-Optik
     this.writeMatrices(c);
     this.lodTimer = 0;
     return true;

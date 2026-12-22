@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { lookActive, lookKey, lowerDrop, rimStyle, roofMask, spoilerGeometry, neonGroup } from './carlook.js';
+import { wheelGeometry } from './cars.js';
 
 // Schadensmodell für Autos.
 //
@@ -355,6 +357,9 @@ function newState() {
   };
 }
 
+/** Unbeschädigter Zustand für Autos, die nur wegen ihrer Werkstatt-Optik ein eigenes Modell haben. */
+const CLEAN = newState();
+
 // ---------------------------------------------------------------- Eigenes Modell eines beschädigten Autos
 
 class DamageVisual {
@@ -369,7 +374,13 @@ class DamageVisual {
     this.wheelGroup = new THREE.Group();
     this.wheelGroup.matrixAutoUpdate = false;
     this.layers = {};
-    const D = c.dmg;
+    const D = c.dmg || CLEAN;
+    // Werkstatt-Optik (carlook.js): Lackart, Dach, Felgen, Spoiler, Tieferlegung, Scheiben, Neon
+    const look = c.look || null;
+    this.look = look;
+    this.paintMat = mgr.paintMat(look);
+    this.glassMat = mgr.glassMat(look);
+    this.drop = look ? lowerDrop(t, look) : 0;
     for (const kind of LAYERS) {
       const src = this.info.geos[kind];
       if (!src) continue;
@@ -385,6 +396,12 @@ class DamageVisual {
       if (kind === 'paint') {
         col = new Float32Array(n * 3);
         for (let i = 0; i < n; i++) { col[i * 3] = c.color.r; col[i * 3 + 1] = c.color.g; col[i * 3 + 2] = c.color.b; }
+        if (look && look.roof) {
+          // Dach in Zweitfarbe
+          const rc = new THREE.Color(look.roof);
+          const mask = roofMask(t, orig, n);
+          for (let i = 0; i < n; i++) if (mask[i]) { col[i * 3] = rc.r; col[i * 3 + 1] = rc.g; col[i * 3 + 2] = rc.b; }
+        }
       } else if (src.attributes.color) {
         col = new Float32Array(src.attributes.color.array);
       }
@@ -397,7 +414,7 @@ class DamageVisual {
       if (!src.boundingSphere) src.computeBoundingSphere();
       geo.boundingSphere = src.boundingSphere.clone();
       geo.boundingSphere.radius += 0.6;
-      const mesh = new THREE.Mesh(geo, mgr.mats[kind]);
+      const mesh = new THREE.Mesh(geo, kind === 'paint' ? this.paintMat : kind === 'glass' ? this.glassMat : mgr.mats[kind]);
       mesh.castShadow = kind === 'paint' || kind === 'trim';
       mesh.receiveShadow = kind !== 'lights';
       this.group.add(mesh);
@@ -406,14 +423,24 @@ class DamageVisual {
         disp: new Float32Array(n * 3), hide: new Uint8Array(n), info: this.info.layers[kind],
       };
     }
+    const wheelGeo = look && (look.rims || look.rimColor) ? mgr.rimGeo(t, look) : t.wheelHi;
     this.wheels = t.wheels.map(() => {
-      const m = new THREE.Mesh(t.wheelHi, mgr.mats.wheel);
+      const m = new THREE.Mesh(wheelGeo, mgr.mats.wheel);
       m.castShadow = true;
       m.matrixAutoUpdate = false;
       this.wheelGroup.add(m);
       return m;
     });
     this.pivots = [];
+    // Spoiler (fährt mit der Karosserie) und Neon (unter dem Auto, ohne Seitenneigung)
+    this.extra = [];
+    if (look && look.spoiler) {
+      const sp = spoilerGeometry(t, look.spoiler, (lz) => mgr.traffic.carTopAt(t, lz), c.color);
+      if (sp?.paint) this.addExtra(this.group, sp.paint, this.paintMat);
+      if (sp?.trim) this.addExtra(this.group, sp.trim, mgr.mats.trim);
+    }
+    this.neon = look && look.neon ? neonGroup(t, look.neon) : null;
+    if (this.neon) this.wheelGroup.add(this.neon.group);
     mgr.scene.add(this.group, this.wheelGroup);
     // bisherigen Schaden aufbauen
     for (const d of D.dents) this.addDent(d, false);
@@ -426,8 +453,20 @@ class DamageVisual {
     this.syncBurn();
   }
 
+  /** Zusatzteil (Spoiler) in Modellkoordinaten. */
+  addExtra(parent, geo, mat) {
+    geo.computeBoundingSphere();
+    const m = new THREE.Mesh(geo, mat);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    parent.add(m);
+    this.extra.push(m);
+  }
+
   dispose() {
     this.mgr.scene.remove(this.group, this.wheelGroup);
+    for (const m of this.extra) m.geometry.dispose();
+    this.neon?.dispose();
     for (const L of Object.values(this.layers)) L.geo.dispose();
     for (const pv of this.pivots) if (pv) pv.traverse((o) => o.geometry?.dispose());
   }
@@ -633,7 +672,7 @@ class DamageVisual {
   syncPanes() {
     const L = this.layers.glass;
     if (!L) return;
-    const D = this.car.dmg;
+    const D = this.car.dmg || CLEAN;
     const ex = L.info.extra;
     for (let i = 0; i < L.n; i++) L.crack[i] = D.pane[ex[i]];
     L.geo.attributes.aCrack.needsUpdate = true;
@@ -642,7 +681,7 @@ class DamageVisual {
   syncLights() {
     const L = this.layers.lights;
     if (!L) return;
-    const D = this.car.dmg;
+    const D = this.car.dmg || CLEAN;
     const ex = L.info.extra;
     for (let i = 0; i < L.n; i++) {
       const broken = D.light[ex[i]] || D.burn > 0.5;
@@ -654,7 +693,7 @@ class DamageVisual {
   }
 
   syncBurn() {
-    const D = this.car.dmg;
+    const D = this.car.dmg || CLEAN;
     const b = Math.round(D.burn * 10) / 10;
     if (b === this.burnShown) return;
     this.burnShown = b;
@@ -673,7 +712,7 @@ class DamageVisual {
         P0.col[o + 2] = P0.col0[o + 2] + (_c.b - P0.col0[o + 2]) * k;
       }
       P0.geo.attributes.color.needsUpdate = true;
-      P0.mesh.material = b > 0.5 ? this.mgr.mats.paintBurnt : this.mgr.mats.paint;
+      P0.mesh.material = b > 0.5 ? this.mgr.mats.paintBurnt : this.paintMat;
     }
     const T = this.layers.trim;
     if (T && b > 0) {
@@ -696,7 +735,7 @@ class DamageVisual {
           }
           col.needsUpdate = true;
         }
-        if (kind === 'paint') m.material = b > 0.5 ? this.mgr.mats.paintBurnt : this.mgr.mats.paint;
+        if (kind === 'paint') m.material = b > 0.5 ? this.mgr.mats.paintBurnt : this.paintMat;
       }
     }
     this.syncLights();
@@ -705,10 +744,17 @@ class DamageVisual {
   /** Position aus dem Auto übernehmen (body = Karosserie-Matrix mit Neigung, base = ohne). */
   sync(body, base) {
     const c = this.car;
-    const D = c.dmg;
+    const D = c.dmg || CLEAN;
     const t = this.t;
     this.group.matrix.copy(body);
+    if (this.drop) this.group.matrix.multiply(_m2.makeTranslation(0, -this.drop, 0)); // tiefergelegt
     this.group.matrixWorldNeedsUpdate = true;
+    if (this.neon) {
+      // nachts kräftig, am Tag nur ein Schimmer
+      const n = this.mgr.fx?.night ?? 0;
+      this.neon.glow.opacity = 0.4 + n * 0.6;
+      this.neon.tubes.opacity = 1;
+    }
     this.wheelGroup.matrix.copy(base);
     this.wheelGroup.matrixWorldNeedsUpdate = true;
     // Räder
@@ -781,13 +827,26 @@ export class CarDamage {
       wheel: wheelMat,
       wheelBurnt: new THREE.MeshStandardMaterial({ color: 0x161412, roughness: 0.9, metalness: 0.3 }),
     };
+    // Werkstatt: Lackarten (gleicher Shader wie der Serienlack, nur Perleffekt hat einen eigenen)
+    const paint = (o) => darkBackfaces(new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide, ...o }), 'dmg-paint');
+    this.mats.paintMetallic = paint({ roughness: 0.34, metalness: 0.85, clearcoat: 1, clearcoatRoughness: 0.03 });
+    this.mats.paintMatte = paint({ roughness: 0.78, metalness: 0.12, clearcoat: 0.001, clearcoatRoughness: 1 });
+    this.mats.paintPearl = paint({
+      roughness: 0.26, metalness: 0.55, clearcoat: 1, clearcoatRoughness: 0.04,
+      iridescence: 1, iridescenceIOR: 1.5, iridescenceThicknessRange: [250, 520],
+    });
+    // getönte Scheiben (gleicher Shader wie die Serienscheiben)
+    const glass = (color, opacity) => crackedGlass(new THREE.MeshStandardMaterial({ color, roughness: 0.05, metalness: 1, transparent: true, opacity, depthWrite: false }));
+    this.mats.glassTint = [this.mats.glass, glass(0x56626c, 0.78), glass(0x343c43, 0.87), glass(0x121518, 0.94)];
+    this.rimGeos = new Map();
+    this.lookCars = new Set(); // Autos mit Werkstatt-Optik (brauchen ein eigenes Modell)
     // Shader vorab benutzen: winziges, unsichtbares Dreieck je Material (kein Ruckeln beim ersten Unfall)
     const tri = new THREE.BufferGeometry();
     tri.setAttribute('position', new THREE.Float32BufferAttribute([0, -400, 0, 0, -400, 0, 0, -400, 0], 3));
     tri.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
     tri.setAttribute('color', new THREE.Float32BufferAttribute([1, 1, 1, 1, 1, 1, 1, 1, 1], 3));
     tri.setAttribute('aCrack', new THREE.Float32BufferAttribute([0, 0, 0], 1));
-    for (const k of ['paint', 'paintBurnt', 'trim', 'glass', 'wheelBurnt']) {
+    for (const k of ['paint', 'paintBurnt', 'trim', 'glass', 'wheelBurnt', 'paintPearl']) {
       const m = new THREE.Mesh(tri, this.mats[k]);
       m.frustumCulled = false;
       m.castShadow = k !== 'glass';
@@ -795,6 +854,42 @@ export class CarDamage {
       scene.add(m);
     }
     this.time = 0;
+  }
+
+  // ----- Werkstatt-Optik
+
+  paintMat(look) {
+    const f = look?.finish;
+    return f === 'metallic' ? this.mats.paintMetallic : f === 'matte' ? this.mats.paintMatte : f === 'pearl' ? this.mats.paintPearl : this.mats.paint;
+  }
+
+  glassMat(look) {
+    return this.mats.glassTint[look?.tint || 0] || this.mats.glass;
+  }
+
+  /** Felgen-Geometrie für Modell + Design + Farbe (zwischengespeichert). */
+  rimGeo(t, look) {
+    const key = `${t.name}|${look.rims || 0}|${look.rimColor || ''}`;
+    let g = this.rimGeos.get(key);
+    if (!g) {
+      g = wheelGeometry(rimStyle(t, look), true);
+      this.rimGeos.set(key, g);
+    }
+    return g;
+  }
+
+  /** Optik eines Autos setzen (null / alles Serie: wieder die normalen Instanzen). */
+  setLook(c, up) {
+    const look = lookActive(up) ? { ...up } : null;
+    // unverändert (gleiche Optik, gleiche Lackfarbe): Modell behalten
+    const key = look ? `${lookKey(look)}|${c.color.getHexString()}` : '';
+    if (key === (c.lookKey || '') && (!look || c.vis)) return;
+    c.lookKey = key;
+    c.look = look;
+    if (look) this.lookCars.add(c);
+    else this.lookCars.delete(c);
+    if (c.vis) this.dropVisual(c);
+    if ((look || (c.dmg && CarDamage.visible(c.dmg))) && this.traffic.constructor.present(c)) this.wantVisual(c, true);
   }
 
   setLevel(name) {
@@ -1215,6 +1310,7 @@ export class CarDamage {
     this.dropVisual(c);
     this.list.delete(c);
     c.dmg = null;
+    if (c.look) this.wantVisual(c, true); // Werkstatt-Optik bleibt
     return true;
   }
 
@@ -1265,6 +1361,11 @@ export class CarDamage {
     for (const c of [...this.visuals]) {
       const d = Math.hypot(c.x - cam.x, c.z - cam.z);
       if (!c.player && (d > VIS_OUT || !this.traffic.constructor.present(c))) this.dropVisual(c);
+    }
+    // getunte Autos (eigene Optik) in der Nähe immer mit eigenem Modell
+    for (const c of this.lookCars) {
+      if (c.vis || !c.look || !this.traffic.constructor.present(c)) continue;
+      if (Math.hypot(c.x - cam.x, c.z - cam.z) < VIS_IN || c.player) this.wantVisual(c, true);
     }
     let made = 0;
     for (const c of this.list) {

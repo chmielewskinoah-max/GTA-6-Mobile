@@ -238,7 +238,8 @@ export class TuningMenu {
     const row = (label, a, b, unit, better) => {
       const diff = next && b !== a && (a === null || b === null || Math.abs(b - a) > 0.05);
       const good = diff && (b === null ? false : a === null ? true : better === 'lower' ? b < a : b > a);
-      return `<div class="sh-stat"><span>${label}</span><b>${fmt(a, unit)}</b>${diff ? `<em class="${good ? 'up' : 'down'}">→ ${fmt(b, unit)}</em>` : ''}</div>`;
+      const short = b === null ? '—' : b.toFixed(unit === 's' ? 1 : 0);
+      return `<div class="sh-stat"><span>${label}</span><b>${fmt(a, unit)}</b>${diff ? `<em class="${good ? 'up' : 'down'}">→ ${short}</em>` : ''}</div>`;
     };
     let html = `<div class="sh-stats">
       ${row('0–100 km/h', cur.t100, next?.t100, 's', 'lower')}
@@ -294,8 +295,6 @@ export class TuningMenu {
 
   lookHtml() {
     const v = this.vehicle;
-    const up = this.previewUp();
-    const color = this.sel?.kind === 'look' && this.sel.part === 'color' ? this.sel.value : v.color;
     let html = `<div class="sh-chips">${LOOK_TABS.map((L) => `<button data-look="${L.key}" class="${L.key === this.look ? 'on' : ''}">${L.name}</button>`).join('')}</div>`;
     const have = normUp(v.up);
     const opt = (part, value, label, price, extra = '') => {
@@ -333,8 +332,6 @@ export class TuningMenu {
       html += `<div class="sh-sub">Unterbodenbeleuchtung <small>${formatMoney(NEON_COST)} · leuchtet nachts</small></div>
         <div class="sh-sws">${swatch('neon', null, 'Aus', 0)}${NEON_COLORS.map((c) => swatch('neon', c.hex, c.name, NEON_COST)).join('')}</div>`;
     }
-    void up;
-    void color;
     return html;
   }
 

@@ -249,7 +249,7 @@ function buildCar(d, hi) {
  * Rad mit Radius 1 und Breite 1 (Achse entlang X, x = ±0,5). Wird pro Instanz auf
  * (Breite, Radius, Radius) skaliert. Felgendesign pro Modell.
  */
-function wheelGeometry(style, hi) {
+export function wheelGeometry(style, hi) {
   const parts = new Parts();
   const seg = hi ? 28 : 10;
   const rimR = style.rim ?? 0.74;
@@ -1026,6 +1026,7 @@ function buildType(d) {
     hi: hiB.geos,
     lo: loB.geos,
     wheelHi: wheelGeometry(d.wheel, true),
+    wheelStyle: d.wheel, // Serien-Felge (Werkstatt: andere Designs / Farben, carlook.js)
   };
 }
 

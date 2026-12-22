@@ -52,11 +52,11 @@ export const ROOF_COST = 3500;   // Dach in Zweitfarbe
 
 export const RIMS = [
   { name: 'Serie', price: 0 },
-  { name: 'Fünfspeichen', price: 3000 },
-  { name: 'Vielspeichen', price: 4500 },
-  { name: 'Turbine', price: 5500 },
-  { name: 'Y-Speichen', price: 6000 },
-  { name: 'Tiefbett', price: 7500 },
+  { name: 'Fünfspeichen', price: 3000, style: { type: 'single', spokes: 5, width: 0.15 } },
+  { name: 'Vielspeichen', price: 4500, style: { type: 'single', spokes: 12, width: 0.045 } },
+  { name: 'Turbine', price: 5500, style: { type: 'turbine', spokes: 14 } },
+  { name: 'Y-Speichen', price: 6000, style: { type: 'y', spokes: 5 } },
+  { name: 'Tiefbett', price: 7500, style: { type: 'double', spokes: 6, rim: 0.8, lip: '#e2e4e8' } },
 ];
 export const RIM_COLORS = [
   { name: 'Silber', hex: '#c9ccd1' },
