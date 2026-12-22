@@ -349,6 +349,13 @@ export class Survival {
     this.el.nearLabel ||= this.el.death.querySelector('.death-btn[data-spawn="near"]');
     this.el.nearLabel.querySelector('b').textContent = this.planeDeath ? 'Flughafen' : 'Unfallort';
     this.el.nearLabel.querySelector('small').textContent = this.planeDeath ? 'Vor dem Terminal' : 'In der Nähe';
+    // auf Ski: abschnallen, mit dem Schwung weiterfallen
+    if (this.carCtl.state === 'ski') {
+      const v = this.carCtl.skiing.skier.vel;
+      const vx = v.x, vy = v.y, vz = v.z;
+      this.carCtl.forceExit(true);
+      this.player.velocity.set(vx * 0.8, Math.max(0, vy), vz * 0.8);
+    }
     // vom Schneemobil / aus der Pistenraupe: mit dem Schwung des Fahrzeugs herunterfallen
     if (this.carCtl.state === 'ride') {
       const r = this.carCtl.ride;

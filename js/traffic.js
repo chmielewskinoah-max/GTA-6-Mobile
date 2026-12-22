@@ -902,7 +902,7 @@ export class Traffic {
       for (let i = 0; i < active - this.target; i++) this.deactivate(sorted[i]);
     }
 
-    const people = driving ? [] : [pp];
+    const people = driving && !this.playerOnSkis ? [] : [pp];
     for (const n of npcs.npcs) people.push(n.obj.position);
 
     for (const car of this.dynamic) {

@@ -56,6 +56,23 @@ export const SKI = {
   LAND_HARD: 7,           // m/s senkrecht zum Hang: darüber wackelt man und verliert Tempo
   STEP_UP: 0.32,          // m: so hohe Kanten (Bordstein, Wegrand) fährt man hinauf
 
+  // --- Tricks und Landungen (überall möglich, Punkte nur im Funpark) --------
+  SPIN_RATE: 8.4,         // rad/s Drehen in der Luft (360° in gut 0,7 s); × Modell
+  FLIP_RATE: 7.2,         // rad/s Salto
+  ROT_MAX: 1.8,           // geführt: bei knapper Flugzeit bis zu so viel schneller (360° auch an der kleinen Schanze)
+  ROT_SLACK: 0.15,        // s: so knapp darf ein Trick noch angesagt werden (danach wird er ignoriert)
+  LAND_CLEAN: 0.35,       // rad (20°): bis hier verdreht = saubere Landung (kleiner Schub)
+  LAND_CRASH: 1.05,       // rad (60°): mehr verdreht = Sturz (× Modell „land“)
+  FLIP_CRASH: 1.25,       // rad (~70°): Salto nicht fertig (Kopf unten) = Sturz
+  CLEAN_BOOST: 0.7,       // m/s Schub nach sauberer Landung
+  SLOPPY_LOSS: 0.12,      // Anteil Tempo weg bei wackliger Landung
+  IMPACT_CRASH: 15,       // m/s senkrecht zum Hang (Klippe): Sturz mit Schaden
+  WALL_CRASH: 5.6,        // m/s frontal in Baum, Haus, Stütze, Auto: Sturz (Tacho ≈ 30 km/h)
+  WALL_HURT: 9,           // m/s: ab hier tut es weh (Schaden)
+  RAIL_SNAP: 0.9,         // m: so nah an Box/Rail wird man beim Draufspringen draufgezogen
+  RAIL_FRICTION: 0.7,     // m/s² Bremsen auf Box/Rail
+  PIPE_FOLLOW: 7,         // 1/s: in der Halfpipe drehen die Ski mit der Fahrt (Wand hoch, Wand runter)
+
   // --- Körper ----------------------------------------------------------------
   LEAN_MAX: 0.62,         // rad: höchste Schräglage in Kurven
   RADIUS: 0.32,           // Kollision (m)
@@ -264,6 +281,12 @@ const _r = new THREE.Vector3();
 const _t = new THREE.Vector3();
 const _prev = new THREE.Vector3();
 const _col = new THREE.Vector3();
+const _pc = { s: 0, l: 0 };
+const _e = new THREE.Euler();
+const _q0 = new THREE.Quaternion();
+const _q1 = new THREE.Quaternion();
+const _a = new THREE.Vector3();
+const _b = new THREE.Vector3();
 
 /**
  * Der Skifahrer als Massepunkt am Boden (bzw. in der Luft). Kennt Ski-Richtung (yaw) und
@@ -302,6 +325,23 @@ export class Skier {
     this.takeoff = null;   // { y, feat, kicker, n } beim Abheben
     this.stuckT = 0;
     this.maxY = 0;
+    // Tricks in der Luft (geführte Drehung): Ziel und Ist, Drehung um die Hochachse (spin) und
+    // die Querachse (flip, + = vorwärts)
+    this.baseYaw = 0;
+    this.spin = 0;
+    this.spinU = 0;        // angesagt (Vielfache von 180°)
+    this.autoSpin = 0;     // Halfpipe: halbe Drehung von selbst (zählt nicht als Trick)
+    this.flip = 0;
+    this.prevFlip = 0;
+    this.flipU = 0;        // angesagt (Vielfache von 360°)
+    this.grab = false;
+    this.grabT = 0;
+    this.tLand = 1;        // erwartete Flugzeit (s seit dem Abheben)
+    this.predAt = 0;
+    this.rail = null;      // { f, s, v, side, … } beim Rutschen auf Box/Rail
+    this.railDone = null;  // zuletzt gerutscht (für die Punkte nach der Landung)
+    this.crashed = null;   // Sturz: { cause, v, hurt } – Skiing übernimmt
+    this.inPipe = false;
   }
 
   get speed() {
@@ -328,6 +368,12 @@ export class Skier {
     this.popQueued = 0;
     this.coyote = 0;
     this.events.length = 0;
+    this.spin = this.spinU = this.autoSpin = this.flip = this.flipU = 0;
+    this.grab = false;
+    this.grabT = 0;
+    this.rail = null;
+    this.railDone = null;
+    this.crashed = null;
   }
 
   /** Mit Schwung starten (z. B. oben am Schlepplift). */
@@ -396,8 +442,231 @@ export class Skier {
     if (c.steer || c.tuck || c.jump) this.pushArmed = true;
     if (this.popQueued > 0) this.popQueued -= dt;
     if (this.coyote > 0) this.coyote -= dt;
-    if (this.air) this.stepAir(dt, c);
+    if (this.crashed) return;
+    this.grab = !!c.grab && this.air;
+    if (this.rail) this.stepRail(dt, c);
+    else if (this.air) this.stepAir(dt, c);
     else this.stepGround(dt, c);
+    if (!this.rail && !this.crashed) this.checkRail(c);
+  }
+
+  // ------------------------------------------------------------ Funpark-Lage
+
+  /** s (entlang) und l (quer) im Funpark, oder null außerhalb. */
+  parkCoords(x, z, out) {
+    const P = this.world.ski?.park;
+    if (!P) return null;
+    const b = P.box;
+    if (x < b[0] || x > b[1] || z < b[2] || z > b[3]) return null;
+    const dx = x - P.x0;
+    const dz = z - P.z0;
+    out.s = dx * P.ux + dz * P.uz;
+    out.l = dx * P.lx + dz * P.lz;
+    return out;
+  }
+
+  /** In der Halfpipe (an einer Wand: wall = Abstand von der Mitte über 3 m)? */
+  pipeAt(x, z) {
+    const c = this.parkCoords(x, z, _pc);
+    if (!c) return null;
+    for (const f of this.world.ski.features) {
+      if (f.type === 'pipe' && c.s > f.s0 + 6 && c.s < f.s1 - 4 && Math.abs(c.l) < 8.6) return c;
+    }
+    return null;
+  }
+
+  // ------------------------------------------------------------ Tricks
+
+  /** Wann landet man (s ab jetzt)? Flugbahn in kleinen Schritten gegen den Boden. */
+  predictLanding() {
+    const p = this.pos;
+    const v = this.vel;
+    const W = this.world;
+    for (let t = 0.05; t < 4; t += 0.05) {
+      const x = p.x + v.x * t;
+      const z = p.z + v.z * t;
+      const y = p.y + v.y * t - 0.5 * SKI.G * t * t;
+      if (y <= W.groundHeightAt(x, z, y + 0.5)) return t;
+    }
+    return 4;
+  }
+
+  /** Beginn eines Flugs: Trick-Zustand zurücksetzen, Flugzeit schätzen, Halfpipe-Hilfe. */
+  beginAir() {
+    this.baseYaw = this.yaw;
+    this.spin = this.spinU = this.autoSpin = 0;
+    this.flip = this.flipU = 0;
+    this.grabT = 0;
+    // Halfpipe: über die Kante hinaus = senkrecht hoch und zurück in die Pipe, halbe Drehung von selbst
+    const pc = this.pipeAt(this.pos.x, this.pos.z);
+    if (pc && Math.abs(pc.l) > 5.5) {
+      const P = this.world.ski.park;
+      const side = Math.sign(pc.l);
+      const vl = this.vel.x * P.lx + this.vel.z * P.lz;
+      if (vl * side > 0) {
+        this.vel.x -= P.lx * vl;
+        this.vel.z -= P.lz * vl;
+      }
+      // Drehung über die Talseite: Blick die Wand hinauf → Blick die Wand hinunter
+      // (an der Pipe-Achse gespiegelt; senkrecht hoch = halbe Drehung)
+      const down = Math.atan2(P.ux, P.uz);
+      const a = wrap(this.yaw - down);
+      this.autoSpin = Math.abs(a) < Math.PI / 2 ? -2 * a : Math.PI * (a >= 0 ? 1 : -1);
+    }
+    this.tLand = this.predictLanding();
+    this.predAt = 0;
+  }
+
+  /** Geste in der Luft: 'side' (dir ±1) = halbe Drehung mehr, 'up' = Rückwärts-, 'down' = Vorwärtssalto. */
+  queueTrick(type, dir = 1) {
+    if (!this.air || this.rail || this.crashed) return false;
+    const left = this.tLand - this.airT + SKI.ROT_SLACK;
+    const m = this.model;
+    if (type === 'side') {
+      if (this.spinU !== 0 && Math.sign(this.spinU) !== dir) return false;
+      const want = this.spinU + dir * Math.PI;
+      if (Math.abs(want) > 4 * Math.PI + 0.01) return false;
+      const rest = Math.abs(this.autoSpin + want - this.spin);
+      if (rest / (SKI.SPIN_RATE * m.spin * SKI.ROT_MAX) > left) return false;
+      this.spinU = want;
+      return true;
+    }
+    if (type === 'up' || type === 'down') {
+      const d = type === 'down' ? 1 : -1;
+      if (this.flipU !== 0 && Math.sign(this.flipU) !== d) return false;
+      const want = this.flipU + d * 2 * Math.PI;
+      if (Math.abs(want) > 4 * Math.PI + 0.01) return false;
+      const rest = Math.abs(want - this.flip);
+      if (rest / (SKI.FLIP_RATE * m.spin * SKI.ROT_MAX) > left) return false;
+      this.flipU = want;
+      return true;
+    }
+    return false;
+  }
+
+  /** Geführte Drehung: so schnell, dass sie vor der Landung fertig ist (fester Zeitschritt). */
+  rotateTricks(dt) {
+    if (this.airT - this.predAt > 0.15) {
+      this.tLand = this.airT + this.predictLanding();
+      this.predAt = this.airT;
+    }
+    const m = this.model;
+    const left = Math.max(0.12, this.tLand - this.airT - 0.1);
+    let r = this.autoSpin + this.spinU - this.spin;
+    if (Math.abs(r) > 1e-4) {
+      const w0 = SKI.SPIN_RATE * m.spin;
+      const w = clamp(Math.abs(r) / left, w0 * 0.8, w0 * SKI.ROT_MAX);
+      this.spin += Math.sign(r) * Math.min(Math.abs(r), w * dt);
+    }
+    r = this.flipU - this.flip;
+    if (Math.abs(r) > 1e-4) {
+      const w0 = SKI.FLIP_RATE * m.spin;
+      const w = clamp(Math.abs(r) / left, w0 * 0.8, w0 * SKI.ROT_MAX);
+      this.flip += Math.sign(r) * Math.min(Math.abs(r), w * dt);
+    }
+    this.yaw = wrap(this.baseYaw + this.spin);
+    if (this.grab) this.grabT += dt;
+  }
+
+  /** Was in diesem Flug gezeigt wurde (für Name und Punkte). */
+  trickSummary() {
+    const spinDone = Math.round(Math.abs(this.spin - this.autoSpin) / Math.PI) * 180;
+    const flips = Math.round(Math.abs(this.flip) / (2 * Math.PI));
+    return { spin: spinDone, spinDir: Math.sign(this.spin - this.autoSpin), flips, flipDir: Math.sign(this.flip), grabT: this.grabT, pipe: this.autoSpin !== 0 };
+  }
+
+  /** Sturz: Physik hält an, Skiing übernimmt (Ragdoll, weiter nach ~2 s). */
+  crash(cause, v, hurt = 0) {
+    if (this.crashed) return;
+    this.crashed = { cause, v, hurt, vel: this.vel.clone() };
+    this.rail = null;
+    this.events.push({ type: 'crash', cause, v, hurt });
+  }
+
+  // ------------------------------------------------------------ Box / Rail
+
+  /** Oberkante von Box/Rail f bei s. */
+  railTop(f, s) {
+    const P = this.world.ski.park;
+    const x = P.x0 + P.ux * s + P.lx * f.l;
+    const z = P.z0 + P.uz * s + P.lz * f.l;
+    return this.world.terrain.heightAt(x, z) + f.H;
+  }
+
+  /** Nah an einer Box/Rail und in ihrer Richtung unterwegs: draufziehen („einfach rutschen“). */
+  checkRail(c) {
+    const pc = this.parkCoords(this.pos.x, this.pos.z, _pc);
+    if (!pc) return;
+    const P = this.world.ski.park;
+    const v = this.vel;
+    const vs = v.x * P.ux + v.z * P.uz;
+    const vl = v.x * P.lx + v.z * P.lz;
+    if (vs < 2.5 || Math.abs(vl) > vs * 0.84) return; // nicht in Längsrichtung unterwegs (> 40°)
+    for (const f of this.world.ski.obstacles) {
+      const dl = pc.l - f.l;
+      if (Math.abs(dl) > SKI.RAIL_SNAP) continue;
+      const top = this.railTop(f, clamp(pc.s, f.s0, f.s1));
+      let ok = false;
+      if (this.air) {
+        // drüber oder knapp darunter (Absprung davor), im vorderen Teil
+        // (schon gut einen Meter vor der Stirnseite, sonst prallt man vorher dagegen)
+        ok = pc.s > f.s0 - 1.2 && pc.s < f.s1 - 1.5 && this.pos.y > top - 0.7 && this.pos.y < top + 1.6;
+      } else {
+        // am Anfang draufgefahren: wird hochgehoben (sonst wäre es ein Aufprall)
+        ok = Math.abs(dl) < 0.7 && pc.s > f.s0 - 1.0 && pc.s < f.s0 + 0.6;
+      }
+      if (!ok) continue;
+      const along = Math.atan2(P.ux, P.uz);
+      // quer drauf rutschen, auf der Seite, zu der die Ski schon zeigen
+      const side = wrap(this.yaw - along) >= 0 ? 1 : -1;
+      const s0 = Math.max(pc.s, f.s0);
+      this.rail = { f, s: s0, s0, v: Math.max(3, Math.hypot(vs, vl)), side, t: 0, along };
+      this.air = false;
+      this.airT = 0;
+      this.spin = this.flip = this.spinU = this.flipU = this.autoSpin = 0;
+      this.events.push({ type: 'rail', on: true, kind: f.type });
+      return;
+    }
+  }
+
+  /** Auf Box/Rail: gerade bis zum Ende rutschen (Springen = vorher ab). */
+  stepRail(dt, c) {
+    const R = this.rail;
+    const f = R.f;
+    const P = this.world.ski.park;
+    const y0 = this.railTop(f, R.s);
+    const y1 = this.railTop(f, Math.min(f.s1, R.s + 0.5));
+    const slope = (y1 - y0) / 0.5; // < 0 = bergab
+    R.v += (-SKI.G * slope / Math.sqrt(1 + slope * slope) - SKI.RAIL_FRICTION) * dt;
+    R.v = clamp(R.v, 2.5, 25);
+    R.s += R.v * dt;
+    R.t += dt;
+    this.pos.set(P.x0 + P.ux * R.s + P.lx * f.l, this.railTop(f, Math.min(R.s, f.s1)), P.z0 + P.uz * R.s + P.lz * f.l);
+    this.vel.set(P.ux * R.v, slope * R.v, P.uz * R.v);
+    this.yaw = wrap(this.yaw + clamp(wrap(R.along + R.side * Math.PI / 2 - this.yaw), -12 * dt, 12 * dt));
+    this.n.set(0, 1, 0);
+    this.skid = 0;
+    this.latAcc = 0;
+    this.braking = false;
+    this.pushing = false;
+    this.groundT += dt;
+    if (R.s >= f.s1 || c.jump) {
+      // Ende (oder Absprung): weg vom Rail, Ski drehen in der Luft zurück in Fahrtrichtung
+      this.rail = null;
+      this.railDone = { kind: f.type, len: Math.min(f.s1, R.s) - R.s0, t: R.t };
+      this.vel.y = Math.max(this.vel.y, 0) + (c.jump ? SKI.POP * this.model.pop : 1.2);
+      this.air = true;
+      this.airT = 0;
+      this.coyote = 0;
+      this.takeoff = { y: this.pos.y, feat: 0, kicker: false, nx: 0, ny: 1, nz: 0 };
+      this.maxY = this.pos.y;
+      this.beginAir();
+      this.baseYaw = R.along;
+      this.spin = wrap(this.yaw - R.along);
+      this.spinU = 0;
+      this.events.push({ type: 'rail', on: false, kind: f.type, t: R.t });
+      this.events.push({ type: 'takeoff', kicker: false, rail: true });
+    }
   }
 
   stepGround(dt, c) {
@@ -432,6 +701,12 @@ export class Skier {
       this.brakeSide = 0;
       const turn = Math.min(S.TURN_SLOW, S.TURN_LAT / Math.max(0.5, speed)) * M.turn * (1 - (1 - S.TUCK_TURN) * this.tuck);
       yawRate = -this.u * turn;
+    }
+    // Halfpipe: an den Wänden drehen die Ski mit der Fahrt (hoch, oben umkehren, wieder runter)
+    const pc = this.pipeAt(this.pos.x, this.pos.z);
+    this.inPipe = !!pc;
+    if (pc && !c.brake && speed > 1 && Math.abs(pc.l) > 2.6) {
+      yawRate += wrap(vYaw - this.yaw) * S.PIPE_FOLLOW * sstep(2.6, 4, Math.abs(pc.l));
     }
     this.yaw = wrap(this.yaw + yawRate * dt);
     this.yawRate = yawRate;
@@ -573,6 +848,7 @@ export class Skier {
       this.popQueued = 0;
       this.pop(true);
     }
+    this.beginAir();
     this.events.push({ type: 'takeoff', kicker: this.takeoff.kicker, feat: g.feat });
   }
 
@@ -588,7 +864,11 @@ export class Skier {
       this.airT = 0;
       this.takeoff = { y: this.pos.y, feat: this.feat, kicker: lip, nx: this.n.x, ny: this.n.y, nz: this.n.z };
       this.maxY = this.pos.y;
+      this.beginAir();
       this.events.push({ type: 'takeoff', kicker: lip, pop: true });
+    } else {
+      this.tLand = this.airT + this.predictLanding();
+      this.predAt = this.airT;
     }
     this.events.push({ type: 'pop', lip });
   }
@@ -604,6 +884,7 @@ export class Skier {
     this.latAcc = damp(this.latAcc, 0, 6, dt);
     // kurz nach dem Abheben zählt der Absprung noch
     if (c.jump && this.coyote > 0) this.pop(!!this.takeoff?.kicker);
+    this.rotateTricks(dt);
     v.y -= S.G * dt;
     const sp = v.length();
     v.multiplyScalar(1 / (1 + S.AIR_DRAG * sp * dt));
@@ -630,11 +911,12 @@ export class Skier {
     const height = this.maxY - Math.min(this.takeoff?.y ?? this.pos.y, this.pos.y);
     this.air = false;
     this.groundT = 0;
-    // Ski zur Fahrtrichtung: rückwärts gelandet = umdrehen
+    // Ski zur Fahrtrichtung: rückwärts gelandet = umdrehen (Switch)
     const sp = v.length();
     let off = 0;
+    let vYaw = this.yaw;
     if (sp > 1) {
-      const vYaw = Math.atan2(v.x, v.z);
+      vYaw = Math.atan2(v.x, v.z);
       off = wrap(this.yaw - vYaw);
       if (Math.abs(off) > Math.PI / 2) {
         this.yaw = wrap(this.yaw + Math.PI);
@@ -642,12 +924,33 @@ export class Skier {
         this.switchLand = true;
       } else this.switchLand = false;
     }
+    const micro = air < S.MICRO_AIR && height < 0.25;
+    // Wie gelandet? Verdreht (quer zur Fahrt), Salto nicht fertig, noch im Grab, zu hart
+    const tricks = this.trickSummary();
+    const L = this.model.land;
+    const flipErr = Math.abs(wrap(this.flip));
+    const offA = sp > 2 ? Math.abs(off) : 0;
+    let quality = 'clean';
+    if (!micro) {
+      if (flipErr > S.FLIP_CRASH * L || offA > S.LAND_CRASH * L || impact > S.IMPACT_CRASH) quality = 'crash';
+      else if (offA > S.LAND_CLEAN * L || flipErr > 0.45 * L || impact > S.LAND_HARD + 2 || (this.grab && this.grabT > 0.1)) quality = 'sloppy';
+    }
+    this.spin = this.spinU = this.autoSpin = this.flip = this.flipU = 0;
+    this.grabT = 0;
     let loss = 0;
     if (impact > S.LAND_HARD) loss = Math.min(0.35, (impact - S.LAND_HARD) * 0.04);
+    if (quality === 'sloppy') loss = Math.max(loss, S.SLOPPY_LOSS);
     if (loss) v.multiplyScalar(1 - loss);
-    const ev = { type: 'land', air, height, impact, off, micro: air < S.MICRO_AIR && height < 0.25, loss };
+    // Landehilfe: Ski weich zur Fahrtrichtung (sauber fast ganz, wacklig zur Hälfte)
+    if (quality !== 'crash' && sp > 1) {
+      this.yaw = wrap(vYaw + off * (quality === 'clean' ? 0.25 : 0.5));
+      if (quality === 'clean' && !micro && air > 0.45) v.addScaledVector(v, S.CLEAN_BOOST / Math.max(1, sp));
+    }
+    const ev = { type: 'land', air, height, impact, off, micro, loss, quality, tricks, rail: this.railDone, switchLand: this.switchLand };
+    this.railDone = null;
     this.events.push(ev);
     this.lastLand = ev;
+    if (quality === 'crash') this.crash(impact > S.IMPACT_CRASH ? 'impact' : 'land', impact, impact > S.IMPACT_CRASH ? 3 * Math.pow(impact - 13, 1.5) : 0);
   }
 
   /** Bäume, Häuser, Stützen, Autos: herausschieben, Tempo in die Wand abbauen. */
@@ -686,7 +989,10 @@ export class Skier {
 
   wallHit(vn, nx, nz) {
     const sp = this.vel.length() + vn;
-    if (vn > 1.5) this.events.push({ type: 'wall', vn, frontal: sp > 0 ? vn / sp : 1, nx, nz });
+    const frontal = sp > 0 ? vn / sp : 1;
+    if (vn > 1.5) this.events.push({ type: 'wall', vn, frontal, nx, nz });
+    // frontal in Baum, Haus, Stütze, Auto: Sturz; erst richtig hart tut es weh
+    if (vn > SKI.WALL_CRASH && frontal > 0.55) this.crash('wall', vn, vn > SKI.WALL_HURT ? 1.4 * Math.pow(vn - SKI.WALL_HURT + 2, 1.6) : 0);
   }
 }
 
@@ -846,6 +1152,8 @@ export class Skiing {
     this.airQueue = [];    // Gesten in der Luft (Tricks)
     this.preQueue = [];    // seitliche Gesten kurz vor dem Absprung (gelten dann in der Luft)
     this.grab = false;
+    this.wobble = 0;   // s: Wackeln nach unsauberer Landung
+    this.onCrash = null; // (ev) – driving.js: Ragdoll, nach ~2 s weiter
   }
 
   /** Gesten der Steuerung: am Boden springen bzw. für den Absprung merken, in der Luft Tricks. */
@@ -856,8 +1164,11 @@ export class Skiing {
       this.jumpPending = true;
       return;
     }
-    if (K.air) this.airQueue.push(ev);
-    else if (ev.type === 'side') this.preQueue.push({ type: ev.type, dir: ev.dir, at: this.time });
+    if (K.air) {
+      this.airQueue.push(ev);
+      if (this.airQueue.length > 8) this.airQueue.shift();
+      K.queueTrick(ev.type, ev.dir || 1);
+    } else if (ev.type === 'side') this.preQueue.push({ type: ev.type, dir: ev.dir, at: this.time });
   }
 
   get speed() {
@@ -893,6 +1204,8 @@ export class Skiing {
     this.active = true;
     this.airQueue.length = 0;
     this.preQueue.length = 0;
+    this.wobble = 0;
+    this.grabK = 0;
     this.input?.setActive(true);
     this.camSlope = 0;
     this.camIn = 1;
@@ -931,6 +1244,7 @@ export class Skiing {
     c.steer = ctl.steer;
     c.brake = ctl.brake;
     c.tuck = ctl.tuck;
+    c.grab = !!ctl.grab;
     this.grab = !!ctl.grab && K.air;
     this.time += dt;
     if (ctl.jump) this.jumpPending = true;
@@ -945,6 +1259,7 @@ export class Skiing {
       steps++;
       this.prevPos.copy(K.pos);
       this.prevYaw = K.yaw;
+      K.prevFlip = K.flip;
       c.jump = this.jumpPending;
       this.jumpPending = false;
       K.step(DT, c);
@@ -953,13 +1268,26 @@ export class Skiing {
     // Ereignisse weitergeben (Effekte, Tricks, Ton, Schaden)
     if (K.events.length) {
       for (const ev of K.events) {
-        if (ev.type === 'land' && !ev.micro) this.bump(clamp(0.25 + ev.impact / 9, 0.25, 1));
+        if (ev.type === 'land' && !ev.micro) {
+          this.bump(clamp(0.25 + ev.impact / 9, 0.25, 1));
+          if (ev.quality === 'sloppy') this.wobble = 0.8;
+        }
+        // seitlich gewischt kurz vor dem Absprung: gilt jetzt in der Luft
+        if (ev.type === 'takeoff') {
+          for (const q of this.preQueue) K.queueTrick(q.type, q.dir);
+          this.preQueue.length = 0;
+          this.airQueue.length = 0;
+        }
         for (const fn of this.listeners) fn(ev, this);
+        if (ev.type === 'crash') this.onCrash?.(ev);
       }
       K.events.length = 0;
     }
+    if (!this.active) return; // (Sturz: schon abgeschnallt)
+    if (this.wobble > 0) this.wobble = Math.max(0, this.wobble - dt);
     // zwischen den letzten beiden Schritten darstellen
     const a = this.acc / DT;
+    this.alpha = a;
     this.renderPos.lerpVectors(this.prevPos, K.pos, a);
     const yaw = this.prevYaw + wrap(K.yaw - this.prevYaw) * a;
     this.pose(dt, yaw);
@@ -971,7 +1299,7 @@ export class Skiing {
     const p = this.player;
     const rig = p.rig;
     // Körperrichtung folgt den Ski (beim Wenden am Rand weich)
-    this.dispYaw += wrap(yaw - this.dispYaw) * (1 - Math.exp(-dt * 30));
+    this.dispYaw += wrap(yaw - this.dispYaw) * (1 - Math.exp(-dt * (K.air || K.rail ? 60 : 30)));
     p.heading = this.dispYaw;
     // Hangneigung längs und quer zur Skirichtung
     const n = K.n;
@@ -982,7 +1310,9 @@ export class Skiing {
     const across = (n.x * fz - n.z * fx) / Math.max(0.2, n.y); // + = links höher
     const pitchT = K.air ? this.pitch * 0.98 : Math.atan(along);
     // Schräglage aus der Querbeschleunigung, bei wenig Tempo kaum (da steht man aufrechter)
-    const leanT = K.air ? 0 : clamp(Math.atan2(K.latAcc, SKI.G) * (0.25 + 0.75 * sstep(2, 9, sp)), -SKI.LEAN_MAX, SKI.LEAN_MAX);
+    let leanT = K.air ? 0 : clamp(Math.atan2(K.latAcc, SKI.G) * (0.25 + 0.75 * sstep(2, 9, sp)), -SKI.LEAN_MAX, SKI.LEAN_MAX);
+    // nach einer wackligen Landung: kurz hin und her
+    if (this.wobble > 0) leanT += Math.sin(this.wobble * 22) * 0.22 * Math.min(1, this.wobble * 2);
     const rollT = K.air ? 0 : Math.atan(-across) * 0.6;
     this.pitch = damp(this.pitch, pitchT, K.air ? 3 : 14, dt);
     this.lean = damp(this.lean, leanT, 9, dt);
@@ -991,13 +1321,28 @@ export class Skiing {
     this.compV += (-this.comp * 120 - this.compV * 16) * dt;
     this.comp = clamp(this.comp + this.compV * dt, -0.2, 1);
     p.position.copy(this.renderPos);
-    p.object.rotation.set(-this.pitch, this.dispYaw, this.roll + this.lean, 'YXZ');
+    // Salto: um die Hüfte drehen, nicht um die Füße (Höhe bleibt, der Körper dreht sich in sich)
+    const flip = K.air ? K.prevFlip + (K.flip - K.prevFlip) * this.alpha : 0;
+    if (Math.abs(flip) > 1e-3) {
+      _e.set(-this.pitch, this.dispYaw, this.roll + this.lean, 'YXZ');
+      _q0.setFromEuler(_e);
+      _e.set(-this.pitch + flip, this.dispYaw, this.roll + this.lean, 'YXZ');
+      _q1.setFromEuler(_e);
+      _a.set(0, 0.95, 0).applyQuaternion(_q0);
+      _b.set(0, 0.95, 0).applyQuaternion(_q1);
+      p.position.add(_a).sub(_b);
+      p.object.rotation.copy(_e);
+    } else p.object.rotation.set(-this.pitch, this.dispYaw, this.roll + this.lean, 'YXZ');
+    const grab = this.grab ? 1 : 0;
+    this.grabK = damp(this.grabK || 0, grab, 14, dt);
+    const gk = this.grabK;
+    const rail = K.rail ? 1 : 0;
 
     // Beine: Grundhaltung leicht gebeugt, Hocke tief, Einfedern
     const tuck = K.tuck;
     const k = Math.min(1, dt * 14);
     const lerp = (o, key, v) => { o[key] += (v - o[key]) * k; };
-    const flex = 0.5 + 0.42 * tuck + 0.1 * sstep(8, 20, sp) * (1 - tuck) + 0.35 * Math.max(0, this.comp) + (K.braking ? 0.12 : 0) + (K.air ? 0.15 : 0);
+    const flex = 0.5 + 0.42 * tuck + 0.1 * sstep(8, 20, sp) * (1 - tuck) + 0.35 * Math.max(0, this.comp) + (K.braking ? 0.12 : 0) + (K.air ? 0.15 : 0) + 0.55 * gk + 0.15 * rail;
     const thigh = -clamp(flex, 0.2, 1.35);
     legPose(thigh, _leg);
     // in der Kurve: Innenbein etwas mehr gebeugt
@@ -1009,7 +1354,7 @@ export class Skiing {
     const hipY = _leg.hip;
     lerp(rig.hips.position, 'y', hipY);
     // Oberkörper: nach vorn, in der Hocke tief; Kopf schaut voraus
-    lerp(rig.upper.rotation, 'x', 0.3 + 0.5 * tuck + 0.1 * Math.max(0, this.comp));
+    lerp(rig.upper.rotation, 'x', 0.3 + 0.5 * tuck + 0.1 * Math.max(0, this.comp) + 0.35 * gk);
     lerp(rig.upper.rotation, 'z', -this.lean * 0.25);
     lerp(rig.upper.rotation, 'y', 0);
     lerp(rig.head.rotation, 'y', clamp(-K.u * 0.25, -0.3, 0.3));
@@ -1017,13 +1362,14 @@ export class Skiing {
     this.pole = K.pushing ? this.pole + dt * 5.5 : 0;
     const push = K.pushing ? Math.sin(this.pole) : 0;
     const sx = -0.45 - 0.55 * tuck + push * 0.6;
-    const bal = this.lean * 0.5;
-    lerp(rig.armL.shoulder.rotation, 'x', sx);
-    lerp(rig.armR.shoulder.rotation, 'x', sx);
-    lerp(rig.armL.shoulder.rotation, 'z', 0.32 - 0.15 * tuck + Math.max(0, bal));
-    lerp(rig.armR.shoulder.rotation, 'z', -0.32 + 0.15 * tuck + Math.min(0, bal));
+    // Rail: Arme seitlich zum Ausbalancieren; Grab: rechte Hand greift den Ski
+    const bal = this.lean * 0.5 + (this.wobble > 0 ? Math.sin(this.wobble * 22) * 0.4 : 0);
+    lerp(rig.armL.shoulder.rotation, 'x', sx * (1 - 0.5 * rail));
+    lerp(rig.armR.shoulder.rotation, 'x', sx * (1 - gk) * (1 - 0.5 * rail) + gk * -0.35);
+    lerp(rig.armL.shoulder.rotation, 'z', 0.32 - 0.15 * tuck + Math.max(0, bal) + 0.7 * rail);
+    lerp(rig.armR.shoulder.rotation, 'z', -0.32 + 0.15 * tuck + Math.min(0, bal) - 0.7 * rail + 0.15 * gk);
     lerp(rig.armL.elbow.rotation, 'x', -0.7 - 0.7 * tuck);
-    lerp(rig.armR.elbow.rotation, 'x', -0.7 - 0.7 * tuck);
+    lerp(rig.armR.elbow.rotation, 'x', (-0.7 - 0.7 * tuck) * (1 - gk) - 0.1 * gk);
     this.gear.align(K.pushing ? 0.7 - push * 0.5 : 0.55 + 0.4 * tuck + Math.min(0.3, sp * 0.01));
   }
 
@@ -1073,7 +1419,7 @@ export class Skiing {
     const fovT = Math.min(11, Math.max(0, hs - 5) * 0.62);
     this.fovKick += (fovT - this.fovKick) * k(1.4);
     // Blickpunkt: in der Luft ruhiger in der Höhe, leicht in Fahrtrichtung voraus
-    const p = this.player.position;
+    const p = this.renderPos;
     this.camY = Number.isFinite(this.camY) && Math.abs(this.camY - p.y) < 8 ? this.camY + (p.y - this.camY) * k(K.air ? 3.5 : 22) : p.y;
     const ahead = Math.min(1.1, hs * 0.05);
     this.focus.set(p.x + Math.sin(yawT) * ahead, this.camY, p.z + Math.cos(yawT) * ahead);

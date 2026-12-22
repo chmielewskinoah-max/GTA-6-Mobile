@@ -4,7 +4,7 @@ import { Player } from './player.js';
 import { Controls } from './controls.js';
 import { ThirdPersonCamera } from './camera.js';
 import { NpcManager, MAX_NPCS } from './npcs.js';
-import { Traffic, MAX_TRAFFIC } from './traffic.js';
+import { Traffic, MAX_TRAFFIC, SPEED_DISPLAY } from './traffic.js';
 import { CarController } from './driving.js';
 import { Settings, SETTINGS } from './settings.js';
 import { DayNight, TIMES } from './daynight.js';
@@ -27,6 +27,8 @@ import { LiftRider } from './liftride.js';
 import { Skiing, SKI } from './skiing.js';
 import { SkiControls } from './skicontrols.js';
 import { SkiFx } from './skifx.js';
+import { SkiScore } from './skitricks.js';
+import * as Rag from './ragdoll.js';
 import { Planes, PlaneCam } from './planes.js';
 import { FlightUI } from './flightui.js';
 import { Arsenal } from './weapons.js';
@@ -244,6 +246,61 @@ const engineAudio = new EngineAudio();
 carCtl.audio = engineAudio;
 // Skifahren: Spuren, Schneestaub, Wind/Kratzen/Landung (gleiche Lautstärke wie der Motor)
 const skiFx = new SkiFx({ scene, world, fx, audio: engineAudio, skiing });
+// Tricks: Namen, Punkte im Funpark, Runde und Rekord
+const skiScore = new SkiScore({ skiing });
+
+// Ski-Sturz: Figur fliegt als Ragdoll weiter (Ski ab), nach ~2 s steht sie an einer freien Stelle
+// wieder auf den Ski, Blick talwärts. Schaden nur bei harten Stürzen.
+let skiResume = null;
+skiing.onCrash = (ev) => {
+  const K = skiing.skier;
+  const v = K.crashed?.vel || K.vel;
+  const model = skiing.model;
+  carCtl.exitSki();
+  const sp = Math.hypot(v.x, v.z);
+  const spin = (Math.random() < 0.5 ? -1 : 1) * (2 + Math.min(4, sp * 0.3));
+  if (ev.cause === 'wall') survival.throwPlayer(v.x * 0.25, 1.2, v.z * 0.25, spin, 1.0);
+  else survival.throwPlayer(v.x * 0.75, Math.max(1, v.y * 0.3 + 1.6), v.z * 0.75, spin, 0.9);
+  if (ev.hurt > 0.5) survival.hurt(ev.hurt, 'fall', `Skisturz mit ${Math.round(ev.v * 3.6 * SPEED_DISPLAY)} km/h`);
+  skiResume = { model, t: 2.0, yaw: Math.atan2(v.x, v.z) };
+  document.body.classList.add('ski-down'); // (kein Joystick / Fuß-Hinweis für die zwei Sekunden)
+};
+function skiSpot(x, z, y) {
+  for (let r = 0; r <= 9; r += 1.5) {
+    const n = r === 0 ? 1 : 8;
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2;
+      const px = x + Math.cos(a) * r;
+      const pz = z + Math.sin(a) * r;
+      const gy = survival.freeAt(px, pz, y);
+      if (gy !== null && !(world.supportAt && world.supportAt(px, pz, gy + 2, 0.3) > gy + 0.2)) return { x: px, z: pz, y: gy };
+    }
+  }
+  return { x, z, y };
+}
+function updateSkiResume(dt) {
+  if (!skiResume) return;
+  skiResume.t -= dt;
+  if (survival.dead || carCtl.state !== 'foot') { skiResume = null; document.body.classList.remove('ski-down'); return; }
+  if (skiResume.t > 0) return;
+  // nicht ewig den Hang hinunterrutschen: nach ~2 s geht es dort weiter, wo der Körper liegt
+  const rd = player.object.userData.rd;
+  if (rd) {
+    if (rd.phase === 'fly' && skiResume.t > -1.5) return; // fliegt noch: kurz warten
+    player.position.set(rd.c.x, rd.c.y, rd.c.z);
+    Rag.clear(player.object, player.rig);
+  }
+  const p = player.position;
+  const at = skiSpot(p.x, p.z, p.y);
+  p.set(at.x, at.y, at.z);
+  // talwärts (auf flachem Boden: in die alte Fahrtrichtung)
+  const g = skiing.skier.ground.sample(at.x, at.z, at.y, skiing.skier.gs);
+  player.heading = Math.hypot(g.n.x, g.n.z) > 0.03 ? Math.atan2(g.n.x, g.n.z) : skiResume.yaw;
+  const model = skiResume.model;
+  skiResume = null;
+  document.body.classList.remove('ski-down');
+  carCtl.enterSki(model);
+}
 settings.watch('volume', (v) => engineAudio.setVolume(v / 100));
 const survival = new Survival({ player, traffic, npcs, carCtl, world, fx, tpCam, settings, breakables });
 // Spawnpunkt (auf der großen Karte festlegen; ohne eigenen: Skidorf) – dort beginnt das Spiel
@@ -564,11 +621,15 @@ function frame(now) {
   survival.update(dt, realDt);
   // Einbrechen / Einsteigen / Fahren (im Auto steuert der Joystick das Auto)
   carCtl.update(dt, input);
+  updateSkiResume(dt);
   skiFx.update(dt);
+  skiScore.update(dt);
   shop.update(dt);
   rides.update(dt, camera.position);
   planes.update(dt, camera.position);
   const busy = carCtl.state !== 'foot';
+  // auf Ski: Autos bremsen für einen wie für Fußgänger (Zusammenstöße rechnet skiing.js selbst)
+  traffic.playerOnSkis = carCtl.state === 'ski';
   traffic.update(dt, player, npcs, camera, busy);
   plowBanks();
   // Heuballen: rollen/fliegen (Autos stoßen sie in traffic.update an, die Figur schiebt sie)
@@ -634,7 +695,7 @@ function frame(now) {
   tuningMenu.update();
   // Waffe: Zielen, Feuern, Haltung (nach der Kamera: geschossen wird dorthin, wo sie hinschaut)
   guns.update(dt, input);
-  npcs.update(dt, player, camera, busy);
+  npcs.update(dt, player, camera, busy && carCtl.state !== 'ski');
   combat.update(dt);
   garageMenu.update(dt);
   // Debug: feste Kamera (für Tests/Screenshots)
@@ -746,4 +807,4 @@ overlay.classList.add('ready');
 overlay.addEventListener('pointerdown', startGame, { once: true });
 
 // für Debugging / Tests
-window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls, skiFx };
+window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls, skiFx, skiScore, updateSkiResume };

@@ -188,6 +188,15 @@ export class SkiFx {
       }
     } else if (ev.type === 'takeoff' || ev.type === 'pop') {
       if (ev.type === 'pop' || ev.kicker) this.fx.snowSpray(p.x, p.y, p.z, -K.vel.x * 0.2, -K.vel.z * 0.2, 2, false);
+    } else if (ev.type === 'crash') {
+      // Sturz: Schneewolke, dumpfer Aufprall
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        this.fx.snowSpray(p.x, p.y + 0.2, p.z, Math.cos(a) * 2.5 + K.vel.x * 0.3, Math.sin(a) * 2.5 + K.vel.z * 0.3, 3, false);
+      }
+      this.sound?.thud(0.9);
+      this.tracks.cutAll();
+      this.smear.cutAll();
     } else if (ev.type === 'wall') {
       this.fx.snowSpray(p.x, p.y + 0.4, p.z, -K.vel.x * 0.3, -K.vel.z * 0.3, 3, false);
       this.sound?.thud(0.4);

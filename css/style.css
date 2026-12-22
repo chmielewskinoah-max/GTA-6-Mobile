@@ -215,7 +215,8 @@ body.dying.in-ride #drive-ui { opacity: 0; pointer-events: none; }
 /* ---------- Skifahren: LINKS unten links, RECHTS unten rechts; Wischen dazwischen = umsehen ---------- */
 #ski-ui { display: none; }
 body.in-ski #ski-ui { display: block; }
-body.in-ski #btn-jump, body.in-ski #btn-sprint, body.in-ski #joy-base, body.in-ski #hint { display: none; }
+body.in-ski #btn-jump, body.in-ski #btn-sprint, body.in-ski #joy-base, body.in-ski #hint,
+body.ski-down #btn-jump, body.ski-down #btn-sprint, body.ski-down #joy-base, body.ski-down #hint, body.ski-down .btn-action { display: none; }
 body.in-ski .btn-action { bottom: calc(168px * var(--ui) + env(safe-area-inset-bottom)); right: calc(26px * var(--ui) + env(safe-area-inset-right)); }
 body.in-ski #gear, body.in-ski #speedo .rev, body.in-ski #speedo .boost { display: none; }
 .ski-btn {
@@ -279,6 +280,45 @@ body.dying #ski-ui, body.in-shop #ski-ui { opacity: 0; pointer-events: none; }
   transition: opacity .6s;
 }
 #ski-tip.show { opacity: 1; }
+/* Funpark: Runde/Rekord und Trick-Anzeige */
+#ski-score {
+  position: fixed;
+  top: calc(14px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(0,0,0,.5);
+  color: #fff;
+  font: 700 13px system-ui, -apple-system, sans-serif;
+  letter-spacing: .02em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#ski-score.hidden, body:not(.in-ski):not(.ski-down) #ski-score { display: none; }
+#ski-trick {
+  position: fixed;
+  top: 24%;
+  left: 50%;
+  transform: translate(-50%, 8px) scale(.96);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  color: #fff;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .35s, transform .35s;
+  text-shadow: 0 2px 8px rgba(0,0,0,.55);
+}
+#ski-trick b { font: 900 clamp(22px, 5vw, 34px) system-ui, -apple-system, sans-serif; letter-spacing: .02em; }
+#ski-trick span { font: 700 15px system-ui, -apple-system, sans-serif; color: #ffd84a; }
+#ski-trick.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
+#ski-trick.best span { color: #7dff9b; }
+#ski-trick.meh span { color: #ffb36b; }
+#ski-trick.bad b { color: #ff8a7a; }
+body.dying #ski-trick, body.dying #ski-score { display: none; }
 
 /* Schieberegler-Modus */
 #drive-sliders { display: none; }
