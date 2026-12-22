@@ -33,6 +33,8 @@ import { Guns } from './gunplay.js';
 import { GunShopMenu } from './gunshopui.js';
 import { measureViewport, viewW, viewH, viewInfo } from './viewport.js';
 import { SpawnPoint } from './spawnpoint.js';
+import { Workshops } from './workshop.js';
+import { TuningMenu } from './tuningui.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
@@ -382,6 +384,9 @@ const garageMenu = new GarageMenu({
     fpsMeter.reset();
   },
 });
+// Werkstätten: Rolltor, automatisches Ein-/Ausfahren, Menü (Reparatur, Upgrades, Verkauf) – das Spiel läuft weiter
+const shop = new Workshops({ scene, camera, world, traffic, carCtl, controls, survival, garage, tpCam, dayNight });
+const tuningMenu = new TuningMenu({ garage, traffic, shop, carCtl, survival });
 // Waffenladen: Kaufmenü (pausiert ebenfalls)
 const gunMenu = new GunShopMenu({
   garage, arsenal, survival,
@@ -545,6 +550,7 @@ function frame(now) {
   survival.update(dt, realDt);
   // Einbrechen / Einsteigen / Fahren (im Auto steuert der Joystick das Auto)
   carCtl.update(dt, input);
+  shop.update(dt);
   rides.update(dt, camera.position);
   planes.update(dt, camera.position);
   const busy = carCtl.state !== 'foot';
@@ -560,7 +566,10 @@ function frame(now) {
   const roomT = roomDist ? 0.1 + (dayNight.night ?? 0) * 0.4 : 0;
   roomLightV += (roomT - roomLightV) * Math.min(1, dt * 3);
   setRoomLight(roomLightV);
-  if (carCtl.driving) {
+  if (shop.camActive) {
+    // Werkstatt: feste Einstellungen bei Ein-/Ausfahrt, in der Halle um das Auto kreisen
+    shop.updateCamera(dt, input);
+  } else if (carCtl.driving) {
     const car = carCtl.car;
     // Kamera schwenkt nur beim Fahren hinter das Auto – und setzt dabei langsam ein.
     // Im Stand kann man sich frei umsehen. Rückwärts schwenkt sie nach vorne (Blick in Fahrtrichtung).
@@ -603,6 +612,8 @@ function frame(now) {
     // Kamera direkt am Kopf (enge Ecke): Figur ausblenden statt hineinzuschauen
     if (carCtl.state === 'foot') player.object.visible = !tpCam.tooClose || survival.ragdolled;
   }
+  shop.postCamera(dt);
+  tuningMenu.update();
   // Waffe: Zielen, Feuern, Haltung (nach der Kamera: geschossen wird dorthin, wo sie hinschaut)
   guns.update(dt, input);
   npcs.update(dt, player, camera, busy);
@@ -716,4 +727,4 @@ overlay.classList.add('ready');
 overlay.addEventListener('pointerdown', startGame, { once: true });
 
 // für Debugging / Tests
-window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, explore, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu };
+window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu };

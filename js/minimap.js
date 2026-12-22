@@ -291,8 +291,8 @@ export class Minimap {
     const list = [];
     const near = (x, z, type) => list.some((b) => b.type === type && Math.hypot(b.x - x, b.z - z) < 40);
     const add = (type, x, z, name) => { if (Number.isFinite(x) && Number.isFinite(z) && !near(x, z, type)) list.push({ type, x, z, name }); };
-    if (w.workshop) add('repair', w.workshop.cx, w.workshop.cz);
-    for (const z of w.repairZones || []) if (z.cx !== undefined) add('repair', z.cx, z.cz);
+    // Werkstätten mit Rolltor (Reparatur, Tuning, Ankauf)
+    for (const b of w.bays || []) add('repair', b.door.x, b.door.z, b.name);
     if (w.dealer) add('dealer', w.dealer.x, w.dealer.z);
     for (const g of w.gunShops || []) add('gun', g.x, g.z, `Waffenladen „${g.name}“`);
     const gas = w.sites?.gas;

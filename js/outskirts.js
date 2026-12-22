@@ -330,7 +330,9 @@ export function buildOutskirts(scene, renderer, ctx) {
   const obb = (cx, cz, ux, uz, hl, hw, minY, maxY, cam = true) => {
     const ex = Math.abs(ux) * hl + Math.abs(uz) * hw;
     const ez = Math.abs(uz) * hl + Math.abs(ux) * hw;
-    colliders.push({ obb: true, cx, cz, ux, uz, hl, hw, minX: cx - ex, maxX: cx + ex, minZ: cz - ez, maxZ: cz + ez, minY, maxY, cam, camPush: !cam });
+    const col = { obb: true, cx, cz, ux, uz, hl, hw, minX: cx - ex, maxX: cx + ex, minZ: cz - ez, maxZ: cz + ez, minY, maxY, cam, camPush: !cam };
+    colliders.push(col);
+    return col;
   };
   const aabb = (x, z, r, minY, maxY, cam = true) => colliders.push({ minX: x - r, maxX: x + r, minZ: z - r, maxZ: z + r, minY, maxY, cam, camPush: !cam });
   // eigenes Glas ohne Nachtleuchten (Cockpitscheiben sollen nachts nicht glühen)
@@ -469,6 +471,80 @@ export function buildOutskirts(scene, renderer, ctx) {
       parking.push({ x: px, z: pz, heading: rot + hd });
     }
     walks.push([P(-13, -11), P(13, -11), P(13, 5), P(2, 5.2), P(-13, 5)].concat([P(-13, -11)]));
+
+    // Werkstatt neben dem Shop: kleine Halle mit Rolltor zur Straße (das Tor baut workshop.js)
+    {
+      const WX = 19.75;   // Mitte quer zur Straße (lokal x)
+      const W = 9;
+      const Z0 = 5;       // Front mit Tor (lokal z, die Straße liegt bei −z)
+      const D = 11;
+      const H = 5;
+      const T = 0.3;
+      const DW = 4.6;
+      const DH = 3.9;
+      const wallC = '#dedad0';
+      const bx = (lx, ly, lz, sx, sy, sz, col, mat = propMat, key = 'props') => {
+        const [x, z] = P(lx, lz);
+        put(x, z, key, mat, place(box(sx, sy, sz, col), x, y + ly, z, rot));
+      };
+      const wcol = (lx, lz, hx, hz, y1 = H, y0 = -1) => {
+        const [x, z] = P(lx, lz);
+        return obb(x, z, s.ux, s.uz, hx, hz, y + y0, y + y1);
+      };
+      // Rückwand, Seitenwände, Dach (mit rotem Rand wie der Shop)
+      bx(WX, 0, Z0 + D - T / 2, W, H, T, wallC);
+      bx(WX - W / 2 + T / 2, 0, Z0 + D / 2, T, H, D, wallC);
+      bx(WX + W / 2 - T / 2, 0, Z0 + D / 2, T, H, D, wallC);
+      bx(WX, H, Z0 + D / 2, W + 0.4, 0.3, D + 0.4, '#e6e2d8');
+      bx(WX, H + 0.3, Z0 + D / 2, W + 0.5, 0.35, D + 0.5, '#c8302c');
+      wcol(WX, Z0 + D - T / 2, W / 2, T / 2);
+      wcol(WX - W / 2 + T / 2, Z0 + D / 2, T / 2, D / 2);
+      wcol(WX + W / 2 - T / 2, Z0 + D / 2, T / 2, D / 2);
+      // Front: Wand mit Toröffnung, Sturz, Torkasten, Führungsschienen
+      const seg = (W - DW) / 2;
+      for (const sx of [-1, 1]) {
+        bx(WX + sx * (DW / 2 + seg / 2), 0, Z0 + T / 2, seg, H, T, wallC);
+        wcol(WX + sx * (DW / 2 + seg / 2), Z0 + T / 2, seg / 2, T / 2);
+        bx(WX + sx * (DW / 2 + 0.05), 0, Z0 - 0.08, 0.14, DH, 0.16, '#7f868d');
+      }
+      bx(WX, DH, Z0 + T / 2, DW, H - DH, T, wallC);
+      wcol(WX, Z0 + T / 2, DW / 2, T / 2, H, DH);
+      bx(WX, DH, Z0 - 0.25, DW + 0.5, 0.6, 0.5, '#9aa1a8');
+      const doorCol = wcol(WX, Z0 + 0.12, DW / 2, 0.25, DH);
+      // Schild über dem Tor (auf der Dachkante)
+      const [gx, gz] = P(WX, Z0 - 0.3);
+      put(gx, gz, 'props', propMat, place(box(4.8, 1.1, 0.14, '#1f2a36'), gx, y + H + 0.62, gz, rot));
+      put(gx, gz, 'signGasWs', sign('WERKSTATT', { bg: '#1f2a36', fg: '#ffd166', glow: '#ffd98a', border: '#ffd166' }),
+        place(new THREE.PlaneGeometry(4.6, 1.0).rotateY(Math.PI).translate(0, H + 1.17, -0.08), gx, y, gz, rot));
+      // innen: Boden, Hebebühne, Reifenstapel, Werkbank mit Werkzeugwand, Lichtleisten
+      bx(WX, 0, Z0 + D / 2, W - 2 * T, 0.02, D - 2 * T, '#5e6062');
+      for (const sx of [-1, 1]) {
+        bx(WX + sx * 1.55, 0, Z0 + 6.1, 0.32, 2.1, 0.32, '#2f6fb0');
+        bx(WX + sx * 1.55, 0.02, Z0 + 6.1, 0.8, 0.07, 1.5, '#3d3d3d');
+        bx(WX + sx * 2.1, 0.01, Z0 + 5.5, 0.1, 0.02, 7, '#e8b93a');
+      }
+      for (let k = 0; k < 4; k++) {
+        const [tx, tz] = P(WX + 3.6, Z0 + D - 1.0);
+        put(tx, tz, 'props', propMat, place(cyl(0.33, 0.33, 0.23, 14, '#1d1d1f'), tx, y + k * 0.24, tz, rot));
+      }
+      bx(WX - 2.4, 0, Z0 + D - T - 0.4, 3.0, 0.9, 0.7, '#6d4c33');
+      bx(WX - 2.4, 1.2, Z0 + D - T - 0.05, 3.0, 1.3, 0.06, '#9aa1a8');
+      bx(WX + 3.7, 0, Z0 + 2.2, 0.6, 1.0, 1.1, '#c0392b');
+      for (const sx of [-1.8, 1.8]) {
+        const [lx, lz] = P(WX + sx, Z0 + D / 2);
+        put(lx, lz, 'canopyLight', under, place(paint(new THREE.PlaneGeometry(0.3, D - 3).rotateX(Math.PI / 2), '#ffffff'), lx, y + H - 0.04, lz, rot));
+      }
+      const [dx0, dz0] = P(WX, Z0 + 0.12);
+      const [sx0, sz0] = P(WX, Z0 + D / 2 + 0.6);
+      const [rx0, rz0] = P(WX, Z0 + D / 2);
+      K.bays.push({
+        id: 'gas', name: 'Werkstatt an der Tankstelle',
+        door: { x: dx0, z: dz0, y, nx: -s.dx, nz: -s.dz, w: DW, h: DH },
+        stop: { x: sx0, z: sz0 },
+        room: { cx: rx0, cz: rz0, ux: s.ux, uz: s.uz, hl: W / 2 - T - 0.3, hw: D / 2 - T - 0.3, y0: y, y1: y + H - 0.3 },
+        col: doorCol,
+      });
+    }
   }
 
   // Diner
@@ -880,7 +956,7 @@ export function buildOutskirts(scene, renderer, ctx) {
   return {
     parking,
     walks,
-    interiors: { zones: K.zones, interactions: K.interactions, repairZones: K.repairZones, dealer: K.dealer || null },
+    interiors: { zones: K.zones, interactions: K.interactions, repairZones: K.repairZones, bays: K.bays, dealer: K.dealer || null },
     gunShops,
     update(dt, cam) {
       for (const u of updaters) u(dt, cam);

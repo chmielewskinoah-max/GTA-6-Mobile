@@ -141,6 +141,9 @@ function smooth(t) {
   return t * t * (3 - 2 * t);
 }
 
+const STUDIO_SKY = new THREE.Color('#fff6ea');
+const STUDIO_GROUND = new THREE.Color('#8c8478');
+
 export class DayNight {
   constructor({ renderer, scene, sun, hemi, world, traffic }) {
     this.renderer = renderer;
@@ -284,6 +287,14 @@ export class DayNight {
     this.scene.fog.density = s.fogD * this.fogScale * this.fogMul;
     this.renderer.toneMappingExposure = s.exposure;
     this.scene.environmentIntensity = s.env;
+    // Werkstatt-Licht (workshop.js): in der Halle hell und neutral, unabhängig von der Tageszeit
+    const st = this.studio || 0;
+    if (st > 0.001) {
+      this.hemi.color.lerp(STUDIO_SKY, st);
+      this.hemi.groundColor.lerp(STUDIO_GROUND, st);
+      this.hemi.intensity = s.hemiI + (1.7 / s.exposure - s.hemiI) * st;
+      this.scene.environmentIntensity = s.env + (0.9 - s.env) * st;
+    }
     this.envGround.material.color.copy(s.ground).multiplyScalar(1.2);
 
     // Stadtbeleuchtung

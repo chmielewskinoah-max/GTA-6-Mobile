@@ -37,7 +37,6 @@ export class GarageMenu {
       root: document.getElementById('garage'),
       btn: document.getElementById('btn-garage'),
       money: document.getElementById('hud-money'),
-      sell: document.getElementById('btn-sell'),
       marker: document.getElementById('pv-marker'),
     };
     this.el.moneyVal = this.el.money.querySelector('.m-val');
@@ -71,13 +70,6 @@ export class GarageMenu {
       if (e.target === this.el.root) this.close();
     });
     this.el.root.addEventListener('click', (e) => this.onClick(e));
-    this.el.sell.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      const r = this.g.sellCurrent();
-      this.survival.flash(r.ok ? `💵 ${r.msg}` : r.msg, 3);
-      this.lastSell = null; // Knopf im nächsten Bild neu aufbauen
-    });
 
     // Geld oben rechts (mit +/− Anzeige)
     this.showMoney(this.g.money, 0);
@@ -478,19 +470,9 @@ export class GarageMenu {
     setTimeout(() => d.remove(), 2200);
   }
 
-  /** Pro Bild: Verkaufen-Knopf und Markierung über dem eigenen Auto. */
+  /** Pro Bild: Markierung über dem eigenen Auto. (Verkaufen: im Werkstatt-Menü, tuningui.js) */
   update(dt) {
     this.g.update(dt);
-    // Verkaufen (nur mit geklautem Auto in einer Werkstatt, im Stand)
-    const o = this.g.offer();
-    let sell = '';
-    if (o && o.value) sell = o.wait > 0 ? `Ankäufer beschäftigt · ${o.wait} s` : `Verkaufen · ${formatMoney(o.value)}`;
-    if (sell !== this.lastSell) {
-      this.lastSell = sell;
-      this.el.sell.classList.toggle('hidden', !sell);
-      this.el.sell.classList.toggle('wait', !!(o && o.wait > 0));
-      this.el.sell.innerHTML = sell ? `<b>$</b><span>${esc(sell)}</span>` : '';
-    }
     // Markierung: eigenes Auto, solange man nicht drinsitzt
     const out = this.g.outVehicle();
     const c = out && out.status === 'out' ? this.g.carOf(out) : null;

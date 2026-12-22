@@ -120,10 +120,7 @@ export class Garage {
     this.lockT = 0;
     this.lockCar = null;
     this.pendingSale = null;
-    this.sellOffer = null;
     this.data = this.load();
-    // Werkstätten (Stadt + Flugplatz) kaufen geklaute Autos an
-    this.saleZones = (survival?.zones || []).filter((z) => /Werkstatt/.test(z.name));
     carCtl.onPersonal = (ev, car) => this.onPersonal(ev, car);
     this.restore();
     // beim Verlassen der Seite / App im Hintergrund sofort sichern
@@ -870,26 +867,21 @@ export class Garage {
   }
 
   /**
-   * Angebot, solange man mit einem Auto in einer Werkstatt steht (für den Verkaufen-Knopf).
-   * { car, value, wait, reason } oder null
+   * Angebot für ein geklautes Auto im Werkstatt-Menü (workshop.js / tuningui.js).
+   * { value, wait, reason } oder null
    */
-  offer() {
-    const car = this.carCtl.driving ? this.carCtl.car : null;
+  saleOffer(car) {
     if (!car || car.sold) return null;
-    const zone = this.saleZones.find((z) => z.inside(car.x, car.z));
-    if (!zone) return null;
-    if (Math.abs(car.speed) > 0.8) return { car, zone, value: 0, reason: 'anhalten zum Verkaufen' };
-    if (car.personal) return { car, zone, value: 0, reason: 'Eigene Fahrzeuge werden hier nicht angekauft' };
-    if (car.dmg && (car.dmg.dead || car.dmg.fire > 0)) return { car, zone, value: 0, reason: 'Wracks kauft hier niemand' };
-    return { car, zone, value: this.saleValue(car), wait: this.saleCooldown() };
+    if (car.personal) return { value: 0, reason: 'Eigene Fahrzeuge werden hier nicht angekauft' };
+    if (car.dmg && (car.dmg.dead || car.dmg.fire > 0)) return { value: 0, reason: 'Wracks kauft hier niemand' };
+    return { value: this.saleValue(car), wait: this.saleCooldown() };
   }
 
   /** Geklautes Auto in der Werkstatt verkaufen: aussteigen, Geld bekommen, der Wagen wird abgeholt. */
-  sellCurrent() {
-    const o = this.offer();
+  sellCar(car) {
+    const o = this.saleOffer(car);
     if (!o || !o.value) return { ok: false, msg: o?.reason || 'Hier kannst du nichts verkaufen.' };
     if (o.wait > 0) return { ok: false, msg: `Der Ankäufer hat gerade keine Zeit – noch ${o.wait} s.` };
-    const car = o.car;
     car.sold = true;
     this.data.lastSale = Date.now();
     this.data.earned = (this.data.earned || 0) + o.value;

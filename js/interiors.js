@@ -75,6 +75,7 @@ export function createInteriorKit(renderer, ctx) {
   const zones = [];
   const interactions = [];
   const repairZones = [];
+  const bays = []; // Werkstätten mit Rolltor (workshop.js)
 
   // Grundhelligkeit innen: Flächen leuchten ein wenig in ihrer eigenen Farbe (nachts mehr).
   // Wirkt wie Raumbeleuchtung, ohne echte Lichtquellen (die auf dem Handy teuer wären).
@@ -442,7 +443,7 @@ export function createInteriorKit(renderer, ctx) {
     return F;
   }
 
-  return { frame, M, panel, tex, zones, interactions, repairZones, glows: ctx.glows, parking: ctx.parking };
+  return { frame, M, panel, tex, zones, interactions, repairZones, bays, glows: ctx.glows, parking: ctx.parking };
 }
 
 // ---------------------------------------------------------------- Texturen für Tafeln
@@ -1028,6 +1029,23 @@ function buildWorkshop(K, A, ext) {
   S.box(-1.4, 0, 3.6, 0.8, 0.9, 0.5, '#e67e22', { mat: M.gloss, col: FURN });
   for (const z of [-5, 0, 5]) S.lamp(-7, 5.8, z, 3, 0.3);
   S.repair(-13.6, -8.6, -0.4, 8.6, 'Werkstatt');
+  // Rolltor in der Öffnung (Mitte x = −9, 5 m breit, 4,2 m hoch): workshop.js baut und bewegt es.
+  // Halteplatz zwischen den Hebebühnen; Raum für die Kamera = Werkstatthälfte der Halle.
+  {
+    const [dx, dz] = S.W(-9, -8.78);
+    const [ox, oz] = S.W(-9, -9.78);
+    const [sx, sz] = S.W(-9, 1.0);
+    const [rx, rz] = S.W(-6.95, 0);
+    const [ax, az] = S.W(1, 0);
+    const [a0x, a0z] = S.W(0, 0);
+    K.bays.push({
+      id: 'airfield', name: 'Werkstatt am Flugplatz',
+      door: { x: dx, z: dz, y: S.y0, nx: ox - dx, nz: oz - dz, w: 5, h: 4.2 },
+      stop: { x: sx, z: sz },
+      room: { cx: rx, cz: rz, ux: ax - a0x, uz: az - a0z, hl: 6.3, hw: 8.3, y0: S.y0, y1: S.y0 + 5.4 },
+      col: S.col(-9, -8.9, 2.5, 0.22, 0, 4.2),
+    });
+  }
 
   // ---- Autohaus: zwei ausgestellte Autos (echte, abgeschlossene Autos), Verkaufstisch, Poster
   for (const [x, z, h] of [[7.6, -3.4, Math.PI + 0.55], [8.4, 4.0, Math.PI - 0.7]]) {

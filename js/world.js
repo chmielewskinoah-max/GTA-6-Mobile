@@ -376,6 +376,7 @@ export function buildWorld(scene, renderer) {
 
   // ---------- Werkstatt (offene Halle, Einfahrt zur Straße) ----------
   let workshop = null;
+  const bays = []; // Werkstätten mit Rolltor (workshop.js): Stadt hier, Flugplatz/Tankstelle aus outskirts.js
   const workshopSign = (() => {
     const t = TX.signTexture(renderer, 'WERKSTATT', { bg: '#1f2a36', fg: '#ffd166', glow: '#ffd98a', border: '#ffd166' });
     const m = new THREE.MeshStandardMaterial({ map: t.map, emissive: 0xffffff, emissiveMap: t.emit, emissiveIntensity: 0, roughness: 0.6 });
@@ -402,8 +403,25 @@ export function buildWorld(scene, renderer) {
     put('wsInner', workshopInner, propBox(T, H, D, wall).translate(cx - W / 2 + T / 2, y, cz));
     put('wsInner', workshopInner, propBox(T, H, D, wall).translate(cx + W / 2 - T / 2, y, cz));
     put('props', propMat, propBox(W + 0.6, 0.35, D + 0.6, dark).translate(cx, y + H, cz));
-    put('props', propMat, propBox(W - 2 * T, 1.1, 0.5, '#9aa1a8').translate(cx, y + H - 1.1, fz - oz * 0.3));
-    for (let k = 0; k < 6; k++) put('props', propMat, propBox(W - 2 * T - 0.02, 0.04, 0.52, '#7f868d').translate(cx, y + H - 1.05 + k * 0.18, fz - oz * 0.3));
+    // Front: Wand mit Rolltor (das Tor selbst baut und bewegt workshop.js)
+    const DW = 5.2;
+    const DH = 4.3;
+    const fzW = fz - (oz * T) / 2;
+    const segW = (W - DW) / 2;
+    for (const sx of [-1, 1]) {
+      const scx = cx + sx * (DW / 2 + segW / 2);
+      put('wsInner', workshopInner, propBox(segW, H, T, wall).translate(scx, y, fzW));
+      colliders.push({ minX: scx - segW / 2, maxX: scx + segW / 2, minZ: fzW - T / 2, maxZ: fzW + T / 2, maxY: y + H + 0.4, cam: true });
+      // Führungsschienen des Tors
+      put('props', propMat, propBox(0.14, DH, 0.16, '#7f868d').translate(cx + sx * (DW / 2 + 0.05), y, fz + oz * 0.08));
+    }
+    put('wsInner', workshopInner, propBox(DW, H - DH, T, wall).translate(cx, y + DH, fzW));
+    colliders.push({ minX: cx - DW / 2, maxX: cx + DW / 2, minZ: fzW - T / 2, maxZ: fzW + T / 2, minY: y + DH, maxY: y + H + 0.4, cam: true });
+    // Torkasten außen über der Öffnung
+    put('props', propMat, propBox(DW + 0.5, 0.62, 0.5, '#9aa1a8').translate(cx, y + DH, fz + oz * 0.25));
+    put('props', propMat, propBox(DW + 0.52, 0.05, 0.52, '#7f868d').translate(cx, y + DH + 0.62, fz + oz * 0.25));
+    const doorCol = { minX: cx - DW / 2, maxX: cx + DW / 2, minZ: fzW - T / 2 - 0.05, maxZ: fzW + T / 2 + 0.05, maxY: y + DH, cam: true };
+    colliders.push(doorCol);
     // Schild über dem Tor
     const signGeo = new THREE.PlaneGeometry(5.2, 1.3);
     if (oz > 0) signGeo.rotateY(0); else signGeo.rotateY(Math.PI);
@@ -431,6 +449,13 @@ export function buildWorld(scene, renderer) {
     colliders.push({ minX: cx - W / 2, maxX: cx - W / 2 + T, minZ: z0, maxZ: z1, maxY: y + H + 0.4, cam: true });
     colliders.push({ minX: cx + W / 2 - T, maxX: cx + W / 2, minZ: z0, maxZ: z1, maxY: y + H + 0.4, cam: true });
     workshop = { x0: cx - W / 2 + T, x1: cx + W / 2 - T, z0: z0 + 0.2, z1: z1 - 0.2, frontZ: fz, oz, cx, cz };
+    bays.push({
+      id: 'city', name: 'Werkstatt in der Stadt',
+      door: { x: cx, z: fz - oz * 0.1, y, nx: 0, nz: oz, w: DW, h: DH },
+      stop: { x: cx, z: cz - oz * 1.2 },
+      room: { cx, cz, ux: 1, uz: 0, hl: W / 2 - T - 0.3, hw: D / 2 - T - 0.3, y0: y, y1: y + H - 0.3 },
+      col: doorCol,
+    });
   }
 
   // ---------- Blöcke ----------
@@ -1472,6 +1497,8 @@ export function buildWorld(scene, renderer) {
     interiorAt,
     interactAt,
     repairZones: interiors.repairZones,
+    /** Werkstätten mit Rolltor: Tor, Halteplatz, Raum (workshop.js) */
+    bays: [...bays, ...(interiors.bays || [])],
     dealer: interiors.dealer || null, // Autohaus am Flugplatz (Abholplätze für gekaufte Autos)
     /** Waffenläden: { id, name, sub, where, x, z (vor der Tür), y } */
     gunShops: outer.gunShops || [],

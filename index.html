@@ -212,8 +212,9 @@
     <svg viewBox="0 0 24 24" width="22" height="22"><path d="M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11v6a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H8v1a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1zm2.2 0h9.6l-1-3.2a1 1 0 0 0-1-.8H9.2a1 1 0 0 0-1 .8zM7.5 14a1 1 0 1 0 0-2 1 1 0 0 0 0 2zm9 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2z" fill="currentColor"/></svg>
   </button>
   <div id="hud-money"><span class="m-val">$0</span><!-- FPS-Anzeige (Einstellungen → Grafik / Performance) --><div id="fps" class="hidden" aria-hidden="true"><b>–</b> FPS<span class="fps-detail"></span></div><!-- Waffe und Munition (antippen: Waffenrad) --><button id="hud-weapon" type="button" aria-label="Waffe wechseln"><span class="hw-icon"></span><span class="hw-info"><span class="hw-name"></span><span class="hw-ammo"><b class="hw-mag"></b><small class="hw-res"></small></span></span><span class="hw-bar"><i></i></span></button></div>
-  <!-- Werkstatt: geklautes Auto verkaufen -->
-  <button id="btn-sell" class="btn-sell hidden" type="button"></button>
+  <!-- Werkstatt: Reparatur, Upgrades, Verkauf (tuningui.js) -->
+  <div id="shop" class="hidden" role="dialog" aria-label="Werkstatt"></div>
+  <div id="shop-hint">Tippen = schneller</div>
   <!-- Markierung über dem eigenen Auto -->
   <div id="pv-marker" class="hidden"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11v6a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H8v1a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1zm2.2 0h9.6l-1-3.2a1 1 0 0 0-1-.8H9.2a1 1 0 0 0-1 .8z" fill="currentColor"/></svg><span></span></div>
   <div id="garage" class="hidden" role="dialog" aria-label="Fahrzeuge"></div>

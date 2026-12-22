@@ -11,7 +11,6 @@ import { segCylinder } from './combat.js';
 
 const REGEN_DELAY = 8;      // s ohne Schaden, bis Leben nachwächst
 const REGEN_RATE = 1.5;     // Lebenspunkte pro Sekunde
-const REPAIR_TIME = 1.2;    // s stillstehen in der Werkstatt
 const AUTO_RESPAWN = 9;     // s bis zum automatischen Neustart
 const NEUTRAL = { moveX: 0, moveY: 0, lookX: 0, lookY: 0, sprint: false, jump: false, gas: false, brake: false, steer: 0, handbrake: false, launch: false, throttleAxis: null, steerAxis: null };
 
@@ -31,7 +30,6 @@ export class Survival {
     this.deathT = 0;
     this.timeScale = 1;
     this.autoT = 0;
-    this.repairT = 0;
     this.toastT = 0;
     this.deathPos = new THREE.Vector3();
     this.lastCause = '';
@@ -50,22 +48,7 @@ export class Survival {
       b.addEventListener('pointerdown', (e) => e.stopPropagation());
     });
 
-    // Werkstatt (Stadt) und Tankstelle (Umland): kurz anhalten = repariert
-    this.zones = [];
-    const ws = world.workshop;
-    if (ws) this.zones.push({ name: 'Werkstatt', inside: (x, z) => x > ws.x0 && x < ws.x1 && z > ws.z0 && z < ws.z1 });
-    for (const z of world.repairZones || []) this.zones.push(z);
-    const gas = world.sites?.gas;
-    if (gas) {
-      this.zones.push({
-        name: 'Tankstelle',
-        inside: (x, z) => {
-          const lx = (x - gas.cx) * gas.ux + (z - gas.cz) * gas.uz;
-          const lz = (x - gas.cx) * gas.dx + (z - gas.cz) * gas.dz;
-          return Math.abs(lx) < 12.5 && lz > -9.5 && lz < 3.5;
-        },
-      });
-    }
+    // Reparatur: nur noch kostenpflichtig in den Werkstätten (workshop.js / tuningui.js)
 
     // Verkehr meldet Aufpralle, erfasste Personen, Brände und Explosionen
     traffic.onImpact = (c, ev) => this.onCarImpact(c, ev);
@@ -592,26 +575,7 @@ export class Survival {
       this.el.warn.classList.toggle('hidden', !warn);
     }
 
-    // Reparatur: in der Werkstatt / an der Tankstelle kurz stehen bleiben
     let toast = '';
-    if (car && D && !D.dead && !this.dead) {
-      const zone = this.zones.find((z) => z.inside(car.x, car.z));
-      if (zone) {
-        if (Math.abs(car.speed) < 0.6) {
-          this.repairT += dt;
-          const pct = Math.min(100, (this.repairT / REPAIR_TIME) * 100);
-          toast = `<span class="ring" style="--p:${pct.toFixed(0)}"></span>${zone.name}: Reparatur …`;
-          if (this.repairT >= REPAIR_TIME) {
-            this.traffic.damage.repair(car);
-            this.repairT = 0;
-            this.flash(`✓ Auto repariert`);
-          }
-        } else {
-          this.repairT = 0;
-          toast = `${zone.name}: anhalten zum Reparieren`;
-        }
-      } else this.repairT = 0;
-    } else this.repairT = 0;
     if (this.toastT > 0) {
       this.toastT -= realDt;
       toast = this.toastMsg;

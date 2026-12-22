@@ -111,6 +111,12 @@ function actionLabel(car, short = false) {
   return 'Einsteigen';
 }
 
+/** Eingaben während der automatischen Werkstatt-Ein-/Ausfahrt: nichts gedrückt. */
+const AUTO_INPUT = Object.freeze({
+  gas: false, brake: false, handbrake: false, launch: false, steer: 0, steerAxis: null, throttleAxis: null,
+  moveX: 0, moveY: 0, lookX: 0, lookY: 0, jump: false, sprint: false, zoom: 1,
+});
+
 export class CarController {
   constructor({ scene, world, player, traffic, npcs, tpCam, controls }) {
     this.world = world;
@@ -123,6 +129,7 @@ export class CarController {
     this.shards = new Shards(scene, world);
 
     this.state = 'foot';     // foot | action | drive
+    this.auto = null;        // Werkstatt: fährt das Auto statt der Fahrphysik (workshop.js)
     this.action = null;      // { kind, car, t, ... }
     this.car = null;         // gefahrenes Auto
     this.candidate = null;   // Auto an der Tür, für den Button
@@ -342,9 +349,10 @@ export class CarController {
       this.setButton('');
       this.updateAction(dt);
     } else if (this.state === 'drive') {
-      this.setButton('Aussteigen');
+      // in der Werkstatt (Ein-/Ausfahrt, Menü) kein Aussteigen
+      this.setButton(this.auto ? '' : 'Aussteigen');
       this.updateDrive(dt, input);
-      if (pressed) this.startExit();
+      if (pressed && !this.auto) this.startExit();
     }
     this.shards.update(dt);
   }
@@ -529,6 +537,9 @@ export class CarController {
   }
 
   updateDrive(dt, input) {
+    // Werkstatt (workshop.js): das Auto fährt von selbst hinein/hinaus – keine Eingaben
+    const auto = this.auto;
+    if (auto) input = AUTO_INPUT;
     const c = this.car;
     const t = this.traffic.types[c.type];
     const dead = !!(c.dmg && c.dmg.dead);
@@ -597,8 +608,9 @@ export class CarController {
     }
     // bei hohem Tempo in Teilschritten rechnen (sonst rutscht das Auto durch Wände)
     const steps = Math.min(6, Math.max(1, Math.ceil((Math.abs(c.speed) * dt) / 0.8)));
-    for (let i = 0; i < steps; i++) this.traffic.physics(c, dt / steps, throttle, this.steerAxis, false, input.handbrake);
-    c.braking = (throttle < 0 && c.speed > 0.3) || (input.handbrake && Math.abs(c.speed) > 0.3) || c.hold;
+    if (auto) auto(dt);
+    else for (let i = 0; i < steps; i++) this.traffic.physics(c, dt / steps, throttle, this.steerAxis, false, input.handbrake);
+    c.braking = auto ? !!c.autoBrake : (throttle < 0 && c.speed > 0.3) || (input.handbrake && Math.abs(c.speed) > 0.3) || c.hold;
 
     // Karosserie neigt sich mit der Längsbeschleunigung: Gas = Heck runter, Nase leicht hoch;
     // Bremsen = Nase taucht ein. Launch Control: schon im Stand hinten runter, beim Start noch mehr.
@@ -619,8 +631,8 @@ export class CarController {
     // Drehzahl / Gang / Motorsound
     this.engine.update(dt, {
       kmh: c.speed * 3.6 * SPEED_DISPLAY,
-      gas: c.hold ? gasIn : Math.max(0, throttle),
-      brake: !!input.brake || (input.throttleAxis !== null && input.throttleAxis < -0.05),
+      gas: auto ? c.autoGas || 0 : c.hold ? gasIn : Math.max(0, throttle),
+      brake: auto ? !!c.autoBrake : !!input.brake || (input.throttleAxis !== null && input.throttleAxis < -0.05),
       armed: c.hold,
       launch: lc.state === 'go',
       burn: c.burn || 0,
@@ -654,7 +666,7 @@ export class CarController {
         continue;
       }
       if (this.traffic.pushOut(c, pos, 0.32)) {
-        if (sp > 2.5 && this.hitNpc) this.hitNpc(npc, c, sp);
+        if (sp > 2.5 && this.hitNpc && !auto) this.hitNpc(npc, c, sp);
         else this.npcs.scare(npc, c.x, c.z);
       } else if (sp > 6) {
         // knapp davor: zur Seite springen
