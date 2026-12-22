@@ -24,7 +24,8 @@ import { Graphics, PRESETS, SHADOW_LEVELS } from './graphics.js';
 import { analyseType } from './damage.js';
 import { Rides } from './rides.js';
 import { LiftRider } from './liftride.js';
-import { Skiing } from './skiing.js';
+import { Skiing, SKI } from './skiing.js';
+import { SkiControls } from './skicontrols.js';
 import { Planes, PlaneCam } from './planes.js';
 import { FlightUI } from './flightui.js';
 import { Arsenal } from './weapons.js';
@@ -140,14 +141,13 @@ const rides = new Rides({ scene, world, traffic, npcs });
 const liftRider = new LiftRider({ world, scene });
 carCtl.rides = rides;
 carCtl.lifts = liftRider;
-// Skifahren: eigene Physik (skiing.js); vorläufige Steuerung über Tastatur/Joystick
-const skiing = new Skiing({ world, player, tpCam, traffic });
+// Skifahren: eigene Physik (skiing.js), Steuerung mit LINKS/RECHTS-Buttons und Gesten (skicontrols.js)
+const skiControls = new SkiControls({ controls, holdSteer: SKI.HOLD_STEER });
+const skiing = new Skiing({ world, player, tpCam, traffic, input: skiControls });
 carCtl.skiing = skiing;
-carCtl.skiInput = (input) => ({
-  steer: input.steer || (Math.abs(input.moveX) > 0.15 ? input.moveX : 0),
-  brake: input.brake,
-  tuck: input.gas,
-  jump: input.jump,
+carCtl.skiInput = (input, dt) => skiControls.read(input, dt);
+skiing.listeners.push((ev) => {
+  if (ev.type === 'takeoff' && (ev.kicker || ev.pop)) skiControls.hint('air');
 });
 // Flugzeuge am Flugplatz (fliegbar), Flug-Bedienung und -Kamera
 const planes = new Planes({ scene, world, fx });
@@ -206,6 +206,7 @@ settings.watch('dayCycle', (v) => { dayNight.running = v; });
 settings.watch('steerLimit', (v) => { traffic.steerGripScale = 100 / Math.max(10, v); });
 settings.watch('damageLevel', (v) => traffic.damage.setLevel(v));
 settings.watch('swipeButtons', (v) => controls.setSwipe(v));
+settings.watch('skiSens', (v) => { skiControls.sens = v / 100; });
 // Grafik / Performance
 const gfx = new Graphics({ renderer, scene, camera, sun, world, traffic, fx });
 settings.watch('renderScale', (v) => gfx.setScale(v));
@@ -740,4 +741,4 @@ overlay.classList.add('ready');
 overlay.addEventListener('pointerdown', startGame, { once: true });
 
 // für Debugging / Tests
-window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing };
+window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls };

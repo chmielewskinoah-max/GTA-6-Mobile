@@ -260,6 +260,17 @@ export const SETTINGS = [
     format: (v) => `${v} %`,
   },
   {
+    id: 'skiSens',
+    label: 'Ski: Empfindlichkeit',
+    hint: 'Wie stark die LINKS/RECHTS-Tasten beim Skifahren lenken und wie weit man den Finger nach außen ziehen muss. Mehr = schärfer schon beim Halten (rutscht bei Tempo eher), weniger = ruhiger.',
+    type: 'range',
+    min: 50,
+    max: 150,
+    step: 10,
+    default: 100,
+    format: (v) => `${v} %`,
+  },
+  {
     id: 'aimAssist',
     label: 'Zielhilfe (Waffen)',
     hint: 'Automatisch: Beim Zielen rastet das Fadenkreuz auf die nächste Person ein und folgt ihr. Wischen verschiebt es fein (z. B. auf den Kopf), weiter wischen löst es. Aus der Hüfte (Feuern ohne Zielen) trifft man die nächste Person vor sich. Manuell: freies Fadenkreuz ohne Hilfe – jeder Schuss geht genau dorthin, wo es hinzeigt. Tipp: Den Finger auf der Feuertaste verschieben = fein zielen, ohne loszulassen.',

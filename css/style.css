@@ -212,6 +212,74 @@ body.in-ride.ride-joy .btn-action { bottom: calc(40px * var(--ui) + env(safe-are
 body.in-ride #gear, body.in-ride #speedo .rev { display: none; }
 body.dying.in-ride #drive-ui { opacity: 0; pointer-events: none; }
 
+/* ---------- Skifahren: LINKS unten links, RECHTS unten rechts; Wischen dazwischen = umsehen ---------- */
+#ski-ui { display: none; }
+body.in-ski #ski-ui { display: block; }
+body.in-ski #btn-jump, body.in-ski #btn-sprint, body.in-ski #joy-base { display: none; }
+body.in-ski .btn-action { bottom: calc(168px * var(--ui) + env(safe-area-inset-bottom)); right: calc(26px * var(--ui) + env(safe-area-inset-right)); }
+body.in-ski #gear, body.in-ski #speedo .rev, body.in-ski #speedo .boost { display: none; }
+.ski-btn {
+  position: fixed;
+  bottom: calc(24px * var(--ui) + env(safe-area-inset-bottom));
+  width: calc(150px * var(--ui));
+  height: calc(124px * var(--ui));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 0;
+  overflow: hidden;
+  color: #fff;
+  border: 2px solid rgba(255,255,255,.5);
+  border-radius: calc(28px * var(--ui));
+  background: rgba(20,24,32,.42);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  font: 800 calc(13px * var(--ui)) system-ui, -apple-system, sans-serif;
+  letter-spacing: .12em;
+}
+.ski-btn svg { width: calc(42px * var(--ui)); height: calc(42px * var(--ui)); pointer-events: none; }
+.ski-btn span { pointer-events: none; }
+.ski-left { left: calc(22px * var(--ui) + env(safe-area-inset-left)); }
+.ski-right { right: calc(22px * var(--ui) + env(safe-area-inset-right)); }
+.ski-btn.pressed { background: rgba(255,255,255,.3); }
+.ski-btn.tuck { border-color: #6fd3ff; }
+/* Füllstand unten: wie stark gerade gelenkt wird (Halten = gut die Hälfte, nach außen ziehen = voll) */
+.ski-btn i {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: calc(5px * var(--ui));
+  width: calc(var(--k, 0) * 100%);
+  background: #ffc400;
+  pointer-events: none;
+}
+.ski-right i { left: auto; right: 0; }
+body.dying #ski-ui, body.in-shop #ski-ui { opacity: 0; pointer-events: none; }
+#ski-tip {
+  position: fixed;
+  top: calc(52px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(92vw, 640px);
+  padding: 8px 16px;
+  border-radius: 14px;
+  background: rgba(0,0,0,.58);
+  color: #fff;
+  font: 600 13px/1.5 system-ui, -apple-system, sans-serif;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .6s;
+}
+#ski-tip.show { opacity: 1; }
+
 /* Schieberegler-Modus */
 #drive-sliders { display: none; }
 body.in-car.drive-sliders #drive-ui { display: none; }

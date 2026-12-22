@@ -341,8 +341,11 @@ export class CarController {
       this.updateRide(dt, input);
       if (pressed) this.exitRide();
     } else if (this.state === 'ski') {
-      this.setButton('');
-      this.updateSki(dt, input);
+      // langsam: kleiner Button zum Abschnallen (oder E)
+      const slow = this.skiing.canUnstrap();
+      this.setButton(slow ? 'Ski ab' : '', true);
+      if (pressed && slow) this.exitSki();
+      else this.updateSki(dt, input);
     } else if (this.state === 'fly') {
       // Aussteigen nur am Boden im Stillstand
       const can = this.plane.canExit;

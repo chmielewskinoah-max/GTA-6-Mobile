@@ -810,7 +810,8 @@ const _leg = { knee: 0, hip: 0.95 };
  * interpoliert), Kamera. Wird von driving.js im Zustand 'ski' aufgerufen.
  */
 export class Skiing {
-  constructor({ world, player, tpCam, traffic = null }) {
+  constructor({ world, player, tpCam, traffic = null, input = null }) {
+    this.input = input;          // SkiControls (Buttons an/aus, Hinweise)
     this.world = world;
     this.player = player;
     this.tpCam = tpCam;
@@ -836,6 +837,22 @@ export class Skiing {
     this.focus = new THREE.Vector3();
     this.camFollow = 0;
     this.listeners = [];   // (event, skiing) – Effekte, Tricks, Ton
+    this.time = 0;
+    this.airQueue = [];    // Gesten in der Luft (Tricks)
+    this.preQueue = [];    // seitliche Gesten kurz vor dem Absprung (gelten dann in der Luft)
+    this.grab = false;
+  }
+
+  /** Gesten der Steuerung: am Boden springen bzw. für den Absprung merken, in der Luft Tricks. */
+  gesture(ev) {
+    const K = this.skier;
+    // nach oben wischen: springen (auch kurz nach dem Abheben noch); Pfeiltasten nur in der Luft
+    if (ev.type === 'up' && !ev.key && (!K.air || K.coyote > 0)) {
+      this.jumpPending = true;
+      return;
+    }
+    if (K.air) this.airQueue.push(ev);
+    else if (ev.type === 'side') this.preQueue.push({ type: ev.type, dir: ev.dir, at: this.time });
   }
 
   get speed() {
@@ -844,6 +861,12 @@ export class Skiing {
 
   get kmh() {
     return kmh(this.skier.speed);
+  }
+
+  /** Abschnallen möglich: am Boden und (fast) still. */
+  canUnstrap() {
+    const K = this.skier;
+    return this.active && !K.air && K.speed < 1.6;
   }
 
   /** Anschnallen: Figur steht, Ski in Blickrichtung. */
@@ -863,6 +886,9 @@ export class Skiing {
     this.gear.build(model);
     this.gear.show(true);
     this.active = true;
+    this.airQueue.length = 0;
+    this.preQueue.length = 0;
+    this.input?.setActive(true);
     p.velocity.set(0, 0, 0);
     p.standCar = null;
     p.onGround = true;
@@ -873,6 +899,7 @@ export class Skiing {
     if (!this.active) return;
     this.active = false;
     this.gear.show(false);
+    this.input?.setActive(false);
     const p = this.player;
     const rig = p.rig;
     rig.upper.rotation.set(0, 0, 0);
@@ -894,7 +921,12 @@ export class Skiing {
     c.steer = ctl.steer;
     c.brake = ctl.brake;
     c.tuck = ctl.tuck;
+    this.grab = !!ctl.grab && K.air;
+    this.time += dt;
     if (ctl.jump) this.jumpPending = true;
+    if (ctl.events) for (const ev of ctl.events) this.gesture(ev);
+    // alte Gesten vom Boden verfallen
+    while (this.preQueue.length && this.time - this.preQueue[0].at > 0.3) this.preQueue.shift();
     this.acc += Math.min(dt, 0.1);
     const DT = SKI.DT;
     let steps = 0;
