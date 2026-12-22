@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BLOCK, HALF_BLOCKS } from './world.js';
+import { normUp, applyTune, perfPrice, PERF_PARTS } from './tuning.js';
 
 // Persönliche Fahrzeuge (Privatfahrzeuge) und Geld.
 //
@@ -152,6 +153,7 @@ export class Garage {
         seen.add(v.model);
         if (!['garage', 'out', 'destroyed', 'claim'].includes(v.status)) v.status = 'garage';
         if (typeof v.color !== 'string') v.color = '#ffffff';
+        v.up = normUp(v.up); // Werkstatt-Upgrades (tuning.js)
         v.id ||= uid();
         out.vehicles.push(v);
       }
@@ -396,6 +398,7 @@ export class Garage {
       damage: null,
       health: 100,
       claimUntil: 0,
+      up: normUp(null),
     };
     this.data.vehicles.push(v);
     this.data.selected = v.id;
@@ -448,6 +451,68 @@ export class Garage {
     this.save();
     this.changed();
     return { ok: true, msg: `Neu lackiert in ${colorName(color)}.` };
+  }
+
+  // ---------- Werkstatt: Upgrades ----------
+
+  /** Listenpreis eines Modells (Grundlage für Upgrade- und Reparaturpreise). */
+  listPrice(model) {
+    return PRICES[model] || 100000;
+  }
+
+  /** Fahrzeug-Eintrag zum Auto, in dem man gerade sitzt (nur eigene Autos). */
+  vehicleOfCar(car) {
+    if (!car || !car.personal || !car.pvId) return null;
+    return this.byId(car.pvId);
+  }
+
+  /**
+   * Leistungsteil einbauen (Stufe 0–3). Höhere Stufe kostet ihren Preis, eine niedrigere
+   * (oder zurück auf Serie) ist kostenlos. Gilt sofort für das Auto in der Welt.
+   */
+  buyPerf(v, part, level) {
+    const P = PERF_PARTS.find((p) => p.key === part);
+    if (!v || !P || !(level >= 0 && level <= 3)) return { ok: false, msg: 'Dieses Teil gibt es nicht.' };
+    v.up = normUp(v.up);
+    const cur = v.up[part];
+    if (level === cur) return { ok: false, msg: 'Ist schon eingebaut.' };
+    const price = level > cur ? perfPrice(part, level, this.listPrice(v.model)) : 0;
+    if (price && !this.spend(price)) return { ok: false, msg: `Nicht genug Geld – ${P.name} ${P.levels[level]} kostet ${formatMoney(price)}.` };
+    v.up[part] = level;
+    this.refreshCar(v);
+    this.save();
+    this.changed();
+    return { ok: true, msg: level ? `${P.name}: ${P.levels[level]} eingebaut` : `${P.name}: zurück auf Serie`, price };
+  }
+
+  /** Optik ändern (patch = Felder von v.up, price = Gesamtpreis). Neue Farbe: patch.color. */
+  buyLook(v, patch, price, label) {
+    if (!v) return { ok: false, msg: 'Kein Fahrzeug.' };
+    if (price && !this.spend(price)) return { ok: false, msg: `Nicht genug Geld – ${label} kostet ${formatMoney(price)}.` };
+    const { color, ...up } = patch;
+    if (color) {
+      v.color = color;
+      v.config = { ...(v.config || {}), color, colorName: colorName(color) };
+    }
+    v.up = normUp({ ...normUp(v.up), ...up });
+    this.refreshCar(v);
+    this.save();
+    this.changed();
+    return { ok: true, msg: `${label} – fertig!`, price };
+  }
+
+  /** Upgrades und Lack auf das Auto in der Welt übertragen (falls es draußen steht). */
+  refreshCar(v) {
+    const c = this.carOf(v);
+    if (!c || c.pvId !== v.id || !c.parked) return;
+    applyTune(c, this.type(v), v.up);
+    const col = new THREE.Color(v.color);
+    if (!c.color.equals(col)) {
+      c.color = col;
+      c.baseColor = col;
+      this.traffic.recolor(c);
+    }
+    this.traffic.setLook?.(c, v.up);
   }
 
   // ---------- Anfordern / Zurückrufen / Einparken ----------
@@ -588,6 +653,8 @@ export class Garage {
   spawnAt(v, c, spot) {
     c.pvId = v.id;
     this.traffic.placePersonal(c, spot, v.color);
+    v.up = normUp(v.up);
+    applyTune(c, this.type(v), v.up); // Upgrades wirken auf das Auto in der Welt
     v.status = 'out';
     v.pos = { x: spot.x, y: c.y || 0, z: spot.z, heading: spot.heading };
   }

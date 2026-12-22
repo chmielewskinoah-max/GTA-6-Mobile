@@ -507,7 +507,8 @@ export class CarController {
     const t = this.traffic.types[car.type];
     // Motor an
     const motor = t.motor || MOTOR_DEFAULT;
-    this.engine.start(motor, t.perf.vmax);
+    this.engine.start(motor, (car.perfT || t.perf).vmax); // (getunte Höchstgeschwindigkeit: Gänge passen sich an)
+    this.speedo.classList.toggle('turbo', !!car.turbo);
     this.audio?.start(motor);
     this.lc.state = 'off';
     this.kick = 0;
@@ -673,6 +674,16 @@ export class CarController {
     }
   }
 
+  /** Nach Upgrades in der Werkstatt: Gänge an die neue Höchstgeschwindigkeit anpassen, Ladedruckanzeige. */
+  refreshTune() {
+    const c = this.car;
+    if (!c || this.state !== 'drive') return;
+    const t = this.traffic.types[c.type];
+    this.engine.start(t.motor || MOTOR_DEFAULT, (c.perfT || t.perf).vmax);
+    this.speedo.classList.toggle('turbo', !!c.turbo);
+    this.ui = {};
+  }
+
   /** Gang, Drehzahlband und Launch-Taste aktualisieren (DOM nur bei Änderungen anfassen). */
   updateDriveUi(dead, kmh, c) {
     const ui = this.ui;
@@ -690,6 +701,15 @@ export class CarController {
     if (e.limiter !== ui.lim) {
       ui.lim = e.limiter;
       this.speedo.classList.toggle('limit', e.limiter);
+    }
+    // Ladedruck (Turbo-Upgrade)
+    if (c.turbo) {
+      const b = Math.round(Math.min(1, c.boost || 0) * 50) * 2;
+      if (b !== ui.boost) {
+        ui.boost = b;
+        this.boostFill ||= document.getElementById('boost-fill');
+        this.boostFill.style.clipPath = `inset(0 ${100 - b}% 0 0)`;
+      }
     }
     const lc = this.lc;
     let mode = 'none';

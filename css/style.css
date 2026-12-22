@@ -595,6 +595,13 @@ body.dying #minimap { opacity: 0; pointer-events: none; }
   clip-path: inset(0 100% 0 0);
 }
 #speedo.limit #rev-fill { animation: rev-blink .14s steps(2, jump-none) infinite; }
+/* Ladedruck (nur mit Turbo-Upgrade): Band unten im Tacho */
+#speedo .boost { display: none; position: absolute; left: 12px; right: 12px; bottom: 4px; height: 8px; align-items: center; gap: 5px; }
+#speedo.turbo { padding-bottom: 14px; }
+#speedo.turbo .boost { display: flex; }
+#speedo .boost small { font: 800 7px system-ui, -apple-system, sans-serif; letter-spacing: .08em; color: #7fe3ff; opacity: .85; }
+#speedo .boost > div { position: relative; flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.14); overflow: hidden; }
+#boost-fill { position: absolute; inset: 0; background: linear-gradient(90deg, #3aa8ff, #7fe3ff); clip-path: inset(0 100% 0 0); }
 @keyframes rev-blink { from { opacity: 1; } to { opacity: .25; } }
 
 /* Launch Control: erscheint im Stand rechts über „Aussteigen“ */

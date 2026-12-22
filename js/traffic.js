@@ -1251,7 +1251,8 @@ export class Traffic {
         const sn = this.world.snowAt(c.x, c.z);
         c.onSnow = sn.snow;
         c.snowDeep = sn.snow > 0.35 && !sn.plowed;
-        c.snowTarget = 1 - sn.snow * (1 - (sn.plowed ? SNOW_GRIP_ROAD : SNOW_GRIP));
+        // (bessere Reifen: weniger Haftungsverlust – c.snowK aus tuning.js)
+        c.snowTarget = 1 - sn.snow * (1 - (sn.plowed ? SNOW_GRIP_ROAD : SNOW_GRIP)) * (c.snowK ?? 1);
       }
       c.snowG = c.snowG === undefined ? c.snowTarget : c.snowG + (c.snowTarget - c.snowG) * Math.min(1, dt * 5);
       snowG = c.snowG;
@@ -1269,8 +1270,9 @@ export class Traffic {
     const spinK = c.spinOut > 0 ? Math.min(1, c.spinOut / 0.5) : 0;
     if (c.spinOut > 0) c.spinOut -= dt;
 
-    const P = t.perf;
-    const H = t.handling;
+    // eigene Autos mit Upgrades (Werkstatt): getunte Fahrwerte statt der Serienwerte
+    const P = c.perfT || t.perf;
+    const H = c.handT || t.handling;
     const vmax = (P.vmax / 3.6 / SPEED_DISPLAY) * (D ? D.vmaxF : 1); // Höchstgeschwindigkeit in der Spielwelt (m/s)
     const spStart = sp;
     // Beschleunigung aus echtem Modell: Traktionsgrenze, dann Leistungsgrenze, Luftwiderstand
@@ -1279,9 +1281,17 @@ export class Traffic {
     const drag = (v) => (P.Pw * (v * SPEED_DISPLAY) ** 2) / vdMax3 / ACCEL_SCALE;
     // Launch Control (nur Spielerauto): optimaler Schlupf beim Start = etwas mehr Vortrieb
     const boost = 1 + LAUNCH_GAIN * (c.launchK || 0);
+    // Turbo (Upgrade): beim Beschleunigen baut sich Ladedruck auf (kurzes Turboloch), mehr Schub
+    // oberhalb der Traktionsgrenze; Gas weg = Druck fällt schnell ab
+    let turbo = 1;
+    if (c.turbo) {
+      const want = throttle > 0.5 && !air && !coast && sp > 1.5 ? Math.min(1, 0.35 + throttle * 0.65) : 0;
+      c.boost = (c.boost || 0) + (want - (c.boost || 0)) * Math.min(1, dt * (want > (c.boost || 0) ? 1.7 : 4.5));
+      turbo = 1 + c.turbo * c.boost;
+    }
     const accel = (v) => {
       const vd = Math.max(v * SPEED_DISPLAY, 0.5);
-      return Math.max(0, (Math.min(P.aT * snowG, P.Pw / vd) / ACCEL_SCALE) * powerF * boost - drag(v));
+      return Math.max(0, (Math.min(P.aT * snowG, (P.Pw * turbo) / vd) / ACCEL_SCALE) * powerF * boost - drag(v));
     };
 
     // --- Längs: Gas, Bremse, Handbremse, Ausrollen (in der Luft nur Luftwiderstand)
@@ -1377,7 +1387,7 @@ export class Traffic {
         sp = nsp;
       }
       // Querhaftung baut das Rutschen ab (mit Grip schnell, im Drift langsam)
-      const latGrip = air ? 0 : (12 - (12 - H.slideGrip) * drift) * gripF * snowG * (1 - 0.75 * spinK);
+      const latGrip = air ? 0 : (12 - (12 - H.slideGrip) * drift) * gripF * snowG * (1 - 0.75 * spinK) * (H.latK || 1);
       slip *= Math.exp(-latGrip * dt);
       if (Math.abs(slip) < 0.02) slip = 0;
     }
