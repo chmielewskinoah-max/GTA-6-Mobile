@@ -782,7 +782,7 @@ export class Effects {
   }
 
   /** Schnee, den ein Fahrzeug aus dem Wall schiebt: Wölkchen und ein paar Brocken in Richtung (vx, vz). */
-  snowSpray(x, y, z, vx, vz, n = 4) {
+  snowSpray(x, y, z, vx, vz, n = 4, chunks = true) {
     _c.set(0xf4f7fb);
     _c2.set(0xdfe6ee);
     const gy = this.ground(x, z, y + 1);
@@ -793,7 +793,8 @@ export class Effects {
         life: 0.7 + rnd() * 0.6, s0: 0.25, s1: 0.9 + rnd() * 0.6, c0: _c, c1: _c2, a: 0.75, drag: 1.6, acc: -3, gy, fade: 0.05,
       });
     }
-    for (let i = 0; i < n >> 1; i++) {
+    // (Skifahren: ohne Brocken – die kleinen Würfel wirken dort wie Dreck)
+    for (let i = 0; chunks && i < n >> 1; i++) {
       this.chunks.emit({
         x, y: y + 0.2, z, vx: vx * (0.4 + rnd()) + (rnd() - 0.5), vy: 1.5 + rnd() * 2, vz: vz * (0.4 + rnd()) + (rnd() - 0.5),
         sx: 0.035 + rnd() * 0.045, color: 0xf2f5fa, life: 1.2 + rnd() * 0.6, gy, spin: 6,

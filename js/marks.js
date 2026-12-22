@@ -93,7 +93,8 @@ export class TireMarks {
   /** Geänderte Stücke an die Grafikkarte geben und den Zeichenbereich setzen (einmal pro Bild). */
   flush() {
     if (this.hi >= 0) {
-      this.pos.clearUpdateRanges();
+      // (Bereiche sammeln sich, bis gezeichnet wird – Three fasst sie zusammen und leert sie
+      // nach dem Hochladen selbst; so geht nichts verloren, wenn zwischendurch nicht gezeichnet wird)
       this.pos.addUpdateRange(this.lo * 12, (this.hi - this.lo + 1) * 12);
       this.pos.needsUpdate = true;
       this.lo = Infinity;

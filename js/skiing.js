@@ -381,6 +381,7 @@ export class Skier {
     if (snow.plowed && this.gs.kind !== 'support') mu = Math.max(mu, SKI.FRICTION_PLOWED);
     if (snow.snow < 0.6) mu = Math.max(mu, SKI.FRICTION_GRASS * (1 - snow.snow / 0.6) + mu * (snow.snow / 0.6));
     this.deep = (1 - pm) * (snow.plowed ? 0 : 1) * (this.feat > 0.05 ? 0 : 1);
+    this.snowK = snow.snow;
     return mu;
   }
 
@@ -835,7 +836,11 @@ export class Skiing {
     this.compV = 0;
     this.pole = 0;     // Stockschub-Phase
     this.focus = new THREE.Vector3();
-    this.camFollow = 0;
+    this.camSlope = 0;  // Gefälle in Fahrtrichtung (Kamera-Höhe)
+    this.camIn = 1;     // 0 nach dem Umsehen, dann weich zurück auf 1
+    this.camDist = 0;   // zusätzlicher Abstand mit dem Tempo
+    this.camY = NaN;
+    this.fovKick = 0;   // zusätzliches Sichtfeld (Grad), main.js
     this.listeners = [];   // (event, skiing) – Effekte, Tricks, Ton
     this.time = 0;
     this.airQueue = [];    // Gesten in der Luft (Tricks)
@@ -889,6 +894,11 @@ export class Skiing {
     this.airQueue.length = 0;
     this.preQueue.length = 0;
     this.input?.setActive(true);
+    this.camSlope = 0;
+    this.camIn = 1;
+    this.camDist = 0;
+    this.camY = NaN;
+    this.fovKick = 0;
     p.velocity.set(0, 0, 0);
     p.standCar = null;
     p.onGround = true;
@@ -1022,18 +1032,51 @@ export class Skiing {
     this.compV += k * 9;
   }
 
-  /** Kamera hinter der Figur, schaut in Fahrtrichtung. */
+  /**
+   * Ski-Kamera: hinter der Figur, Blick in Fahrtrichtung (nicht in Ski-Richtung – Drehungen in der
+   * Luft drehen das Bild nicht mit). Schnell: weiter weg und weiteres Sichtfeld (fovKick, main.js).
+   * Am Hang so hoch, dass man über die Figur hangabwärts schaut; in der Luft ruhig und etwas höher,
+   * damit man die Landung sieht. Wischen im freien Bereich dreht frei, danach schwenkt sie weich zurück.
+   */
   updateCamera(dt) {
     const K = this.skier;
-    const sp = K.speed;
-    let followYaw = null;
-    let want = 0;
-    if (sp > 0.6) {
-      followYaw = Math.atan2(K.vel.x, K.vel.z);
-      want = Math.min(1, (sp - 0.6) / 3);
-    } else followYaw = this.dispYaw;
-    this.camFollow = this.camFollow + (Math.max(want, 0.3) - this.camFollow) * Math.min(1, dt * 1.5);
-    this.focus.copy(this.player.position);
-    this.tpCam.update(dt, this.focus, followYaw, Math.min(2.2, sp * 0.06), this.camFollow);
+    const cam = this.tpCam;
+    const hs = Math.hypot(K.vel.x, K.vel.z);
+    const k = (rate) => 1 - Math.exp(-dt * rate);
+    // Richtung: im Stand die Ski, sonst die Fahrtrichtung (weich überblendet)
+    const travel = Math.atan2(K.vel.x, K.vel.z);
+    const wTravel = K.air ? 1 : sstep(0.8, 2.5, hs);
+    const yawT = this.dispYaw + wrap(travel - this.dispYaw) * wTravel;
+    // Gefälle in Fahrtrichtung (geglättet, damit Buckel nicht wackeln); in der Luft bleibt es stehen
+    if (!K.air) {
+      const fx = Math.sin(yawT), fz = Math.cos(yawT);
+      const n = K.n;
+      const desc = Math.atan((n.x * fx + n.z * fz) / Math.max(0.3, n.y)); // > 0 = bergab
+      this.camSlope += (clamp(desc, -0.35, 0.6) - this.camSlope) * k(3);
+    }
+    // nach dem Wischen kurz stehen lassen, dann weich zurückschwenken
+    const swiped = cam.idle < 0.9;
+    this.camIn = swiped ? 0 : Math.min(1, this.camIn + dt * 1.6);
+    if (this.camIn > 0) {
+      const d = wrap(yawT + Math.PI - cam.yaw);
+      const rate = K.air ? 1.4 : 2.4 + Math.min(2.6, hs * 0.16);
+      cam.yaw += d * k(rate * this.camIn);
+      const s = this.camSlope;
+      let pt = 0.2 + (s > 0 ? s * 0.85 : s * 0.5);
+      if (K.air) pt = Math.max(pt, 0.2) + 0.16 * sstep(0.15, 0.6, K.airT);
+      pt = clamp(pt, 0.1, 0.85);
+      cam.pitch += (pt - cam.pitch) * k((K.air ? 1.3 : 2.6) * this.camIn);
+    }
+    // Abstand und Sichtfeld mit dem Tempo (weich)
+    const distT = Math.min(2.8, hs * 0.11) + (K.air ? 0.7 : 0);
+    this.camDist += (distT - this.camDist) * k(1.6);
+    const fovT = Math.min(11, Math.max(0, hs - 5) * 0.62);
+    this.fovKick += (fovT - this.fovKick) * k(1.4);
+    // Blickpunkt: in der Luft ruhiger in der Höhe, leicht in Fahrtrichtung voraus
+    const p = this.player.position;
+    this.camY = Number.isFinite(this.camY) && Math.abs(this.camY - p.y) < 8 ? this.camY + (p.y - this.camY) * k(K.air ? 3.5 : 22) : p.y;
+    const ahead = Math.min(1.1, hs * 0.05);
+    this.focus.set(p.x + Math.sin(yawT) * ahead, this.camY, p.z + Math.cos(yawT) * ahead);
+    cam.update(dt, this.focus, null, this.camDist);
   }
 }

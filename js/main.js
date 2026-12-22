@@ -26,6 +26,7 @@ import { Rides } from './rides.js';
 import { LiftRider } from './liftride.js';
 import { Skiing, SKI } from './skiing.js';
 import { SkiControls } from './skicontrols.js';
+import { SkiFx } from './skifx.js';
 import { Planes, PlaneCam } from './planes.js';
 import { FlightUI } from './flightui.js';
 import { Arsenal } from './weapons.js';
@@ -241,6 +242,8 @@ settings.watch('frameCap', (v) => gfx.setFrameCap(v === '30' ? 30 : v === '60' ?
 // Motorsound (startet auf iPhone/iPad erst mit dem ersten Tippen)
 const engineAudio = new EngineAudio();
 carCtl.audio = engineAudio;
+// Skifahren: Spuren, Schneestaub, Wind/Kratzen/Landung (gleiche Lautstärke wie der Motor)
+const skiFx = new SkiFx({ scene, world, fx, audio: engineAudio, skiing });
 settings.watch('volume', (v) => engineAudio.setVolume(v / 100));
 const survival = new Survival({ player, traffic, npcs, carCtl, world, fx, tpCam, settings, breakables });
 // Spawnpunkt (auf der großen Karte festlegen; ohne eigenen: Skidorf) – dort beginnt das Spiel
@@ -561,6 +564,7 @@ function frame(now) {
   survival.update(dt, realDt);
   // Einbrechen / Einsteigen / Fahren (im Auto steuert der Joystick das Auto)
   carCtl.update(dt, input);
+  skiFx.update(dt);
   shop.update(dt);
   rides.update(dt, camera.position);
   planes.update(dt, camera.position);
@@ -648,7 +652,8 @@ function frame(now) {
   if (fx.shakeAmp > 0.001) camera.position.add(fx.shakeOffset);
   // Launch-Kick: Sichtfeld weitet sich beim Start und geht langsam zurück
   // im Cockpit etwas weiteres Sichtfeld
-  const kickT = carCtl.driving ? carCtl.kick * 10 : carCtl.state === 'fly' && planeCam.mode === 'cockpit' ? 10 : 0;
+  // Ski: Sichtfeld weitet sich mit dem Tempo (skiing.updateCamera)
+  const kickT = carCtl.driving ? carCtl.kick * 10 : carCtl.state === 'fly' && planeCam.mode === 'cockpit' ? 10 : carCtl.state === 'ski' ? skiing.fovKick : 0;
   if (kickT || fovKick) {
     fovKick += (kickT - fovKick) * Math.min(1, dt * 9);
     if (!kickT && fovKick < 0.02) fovKick = 0;
@@ -741,4 +746,4 @@ overlay.classList.add('ready');
 overlay.addEventListener('pointerdown', startGame, { once: true });
 
 // für Debugging / Tests
-window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls };
+window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls, skiFx };

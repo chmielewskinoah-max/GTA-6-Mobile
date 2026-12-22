@@ -215,7 +215,7 @@ body.dying.in-ride #drive-ui { opacity: 0; pointer-events: none; }
 /* ---------- Skifahren: LINKS unten links, RECHTS unten rechts; Wischen dazwischen = umsehen ---------- */
 #ski-ui { display: none; }
 body.in-ski #ski-ui { display: block; }
-body.in-ski #btn-jump, body.in-ski #btn-sprint, body.in-ski #joy-base { display: none; }
+body.in-ski #btn-jump, body.in-ski #btn-sprint, body.in-ski #joy-base, body.in-ski #hint { display: none; }
 body.in-ski .btn-action { bottom: calc(168px * var(--ui) + env(safe-area-inset-bottom)); right: calc(26px * var(--ui) + env(safe-area-inset-right)); }
 body.in-ski #gear, body.in-ski #speedo .rev, body.in-ski #speedo .boost { display: none; }
 .ski-btn {
