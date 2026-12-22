@@ -1452,7 +1452,7 @@ body.shop-anim #shop-hint { display: block; animation: shop-fade .6s ease-out; }
 #pv-marker.hidden { display: none; }
 
 /* ---------- Fahrzeug-Menü ---------- */
-#garage, #gunshop {
+#garage, #gunshop, #skishop {
   position: fixed;
   inset: 0;
   display: flex;
@@ -1465,7 +1465,7 @@ body.shop-anim #shop-hint { display: block; animation: shop-fade .6s ease-out; }
   touch-action: pan-y;
   z-index: 10;
 }
-#garage.hidden, #gunshop.hidden { display: none; }
+#garage.hidden, #gunshop.hidden, #skishop.hidden { display: none; }
 .gm-panel {
   display: flex;
   flex-direction: column;
@@ -1996,6 +1996,9 @@ body.gun-reloading .hw-bar { display: block; }
 .wheel-item b { font: 800 11.5px system-ui, -apple-system, sans-serif; white-space: nowrap; }
 .wheel-item small { font: 700 10.5px system-ui, -apple-system, sans-serif; font-variant-numeric: tabular-nums; opacity: .75; }
 .wheel-item.sel { border-color: #ffc400; background: rgba(66, 52, 8, .9); }
+.wheel-item.ski { border-color: rgba(120, 200, 255, .7); }
+.wheel-item.ski svg { width: 64px; height: 38px; }
+.ski-hero svg { max-width: 260px; }
 .wheel-item:active { background: rgba(255, 196, 0, .4); }
 .wheel-center { position: relative; text-align: center; color: #fff; pointer-events: none; text-shadow: 0 1px 4px rgba(0, 0, 0, .7); }
 .wheel-center b { display: block; font: 800 18px system-ui, -apple-system, sans-serif; }

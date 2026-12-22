@@ -44,6 +44,7 @@ const LEGEND = [
   ['food', 'Essen'],
   ['coffee', 'Café'],
   ['gun', 'Waffenladen'],
+  ['ski', 'Sporthaus (Ski)'],
   ['car', 'Dein Auto'],
 ];
 

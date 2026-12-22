@@ -119,6 +119,9 @@ const AUTO_INPUT = Object.freeze({
 
 const SKI_IDLE = Object.freeze({ steer: 0, brake: false, tuck: false, jump: false });
 
+// oben aus Sessel- und Schlepplift mit Ski: so schnell gleitet man los (m/s)
+const LIFT_SKI_V0 = 4.5;
+
 export class CarController {
   constructor({ scene, world, player, traffic, npcs, tpCam, controls }) {
     this.world = world;
@@ -295,7 +298,7 @@ export class CarController {
       if (lift) {
         this.setPair(null);
         this.setButton('Einsteigen');
-        if (pressed || pick >= 0) this.enterLift(lift);
+        if (pressed || pick >= 0) this.enterLift(lift, this.skiCarry?.() || null, false);
         this.shards.update(dt);
         return;
       }
@@ -341,8 +344,25 @@ export class CarController {
       this.updateRide(dt, input);
       if (pressed) this.exitRide();
     } else if (this.state === 'ski') {
-      // langsam: kleiner Button zum Abschnallen (oder E)
-      const slow = this.skiing.canUnstrap();
+      // im Einstieg eines Lifts: einsteigen (Sessel und Schlepplift mit Ski, Gondel: Ski ab)
+      const K = this.skiing.skier;
+      const lift = this.lifts && K.speed < 4 ? this.lifts.near(this.player.position, !K.air) : null;
+      if (lift) {
+        this.setButton('Einsteigen');
+        if (pressed) {
+          const model = this.skiing.model;
+          const keep = lift.L.T.key !== 'gondola';
+          this.exitSki();
+          this.enterLift(lift, model, keep);
+          this.shards.update(dt);
+          return;
+        }
+        this.updateSki(dt, input);
+        this.shards.update(dt);
+        return;
+      }
+      // langsam: kleiner Button zum Abschnallen (oder E) – nicht im Einstieg eines Lifts (dort wartet man auf den nächsten Sessel)
+      const slow = this.skiing.canUnstrap() && !(this.lifts && K.speed < 4 && this.lifts.inBoarding(this.player.position));
       this.setButton(slow ? 'Ski ab' : '', true);
       if (pressed && slow) this.exitSki();
       else this.updateSki(dt, input);
@@ -842,12 +862,12 @@ export class CarController {
   // ---------- Skifahren ----------
 
   /** Ski anschnallen (zu Fuß auf Schnee). model: Eintrag aus SKI_MODELS. */
-  enterSki(model) {
+  enterSki(model, v0 = 0) {
     if (this.state !== 'foot') return false;
     this.state = 'ski';
     this.action = null;
     this.setPair(null);
-    this.skiing.start(model);
+    this.skiing.start(model, v0);
     this.tpCam.setMode('ski');
     document.body.classList.add('in-ski');
     this.speedo.classList.remove('hidden');
@@ -958,7 +978,13 @@ export class CarController {
 
   // ---------- Lifte ----------
 
-  enterLift(c) {
+  /**
+   * In den Lift: skiModel = Ski an den Füßen (Sessel/Schlepplift; zu Fuß die getragenen Ski),
+   * keepSki = oben direkt wieder auf Ski weiter.
+   */
+  enterLift(c, skiModel = null, keepSki = false) {
+    this.lifts.skiModel = c.L.T.key === 'gondola' ? null : skiModel;
+    this.liftSki = keepSki && c.L.T.key !== 'gondola' ? skiModel : null;
     const [model, brand] = this.lifts.board(c, this.player);
     this.state = 'lift';
     this.action = null;
@@ -1002,8 +1028,10 @@ export class CarController {
     }
   }
 
-  /** Oben (bzw. unten) angekommen: wieder zu Fuß. */
-  exitLift() {
+  /** Oben (bzw. unten) angekommen: wieder zu Fuß – mit Ski eingestiegen: gleich wieder auf Ski. */
+  exitLift(resume = true) {
+    const ski = resume ? this.liftSki : null;
+    this.liftSki = null;
     this.state = 'foot';
     this.action = null;
     this.tpCam.setMode('foot');
@@ -1015,6 +1043,7 @@ export class CarController {
     this.liftSpeedBtn.classList.remove('fast');
     clearTimeout(this.carNameTimer);
     this.carName.classList.add('hidden');
+    if (ski) this.enterSki(ski, LIFT_SKI_V0);
   }
 
   /** Sofort raus aus dem Auto (Wiedereinstieg nach dem Tod) – ohne Animation. */
@@ -1033,7 +1062,7 @@ export class CarController {
     }
     if (this.state === 'lift') {
       this.lifts.abort(this.player);
-      this.exitLift();
+      this.exitLift(false);
       return;
     }
     if (this.state === 'drive') {

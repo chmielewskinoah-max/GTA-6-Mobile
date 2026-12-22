@@ -7,6 +7,7 @@ import { paint, box, cyl, place, flatQuad } from './geom.js';
 import { LIFT_TYPES, buildLiftSystem } from './lifts.js';
 import { SnowBanks } from './snowbanks.js';
 import { buildGunShop } from './gunshops.js';
+import { buildSportShop, SPORTSHOP_H } from './sportshop.js';
 
 // Skigebiet hinter dem Flugplatz: Gondelbahn, Sesselbahn und Schlepplift (laufen, Kabinen und
 // Sessel fahren mit), Pistenmarkierungen, Skidorf mit Hotel, Skiverleih und begehbarer Almhütte,
@@ -137,7 +138,8 @@ export function planSki(net, pads) {
   ski.cafe = shop({ type: 'chalet', x: -1778, z: -17, w: 12, d: 10, floors: 2, rot: 0, shopFront: 'cafe' });
   ski.bakery = shop({ type: 'chalet', x: -1757, z: -17, w: 10, d: 10, floors: 2, rot: 0, shopFront: 'bakery' });
   ski.store = shop({ type: 'chalet', x: -1779, z: 49, w: 10, d: 10, floors: 2, rot: Math.PI, shopFront: 'store' });
-  ski.sportShop = shop({ type: 'chalet', x: -1759, z: 49, w: 12, d: 10, floors: 2, rot: Math.PI, shopFront: 'sport' });
+  // Sporthaus: Erdgeschoss begehbar (sportshop.js), oben wie die anderen Häuser
+  ski.sportShop = shop({ type: 'chalet', x: -1759, z: 49, w: 12, d: 10, floors: 2, rot: Math.PI, shopFront: 'sport', walkIn: true });
   ski.chapel = addB({ type: 'chapel', x: -1802, z: 22, w: 8, d: 14, rot: Math.PI / 2 });
   ski.hotel = addB({ type: 'hotel', x: -1746, z: -150, w: 14, d: 34, rot: 0 });
   ski.rental = addB({ type: 'rental', x: -1828, z: -48, w: 10, d: 16, rot: 0 });
@@ -654,10 +656,12 @@ export function buildSki(scene, renderer, ctx) {
 
   /** Chalet (Wohnhaus, Pension oder Laden im Erdgeschoss). */
   function buildChalet(b, shutters) {
-    const c = chaletGeo({ w: b.w, d: b.d, floors: b.floors === 3 ? 'ppw' : 'pw', shutters, rand, front: !b.shopFront, shopFront: !!b.shopFront });
+    const c = chaletGeo({ w: b.w, d: b.d, floors: b.floors === 3 ? 'ppw' : 'pw', shutters, rand, front: !b.shopFront, shopFront: !!b.shopFront, hollow: !!b.walkIn });
     putLocal(b.x, b.y, b.z, b.rot, 'props', propMat, c.body);
     putLocal(b.x, b.y, b.z, b.rot, 'skiWin', winMat, c.win);
-    obb(b.x, b.z, Math.cos(b.rot), -Math.sin(b.rot), b.w / 2, b.d / 2, b.y - 1, b.y + c.top);
+    // begehbares Erdgeschoss: dort halten die Wände des Ladens, der Kasten erst darüber
+    obb(b.x, b.z, Math.cos(b.rot), -Math.sin(b.rot), b.w / 2, b.d / 2, b.y + (b.walkIn ? SPORTSHOP_H : -1), b.y + c.top);
+    if (b.walkIn) ski.sportShopInfo = buildSportShop(K, b, { propMat, glows });
     if (b.shopFront) {
       const [sx, sz] = lw(b, 0, b.d / 2 + 0.12);
       signAt(atlas.slots[b.shopFront], sx, b.y + 3.2, sz, b.rot, 3.6, 0.9, false);
@@ -1662,7 +1666,8 @@ export function buildSki(scene, renderer, ctx) {
     const tl = Math.hypot(x1 - x0, z1 - z0);
     spots.push({ x: x0 - ((z1 - z0) / tl) * (p2.w - 3), z: z0 + ((x1 - x0) / tl) * (p2.w - 3), rot: Math.atan2(x1 - x0, z1 - z0) + 0.3 });
     const ch = ski.lifts.find((l) => l.key === 'chair');
-    spots.push({ x: ch.bx - ch.ux * 4 + ch.rx * 14, z: ch.bz - ch.uz * 4 + ch.rz * 14, rot: Math.atan2(-ch.ux, -ch.uz) + 0.6 });
+    // (bergauf neben der Station, nicht im Weg der Skifahrer, die oben aus dem Sessel abfahren)
+    spots.push({ x: ch.bx + ch.ux * 7 + ch.rx * 13, z: ch.bz + ch.uz * 7 + ch.rz * 13, rot: Math.atan2(ch.rx, ch.rz) + 0.25 });
     spots.push({ x: -1880, z: 60, rot: Math.PI / 2 + 0.4 });
     ski.groomers = spots;
   }
@@ -1714,15 +1719,17 @@ function segBox(xa, ya, za, xb, yb, zb, w, h, hex, down = false) {
  * Chalet: Sockel, Geschosse (p = Putz, w = Holz), Giebel nach ±z, Schneedach, Balkon vorne,
  * Fenster mit Läden. Gibt { body, win, top } in lokalen Koordinaten zurück.
  */
-function chaletGeo({ w, d, floors, shutters, rand, sideBalconies = false, front = true, shop = false, shopFront = false }) {
+function chaletGeo({ w, d, floors, shutters, rand, sideBalconies = false, front = true, shop = false, shopFront = false, hollow = false }) {
   const FH = 2.9;
   const body = [];
   const win = [];
   const PLASTER = '#efe8dc';
   const WOOD = '#8b5a33';
   const DARK = '#6b4225';
-  body.push(box(w + 0.3, 0.6, d + 0.3, '#8f8a82').translate(0, -0.4, 0));
+  // hollow: Erdgeschoss baut der Bausatz (begehbarer Laden) – hier nur Obergeschosse und Dach
+  if (!hollow) body.push(box(w + 0.3, 0.6, d + 0.3, '#8f8a82').translate(0, -0.4, 0));
   for (let k = 0; k < floors.length; k++) {
+    if (hollow && k === 0) continue;
     const wood = floors[k] === 'w';
     body.push(box(w + (wood ? 0.14 : 0), FH, d + (wood ? 0.14 : 0), wood ? WOOD : PLASTER).translate(0, k * FH + 0.2, 0));
   }
@@ -1762,6 +1769,7 @@ function chaletGeo({ w, d, floors, shutters, rand, sideBalconies = false, front 
     }
   };
   for (let k = 0; k < floors.length; k++) {
+    if (hollow && k === 0) continue; // (Fenster und Ladenfront des Erdgeschosses: sportshop.js)
     const y = k * FH + 0.2 + 0.85;
     const plaster = floors[k] === 'p';
     for (const sz of [-1, 1]) {

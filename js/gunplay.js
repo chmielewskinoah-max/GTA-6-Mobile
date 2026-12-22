@@ -166,6 +166,7 @@ export class Guns {
     this.posed = false;
     this.save = { ux: 0, uy: 0, hx: 0, hy: 0, sL: new THREE.Euler(), sR: new THREE.Euler(), eL: 0, eR: 0 };
     this.wheelOpen = false;
+    this.skiWheel = null;      // main.js: { list() → gekaufte Ski (nur im Skigebiet), pick(model), icon(model) }
     this.firePtr = null;
     this.fireLast = { x: 0, y: 0 };
     this.bodyCls = {};
@@ -269,7 +270,12 @@ export class Guns {
 
   /** Waffen-Anzeige sichtbar (mindestens eine Waffe gekauft, zu Fuß). */
   get hudOn() {
-    return this.arsenal.list.length > 0 && this.carCtl.state === 'foot' && !this.survival.dead;
+    return (this.arsenal.list.length > 0 || this.skiItems().length > 0) && this.carCtl.state === 'foot' && !this.survival.dead;
+  }
+
+  /** Ski im Waffenrad (im Skigebiet, gekauft). */
+  skiItems() {
+    return this.skiWheel ? this.skiWheel.list() : [];
   }
 
   toggleAim() {
@@ -336,7 +342,8 @@ export class Guns {
     this.wheelOpen = true;
     this.controls.reset();
     const E = this.el;
-    const items = [null, ...this.arsenal.list];
+    const skis = this.skiItems();
+    const items = [null, ...this.arsenal.list, ...skis.map((m) => ({ ski: m }))];
     E.ring.textContent = '';
     const R = Math.min(150, Math.min(window.innerWidth, window.innerHeight) * 0.34);
     const cur = this.arsenal.current;
@@ -344,6 +351,21 @@ export class Guns {
       const a = -Math.PI / 2 + (i * Math.PI * 2) / items.length;
       const b = document.createElement('button');
       b.type = 'button';
+      if (w && w.ski) {
+        // Ski: wählen = anschnallen (main.js prüft Schnee und Lage)
+        const m = w.ski;
+        b.className = 'wheel-item ski';
+        b.style.transform = `translate(${Math.round(Math.cos(a) * R)}px, ${Math.round(Math.sin(a) * R)}px)`;
+        b.innerHTML = `${this.skiWheel.icon(m)}<b>${m.name}</b><small>Ski anschnallen</small>`;
+        b.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          this.closeWheel();
+          this.skiWheel.pick(m);
+        });
+        E.ring.appendChild(b);
+        return;
+      }
       b.className = `wheel-item${(w ? w.id : null) === (cur ? cur.id : null) ? ' sel' : ''}`;
       b.style.transform = `translate(${Math.round(Math.cos(a) * R)}px, ${Math.round(Math.sin(a) * R)}px)`;
       const s = w && this.arsenal.state(w.id);

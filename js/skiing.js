@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { SPEED_DISPLAY } from './traffic.js';
 import { CELL, CHUNK } from './terrain.js';
 import { WORLD } from './layout.js';
+import { SKI_MODELS } from './skimodels.js';
+
+export { SKI_MODELS };
 
 // Skifahren: eigene Physik mit festem Zeitschritt (unabhängig von der Bildrate), geglätteter Boden,
 // Ski- und Fahrtrichtung getrennt (die Kanten ziehen die Fahrt nach), Carven/Rutschen, Anschieben,
@@ -79,32 +82,7 @@ export const SKI = {
   HEIGHT: 1.75,
 };
 
-/**
- * Ski-Modelle (Laden: Sporthaus Firngrat). Faktoren auf die Stellwerte oben.
- *  drag    Luftwiderstand (kleiner = schneller)
- *  turn    Drehrate        grip   Kantengriff       steady  Lenkung ruhiger bei Tempo (0..1)
- *  spin    Drehen in der Luft (Tricks)     pop  Absprung     land  Landungen verzeihen mehr
- */
-export const SKI_MODELS = {
-  allround: {
-    id: 'allround', name: 'Bergfink 78', kind: 'Allround', price: 1500,
-    info: 'Gutmütig und leicht zu fahren – für alle Pisten.',
-    drag: 1, turn: 1, grip: 1, steady: 0, spin: 1, pop: 1, land: 1.2,
-    colors: ['#2a7fd4', '#f2f4f6', '#1b1c1f'],
-  },
-  race: {
-    id: 'race', name: 'Steilblitz RS', kind: 'Race', price: 6500,
-    info: 'Schnell und ruhig bei hohem Tempo, hält die Kante – braucht mehr Platz zum Drehen.',
-    drag: 0.86, turn: 0.84, grip: 1.18, steady: 0.35, spin: 0.85, pop: 0.95, land: 0.9,
-    colors: ['#d4232c', '#f4f4f4', '#18191c'],
-  },
-  freestyle: {
-    id: 'freestyle', name: 'Twister Park', kind: 'Freestyle', price: 4500,
-    info: 'Wendig, springt höher und dreht schneller – ideal für den Funpark.',
-    drag: 1.05, turn: 1.12, grip: 1.0, steady: 0, spin: 1.3, pop: 1.12, land: 1.15, twin: true,
-    colors: ['#9bd21e', '#1b1c1f', '#ff4fa3'],
-  },
-};
+// Ski-Modelle (Daten in skimodels.js, damit Gebäude und Laden sie ohne die Physik laden können)
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -1186,11 +1164,13 @@ export class Skiing {
   }
 
   /** Anschnallen: Figur steht, Ski in Blickrichtung. */
-  start(model) {
+  /** Anschnallen; v0 = Anfangstempo in Blickrichtung (oben aus dem Lift gleitet man gleich los). */
+  start(model, v0 = 0) {
     const p = this.player;
     this.model = model;
     this.skier.model = model;
     this.skier.reset(p.position.x, p.position.z, p.heading, p.position.y);
+    if (v0 > 0) this.skier.launch(v0); // mit Schwung, schiebt auf dem Flachen selbst an
     this.prevPos.copy(this.skier.pos);
     this.prevYaw = this.skier.yaw;
     this.dispYaw = this.skier.yaw;

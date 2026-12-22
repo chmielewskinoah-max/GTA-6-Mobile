@@ -300,6 +300,7 @@ export class Minimap {
     for (const it of this.mapInteractions()) {
       if (it.id === 'eat' || it.id === 'hut') add('food', it.x, it.z);
       else if (it.id === 'coffee') add('coffee', it.x, it.z);
+      else if (it.id === 'skishop') add('ski', it.x, it.z, 'Sporthaus Firngrat');
     }
     return list;
   }
@@ -959,7 +960,7 @@ const GORGE_BOX = (() => {
 
 /** Rundes Symbol mit kleinem Bildchen. */
 export function drawBlip(g, type, x, y, r) {
-  const bg = { repair: '#e2852a', dealer: '#2f9b58', gas: '#d24a3c', food: '#3f7fd1', coffee: '#8a5a3c', car: '#18a8e8', gun: '#353b47', spawn: '#f0b400' }[type] || '#555';
+  const bg = { repair: '#e2852a', dealer: '#2f9b58', gas: '#d24a3c', food: '#3f7fd1', coffee: '#8a5a3c', car: '#18a8e8', gun: '#353b47', spawn: '#f0b400', ski: '#c0392b' }[type] || '#555';
   g.beginPath();
   g.arc(x, y, r, 0, Math.PI * 2);
   g.fillStyle = bg;
@@ -1047,6 +1048,16 @@ export function drawBlip(g, type, x, y, r) {
     g.beginPath();
     g.arc(-s * 0.15, s * 0.08, s * 0.2, 0, Math.PI);
     g.stroke();
+  } else if (type === 'ski') {
+    // zwei gekreuzte Ski
+    g.lineWidth = s * 0.26;
+    for (const sd of [-1, 1]) {
+      g.beginPath();
+      g.moveTo(-sd * s * 0.7, s * 0.85);
+      g.lineTo(sd * s * 0.62, -s * 0.72);
+      g.quadraticCurveTo(sd * s * 0.78, -s * 0.92, sd * s * 0.95, -s * 0.8);
+      g.stroke();
+    }
   } else if (type === 'spawn') {
     // Spawnpunkt: Haus (dunkel auf Gelb)
     g.fillStyle = '#1b1f26';

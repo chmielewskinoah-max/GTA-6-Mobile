@@ -39,7 +39,9 @@ export class LiftRider {
     this.scene = scene;
     this.ride = null; // { L, i, seat, end, phase, t, … }
     this.focus = new THREE.Vector3();
-    this.skis = null;
+    this.gear = null;     // SkiGear (skiing.js) – zeigt die gekauften Ski an den Füßen
+    this.skiModel = null; // Ski für diese Fahrt (driving.js setzt es vor dem Einsteigen) oder null
+    this.skisOn = false;
     this.fade = 0; // 0 … 1 schwarz (Überspringen), liest driving.js
   }
 
@@ -134,8 +136,22 @@ export class LiftRider {
     }
   }
 
-  /** Steht die Figur im Einstieg und ist ein Fahrzeug in der Zone? */
-  candidate(L, end, loc, p) {
+  /** Steht die Figur im Einstiegsbereich eines Lifts (egal ob gerade ein Fahrzeug kommt)? */
+  inBoarding(p) {
+    const S = this.sys;
+    if (!S) return false;
+    for (const L of S.lines) {
+      for (let end = 0; end < 2; end++) {
+        const F = L.frames[end];
+        if ((p.x - F.x) ** 2 + (p.z - F.z) ** 2 > 50 * 50) continue;
+        if (this.candidate(L, end, L.toLocal(end, p.x, p.z, _l), p, true)) return true;
+      }
+    }
+    return false;
+  }
+
+  /** Steht die Figur im Einstieg und ist ein Fahrzeug in der Zone? (zoneOnly: nur der Platz zählt) */
+  candidate(L, end, loc, p, zoneOnly = false) {
     const T = L.T;
     if (T.key !== 'gondola' && end !== 0) return null; // Sessel und Schlepplift nur bergauf
     const F = L.frames[end];
@@ -143,6 +159,7 @@ export class LiftRider {
       const g2 = L.g2;
       if (Math.abs(loc.x + g2) > 1.15 || loc.z < T.board - 3.2 || loc.z > T.board + 0.7) return null;
       if (Math.abs(p.y - this.world.groundHeightAt(p.x, p.z, p.y + 1)) > 0.6) return null;
+      if (zoneOnly) return true;
       // auch Bügel, die noch kommen (bis ein Bügelabstand zurück): man wartet dann kurz in der Spur
       const back = T.spacing + 0.5;
       let best = null;
@@ -160,6 +177,7 @@ export class LiftRider {
     const rail = L.g2 + cw + 0.3;
     if (loc.x > -rail + 0.6 || loc.x < -T.width / 2) return null;
     if (loc.z < T.board[0] - 0.4 || loc.z > T.board[1] + 0.4) return null;
+    if (zoneOnly) return true;
     let best = null;
     for (let i = 0; i < L.n; i++) {
       if (L.st[i] !== end) continue;
@@ -497,37 +515,27 @@ export class LiftRider {
       }
     }
     lerp(rig.head.rotation, 'y', 0);
-    if (this.skis && this.skis.visible) {
-      for (const [ski, leg] of this.skis.userData.pairs) ski.rotation.x = -(leg.thigh.rotation.x + leg.knee.rotation.x);
+    if (this.skisOn) {
+      for (const { g, leg } of this.gear.skis) g.rotation.x = -(leg.thigh.rotation.x + leg.knee.rotation.x);
     }
   }
 
-  /** Ski an den Füßen (Sessel und Schlepplift). */
+  /**
+   * Ski an den Füßen (Sessel und Schlepplift): die gekauften Ski (skiModel), ohne Stöcke.
+   * Ohne gekaufte Ski fährt man in Schuhen mit.
+   */
   showSkis(player, on) {
-    const rig = player.rig;
-    if (!this.skis && on) {
-      const geo = new THREE.BoxGeometry(0.085, 0.025, 1.6);
-      geo.translate(0, -0.012, 0.12);
-      const tip = new THREE.BoxGeometry(0.085, 0.025, 0.16);
-      tip.rotateX(-0.45);
-      tip.translate(0, 0.02, 0.98);
-      const mat = new THREE.MeshStandardMaterial({ color: 0xd8262f, roughness: 0.5 });
-      const tipMat = new THREE.MeshStandardMaterial({ color: 0x1b1c1f, roughness: 0.5 });
-      const pairs = [];
-      const group = { visible: false, userData: { pairs } };
-      for (const leg of [rig.legL, rig.legR]) {
-        const ski = new THREE.Group();
-        ski.add(new THREE.Mesh(geo, mat), new THREE.Mesh(tip, tipMat));
-        ski.position.set(0, -0.5, 0.0);
-        ski.visible = false;
-        leg.knee.add(ski);
-        pairs.push([ski, leg]);
-      }
-      this.skis = group;
+    const G = this.gear;
+    if (!G) return;
+    if (on && this.skiModel) {
+      G.build(this.skiModel);
+      G.show(true);
+      for (const { g } of G.poles) g.visible = false;
+      this.skisOn = true;
+    } else if (this.skisOn) {
+      G.show(false);
+      this.skisOn = false;
     }
-    if (!this.skis) return;
-    this.skis.visible = on;
-    for (const [ski] of this.skis.userData.pairs) ski.visible = on;
   }
 }
 

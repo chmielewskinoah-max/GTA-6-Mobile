@@ -36,6 +36,7 @@ import { Combat } from './combat.js';
 import { Navi, fmtDist } from './navi.js';
 import { Guns } from './gunplay.js';
 import { GunShopMenu } from './gunshopui.js';
+import { SkiLocker, SkiShopMenu, skiIcon } from './skishop.js';
 import { measureViewport, viewW, viewH, viewInfo } from './viewport.js';
 import { SpawnPoint } from './spawnpoint.js';
 import { Workshops } from './workshop.js';
@@ -323,6 +324,8 @@ carCtl.onInteract = (id) => {
     garageMenu.open('dealer', 'dealer'); // Autohaus am Flugplatz: Auto steht danach vor der Tür
   } else if (id.startsWith('gunshop:')) {
     gunMenu.open(id.slice(8)); // Waffenladen: Kaufmenü an der Theke
+  } else if (id === 'skishop') {
+    skiMenu.open(); // Sporthaus Firngrat: Ski kaufen an der Kasse
   }
 };
 // Eigene Fahrzeuge, Geld, Händler
@@ -400,14 +403,14 @@ const bigMap = new BigMap({
     document.getElementById('hint').classList.add('hidden');
   },
   onClose() {
-    if (menu.isOpen || garageMenu.isOpen || gunMenu.isOpen) return;
+    if (menu.isOpen || garageMenu.isOpen || shopOpen()) return;
     paused = false;
     engineAudio.setPaused(false);
     clock.getDelta();
     fpsMeter.reset();
   },
 });
-const canOpenMap = () => overlay.classList.contains('hidden') && !survival.dead && !menu.isOpen && !garageMenu.isOpen && !gunMenu.isOpen;
+const canOpenMap = () => overlay.classList.contains('hidden') && !survival.dead && !menu.isOpen && !garageMenu.isOpen && !shopOpen();
 {
   // Antippen der Minimap (Tippen, nicht Wischen)
   const mmEl = document.getElementById('minimap');
@@ -430,7 +433,7 @@ const menu = new Menu(settings, {
     document.getElementById('hint').classList.add('hidden');
   },
   onClose() {
-    if (bigMap.isOpen || gunMenu.isOpen) return; // die große Karte bzw. der Waffenladen bleibt offen und pausiert weiter
+    if (bigMap.isOpen || shopOpen()) return; // die große Karte bzw. ein Laden bleibt offen und pausiert weiter
     paused = false;
     engineAudio.setPaused(false);
     clock.getDelta(); // Pausenzeit nicht als Zeitsprung werten
@@ -475,10 +478,55 @@ const gunMenu = new GunShopMenu({
     fpsMeter.reset();
   },
 });
+// Sporthaus Firngrat: Ski kaufen (pausiert ebenfalls), Besitz gespeichert
+const skiLocker = new SkiLocker();
+const skiMenu = new SkiShopMenu({
+  garage, locker: skiLocker,
+  onOpen() {
+    paused = true;
+    engineAudio.setPaused(true);
+    controls.reset();
+    document.getElementById('hint').classList.add('hidden');
+  },
+  onClose() {
+    if (menu.isOpen || bigMap.isOpen) return;
+    paused = false;
+    engineAudio.setPaused(false);
+    clock.getDelta();
+    fpsMeter.reset();
+  },
+});
+function shopOpen() {
+  return gunMenu.isOpen || skiMenu.isOpen;
+}
+// Im Skigebiet sind die gekauften Ski immer dabei: im Waffenrad wählen = anschnallen (auf Schnee, draußen)
+const skiArea = { x: NaN, z: NaN, on: false };
+function inSkiArea() {
+  const p = player.position;
+  if (!(Math.abs(p.x - skiArea.x) + Math.abs(p.z - skiArea.z) <= 2)) {
+    skiArea.x = p.x;
+    skiArea.z = p.z;
+    skiArea.on = p.x < -1650 && world.snowAt(p.x, p.z).snow > 0.15;
+  }
+  return skiArea.on;
+}
+function strapOn(model) {
+  if (carCtl.state !== 'foot' || survival.dead || survival.ragdolled) return;
+  const p = player.position;
+  if (world.interiorAt?.(p.x, p.z, p.y + 0.5)) return survival.flash('Ski draußen auf dem Schnee anschnallen');
+  if (world.snowAt(p.x, p.z).snow < 0.3) return survival.flash('Hier liegt zu wenig Schnee zum Anschnallen');
+  if (!player.onGround) return;
+  skiLocker.select(model.id);
+  carCtl.enterSki(model);
+}
+guns.skiWheel = { list: () => (skiLocker.data.owned.length && inSkiArea() ? skiLocker.list : []), pick: strapOn, icon: (m) => skiIcon(m) };
+// Lifte: zu Fuß eingestiegen zeigen Sessel und Schlepplift die eigenen Ski an den Füßen
+carCtl.skiCarry = () => (inSkiArea() ? skiLocker.active : null);
+liftRider.gear = skiing.gear;
 // App im Hintergrund -> automatisch pausieren
 document.addEventListener('visibilitychange', () => {
   const started = document.getElementById('overlay').classList.contains('hidden');
-  if (document.hidden && started && !garageMenu.isOpen && !bigMap.isOpen && !gunMenu.isOpen) menu.open();
+  if (document.hidden && started && !garageMenu.isOpen && !bigMap.isOpen && !shopOpen()) menu.open();
 });
 window.addEventListener('keydown', (e) => {
   if (bigMap.isOpen && !menu.isOpen) {
@@ -493,6 +541,10 @@ window.addEventListener('keydown', (e) => {
   }
   if (gunMenu.isOpen) {
     if (e.code === 'Escape' || e.code === 'KeyE') gunMenu.close();
+    return;
+  }
+  if (skiMenu.isOpen) {
+    if (e.code === 'Escape' || e.code === 'KeyE') skiMenu.close();
     return;
   }
   if (e.code === 'Escape' || e.code === 'KeyP') (menu.isOpen ? menu.close() : menu.open());
@@ -807,4 +859,4 @@ overlay.classList.add('ready');
 overlay.addEventListener('pointerdown', startGame, { once: true });
 
 // für Debugging / Tests
-window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls, skiFx, skiScore, updateSkiResume };
+window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls, skiFx, skiScore, updateSkiResume, skiLocker, skiMenu, strapOn, inSkiArea };

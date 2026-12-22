@@ -111,6 +111,10 @@ export class SkiControls {
     this.keyHold.l = this.keyHold.r = 0;
     this.controls.setDriveMode(on);
     if (on) this.hint('basic');
+    else {
+      clearTimeout(this.tipT);
+      this.tip.classList.remove('show');
+    }
   }
 
   /** Lenkwert eines Fingers (0..1). */
