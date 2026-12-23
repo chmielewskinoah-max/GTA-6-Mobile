@@ -919,8 +919,9 @@ export class Skier {
     if (impact > S.LAND_HARD) loss = Math.min(0.35, (impact - S.LAND_HARD) * 0.04);
     if (quality === 'sloppy') loss = Math.max(loss, S.SLOPPY_LOSS);
     if (loss) v.multiplyScalar(1 - loss);
-    // Landehilfe: Ski weich zur Fahrtrichtung (sauber fast ganz, wacklig zur Hälfte)
-    if (quality !== 'crash' && sp > 1) {
+    // Landehilfe: Ski weich zur Fahrtrichtung (sauber fast ganz, wacklig zur Hälfte).
+    // Nicht bei Mini-Hüpfern über Bodenwellen: dort würde sie das Lenken verschlucken.
+    if (quality !== 'crash' && sp > 1 && !micro) {
       this.yaw = wrap(vYaw + off * (quality === 'clean' ? 0.25 : 0.5));
       if (quality === 'clean' && !micro && air > 0.45) v.addScaledVector(v, S.CLEAN_BOOST / Math.max(1, sp));
     }

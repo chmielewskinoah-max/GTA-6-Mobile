@@ -248,10 +248,42 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
     `offer`/`sellCurrent`. Entfernt: Gratis-Reparatur (`survival.js`), Verkaufen-Knopf
     (`garageui.js`, `#btn-sell`). Minimap-Symbole der Werkstätten kommen aus `world.bays`.
 
+- **Skifahren (0.43.0)** (Wunsch: einfaches, aber sehr gutes Skifahren – direkt, flüssig, schnell
+  ab der ersten Fahrt, „lieber wenige Dinge perfekt als viele halb fertig“; Reihenfolge
+  Fahrgefühl → Steuerung → Kamera und Effekte → Tricks → Shop, nach jedem Schritt testen und
+  committen. Antworten auf die Rückfragen: Rails einfach rutschen, Stürze nachsichtig, Rekord =
+  beste Runde, Sporthaus begehbar wie das Jagdhaus): alles umgesetzt.
+  - Fahrgefühl: eigene Physik in `js/skiing.js` (Zustand `ski` in `driving.js`), fester
+    Zeitschritt 1/120 s mit Darstellung dazwischen → 30 und 60 Bilder fahren gleich.
+  - Steuerung: `js/skicontrols.js` (LINKS/RECHTS mit beliebig vielen Fingern, Gesten, Tastatur,
+    Hinweise einmalig), Einstellung „Ski: Empfindlichkeit“.
+  - Kamera/Effekte/Ton: Ski-Kamera in `skiing.js`, `js/skifx.js` (Spuren, Schneestaub, Ton).
+  - Tricks: Drehungen, Salti, Grab, Halfpipe, Box/Rail, Landungsbewertung, Sturz mit Ragdoll und
+    Wiederaufstehen nach ~1,9 s (`main.js` `updateSkiResume`), Punkte/Rekord in `js/skitricks.js`
+    (localStorage `opencity.skirecord.v1`).
+  - Shop: `js/sportshop.js` (Innenraum im hohlen Erdgeschoss des Chalets, `ski.js` `walkIn`),
+    `js/skishop.js` (`SkiLocker`, localStorage `opencity.skis.v1`; `SkiShopMenu`), Modelle in
+    `js/skimodels.js`. Waffenrad: `guns.skiWheel` (main.js) liefert die Ski, solange man im
+    Skigebiet ist (x < −1650 und Schnee). Lifte: `carCtl.enterLift(c, skiModel, keepSki)`,
+    `liftRider.gear` = `skiing.gear` statt der roten Platzhalter-Ski.
+  - Gesamttest (automatisch, im Browser ohne echtes Gerät): alle 7 Pisten mit einem Testfahrer von
+    oben bis unten (27–135 s, bis 99 km/h, nie länger als 0,7 s gestanden, nie durch den Boden);
+    alle drei Schanzen mit und ohne Absprung an der Kante; 360, Backflip, Frontflip + Grab, späte
+    Ansage, Querlandung = Sturz, Wiederaufstehen, Rail, Box, Halfpipe, Baum frontal, Tod auf Ski;
+    Landungen aus 4/8/11 m; Touch mit zwei Fingern (lenken + umsehen, beide = bremsen, Gesten,
+    abgebrochene Touches); Tastatur; Kaufen, Neuladen, Waffenrad, alle drei Lifte, Pause, Tod.
+    Alles bei 60 und 30 Bildern; gleich viele Entscheidungen des Testfahrers vorausgesetzt, sind
+    die Zeiten auf die Zehntelsekunde gleich. Laufen, Autos, Schneemobile, Pistenraupen, Waffen,
+    Lifte, Karte und Navi: Regressionstests ohne Auffälligkeiten.
+  - Nicht gemacht (laut Wunsch nicht Teil davon): neue Pisten, Lifte oder Gebäude (außer dem
+    Sporthaus), Zeitrennen, Snowboard, Lawinen, Änderungen an Autos, Waffen, Flugzeugen.
+  - Der alte Punkt „Keine Sounds (kommen später)“ aus Block B/C gilt fürs Skifahren nicht mehr:
+    es gibt einen synthetischen Ski-Ton (Fahrtwind, Kantenkratzen, Landung).
+
 ## Nicht geschafft
 
-- Aus Block A nichts von dem, was verlangt war. Die Ski verschwinden nach dem Aussteigen wieder,
-  weil es Skifahren noch nicht gibt.
+- Aus Block A ist jetzt alles erledigt: Seit 0.43.0 gibt es Skifahren, die Ski bleiben nach dem
+  Lift an den Füßen (Sessel, Schlepplift).
 
 ## Entscheidungen
 
@@ -616,6 +648,41 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
   pro Modell, Design und Farbe). Tieferlegung nur optisch, höchstens Radhaus-Spalt + 1,8 cm.
 - **Reparaturpreis**: 150 $ + 5 % vom Neupreis × Schadensmaß (höchstens 1,5), auf 50 $ gerundet.
   Leistungsteile kosten einen festen Anteil vom Neupreis, damit teure Autos teurer zu tunen sind.
+- **Ski-Physik eigenständig**: Skifahren läuft weder über die Fußgänger- noch über die Auto-Physik,
+  sondern über ein eigenes Modell (Skier in `skiing.js`): Geschwindigkeit als Vektor auf der
+  Hangebene, aufgeteilt in Ski-Richtung und quer dazu. Quer greift die Kante bis `GRIP` × Normalkraft
+  (Carven), darüber rutscht man und verliert Tempo. Luftwiderstand ∝ v² (Hocke halbiert ihn ungefähr),
+  daraus ergibt sich das Endtempo am Hang, ohne festes Tempolimit.
+- **Fester Zeitschritt**: Physik in 1/120-s-Schritten, Darstellung zwischen den letzten beiden
+  Schritten interpoliert. So springen und landen die Figuren bei 30 und 60 Bildern gleich (getestet:
+  gleiche Landezeiten und -bewertungen, Punkte bis auf Rundung gleich).
+- **Lenken mit „halten = carven“**: Die Tasten lenken beim Halten nur bis `HOLD_STEER` (sauberer
+  Bogen ohne Rutschen); erst Finger nach außen ziehen lenkt voll. So kann man nicht aus Versehen
+  querstellen, und Profis haben trotzdem enge Kurven.
+- **Keine Landehilfe bei Mini-Hüpfern**: Die Landehilfe dreht die Ski nach einem Sprung zur
+  Fahrtrichtung. Bei winzigen Hüpfern über Bodenwellen (unter 0,16 s Flug) griff sie anfangs auch und
+  drehte bis zu drei Viertel der Kurve zurück – Lenken fühlte sich auf welligem Gelände träge an
+  (beim Gesamttest gefunden: Ski drehten in den ersten 0,1 s sogar leicht falsch herum). Jetzt nur
+  noch bei echten Sprüngen; Rail-Abgänge (mindestens 0,24 s Flug) sind nicht betroffen.
+- **Tricks nur mit Gesten**: In der Luft gelten Wischgesten (seitlich, hoch, runter) statt eigener
+  Trick-Tasten – weniger Knöpfe, beide Hände bleiben auf LINKS/RECHTS. Zu spät angesagte Tricks
+  (weniger als 0,15 s vor der Landung) werden ignoriert statt in einen Sturz zu führen.
+- **Nachsichtige Stürze**: Sturz nur bei mehr als 60° verdreht, nicht fertigem Salto, sehr hartem
+  Aufprall oder frontal in Hindernisse ab ~30 km/h; Schaden erst bei richtig harten Treffern. Nach
+  dem Ragdoll steht man nach ~1,9 s wieder auf Ski (an der Stelle, wo die Figur liegt).
+- **Ski im Waffenrad statt eigener Taste**: Wie gewünscht über das vorhandene Rad; damit es auch ohne
+  Waffen erscheint, zählt das Rad die Ski mit. „Im Skigebiet“ = westlich von x −1650 auf Schnee
+  (einmal je 2 m Weg neu geprüft). Anschnallen nur draußen (`world.interiorAt` = 0) auf Schnee.
+- **Lifte**: Im Einstiegsbereich eines Lifts gibt es mit Ski kein „Ski ab“ – der Knopf wechselte
+  sonst zwischen „Einsteigen“ (Sessel im Fenster) und „Ski ab“ hin und her, und ein Tipp im falschen
+  Moment schnallte ab. Oben aus Sessel und Schlepplift startet man mit 4,5 m/s und schiebt auf dem
+  Flachen selbst an. Die Pistenraupe an der Sessel-Bergstation stand genau in der Ausfahrt und wurde
+  11 m bergauf versetzt.
+- **Sporthaus als hohles Chalet**: Statt eines neuen Gebäudes bekommt das bestehende Chalet die
+  Option `walkIn` – Erdgeschoss ohne Sockel, Boden und Fensterbänder, Innenraum über den
+  Innenraum-Baukasten (wie Jagdhaus), Kollision des Hauses erst ab Deckenhöhe. Ski-Modelle liegen in
+  einer eigenen Datei (`skimodels.js`), sonst gäbe es eine Import-Schleife world → ski → sportshop →
+  skiing → traffic → world.
 
 ## Bekannte Probleme
 
@@ -623,6 +690,7 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
 - Kabinen, Sessel und Bügel sind keine Hindernisse.
   - Wer über das Geländer in die Fahrbahn bzw. in die Schleppspur läuft, wird nicht angestoßen.
 - Am Sessellift steigt man oben direkt auf die Plattform aus, statt eine Rampe hinunterzufahren.
+  Mit Ski gleitet man über die Plattformkante (gut 30 cm) auf den Schnee – kurzer Hüpfer.
 
 - Auf ein abgestelltes Schneemobil kann man nicht hinaufspringen; es ist nur ein seitliches Hindernis.
 - Autos behandeln ein Schneemobil beim Zusammenstoß wie eine feste Wand.

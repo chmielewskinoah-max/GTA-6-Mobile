@@ -38,7 +38,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Skidorf (0.24.0)**: Eine geräumte **Dorfstraße** zweigt kurz vor dem Parkplatz von der Bergstraße ab, führt am Dorfplatz vorbei durchs Dorf und endet in einem Wendeplatz Richtung Übungshang. An den Rändern liegen niedrige Schneewälle vom Räumen (mit Lücken an Einfahrten und Wegen), dazu Laternen. Die **Häuser stehen dicht an der Straße**, Giebel und Haustür zur Straße, jedes mit Einfahrt (Auto davor) oder Fußweg zur Tür; dahinter eine zweite Häuserreihe an einer kleinen Gasse. **Vorgärten** mit niedrigen Holzzäunen, Briefkästen, Holzstößen an der Hauswand und Schneehaufen vom Freischaufeln; eine Pension mit Schild am Balkon
     - **Dorfplatz** mit Kopfsteinpflaster, gefrorenem Brunnen mit Eiszapfen, Bänken, Laternen, Pistenplan und einer geschmückten Tanne (Lichterkette und Stern leuchten nachts)
     - **Kapelle** mit Zwiebelturm, Uhr, Glockenstube und Kreuz am Westrand des Platzes
-    - **Läden und Café** rund um den Platz – Schaufenster und Glastür im Erdgeschoss, Vordach, beleuchtete Schilder: „Café Schneeflocke“ (Terrasse mit Tischen und Heizstrahler), „Bäckerei Alpenkorn“, „Dorfladen“ (Schlitten vor der Tür) und das Sportgeschäft **„Sporthaus Firngrat“** mit Skiständern – dort kann man in einem späteren Update Ski-Ausrüstung kaufen
+    - **Läden und Café** rund um den Platz – Schaufenster und Glastür im Erdgeschoss, Vordach, beleuchtete Schilder: „Café Schneeflocke“ (Terrasse mit Tischen und Heizstrahler), „Bäckerei Alpenkorn“, „Dorfladen“ (Schlitten vor der Tür) und das Sportgeschäft **„Sporthaus Firngrat“** mit Skiständern – seit 0.43.0 begehbar, dort kauft man Ski (siehe „Skifahren“)
     - **Fußwege** aus festgetretenem Schnee mit Fußspuren verbinden Parkplatz, Hotel, Dorfplatz, Bergbahn, Skiverleih, Sesselbahn, Almhütte und Schlepplift; Einfahrten haben Reifenspuren, die Pistenraupe hat eine eigene Spur von der Garage. Dorfstraße, Parkplatz und Dorfplatz sind geräumt (bessere Haftung)
   - **Lifte, die laufen**: Gondelbahn mit roten Kabinen vom Dorf bis auf den Gipfel, Vierer-Sesselbahn zum Nordhang und ein Schlepplift am Übungshang – Kabinen, Sessel und Bügel fahren die Seilschleife entlang, die Umlenkräder in den Stationen drehen sich. Stützen sind so gesetzt, dass das Seil überall genug Abstand zum Hang hat. Seit 0.40.0 werden Gondel- und Sesselbahn danach geglättet: Vor einer Geländekante sind die Stützen höher, die Stütze an der Kante niedriger, wo nötig steht eine zusätzliche Stütze – das Seil knickt nirgends mehr hart ab
   - **Lifte im Detail (0.27.0)**:
@@ -51,13 +51,23 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Mitfahren (0.28.0)**:
     - Zu Fuß durch die Schlange und das **Drehkreuz** (der Arm schwenkt beim Durchgehen auf) zur gelben Linie am Einstieg gehen. Sobald eine Kabine, ein Sessel oder ein Bügel in der Zone ist, erscheint **„Einsteigen“**
     - **Gondel**: Die Figur steigt durch die offene Tür ein und sitzt in der Kabine (eigene Kabine mit durchsichtigen Scheiben). **Bergfahrt** vom Dorf oder **Talfahrt** von der Bergstation – die Gondel ist der einzige Lift, mit dem man auch hinunterfährt
-    - **Sessel**: Die Figur setzt sich mit Ski auf den Sessel, der Bügel schließt nach der Station und öffnet vor der Bergstation. Nur bergauf
-    - **Schlepplift**: Die Figur steht auf Ski hinter dem Bügel, hält sich an der Stange fest und gleitet über den Schnee. Oben lässt sie los und gleitet aus der Spur, der Bügel schnellt zurück. Nur bergauf
+    - **Sessel**: Die Figur setzt sich auf den Sessel, der Bügel schließt nach der Station und öffnet vor der Bergstation. Nur bergauf
+    - **Schlepplift**: Die Figur steht hinter dem Bügel, hält sich an der Stange fest und gleitet über den Schnee. Oben lässt sie los und gleitet aus der Spur, der Bügel schnellt zurück. Nur bergauf
+    - **Ski an den Füßen (seit 0.43.0)**: Auf Sessel und Schlepplift trägt die Figur die eigenen gekauften Ski (vorher rote Platzhalter); ohne gekaufte Ski fährt sie in Schuhen mit. Wer mit angeschnallten Ski einsteigt, fährt oben direkt auf Ski weiter. In die Gondel geht es ohne Ski (sie werden abgeschnallt)
     - Während der Fahrt: **Wischen zum Umsehen** (seit 0.41.0 auf dem ganzen Bildschirm), **zwei Finger zoomen** (PC: Mausrad), Laufen und Aussteigen gehen nicht. Ausgestiegen wird **automatisch** – auf der Ausstiegsseite der Station vor dem Ausgang
     - **Tempo und Überspringen (0.38.0)**: Kurz nach der Abfahrt erscheinen unten rechts zwei Knöpfe. **TEMPO** schaltet 1× → 2× → 4× → 8× → 1× (8× seit 0.40.0; der ganze Lift läuft schneller, alle Kabinen hängen am selben Seil), **ÜBERSPRINGEN** blendet ab und wieder auf, kurz vor der Ankunft – man steigt dann ganz normal aus. Nach dem Aussteigen läuft der Lift wieder normal
     - **Seit 0.39.0 doppelt so schnell**: Strecke und Stationen laufen im Grundtempo doppelt so schnell (unten beim Einsteigen weiterhin langsamer als auf der Strecke). 2× und 4× kommen obendrauf, 4× entspricht also dem 8-fachen des alten Tempos. Gondel-Bergfahrt: ca. 1,5 min bei 1×, ca. 25 s bei 4×, ca. 15 s bei 8×
     - **Sitzhaltung (0.40.0)**: In Gondel und Sessel sitzt die Figur locker, leicht nach vorn geneigt, die Hände liegen auf den Oberschenkeln (vorher waren die Arme nach vorn ausgestreckt)
     - Fahrzeuge (Autos, Schneemobile, Pistenraupen) können keine Lifte benutzen
+  - **Skifahren (0.43.0)**:
+    - **Ski kaufen**: Das **Sporthaus Firngrat** am Dorfplatz ist begehbar wie das Jagdhaus – Tür, zwei Schaufenster mit Ski, innen Skiwand mit den drei Modellen und Preisschildern, Kasse, Regal mit Helmen, Brillen und Schuhen, Jackenständer und Tisch mit Mützen und Handschuhen. An der Kasse „Ski kaufen“: **Bergfink 78** (Allround, 1.500 $ – gutmütig, verzeiht Fehler), **Twister Park** (Freestyle, 4.500 $ – wendig, springt höher, dreht schneller, Twin-Tip) und **Steilblitz RS** (Race, 6.500 $ – schneller und ruhiger, guter Kantengriff, weniger nachsichtig). Gekaufte Ski gehören einem für immer und bleiben nach dem Neuladen erhalten. Kartensymbol: zwei gekreuzte Ski
+    - **Anschnallen**: Im Skigebiet sind die gekauften Ski immer dabei und stehen im **Waffenrad** (auch ganz ohne Waffen). Draußen auf dem Schnee wählen = angeschnallt. Im Stand oder ganz langsam erscheint der kleine Knopf **„Ski ab“**. Mit Ski gibt es keine Waffen. Außerhalb des Skigebiets oder ohne gekaufte Ski sind keine Ski im Rad
+    - **Fahrgefühl**: eigene Ski-Physik mit festem Zeitschritt (läuft bei 30 und 60 Bildern gleich). Carven mit Kantengriff und Schräglage, bei zu viel Lenkung rutscht man quer und wird langsamer, Hocke macht schneller, auf Flachstücken schiebt die Figur selbst mit den Stöcken an. Tiefschnee neben der Piste bremst, geräumte Wege bremsen stark. Bergauf stehen bleiben passiert nicht – die Ski drehen talwärts
+    - **Steuerung (Handy)**: zwei große Tasten **LINKS / RECHTS** unten. Halten = sauber carven, Finger nach außen ziehen = schärfer, beide halten = bremsen (Schneepflug, steht dann still), nach oben wischen = springen, nach unten ziehen = Hocke. Die zweite Hand kann jederzeit zum Umsehen wischen. Empfindlichkeit einstellbar (Menü → Steuerung → „Ski: Empfindlichkeit“)
+    - **Kamera und Effekte**: Kamera hinter der Figur, geht bei Tempo weiter zurück und folgt dem Hang; Spuren im Schnee, Schneestaub in Kurven, beim Bremsen und bei der Landung; Ton aus Fahrtwind, Kantenkratzen und Landung (über die normale Lautstärke)
+    - **Funpark**: drei Schanzen (klein, mittel, groß), Halfpipe, Boxen und Rails. In der Luft: seitlich wischen = Drehung (zweimal = 360°), hoch = Rückwärtssalto, runter = Vorwärtssalto, beide halten = Grab. In der Halfpipe drehen die Ski von selbst mit (Wand hoch, Wand runter). Auf Box oder Rail springen = man rutscht einfach bis zum Ende
+    - **Landung**: bis 20° verdreht sauber (kleiner Schub), bis 60° wacklig (etwas Tempo weg), darüber oder Salto nicht fertig = Sturz. Stürze sind nachsichtig: Figur fällt um, nach knapp 2 s steht man wieder auf Ski. Weh tut nur ein harter Aufprall (frontal in einen Baum ab etwa 30 km/h, sehr hohe Klippe)
+    - **Punkte und Rekord** (nur im Funpark): Trick, Flugzeit und Kombi aus mehreren Elementen zählen, derselbe Trick direkt noch einmal nur halb, wacklige Landung weniger. Oben in der Mitte „Runde · Rekord“, nach jedem Sprung eine kurze Einblendung. Die Runde endet beim Verlassen des Parks; gespeichert werden die beste Runde und der beste Sprung
   - **7 Pisten** (blau, rot, schwarz) mit farbigen Markierungsstangen und Start-Tafeln (Nummer + Name), präparierte Pisten sind heller und glatter als der Tiefschnee daneben
   - **Almhütte** im Dorf (begehbar): Gaststube mit Theke, Kachelofen, Tischen und Bänken, Speisekarte – „Essen bestellen“ füllt das Leben auf. Draußen Liegestühle
   - **Gipfelrestaurant** an der Bergstation (begehbar): Panoramafenster, Selbstbedienungstheke („Essen holen“ füllt das Leben auf), Sonnenterrasse mit Geländer, Sonnenschirmen und Fernrohr, Gipfelfahne
@@ -149,6 +159,16 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schnee bremst nur noch halb so stark**: Die Haftung im Tiefschnee steigt von 42 % auf 71 %, auf geräumtem Schnee von 65 % auf 82,5 % (trockener Asphalt = 100 %). Von 0 auf 60 km/h im Tiefschnee jetzt 1,7 statt 2,9 s, Bremsweg aus 60 km/h 4,9 statt 7,5 m
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
+
+- **Skifahren (0.43.0)**:
+  - **Ski kaufen** im begehbaren **Sporthaus Firngrat** am Dorfplatz: drei Modelle – Bergfink 78 (Allround, 1.500 $), Twister Park (Freestyle, 4.500 $), Steilblitz RS (Race, 6.500 $). Gehören einem dauerhaft, bleiben nach dem Neuladen erhalten
+  - **Anschnallen über das Waffenrad**: im Skigebiet stehen die gekauften Ski im Rad (auch ohne Waffen), wählen = auf dem Schnee angeschnallt; im Stand „Ski ab“
+  - **Fahren** mit zwei großen Tasten LINKS / RECHTS: halten = carven, nach außen ziehen = schärfer, beide = bremsen, hoch wischen = springen, runter ziehen = Hocke. Eigene Ski-Physik, läuft bei 30 und 60 Bildern gleich, auf allen 7 Pisten von oben bis unten
+  - **Funpark**: Drehungen, Salti, Grabs, Halfpipe, Boxen und Rails, saubere / wacklige Landung oder Sturz (nachsichtig, nach knapp 2 s wieder auf Ski). Punkte, beste Runde und bester Sprung werden gespeichert
+  - **Kamera, Spuren, Schneestaub und Ski-Ton** (Fahrtwind, Kantenkratzen, Landung)
+  - **Gesamttest**: Lenken spricht auch auf welligem Gelände sofort an (kleine Hüpfer über Bodenwellen drehen die Ski nicht mehr zurück)
+  - **Lifte mit Ski**: Sessel und Schlepplift mit angeschnallten Ski, oben fährt man direkt weiter; Gondel ohne Ski. Die Figur trägt im Lift die eigenen Ski statt roter Platzhalter. Die Pistenraupe an der Sessel-Bergstation steht nicht mehr im Ausstieg
+  - Details oben unter „Skigebiet → Skifahren“
 
 - **Werkstatt-Tuning (0.42.0)**:
   - **Rolltore an den Werkstätten**: Langsam aufs Tor zufahren – es rollt in einer Animation hoch, das Auto fährt von selbst hinein, die Kamera folgt durchs Tor, dahinter schließt es sich. Beim Rausfahren geht es wieder auf, das Auto setzt rückwärts hinaus und schwenkt auf die Straße. Neu: eine dritte Werkstatt mit Rolltor an der **Tankstelle**
@@ -275,8 +295,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 Noch nicht umgesetzt – kommt in den nächsten Updates:
 
 1. **Fahrverhalten am Berg prüfen**: Beim Hoch- und Runterfahren der Bergstraße hängt das Auto zeitweise und springt bzw. ruckelt hoch und runter. Ursache finden und glätten
-2. **Skigebiet weiter ausbauen**: Skifahren auf den Pisten, Räumschild der Pistenraupe, Liftkarten an der Kasse
-   - **Ski-Ausrüstung kaufen** im „Sporthaus Firngrat“ am Dorfplatz (Ski, Snowboard, Helm, Skibrille …) – Voraussetzung fürs Skifahren
+2. **Skigebiet weiter ausbauen**: Räumschild der Pistenraupe, Liftkarten an der Kasse, später vielleicht Snowboard und Zeitrennen
 3. **Fahrzeuge überarbeiten und „normale“ Autos hinzufügen**: die bestehenden Modelle nochmal überarbeiten. Dazu kommen einige Alltagsautos (z. B. Kleinwagen, Kompaktwagen, Limousine, Kombi, Van) – keine Sportwagen oder Sport-SUVs, wieder mit frei erfundenen Marken
 
 ## Steuerung
@@ -297,6 +316,9 @@ Noch nicht umgesetzt – kommt in den nächsten Updates:
 | Werkstatt: langsam aufs Rolltor zufahren (fährt dann von selbst hinein); im Menü antippen = Vorschau, „Kaufen“, „Rausfahren“; wischen = um das Auto drehen, zwei Finger = zoomen; Tippen bei der Ein-/Ausfahrt = schneller | genauso, Maus ziehen / Mausrad |
 | Minimap antippen: große Karte (ziehen, zwei Finger zoomen, doppelt tippen); Stelle antippen → „Ziel hierhin“ oder „Spawnpunkt hier“ | M (Maus ziehen, Mausrad, +/−, klicken) |
 | Waffenladen: an der Theke „Waffen kaufen“ antippen | E (Esc schließt) |
+| Sporthaus Firngrat: an der Kasse „Ski kaufen“ antippen; Ski anschnallen: im Skigebiet draußen auf dem Schnee im Waffenrad wählen | E (Esc schließt); Tab Waffenrad |
+| Ski: LINKS / RECHTS halten = carven, Finger nach außen ziehen = schärfer, beide halten = bremsen, nach oben wischen = springen, nach unten ziehen = Hocke; „Ski ab“ im Stand | A/D lenken (länger halten = schärfer), S bremsen, W Hocke, Leertaste springen, E Ski ab |
+| Ski in der Luft: seitlich wischen = Drehung (zweimal = 360°), hoch = Rückwärtssalto, runter = Vorwärtssalto, beide halten = Grab | ← / → Drehung, ↑ Rückwärtssalto, ↓ Vorwärtssalto, Shift Grab |
 | Waffe: Feuerknopf (halten = Dauerfeuer, Finger verschieben = zielen), ZIELEN an/aus, NACHLADEN, ZOOM (Scharfschützengewehr); Waffen-Anzeige unten links antippen = Waffenrad | X halten = schießen, Q zielen, R nachladen, Z Zoom, Tab Waffenrad, 1 unbewaffnet, 2–6 Waffen |
 
 ## Starten
@@ -357,7 +379,14 @@ js/cars.js          Automodelle (6 Sportwagen in zwei Detailstufen, Leistungs-, 
 js/traffic.js       Parkende Autos + Verkehr, Detailstufen, Kreuzungslogik, Fahrphysik
 js/driving.js       Einbrechen, Rausziehen, Ein-/Aussteigen, Fahren, Launch Control, Karosserieneigung, Glassplitter; Auf-/Absteigen bei Schneemobil und Pistenraupe
 js/rides.js         Sonderfahrzeuge im Skigebiet (Schneemobil, Pistenraupe): Arcade-Physik am Hang, Kollision, Sitzhaltung der Figur, bewegliche Hindernisse
-js/liftride.js      Mit den Liften fahren: Drehkreuze, Einstiegszonen, Sitz-/Stehhaltung, eigene Gondelkabine mit Glas, Ski, automatisches Aussteigen
+js/liftride.js      Mit den Liften fahren: Drehkreuze, Einstiegszonen, Sitz-/Stehhaltung, eigene Gondelkabine mit Glas, eigene Ski an den Füßen, automatisches Aussteigen
+js/skiing.js        Skifahren: Ski-Physik (fester Zeitschritt), Carven/Rutschen/Bremsen, Sprünge und Tricks, Halfpipe, Box/Rail, Landung, Sturz, Haltung der Figur, Kamera, Ski und Stöcke (SkiGear)
+js/skicontrols.js   Ski-Steuerung: LINKS/RECHTS-Tasten mit mehreren Fingern, Gesten (springen, Hocke, Tricks), Tastatur, Hinweise beim ersten Mal
+js/skifx.js         Ski-Effekte: Spuren im Schnee, Schneestaub, synthetischer Ski-Ton (Fahrtwind, Kantenkratzen, Landung)
+js/skitricks.js     Trick-Namen und Punkte im Funpark, Runde und Rekord (gespeichert), Einblendungen
+js/skimodels.js     Die drei Ski-Modelle (Werte, Preise, Farben)
+js/sportshop.js     Innenraum des Sporthauses Firngrat (Skiwand, Kasse, Regale, Schaufenster)
+js/skishop.js       Ski kaufen: Besitz (gespeichert), Kaufmenü an der Kasse, Ski-Bild für Menü und Waffenrad
 js/snowcraft.js     Modelle von Schneemobil (drei Bauformen) und Pistenraupe mit Seilwinde: Baukasten (Querschnitt-Hüllen, Stäbe, Federn), lenkbare Kufen, laufende Ketten per Textur, Lenker, Schild als eigenes Teil
 js/engine.js        Drehzahl und Automatik-Gänge des gefahrenen Autos (für Anzeige und Sound)
 js/audio.js         Motorsound (Web Audio, synthetisch): Zündtakt, Last, Schaltpausen, Begrenzer, Patschen
