@@ -294,9 +294,10 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 
 Noch nicht umgesetzt – kommt in den nächsten Updates:
 
-1. **Fahrverhalten am Berg prüfen**: Beim Hoch- und Runterfahren der Bergstraße hängt das Auto zeitweise und springt bzw. ruckelt hoch und runter. Ursache finden und glätten
-2. **Skigebiet weiter ausbauen**: Räumschild der Pistenraupe, Liftkarten an der Kasse, später vielleicht Snowboard und Zeitrennen
-3. **Fahrzeuge überarbeiten und „normale“ Autos hinzufügen**: die bestehenden Modelle nochmal überarbeiten. Dazu kommen einige Alltagsautos (z. B. Kleinwagen, Kompaktwagen, Limousine, Kombi, Van) – keine Sportwagen oder Sport-SUVs, wieder mit frei erfundenen Marken
+1. **Skifahren nachbessern (nach Test auf dem iPad)**: Das Skifahren ist spielbar, fühlt sich auf dem iPad aber noch nicht rund an. Konkrete Verbesserungen mit Screenshots vom iPad folgen – bis dahin bleibt es unverändert
+2. **Fahrverhalten am Berg prüfen**: Beim Hoch- und Runterfahren der Bergstraße hängt das Auto zeitweise und springt bzw. ruckelt hoch und runter. Ursache finden und glätten
+3. **Skigebiet weiter ausbauen**: Räumschild der Pistenraupe, Liftkarten an der Kasse, später vielleicht Snowboard und Zeitrennen
+4. **Fahrzeuge überarbeiten und „normale“ Autos hinzufügen**: die bestehenden Modelle nochmal überarbeiten. Dazu kommen einige Alltagsautos (z. B. Kleinwagen, Kompaktwagen, Limousine, Kombi, Van) – keine Sportwagen oder Sport-SUVs, wieder mit frei erfundenen Marken
 
 ## Steuerung
 
