@@ -7,6 +7,7 @@
 //     Entstehen erst, wenn sie gebraucht werden, und bleiben im Zwischenspeicher.
 //  3. Pro Bild: Kacheln gedreht zeichnen, dazu Pfeil, Norden und Symbole.
 
+import { BOX, RIVER_LINE, RIVER_HW, LAKE, coastX, riverDist, lakeDist, nearCity } from './city/plan.js';
 import { drawWaypoint, ROUTE_COLOR, ROUTE_EDGE } from './navi.js';
 import { WORLD, AIRFIELD, POND, GORGE, ALPS } from './layout.js';
 
@@ -20,6 +21,9 @@ const TILE_M = 200;                                        // Kachelgröße in M
 const PAD_M = 3;                                           // Überlappung (keine Nähte zwischen Kacheln)
 const TILES_X = Math.ceil((WORLD.x1 - WORLD.x0) / TILE_M);
 const MAX_TILES = 40;
+
+/** Blöcke, die auf der Karte grün sind */
+const GREEN = new Set(['park', 'gruen', 'flusspark', 'ufer']);
 
 export const MAP_CONST = { BASE_M, BW, BH, TILE_M, PAD_M };
 
@@ -88,7 +92,7 @@ export class Minimap {
     this.img = this.baseCtx.createImageData(BLK, BLK);
     this.col = { r: 0, g: 0, b: 0 };
     // die Stadt hat kein Gelände (dort zeichnen die Kacheln Asphalt und Blöcke)
-    const ch = this.map.cityHalf;
+    const ch = this.map.city ? 0 : this.map.cityHalf;
     for (let bj = 0; bj < BLK_Z; bj++) {
       for (let bi = 0; bi < BLK_X; bi++) {
         const x0 = WORLD.x0 + bi * BLK * BASE_M;
@@ -158,6 +162,91 @@ export class Minimap {
     if (this.enabled && this.last) this.draw(this.last.x, this.last.z, this.last.car);
   }
 
+  /** Neue Stadt: Meer, Fluss, Straßen, Blöcke (Parks grün) – aus dem Stadtplan. */
+  drawCity(g, hit) {
+    const C = this.map.city;
+    if (!hit(BOX.x0, WORLD.x1, WORLD.z0, WORLD.z1)) return;
+    const path = (P, close) => {
+      g.beginPath();
+      P.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])));
+      if (close) g.closePath();
+    };
+    // Meer und Fluss
+    if (!this.sea) {
+      this.sea = [[WORLD.x1 + 50, WORLD.z1 + 50], [WORLD.x1 + 50, WORLD.z0 - 50]];
+      for (let z = WORLD.z0 - 50; z <= WORLD.z1 + 50; z += 14) this.sea.push([coastX(z), z]);
+      this.shapes = C.blocks.map((b) => {
+        const P = b.inner || b.poly;
+        const xs = b.poly.map((p) => p[0]);
+        const zs = b.poly.map((p) => p[1]);
+        return { b, P, minX: Math.min(...xs) - 2, maxX: Math.max(...xs) + 2, minZ: Math.min(...zs) - 2, maxZ: Math.max(...zs) + 2 };
+      });
+    }
+    const near = hit(BOX.x0 - 30, BOX.x1 + 30, BOX.z0 - 30, BOX.z1 + 30);
+    path(RIVER_LINE, false);
+    g.strokeStyle = COL.waterEdge;
+    g.lineWidth = RIVER_HW * 2 + 2;
+    g.stroke();
+    g.strokeStyle = COL.water;
+    g.lineWidth = RIVER_HW * 2 - 1;
+    g.stroke();
+    // Meer obenauf: Uferlinie nur, wo kein Fluss mündet
+    path(this.sea, true);
+    g.fillStyle = COL.water;
+    g.fill();
+    g.beginPath();
+    let run = false;
+    for (const [x, z] of this.sea.slice(2)) {
+      if (Math.abs(riverDist(x, z)) < RIVER_HW + 3) { run = false; continue; }
+      run ? g.lineTo(x, z) : g.moveTo(x, z);
+      run = true;
+    }
+    g.strokeStyle = COL.waterEdge;
+    g.lineWidth = 1.6;
+    g.stroke();
+    if (!near) return;
+    // Straßen: erst alle Ränder, dann die Fahrbahnen
+    for (const pass of [0, 1]) {
+      g.strokeStyle = pass ? COL.road : COL.roadCase;
+      for (const e of C.lanes.edges) {
+        if (e.road || !hit(e.x0 - 14, e.x1 + 14, e.z0 - 14, e.z1 + 14)) continue;
+        g.beginPath();
+        const m = e.port ? Math.min(e.n, Math.round((e.len - 58) / e.ds)) : e.n;
+        for (let i = 0; i < m; i += 2) (i ? g.lineTo(e.x[i], e.z[i]) : g.moveTo(e.x[i], e.z[i]));
+        g.lineTo(e.x[m - 1], e.z[m - 1]);
+        g.lineWidth = e.hw * 2 + (pass ? 0 : 2.4);
+        g.lineCap = 'round';
+        g.stroke();
+      }
+    }
+    g.lineCap = 'butt';
+    for (const s of this.shapes) {
+      if (!hit(s.minX, s.maxX, s.minZ, s.maxZ)) continue;
+      path(s.b.poly, true);
+      g.fillStyle = GREEN.has(s.b.use) || s.b.zone === 'hang' ? COL.lawn : COL.block;
+      g.fill();
+      g.strokeStyle = COL.roadCase;
+      g.lineWidth = 0.8;
+      g.stroke();
+    }
+    if (hit(LAKE.x - 90, LAKE.x + 90, LAKE.z - 90, LAKE.z + 90)) {
+      g.beginPath();
+      for (let k = 0; k <= 48; k++) {
+        const a = (k / 48) * Math.PI * 2;
+        let r = 4;
+        while (r < 120 && lakeDist(LAKE.x + Math.cos(a) * r, LAKE.z + Math.sin(a) * r) < 0) r += 1.5;
+        const x = LAKE.x + Math.cos(a) * r;
+        const z = LAKE.z + Math.sin(a) * r;
+        k ? g.lineTo(x, z) : g.moveTo(x, z);
+      }
+      g.fillStyle = COL.water;
+      g.fill();
+      g.strokeStyle = COL.waterEdge;
+      g.lineWidth = 1.4;
+      g.stroke();
+    }
+  }
+
   // ======================================================== Kartendaten vorbereiten
   buildIndex() {
     const idx = (this.index = new Map());
@@ -225,7 +314,7 @@ export class Minimap {
     // Straßen als Linienzüge (Abschnitte mit gleicher Breite; Brücken extra, die liegen obenauf)
     this.roads = [];
     this.caps = [];
-    const ch = this.map.cityHalf + 1;
+    const atCity = this.map.city ? (x, z) => nearCity(x, z, 30) : (x, z) => Math.abs(x) <= this.map.cityHalf + 1 && Math.abs(z) <= this.map.cityHalf + 1;
     for (const r of this.world.roads.list) {
       const kind = r.def.kind;
       // freie Enden (nicht an der Stadt, nicht an einer anderen Straße) bekommen eine runde Kappe
@@ -233,7 +322,7 @@ export class Minimap {
       for (const i of [0, r.n - 1]) {
         const x = r.x[i];
         const z = r.z[i];
-        if (Math.abs(x) <= ch && Math.abs(z) <= ch) continue;
+        if (atCity(x, z)) continue;
         if (this.world.roads.list.some((o) => o !== r && distToRoad(o, x, z) < Math.max(...o.hw) + 2)) continue;
         const rad = Math.max(r.hw[i], r.def.culdesac || 0);
         this.caps.push({ kind, x, z, r: rad, minX: x - rad - 3, maxX: x + rad + 3, minZ: z - rad - 3, maxZ: z + rad + 3 });
@@ -370,7 +459,7 @@ export class Minimap {
   workRow(job) {
     const data = this.img.data;
     const j = job.j0 + job.row;
-    const ch = this.map.cityHalf;
+    const ch = this.map.city ? 0 : this.map.cityHalf;
     // Licht von Nordwesten (wie üblich auf Karten)
     const lx = -0.55, ly = 0.75, lz = -0.37;
     for (let ii = 0; ii < job.w; ii++) {
@@ -551,7 +640,8 @@ export class Minimap {
 
     // 4) Stadt: Asphalt, Blöcke, Parks
     const ch = this.map.cityHalf;
-    if (hit(-ch, ch, -ch, ch)) {
+    if (this.map.city) this.drawCity(g, hit);
+    else if (hit(-ch, ch, -ch, ch)) {
       g.fillStyle = COL.roadCase;
       g.fillRect(-ch - 1.2, -ch - 1.2, ch * 2 + 2.4, ch * 2 + 2.4);
       g.fillStyle = COL.road;

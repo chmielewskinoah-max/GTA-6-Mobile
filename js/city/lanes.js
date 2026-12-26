@@ -5,7 +5,7 @@
 // Straßenstück (Kante): Punkte im Abstand ds von Knoten a nach b. Richtung dir: +1 = a → b, −1 = b → a.
 // Spuren zählen von der Mitte nach außen, Versatz immer nach rechts in Fahrtrichtung.
 
-import { TYPES } from './plan.js';
+import { TYPES, bridgeAt } from './plan.js';
 
 const LAT = 2.4;          // erlaubte Querbeschleunigung (m/s²)
 const PLAN_BRAKE = 2.4;   // vorausschauendes Bremsen vor Kurven (m/s²)
@@ -117,6 +117,7 @@ export class LaneNet {
     const oneway = line.id === 'sternplatz' ? -1 : 0; // Kreisverkehr: gegen den Uhrzeigersinn
     const E = {
       id: this.edges.length, line, type: line.type, a, b, n, ds, len, x, z, tx, tz, m0, m1, old: !!old,
+      x0: Math.min(...x), x1: Math.max(...x), z0: Math.min(...z), z1: Math.max(...z),
       hw: line.hw, lanes: T.lanes, oneway, prio: PRIO[line.id] || T.prio, speed: line.speed || T.speed, port: null, road: null,
     };
     // Tempo in Kurven
@@ -208,6 +209,21 @@ export class LaneNet {
     const k = Math.floor(rand() * (l.length / 2)) * 2;
     const e = this.edges[l[k]];
     return { e, s: l[k + 1] * e.ds };
+  }
+
+  /** Parkstreifen am Straßenrand: fn(e, s, side, p) je Platz (p = Lage mit Fahrtrichtung), Abstand step */
+  kerb(step, gap, fn, ok = null) {
+    const p = {};
+    for (const e of this.edges) {
+      const park = e.line.park;
+      if (!park || e.line.stub || e.road || e.closed || e.line.id === 'sternplatz' || (ok && !ok(e))) continue;
+      for (const side of [1, -1]) {
+        for (let s = e.m0 + gap; s < e.len - e.m1 - gap; s += step) {
+          this.at(e, s, side, park, p);
+          if (!bridgeAt(p.x, p.z, 7)) fn(e, s, side, p);
+        }
+      }
+    }
   }
 
   /** Nächster Punkt einer Fahrbahnmitte (bis max m): { e, s, x, z, d } oder null */

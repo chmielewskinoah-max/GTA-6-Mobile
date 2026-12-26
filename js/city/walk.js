@@ -149,6 +149,20 @@ export function buildWalks() {
       const l = cells.get(Math.floor((x + Math.cos(a) * d) / CELL) * 4096 + Math.floor((z + Math.sin(a) * d) / CELL));
       return l ? l[(rand() * l.length) | 0] : null;
     },
+    /** alle Stellen im Umkreis, nächste zuerst: [{ x, z, d, ring, i }] */
+    around(x, z, max) {
+      const out = [];
+      const q = Math.ceil(max / CELL);
+      const ci = Math.floor(x / CELL);
+      const cj = Math.floor(z / CELL);
+      for (let i = -q; i <= q; i++) for (let j = -q; j <= q; j++) {
+        for (const s of cells.get((ci + i) * 4096 + cj + j) || []) {
+          const d = Math.hypot(s.x - x, s.z - z);
+          if (d < max) out.push({ x: s.x, z: s.z, ring: s.ring, i: s.i, d });
+        }
+      }
+      return out.sort((a, b) => a.d - b.d);
+    },
     /** nächste Stelle auf einem Gehweg (bis max m) */
     near(x, z, max = 80) {
       let best = null;

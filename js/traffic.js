@@ -1498,7 +1498,7 @@ export class Traffic {
       // Hangabtrieb (bergauf langsamer, bergab schneller)
       sp -= GRAV * 0.8 * Math.sin(c.pitch || 0) * dt;
       // flaches Wasser bremst stark
-      const wet = this.world.waterDepthAt ? this.world.waterDepthAt(c.x, c.z) : 0;
+      const wet = this.world.waterDepthAt ? this.world.waterDepthAt(c.x, c.z, c.y) : 0;
       if (wet > 0.15) sp *= Math.exp(-dt * wet * 2.2);
     }
     // Begrenzung nur für den Antrieb: wer durch einen Stoß schneller ist, wird nicht abrupt gebremst

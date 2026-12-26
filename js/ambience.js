@@ -7,7 +7,8 @@
 //
 // Alles hängt am Audio-Kontext des Motorsounds (audio.js); Werte werden nur zehnmal je Sekunde gesetzt.
 
-import { CITY_EDGE, AIRFIELD, TURBINES } from './layout.js';
+import { AIRFIELD, TURBINES } from './layout.js';
+import { inTown, townOut } from './city/where.js';
 import { carsAt } from './schedule.js';
 import { WIND } from './nature.js';
 
@@ -385,7 +386,7 @@ export class Ambience {
     this.indoor = room ? 1 : 0;
 
     // ---- Ort
-    const out = Math.hypot(Math.max(0, Math.abs(c.x) - CITY_EDGE), Math.max(0, Math.abs(c.z) - CITY_EDGE));
+    const out = townOut(c.x, c.z);
     const up = Math.max(0, c.y - 40);
     const Z = this.zone;
     Z.city = home ? 0.35 : clamp(1 - out / 260) * clamp(1 - up / 260, 0.15);
@@ -550,7 +551,7 @@ export class Ambience {
     if (this.indoor) { SHOTS.noise(G, to, t, { f: rnd(700, 950), v: v * 0.9, len: 0.05, q: 1.2 }); SHOTS.tone(G, to, t, { f: 120, f2: 70, v: v * 0.6, len: 0.06 }); }
     else if ((this.world.snowAt?.(p.x, p.z)?.snow ?? 0) > 0.3) { // Schnee knirscht
       for (let i = 0; i < 4; i++) SHOTS.noise(G, to, t + i * rnd(0.018, 0.03), { f: rnd(1500, 3000), v: v * rnd(0.4, 0.9), len: 0.035, q: 1.3 });
-    } else if (Math.abs(p.x) < CITY_EDGE && Math.abs(p.z) < CITY_EDGE) SHOTS.noise(G, to, t, { f: rnd(1000, 1400), v: v * 0.75, len: 0.045, q: 0.9 });
+    } else if (inTown(p.x, p.z)) SHOTS.noise(G, to, t, { f: rnd(1000, 1400), v: v * 0.75, len: 0.045, q: 0.9 });
     else SHOTS.noise(G, to, t, { f: rnd(550, 900), v: v * 0.8, len: 0.09, a: 0.015, q: 0.6, buf: 'pink' });
   }
 }

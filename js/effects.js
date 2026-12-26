@@ -818,6 +818,20 @@ export class Effects {
     }
   }
 
+  /** Platscher: Tropfenkranz und Gischt (y = Wasseroberfläche) */
+  splash(x, y, z, k = 1) {
+    const n = Math.round(14 + k * 12);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + rnd() * 0.4;
+      const v = (1.2 + rnd() * 1.6) * Math.sqrt(k);
+      this.soft.emit({
+        x: x + Math.cos(a) * 0.35 * k, y: y + 0.05, z: z + Math.sin(a) * 0.35 * k,
+        vx: Math.cos(a) * v, vy: (2.2 + rnd() * 3.2) * Math.sqrt(k), vz: Math.sin(a) * v,
+        life: 0.8 + rnd() * 0.5, s0: 0.18 * k, s1: 0.7 * k, c0: COL.waterEnd, c1: COL.water, a: 0.6, drag: 0.3, acc: -9.8, gy: y - 0.1, fade: 0.05,
+      });
+    }
+  }
+
   /** Blätter (Hecke) */
   leaves(x, y, z, n = 14, color = 0x3f6a2e) {
     _c.set(color);

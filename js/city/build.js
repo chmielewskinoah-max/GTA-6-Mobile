@@ -50,7 +50,9 @@ export function buildCity({ scene, renderer, put, mats, colliders, terrain, nigh
   sea.matrixAutoUpdate = false;
   sea.renderOrder = 1;
   scene.add(sea);
-  return { net: NET, blocks: BLOCKS, H, waterMat, houses, lanes, walks };
+  /** Gehweg, Platz oder Hof (nicht Fahrbahn, Fluss, Gelände)? */
+  const walkable = (x, z) => { const w = whatAt(x, z); return w === 3 || w >= 10; };
+  return { net: NET, blocks: BLOCKS, H, waterMat, houses, lanes, walks, walkable };
 }
 
 function houseMaterials(renderer, nightLights) {

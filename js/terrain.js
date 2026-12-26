@@ -324,7 +324,9 @@ export function carveWater(x, z, h) {
 export function waterLevelAt(x, z) {
   if (NEU && x > -170) {
     if (x > coastX(z) - 40 || lakeDist(x, z) < 24) return SEA;
-    return riverDist(x, z) < 24 && (whatAt(x, z) === 2 || z < -106 || x > 640) ? SEA : null;
+    if (riverDist(x, z) > 24) return null;
+    const w = whatAt(x, z); // Fluss oder Brücke darüber
+    return w === 2 || w === 4 || z < -106 || x > 640 ? SEA : null;
   }
   const dp = Math.hypot(x - POND.x, z - POND.z);
   if (dp < POND.r * 1.15) return POND.y;

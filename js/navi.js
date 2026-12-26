@@ -53,8 +53,11 @@ export class Navi {
       nodes[b].adj.push({ to: a, len, geo, fwd: false });
     };
 
-    // Stadt: Raster
-    const N = HALF_BLOCKS;
+    // neue Stadt: Knoten an den Kreuzungen, Straßenstücke später wie Landstraßen
+    const net = this.world.city?.net;
+    const cityNode = net ? net.nodes.map((n) => addNode(n.x, n.z)) : null;
+    // alte Stadt: Raster
+    const N = net ? -1 : HALF_BLOCKS;
     // erst alle Knoten in fester Reihenfolge (nodeIdAt rechnet den Index direkt aus), dann die Kanten
     for (let a = -N; a <= N; a++) for (let b = -N; b <= N; b++) addNode(a * BLOCK, b * BLOCK);
     const cityId = (a, b) => this.nodeIdAt(a * BLOCK, b * BLOCK);
@@ -66,7 +69,25 @@ export class Navi {
     }
 
     // Landstraßen
-    const roads = this.world.roads?.list || [];
+    const lands = this.world.roads?.list || [];
+    const roads = [...lands];
+    const ends = []; // [Straße der Stadt, Knoten am Anfang, Knoten am Ende]
+    for (const e of net?.edges || []) {
+      const L = [0];
+      for (let i = 1; i < e.P.length; i++) L.push(L[i - 1] + Math.hypot(e.P[i][0] - e.P[i - 1][0], e.P[i][1] - e.P[i - 1][1]));
+      const len = L[L.length - 1];
+      const n = Math.max(2, Math.round(len / 2.5) + 1);
+      const r = { n, ds: len / (n - 1), x: new Float32Array(n), z: new Float32Array(n), y: new Float32Array(n), city: true };
+      for (let k = 0, i = 0; k < n; k++) {
+        const s = Math.min(len, k * r.ds);
+        while (i < e.P.length - 2 && L[i + 1] < s) i++;
+        const t = (s - L[i]) / (L[i + 1] - L[i] || 1);
+        r.x[k] = e.P[i][0] + (e.P[i + 1][0] - e.P[i][0]) * t;
+        r.z[k] = e.P[i][1] + (e.P[i + 1][1] - e.P[i][1]) * t;
+      }
+      ends[roads.length] = [cityNode[e.a.id], cityNode[e.b.id]];
+      roads.push(r);
+    }
     this.roads = roads;
     const pts = new Map();
     const hk = (x, z) => Math.floor(x / HASH) * 65536 + Math.floor(z / HASH);
@@ -92,7 +113,7 @@ export class Navi {
           if (!l) continue;
           for (let k = 0; k < l.length; k += 2) {
             const oi = l[k];
-            if (oi === ri) continue;
+            if (oi === ri || roads[oi].city) continue;
             const o = roads[oi];
             const j = l[k + 1];
             const d = Math.hypot(o.x[j] - x, o.z[j] - z);
@@ -120,7 +141,7 @@ export class Navi {
     };
     // Kreuzungen auf gleicher Höhe (Überführungen liegen höher und zählen nicht)
     const cand = [];
-    roads.forEach((r, ri) => {
+    lands.forEach((r, ri) => {
       for (let i = 0; i < r.n; i++) {
         const b = nearOther(ri, r.x[i], r.z[i], r.y[i], 2.2);
         if (b) cand.push([b.d, ri, i, b.oi, b.j]);
@@ -130,11 +151,20 @@ export class Navi {
     for (const [, ri, i, oi, j] of cand) accept(ri, i, oi, j);
     // Einmündungen: Straßenende am Rand einer anderen Straße; Anschluss an die Stadt
     const cityLinks = [];
-    roads.forEach((r, ri) => {
+    lands.forEach((r, ri) => {
       for (const e of [0, r.n - 1]) {
         const x = r.x[e];
         const z = r.z[e];
-        if (Math.abs(x) <= CITY + 16 && Math.abs(z) <= CITY + 16) {
+        if (net) {
+          // Anschluss an die Stadt: Ende einer Zufahrtsstraße in der Nähe
+          let q = null;
+          for (const o of net.nodes) {
+            if (o.out.length !== 1) continue;
+            const d = Math.hypot(o.x - x, o.z - z);
+            if (d < 34 && (!q || d < q.d)) q = { d, id: cityNode[o.id] };
+          }
+          if (q) { cityLinks.push([ri, e, q.id, q.d]); continue; }
+        } else if (Math.abs(x) <= CITY + 16 && Math.abs(z) <= CITY + 16) {
           const a = Math.max(-N, Math.min(N, Math.round(x / BLOCK)));
           const b = Math.max(-N, Math.min(N, Math.round(z / BLOCK)));
           const d = Math.hypot(a * BLOCK - x, b * BLOCK - z);
@@ -148,7 +178,7 @@ export class Navi {
     // Knoten entlang der Straßen, Kanten mit Abschnitt
     this.roadNodes = roads.map((r, ri) => {
       const idx = [...req[ri]].sort((p, q) => p - q);
-      const ids = idx.map((i) => addNode(r.x[i], r.z[i]));
+      const ids = ends[ri] || idx.map((i) => addNode(r.x[i], r.z[i]));
       for (let k = 0; k + 1 < idx.length; k++) link(ids[k], ids[k + 1], (idx[k + 1] - idx[k]) * r.ds, { ri, i0: idx[k], i1: idx[k + 1] });
       return { idx, ids };
     });
@@ -168,7 +198,7 @@ export class Navi {
   snap(x, z) {
     let best = null;
     // Stadt
-    if (Math.abs(x) < CITY + 40 && Math.abs(z) < CITY + 40) {
+    if (!this.world.city && Math.abs(x) < CITY + 40 && Math.abs(z) < CITY + 40) {
       const N = HALF_BLOCKS;
       const cx = Math.max(-CITY, Math.min(CITY, x));
       const cz = Math.max(-CITY, Math.min(CITY, z));

@@ -715,7 +715,7 @@ export class Plane {
     if (Math.abs(bank) > 0.22) return this.crash('wing', `Mit der Tragfläche aufgesetzt (${kmhV} km/h)`);
     if (pitch < -0.1) return this.crash('nose', `Mit der Nase zuerst aufgeschlagen (${kmhV} km/h)`);
     if (hv > 3 && Math.abs(drift) > 0.4) return this.crash('drift', `Quer aufgesetzt (${kmhV} km/h)`);
-    if (W.waterDepthAt && W.waterDepthAt(this.pos.x, this.pos.z) > 0.4) return this.crash('water', 'Im Wasser notgelandet');
+    if (W.waterDepthAt && W.waterDepthAt(this.pos.x, this.pos.z, this.pos.y) > 0.4) return this.crash('water', 'Im Wasser notgelandet');
     // aufgesetzt
     this.onGround = true;
     this.gh = heading;

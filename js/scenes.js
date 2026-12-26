@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BLOCK, HALF_BLOCKS } from './world.js';
+import { inTown } from './city/where.js';
 import { buildTemplate } from './character.js';
 import { box, cyl, tint, at as move } from './carkit.js';
 import { canvasTexture, glowTexture } from './textures.js';
@@ -153,7 +154,8 @@ export class Scenes {
 
   hidden(x, z, r = 6) {
     const c = this.camera.position;
-    _s.center.set(x, 1.2, z);
+    const y = this.world.city ? this.world.groundHeightAt(x, z) : 0;
+    _s.center.set(x, y + 1.2, z);
     _s.radius = r;
     if (!this.frustum.intersectsSphere(_s)) return true;
     // im Bild, aber hinter einem Haus?
@@ -162,7 +164,7 @@ export class Scenes {
       const dx = z - c.z;
       const dz = c.x - x;
       const l = Math.hypot(dx, dz) || 1;
-      if (!this.world.segmentHit(c.x, c.y, c.z, x + (dx / l) * o, 2, z + (dz / l) * o)) return false;
+      if (!this.world.segmentHit(c.x, c.y, c.z, x + (dx / l) * o, y + 2, z + (dz / l) * o)) return false;
     }
     return true;
   }
@@ -170,23 +172,44 @@ export class Scenes {
   /** Freie Stelle in der Parkspur: len Meter Platz. */
   spot(len) {
     const pp = this.player.position;
-    if (Math.abs(pp.x) > EDGE + 30 || Math.abs(pp.z) > EDGE + 30) return null;
+    const city = this.world.city;
+    if (!inTown(pp.x, pp.z, 30)) return null;
     for (let tries = 0; tries < 26; tries++) {
-      const axis = Math.random() < 0.5 ? 'x' : 'z';
-      const across = axis === 'z' ? pp.x : pp.z;
-      const along = axis === 'z' ? pp.z : pp.x;
-      const line = THREE.MathUtils.clamp(Math.round(across / BLOCK + rnd(-1.6, 1.6)), -HALF_BLOCKS, HALF_BLOCKS) * BLOCK;
-      const seg = THREE.MathUtils.clamp(Math.floor(along / BLOCK + rnd(-2, 2)), -HALF_BLOCKS, HALF_BLOCKS - 1) * BLOCK;
-      const side = Math.random() < 0.5 ? 1 : -1;
-      if (Math.abs(line) === EDGE && Math.sign(line) === side) continue;
-      const s = seg + rnd(13 + len / 2, 37 - len / 2);
-      const x = axis === 'z' ? line + side * PARK : s;
-      const z = axis === 'z' ? s : line + side * PARK;
+      let x; let z; let heading;
+      let y = 0;
+      let n; // zum Gehweg
+      if (city) {
+        const q = city.lanes.pick(pp.x, pp.z, 118, Math.random);
+        if (!q || !q.e.line.park || q.e.line.stub || q.e.road || q.e.line.id === 'sternplatz') continue;
+        const { e, s } = q;
+        if (s < e.m0 + 9 + len / 2 || s > e.len - e.m1 - 9 - len / 2) continue;
+        const p = city.lanes.at(e, s, Math.random() < 0.5 ? 1 : -1, e.line.park, {});
+        ({ x, z } = p);
+        y = city.H(x, z);
+        heading = Math.atan2(p.tx, p.tz);
+        n = [-Math.cos(heading), Math.sin(heading)];
+        // eben genug und gerade genug?
+        const g = [Math.sin(heading) * len / 2, Math.cos(heading) * len / 2];
+        if (Math.abs(city.H(x + g[0], z + g[1]) - city.H(x - g[0], z - g[1])) > len * 0.02) continue;
+        const r = city.lanes.at(e, s + len / 2, 1, 0, {});
+        if (Math.abs(r.tx * p.tz - r.tz * p.tx) > 0.06) continue;
+      } else {
+        const axis = Math.random() < 0.5 ? 'x' : 'z';
+        const across = axis === 'z' ? pp.x : pp.z;
+        const along = axis === 'z' ? pp.z : pp.x;
+        const line = THREE.MathUtils.clamp(Math.round(across / BLOCK + rnd(-1.6, 1.6)), -HALF_BLOCKS, HALF_BLOCKS) * BLOCK;
+        const seg = THREE.MathUtils.clamp(Math.floor(along / BLOCK + rnd(-2, 2)), -HALF_BLOCKS, HALF_BLOCKS - 1) * BLOCK;
+        const side = Math.random() < 0.5 ? 1 : -1;
+        if (Math.abs(line) === EDGE && Math.sign(line) === side) continue;
+        const s = seg + rnd(13 + len / 2, 37 - len / 2);
+        x = axis === 'z' ? line + side * PARK : s;
+        z = axis === 'z' ? s : line + side * PARK;
+        heading = axis === 'z' ? (side < 0 ? 0 : Math.PI) : side > 0 ? Math.PI / 2 : -Math.PI / 2;
+        n = axis === 'z' ? [side, 0] : [0, side];
+      }
       const d = Math.hypot(x - pp.x, z - pp.z);
       if (d < 34 || d > 118) continue;
-      const heading = axis === 'z' ? (side < 0 ? 0 : Math.PI) : side > 0 ? Math.PI / 2 : -Math.PI / 2;
       const f = [Math.sin(heading), Math.cos(heading)];
-      const n = axis === 'z' ? [side, 0] : [0, side]; // zum Gehweg
       const free = (list) => !list.some((c) => {
         if (!(c.parked || c.active)) return false;
         const dx = c.x - x;
@@ -196,7 +219,7 @@ export class Scenes {
       if (!free(this.traffic.parked) || !free(this.traffic.dynamic)) continue;
       if ([-len / 2, 0, len / 2].some((o) => this.world.noParking?.(x + f[0] * o, z + f[1] * o))) continue;
       if (!this.hidden(x, z, len / 2 + 1)) continue;
-      return { x, z, heading, f, n, len };
+      return { x, y, z, heading, f, n, len };
     }
     return null;
   }
@@ -208,7 +231,7 @@ export class Scenes {
     if (!c) return null;
     T.release(c);
     T.resetDamage(c);
-    Object.assign(c, { active: true, ai: false, driver: !!o.driver, locked: false, broken: false, player: false, x, z, y: 0, heading, pitch: 0, groll: 0, air: false, vy: 0, road: null, plan: null, mode: 'park', speed: 0, steer: 0, spin: c.spin || 0, blinkT: o.blink ? 30 : 0 });
+    Object.assign(c, { active: true, ai: false, driver: !!o.driver, locked: false, broken: false, player: false, x, z, y: this.world.groundHeightAt(x, z), heading, pitch: 0, groll: 0, air: false, vy: 0, road: null, plan: null, mode: 'park', speed: 0, steer: 0, spin: c.spin || 0, blinkT: o.blink ? 30 : 0 });
     if (o.color) {
       c.color = new THREE.Color(o.color);
       T.recolor(c);
@@ -230,9 +253,9 @@ export class Scenes {
     for (const a of [-3.5, -1.5, -5.5]) {
       for (let b = 5.6; b > 2.8; b -= 0.4) {
         const q = at(a, b);
-        _p.set(q[0], 0.45, q[1]);
+        _p.set(q[0], p.y + 0.45, q[1]);
         if (this.world.resolveCollisions(_p, 0.5, 1.6)) continue;
-        if (this.world.segmentHit(A[0], 0.6, A[1], q[0], 0.6, q[1])) break;
+        if (this.world.segmentHit(A[0], p.y + 0.6, A[1], q[0], p.y + 0.6, q[1])) break;
         B = q;
         break;
       }
@@ -240,10 +263,10 @@ export class Scenes {
     }
     if (!B) return null;
     const c = this.vanCol;
-    this.van.position.set(x, 0, z);
+    this.van.position.set(x, p.y, z);
     this.van.rotation.y = p.heading;
     this.van.visible = true;
-    Object.assign(c, { cx: x, cz: z, ux: f[0], uz: f[1], minY: -1, maxY: 2.5 });
+    Object.assign(c, { cx: x, cz: z, ux: f[0], uz: f[1], minY: p.y - 1, maxY: p.y + 2.5 });
     const ex = Math.abs(f[0]) * c.hl + Math.abs(f[1]) * c.hw;
     const ez = Math.abs(f[1]) * c.hl + Math.abs(f[0]) * c.hw;
     c.minX = x - ex; c.maxX = x + ex; c.minZ = z - ez; c.maxZ = z + ez;
@@ -270,7 +293,7 @@ export class Scenes {
     const gx = c.x + n[0] * 2.3 - f[0] * 0.4;
     const gz = c.z + n[1] * 2.3 - f[1] * 0.4;
     const w2 = this.npcs.place(gx, gz, p.heading + rnd(-0.8, 0.8), { kind: 'stand', phone: true, t: 1e9 });
-    this.triangle.position.set(x - f[0] * 6.2, 0.02, z - f[1] * 6.2);
+    this.triangle.position.set(x - f[0] * 6.2, this.world.groundHeightAt(x - f[0] * 6.2, z - f[1] * 6.2) + 0.02, z - f[1] * 6.2);
     this.triangle.rotation.y = p.heading;
     this.triangle.visible = true;
     return { kind: 'breakdown', ...p, people: [w, w2], cars: [c], steam: 0 };
@@ -372,7 +395,7 @@ export class Scenes {
         if (S.steam <= 0 && d < 70) {
           S.steam = 0.22;
           const L = this.traffic.types[c.type].length;
-          this.fx.smoke(c.x + S.f[0] * (L / 2 - 0.9), 0.95, c.z + S.f[1] * (L / 2 - 0.9), { s0: 0.25, s1: 1.5, life: 2.2, a: 0.42, vy: 0.9, spread: 0.6 });
+          this.fx.smoke(c.x + S.f[0] * (L / 2 - 0.9), c.y + 0.95, c.z + S.f[1] * (L / 2 - 0.9), { s0: 0.25, s1: 1.5, life: 2.2, a: 0.42, vy: 0.9, spread: 0.6 });
         }
       } else if (c.blinkT > 1) c.blinkT = 0;
     }
@@ -410,8 +433,8 @@ export class Scenes {
       for (const s of [-1, 1]) {
         const lx = S.f[1] * s * 0.94;
         const lz = -S.f[0] * s * 0.94;
-        d.add(S.x + lx - S.f[0] * 2.86, 1.3, S.z + lz - S.f[1] * 2.86, 1.3, 0.55, 0.04, 0.8);
-        d.add(S.x + lx * 0.85 + S.f[0] * 2.7, 1.0, S.z + lz * 0.85 + S.f[1] * 2.7, 1.3, 0.55, 0.04, 0.7);
+        d.add(S.x + lx - S.f[0] * 2.86, S.y + 1.3, S.z + lz - S.f[1] * 2.86, 1.3, 0.55, 0.04, 0.8);
+        d.add(S.x + lx * 0.85 + S.f[0] * 2.7, S.y + 1.0, S.z + lz * 0.85 + S.f[1] * 2.7, 1.3, 0.55, 0.04, 0.7);
       }
     }
     const c = this.police;

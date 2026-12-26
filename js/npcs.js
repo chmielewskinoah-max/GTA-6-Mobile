@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { BLOCK, ROAD, HALF_BLOCKS } from './world.js';
+import { NEU } from './city/flag.js';
+import { nearCity } from './city/plan.js';
 import { buildTemplate, instantiate, animateRig, randomSpec } from './character.js';
 import { mulberry32 } from './textures.js';
 import * as Rag from './ragdoll.js';
@@ -26,7 +28,8 @@ const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
 const cornerIndex = (sx, sz) => CORNERS.findIndex(([a, b]) => a === sx && b === sz);
 const CITY_LIMIT = HALF_BLOCKS * BLOCK + ROAD / 2;
 const _Y = new THREE.Vector3(0, 1, 0);
-const outsideCity = (x, z) => Math.max(Math.abs(x), Math.abs(z)) > CITY_LIMIT + 20;
+const _v = new THREE.Vector3();
+const outsideCity = (x, z) => NEU ? !nearCity(x, z, 14) : Math.max(Math.abs(x), Math.abs(z)) > CITY_LIMIT + 20;
 const BODY_H = 1.98;       // Größe einer Figur (bei Maßstab 1), Kopf ab HEAD_Y, Beine bis LEGS_Y
 const HEAD_Y = 1.66;
 const LEGS_Y = 0.86;
@@ -38,6 +41,7 @@ export class NpcManager {
   constructor(scene, world) {
     this.scene = scene;
     this.world = world;
+    this.walks = world.city?.walks || null; // Gehwege der neuen Stadt (city/walk.js)
     this.rand = mulberry32(4242);
     this.templates = [];
     for (let i = 0; i < TEMPLATE_COUNT; i++) {
@@ -346,6 +350,20 @@ export class NpcManager {
   randomRingPoint(playerPos, camera, requireHidden) {
     const r = this.rand;
     let best = null;
+    if (this.walks) {
+      for (let tries = 0; tries < 48; tries++) {
+        const q = this.walks.pick(playerPos.x, playerPos.z, SPAWN_MAX, r);
+        if (!q) continue;
+        const d = Math.hypot(q.x - playerPos.x, q.z - playerPos.z);
+        if (d < (requireHidden ? SPAWN_MIN : 6) || d > SPAWN_MAX || this.crowded(q.x, q.z)) continue;
+        const e = (r() - 0.5) * 1.1;
+        const [nx, nz] = q.ring.n[q.i];
+        const c = { ring: q.ring, wi: q.i, e, x: q.x + nx * e, z: q.z + nz * e };
+        if (!requireHidden || !this.frustum.containsPoint(_v.set(c.x, this.world.groundHeightAt(c.x, c.z) + 1, c.z))) return c;
+        best = best || c;
+      }
+      return best;
+    }
     for (let tries = 0; tries < 24; tries++) {
       const bi = Math.floor(playerPos.x / BLOCK + (r() - 0.5) * 4);
       const bj = Math.floor(playerPos.z / BLOCK + (r() - 0.5) * 4);
@@ -399,6 +417,7 @@ export class NpcManager {
       heading: 0,
     };
     if (spot.route) this.joinRoute(npc, spot.route, spot.i, spot.between);
+    else if (spot.ring) this.joinWalk(npc, spot);
     else this.setTargetToCorner(npc);
     npc.obj.position.set(spot.x, this.world.groundHeightAt(spot.x, spot.z), spot.z);
     npc.heading = Math.atan2(npc.tx - spot.x, npc.tz - spot.z);
@@ -447,6 +466,9 @@ export class NpcManager {
     this.resetBody(npc);
     if (spot.route) {
       this.joinRoute(npc, spot.route, spot.i, spot.between);
+    } else if (spot.ring) {
+      npc.route = null;
+      this.joinWalk(npc, spot);
     } else {
       npc.route = null;
       npc.bi = spot.bi;
@@ -485,6 +507,13 @@ export class NpcManager {
       return;
     }
     npc.route = null;
+    if (this.walks) {
+      const q = this.walks.near(pos.x, pos.z, 90);
+      npc.state = 'walk';
+      if (q) this.joinWalk(npc, { ring: q.ring, wi: q.i, e: npc.e });
+      else { npc.state = 'idle'; npc.timer = 1e9; npc.stranded = true; }
+      return;
+    }
     npc.bi = THREE.MathUtils.clamp(Math.floor(pos.x / BLOCK), -HALF_BLOCKS, HALF_BLOCKS - 1);
     npc.bj = THREE.MathUtils.clamp(Math.floor(pos.z / BLOCK), -HALF_BLOCKS, HALF_BLOCKS - 1);
     npc.e = RING;
@@ -623,6 +652,59 @@ export class NpcManager {
     this.npcs.splice(this.npcs.indexOf(npc), 1);
   }
 
+  // ---------- Gehwege der neuen Stadt: Runde (ring), Zielpunkt (wi), seitlicher Versatz (e)
+
+  /** Auf einen Gehweg setzen: Abschnitt spot.wi, Ziel ist sein Ende in Laufrichtung. */
+  joinWalk(npc, spot) {
+    npc.ring = spot.ring;
+    npc.e = THREE.MathUtils.clamp(spot.e, -0.6, 0.6);
+    npc.wi = npc.dir > 0 ? (spot.wi + 1) % npc.ring.P.length : spot.wi;
+    npc.fromLink = false;
+    this.aimWalk(npc);
+  }
+
+  aimWalk(npc) {
+    const p = npc.ring.P[npc.wi];
+    const n = npc.ring.n[npc.wi];
+    npc.tx = p[0] + n[0] * npc.e;
+    npc.tz = p[1] + n[1] * npc.e;
+  }
+
+  /** nächster Punkt der Runde; an offenen Enden (Stadtrand) umkehren */
+  nextWalk(npc) {
+    const n = npc.ring.P.length;
+    let i = npc.wi + npc.dir;
+    if (npc.ring.closed) i = (i + n) % n;
+    else if (i < 0 || i >= n) { npc.dir = -npc.dir; i = npc.wi + npc.dir; }
+    npc.wi = i;
+    npc.state = 'walk';
+    this.aimWalk(npc);
+  }
+
+  /** Punkt erreicht: weiter, kurz stehen bleiben oder am Übergang die Straße überqueren. */
+  onWalkPoint(npc) {
+    const l = npc.ring.link.get(npc.wi);
+    if (l && !npc.fromLink) {
+      const r = this.rand();
+      if (r < 0.12) {
+        npc.state = 'idle';
+        npc.timer = 1.5 + this.rand() * 3;
+        return;
+      }
+      if (r < 0.4) {
+        npc.ring = l.ring;
+        npc.wi = l.i;
+        npc.fromLink = true;
+        npc.state = 'cross';
+        this.aimWalk(npc);
+        return;
+      }
+    }
+    if (npc.state === 'cross') npc.dir = this.rand() < 0.5 ? 1 : -1; // drüben links oder rechts weiter
+    npc.fromLink = false;
+    this.nextWalk(npc);
+  }
+
   setTargetToCorner(npc) {
     const [sx, sz] = CORNERS[npc.corner];
     npc.tx = (npc.bi + 0.5) * BLOCK + sx * npc.e;
@@ -738,7 +820,8 @@ export class NpcManager {
           npc.state = 'walk';
           if (npc.route) {
             this.setRouteTarget(npc);
-          } else {
+          } else if (npc.ring) this.nextWalk(npc);
+          else {
             npc.corner = (npc.corner + npc.dir + 4) % 4;
             this.setTargetToCorner(npc);
           }
@@ -753,6 +836,7 @@ export class NpcManager {
             via.shift();
             if (!via.length) npc.via = null;
           } else if (npc.route) this.onRoutePointReached(npc);
+          else if (npc.ring) this.onWalkPoint(npc);
           else this.onCornerReached(npc);
         } else {
           wantSpeed = npc.state === 'cross' ? npc.speed * 1.15 : npc.speed;

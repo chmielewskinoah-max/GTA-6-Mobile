@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import * as Rag from './ragdoll.js';
 import { SPEED_DISPLAY } from './traffic.js';
 import { BLOCK, HALF_BLOCKS } from './world.js';
+import { inTown } from './city/where.js';
 import { AIRFIELD } from './layout.js';
 import { segCylinder } from './combat.js';
 
@@ -187,6 +188,7 @@ export class Survival {
   /** Nach player.update: harte Landung = Sturzschaden. */
   landed(vyBefore, wasOnGround) {
     if (wasOnGround || !this.player.onGround || this.dead) return;
+    if (this.player.swimming) return; // ins Wasser gefallen: tut nicht weh
     const v = -vyBefore;
     if (v < 13) return;
     const dmg = 3 * Math.pow(v - 13, 1.5);
@@ -429,6 +431,13 @@ export class Survival {
   /** Spawnpunkt prüfen: nächste freie Stelle um (x, z) am Boden (nicht auf Brücken oder in Gebäuden). */
   spawnSpotNear(x, z) {
     const ground = this.world.groundHeightAt(x, z, -Infinity);
+    const walks = this.world.city?.walks;
+    if (walks && inTown(x, z, 20) && this.freeAt(x, z, ground) === null) { // Stelle verbaut oder im Fluss: nächster Gehweg
+      for (const s of walks.around(x, z, 160)) {
+        const g = this.freeAt(s.x, s.z, this.world.groundHeightAt(s.x, s.z));
+        if (g !== null) return { x: s.x, y: g, z: s.z, heading: Math.PI };
+      }
+    }
     return this.spotAround({ x, y: Number.isFinite(ground) ? ground : 0, z }, (a, b, y) => this.freeAt(a, b, y), true);
   }
 
@@ -446,7 +455,14 @@ export class Survival {
       const d = this.deathPos;
       // in der Stadt: nächster freier Punkt auf dem Gehweg (nicht in Gassen oder auf der Fahrbahn)
       const CITY = HALF_BLOCKS * BLOCK + 6;
-      if (Math.abs(d.x) < CITY && Math.abs(d.z) < CITY) {
+      const walks = W.city?.walks;
+      if (walks) {
+        for (const s of walks.around(d.x, d.z, 70)) {
+          if (s.d < 5) continue;
+          const g = free(s.x, s.z, W.groundHeightAt(s.x, s.z));
+          if (g !== null) return { x: s.x, y: g, z: s.z, heading: Math.atan2(d.x - s.x, d.z - s.z) };
+        }
+      } else if (Math.abs(d.x) < CITY && Math.abs(d.z) < CITY) {
         const cands = [];
         const bi0 = Math.floor(d.x / BLOCK);
         const bj0 = Math.floor(d.z / BLOCK);

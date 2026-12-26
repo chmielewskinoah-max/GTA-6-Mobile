@@ -9,7 +9,12 @@ const RADIUS = 0.35;
 const STEP_HEIGHT = 0.3;
 const LEDGE = 0.6;        // im Sprung: so weit unter den Füßen darf eine Kante sein, um noch draufzukommen
 const LAND_SNAP = 0.15;   // beim Herunterfallen so knapp über einer Fläche: schon aufsetzen (schmale Mauern)
+const SWIM_DEPTH = 1.25;   // ab dieser Wassertiefe wird geschwommen
+const SWIM_SPEED = 2.7;
+const SWIM_FAST = 4.6;
 const BODY_HEIGHT = 1.95;  // Kopfhöhe für Kollisionen (Flügel, Leitwerke)
+
+const _probe = new THREE.Vector3();
 
 function lerpAngle(a, b, t) {
   let d = (b - a) % (Math.PI * 2);
@@ -33,6 +38,9 @@ export class Player {
     this.standLocal = { x: 0, z: 0, y: 0, h: 0 };
     this.aimHeading = null; // beim Zielen/Schießen: Blickrichtung zum Ziel (statt Laufrichtung)
     this.speedMul = 1;      // beim Zielen langsamer
+    this.swimming = false;
+    this.climb = null;      // Herausklettern an einer Kaimauer: { x, y, z, t, dur, … }
+    this.onSplash = null;   // (x, y, z, Stärke)
 
     this.rig = instantiate(buildTemplate(spec));
     this.object.add(this.rig.root);
@@ -69,7 +77,13 @@ export class Player {
     if (mag > 1) { mx /= mag; mz /= mag; mag = 1; }
 
     // im flachen Wasser (Teich, Bach) langsamer waten
-    const wet = world.waterDepthAt ? world.waterDepthAt(this.position.x, this.position.z) : 0;
+    if (this.climb) return this.updateClimb(dt);
+    const wet = world.waterDepthAt ? world.waterDepthAt(this.position.x, this.position.z, this.position.y + 0.4) : 0;
+    if (wet > SWIM_DEPTH) {
+      const wl = world.waterLevelAt(this.position.x, this.position.z);
+      if (this.swimming || this.position.y < wl - 0.9) return this.updateSwim(dt, mx, mz, mag, sprint, jump, world, wl);
+    }
+    if (this.swimming) this.stopSwim();
     const maxSpeed = (sprint ? SPRINT_SPEED : RUN_SPEED) * (wet > 0.15 ? Math.max(0.45, 1 - wet * 0.8) : 1) * this.speedMul;
     const targetSpeed = maxSpeed * mag;
     const tvx = mag > 0 ? (mx / mag) * targetSpeed : 0;
@@ -186,6 +200,121 @@ export class Player {
     this.object.rotation.set(0, this.heading, 0);
 
     this.animate(dt, hSpeed);
+  }
+
+  // ---------- Schwimmen
+
+  updateSwim(dt, mx, mz, mag, sprint, jump, world, wl) {
+    const p = this.position;
+    if (!this.swimming) {
+      this.swimming = true;
+      this.standCar = null;
+      this.swimT = 0;
+      this.swimLie = 0;
+      this.onSplash?.(p.x, wl, p.z, Math.min(1.6, 0.5 - this.velocity.y * 0.08));
+    }
+    this.swimT += dt * (0.6 + mag * (sprint ? 1.5 : 1));
+    // Zug für Zug: Tempo pulsiert leicht mit den Armen
+    const pull = 0.82 + 0.3 * Math.max(0, Math.sin(this.swimT * 5));
+    const v = (sprint ? SWIM_FAST : SWIM_SPEED) * mag * pull;
+    this.velocity.x = damp(this.velocity.x, mag ? (mx / mag) * v : 0, 3.2, dt);
+    this.velocity.z = damp(this.velocity.z, mag ? (mz / mag) * v : 0, 3.2, dt);
+    p.x += this.velocity.x * dt;
+    p.z += this.velocity.z * dt;
+    if (mag > 0.05) this.heading = lerpAngle(this.heading, Math.atan2(mx, mz), 1 - Math.exp(-6 * dt));
+    this.swimLie = damp(this.swimLie, mag > 0.1 ? 1 : 0, 4, dt);
+    // Körperhöhe: aufrecht bis zu den Schultern im Wasser, gestreckt knapp unter der Oberfläche
+    const lie = this.swimLie;
+    const want = wl - 1.5 + 1.22 * lie + Math.sin(this.swimT * 2.2) * 0.05;
+    this.velocity.y = damp(this.velocity.y, (want - p.y) * 4, 6, dt);
+    p.y += this.velocity.y * dt;
+    // Kai, Ufer, Steg: davor bleiben – und bei Bewegung dagegen hinaufklettern
+    const fx = Math.sin(this.heading);
+    const fz = Math.cos(this.heading);
+    const solid = (d) => {
+      const g = world.groundHeightAt(p.x + fx * d, p.z + fz * d, wl + 0.3);
+      return g > wl - 0.35 && g < wl + 14 ? g : null;
+    };
+    if ((mag > 0.4 || jump) && solid(1.1) !== null) {
+      for (const d of [2, 2.5, 3]) {
+        const g = solid(d);
+        if (g === null) continue;
+        const q = _probe.set(p.x + fx * d, g, p.z + fz * d);
+        world.resolveCollisions(q, RADIUS, BODY_HEIGHT, STEP_HEIGHT);
+        if (Math.hypot(q.x - p.x - fx * d, q.z - p.z - fz * d) > 0.7 || world.groundHeightAt(q.x, q.z, g + 0.5) < wl) continue;
+        this.climb = { x0: p.x + fx * 0.35, y0: p.y, z0: p.z + fz * 0.35, x: q.x, y: world.groundHeightAt(q.x, q.z, g + 0.5), z: q.z, t: 0, dur: 0.55 + Math.max(0, g - wl) * 0.24 };
+        break;
+      }
+    }
+    if (!this.climb) {
+      const g = world.groundHeightAt(p.x + this.velocity.x * 0.15, p.z + this.velocity.z * 0.15, wl + 0.3);
+      if (g > wl - 0.5) { p.x -= this.velocity.x * dt; p.z -= this.velocity.z * dt; this.velocity.x = this.velocity.z = 0; }
+      world.resolveCollisions(p, RADIUS, 1.4, 0);
+    }
+    this.onGround = true;
+    this.raised = false;
+    this.object.rotation.set(0, this.heading, 0);
+    this.poseSwim(dt, lie, mag > 0.1 ? 1 : 0.45);
+  }
+
+  /** Haltung: gestreckt nach vorn, Arme ziehen, Beine schlagen */
+  poseSwim(dt, lie, k) {
+    const R = this.rig;
+    const root = R.root;
+    root.rotation.x = 1.12 * lie + 0.12;
+    root.position.z = -0.85 * lie;
+    const s = this.swimT * 5;
+    const arm = Math.sin(s);
+    R.anim.time += dt;
+    const r = 14;
+    const kick = Math.sin(this.swimT * 13) * 0.32 * k;
+    R.legL.thigh.rotation.x = damp(R.legL.thigh.rotation.x, kick - 0.1, r, dt);
+    R.legR.thigh.rotation.x = damp(R.legR.thigh.rotation.x, -kick - 0.1, r, dt);
+    R.legL.knee.rotation.x = damp(R.legL.knee.rotation.x, 0.25 - kick * 0.6, r, dt);
+    R.legR.knee.rotation.x = damp(R.legR.knee.rotation.x, 0.25 + kick * 0.6, r, dt);
+    // Brustschwimmen: vorstrecken, seitlich zurückziehen
+    const fwd = -1.6 - 0.9 * lie + (0.75 + 0.45 * lie) * Math.max(0, arm);
+    const out = 0.25 + 0.75 * Math.max(0, Math.sin(s + 0.7)) * (0.5 + 0.5 * k);
+    for (const [A, side] of [[R.armL, 1], [R.armR, -1]]) {
+      A.shoulder.rotation.x = damp(A.shoulder.rotation.x, fwd, r, dt);
+      A.shoulder.rotation.z = damp(A.shoulder.rotation.z, side * out, r, dt);
+      A.elbow.rotation.x = damp(A.elbow.rotation.x, -0.25 - 0.7 * Math.max(0, arm), r, dt);
+    }
+    R.upper.rotation.x = damp(R.upper.rotation.x, 0, 8, dt);
+    R.upper.rotation.y = damp(R.upper.rotation.y, 0, 8, dt);
+    R.head.rotation.x = -0.7 * lie; // Blick nach vorn
+    R.hips.position.y = damp(R.hips.position.y, 0.95, 10, dt);
+  }
+
+  stopSwim() {
+    this.swimming = false;
+    this.swimLie = 0;
+    this.rig.root.rotation.x = 0;
+    this.rig.root.position.z = 0;
+    this.rig.head.rotation.x = 0;
+  }
+
+  /** Kaimauer hinauf: erst an der Wand hoch, dann über die Kante. */
+  updateClimb(dt) {
+    const c = this.climb;
+    if (this.swimming) this.stopSwim();
+    c.t = Math.min(1, c.t + dt / c.dur);
+    const up = Math.min(1, c.t / 0.72);
+    const over = Math.max(0, (c.t - 0.62) / 0.38);
+    const e = over * over * (3 - 2 * over);
+    this.position.set(c.x0 + (c.x - c.x0) * e, c.y0 + (c.y - c.y0) * Math.sin((up * Math.PI) / 2) + 0.1 * Math.sin(Math.PI * c.t), c.z0 + (c.z - c.z0) * e);
+    this.velocity.set(0, 0, 0);
+    this.onGround = true;
+    this.object.rotation.set(0, this.heading, 0);
+    const R = this.rig;
+    animateRig(R, dt, 3.2, true, RUN_SPEED);
+    const reach = Math.sin(R.anim.phase) * 0.5;
+    R.armL.shoulder.rotation.x = -2.5 + reach + e * 2.2;
+    R.armR.shoulder.rotation.x = -2.5 - reach + e * 2.2;
+    if (c.t >= 1) {
+      this.climb = null;
+      this.position.y = c.y;
+    }
   }
 
   animate(dt, speed) {

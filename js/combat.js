@@ -245,7 +245,7 @@ export class Combat {
     R.part = part;
     R.ref = ref;
     R.collider = collider;
-    if (kind === 'ground' && w.waterDepthAt && w.waterDepthAt(R.x, R.z) > 0.08) R.kind = 'water';
+    if (kind === 'ground' && w.waterDepthAt && w.waterDepthAt(R.x, R.z, R.y + 0.2) > 0.08) R.kind = 'water';
     return R;
   }
 

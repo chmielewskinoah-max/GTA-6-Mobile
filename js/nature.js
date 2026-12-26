@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CITY_EDGE } from './layout.js';
+import { inTown } from './city/where.js';
 
 // Wind, Vögel, Fahnen, Kaminrauch und Atemwolken.
 //
@@ -252,9 +252,10 @@ class Pigeons {
 
   okSpot(x, z) {
     const W = this.world;
-    const inCity = Math.max(Math.abs(x), Math.abs(z)) < CITY_EDGE - 6;
-    if (!inCity) return false;
-    if (W.groundHeightAt(x, z) < 0.08) return false; // Fahrbahn liegt tiefer als der Gehweg
+    if (!inTown(x, z, W.city ? 0 : -6)) return false;
+    if (W.city) { // nur auf Gehwegen und Plätzen
+      if (!W.city.walkable(x, z)) return false;
+    } else if (W.groundHeightAt(x, z) < 0.08) return false; // Fahrbahn liegt tiefer als der Gehweg
     return this.free(x, z, 1.5);
   }
 
@@ -323,7 +324,7 @@ class Pigeons {
     if (this.state === 'none') {
       if (this.t < 1.5) return;
       this.t = 0;
-      if (day < 0.3 || rain > 0.4 || Math.max(Math.abs(P.x), Math.abs(P.z)) > CITY_EDGE + 10) return;
+      if (day < 0.3 || rain > 0.4 || !inTown(P.x, P.z, 10)) return;
       const s = this.find(P, seen);
       if (s) this.settle(s);
       return;

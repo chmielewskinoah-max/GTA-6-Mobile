@@ -436,6 +436,8 @@ apartment.news = () => messages.news();
   const v = world.ski?.view;
   if (v) SPOTS.viewpoint = { x: v.cx, z: v.cz, name: 'Aussichtspunkt' };
 }
+player.onSplash = carCtl.onSplash = (x, y, z, k) => fx.splash(x, y, z, k);
+carCtl.onDrown = () => survival.flash('🌊 Dein Auto ist abgesoffen – ab ans Ufer! Gegen die Kaimauer schwimmen, um hinaufzuklettern.', 4);
 traffic.damage.onExplode = (c) => {
   const p = player.position;
   if (c !== carCtl.car && c !== stats.car && Math.hypot(c.x - p.x, c.z - p.z) > 40) return;

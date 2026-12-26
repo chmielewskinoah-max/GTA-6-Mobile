@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BLOCK, HALF_BLOCKS } from './world.js';
+import { inTown } from './city/where.js';
 import { normUp, applyTune, perfPrice, PERF_PARTS } from './tuning.js';
 
 // Persönliche Fahrzeuge (Privatfahrzeuge) und Geld.
@@ -745,7 +746,14 @@ export class Garage {
     const EDGE = HALF_BLOCKS * BLOCK;
     const PARK = 4.85;
     // Stadt: Parkspuren wie die der geparkten Autos (nicht in Kreuzungen)
-    if (Math.abs(cx) < EDGE + rMax && Math.abs(cz) < EDGE + rMax) {
+    const city = this.world.city;
+    if (city) {
+      const near = (e) => e.x0 < cx + rMax && e.x1 > cx - rMax && e.z0 < cz + rMax && e.z1 > cz - rMax;
+      city.lanes.kerb(6.5, 11, (e, s, side, p) => {
+        if (Math.abs(p.x - cx) > rMax || Math.abs(p.z - cz) > rMax || this.world.noParking?.(p.x, p.z)) return;
+        out.push({ x: p.x, z: p.z, heading: Math.atan2(p.tx, p.tz), kind: 'city', y: city.H(p.x, p.z) });
+      }, near);
+    } else if (Math.abs(cx) < EDGE + rMax && Math.abs(cz) < EDGE + rMax) {
       for (const axis of ['x', 'z']) {
         const across = axis === 'z' ? cx : cz;
         const along = axis === 'z' ? cz : cx;
@@ -782,7 +790,7 @@ export class Garage {
           const off = (q.hw - 1.3) * pdir;
           const x = q.x - q.tz * off;
           const z = q.z + q.tx * off;
-          if (Math.abs(x) < EDGE + 10 && Math.abs(z) < EDGE + 10) continue;
+          if (city ? inTown(x, z, 8) : Math.abs(x) < EDGE + 10 && Math.abs(z) < EDGE + 10) continue;
           out.push({ x, z, heading: Math.atan2(q.tx * pdir, q.tz * pdir), kind: 'road', y: q.y });
         }
       }

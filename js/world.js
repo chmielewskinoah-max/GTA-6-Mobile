@@ -1169,11 +1169,11 @@ export function buildWorld(scene, renderer) {
     return _snow;
   }
 
-  /** Wassertiefe an der Stelle (0 = trocken). */
-  function waterDepthAt(x, z) {
+  /** Wassertiefe an der Stelle (0 = trocken). y = Höhe des Fragenden: auf einer Brücke ist es trocken. */
+  function waterDepthAt(x, z, y = -Infinity) {
     if (!NEU && Math.abs(x) <= CITY_EDGE && Math.abs(z) <= CITY_EDGE) return 0;
     const wl = waterLevelAt(x, z);
-    return wl === null ? 0 : Math.max(0, wl - terrain.heightAt(x, z));
+    return wl === null ? 0 : Math.max(0, wl - groundHeightAt(x, z, y));
   }
 
   brk.build();
@@ -1744,6 +1744,7 @@ export function buildWorld(scene, renderer) {
     colliders,
     groundHeightAt,
     waterDepthAt,
+    waterLevelAt,
     snowAt,
     /** Präparierte Piste: 1 = mitten drauf, 0 = daneben (Skifahren). */
     pisteAt: (x, z) => (x < -1780 ? pisteMask(x, z) : 0),
@@ -1819,6 +1820,7 @@ export function buildWorld(scene, renderer) {
       block: BLOCK,
       lot: LOT,
       halfBlocks: HALF_BLOCKS,
+      city,
     },
   };
 }

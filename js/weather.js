@@ -3,6 +3,7 @@ import { WIND } from './nature.js';
 import { WET } from './wet.js';
 import { snowCover } from './terrain.js';
 import { CITY_EDGE } from './layout.js';
+import { NEU } from './city/flag.js';
 
 // Wetter: klar, wolkig, bedeckt, Niesel, Regen, Gewitter und Nebel in der Stadt und auf dem Land;
 // im Skigebiet stattdessen Schneefall bis Schneesturm. Zwei Wetterlagen (Tal und Berge) laufen
@@ -307,7 +308,7 @@ export class Weather {
       this.wantSnow = smooth(-900, -1150, cam.x) * smooth(0.25, 0.6, snowCover(cam.x, cam.z, cam.y));
       const x = this.u.uCenter.value.x;
       const z = this.u.uCenter.value.z;
-      const inCity = Math.abs(x) < CITY_EDGE - 9 && Math.abs(z) < CITY_EDGE - 9;
+      const inCity = !NEU && Math.abs(x) < CITY_EDGE - 9 && Math.abs(z) < CITY_EDGE - 9;
       this.u.uCity.value = inCity ? 1 : 0;
       if (!inCity && n.fall > 0.02 && this.snow < 0.5) {
         const g = this.world.groundHeightAt(x, z, cam.y);

@@ -573,10 +573,32 @@ export class CarController {
     }, 2400);
   }
 
+  /** Tiefes Wasser (Fluss, Hafen, Meer): das Auto säuft ab, die Figur taucht auf und schwimmt. */
+  sink(dt) {
+    const c = this.car;
+    const W = this.world;
+    const deep = W.waterDepthAt ? W.waterDepthAt(c.x, c.z, (c.y || 0) + 0.5) : 0;
+    if (deep < 1.1 || (c.y || 0) > W.waterLevelAt(c.x, c.z) - 0.7) { this.wetT = 0; return false; }
+    if (!this.wetT) this.onSplash?.(c.x, W.waterLevelAt(c.x, c.z), c.z, 2.2);
+    this.wetT = (this.wetT || 0) + dt;
+    if (this.wetT < 0.7) return false;
+    this.wetT = 0;
+    const wl = W.waterLevelAt(c.x, c.z);
+    this.traffic.damage.drown(c);
+    this.forceExit(true);
+    const P = this.player;
+    P.position.set(c.x, wl - 1.6, c.z);
+    P.velocity.set(0, 1.5, 0);
+    P.onGround = false;
+    this.onDrown?.(c);
+    return true;
+  }
+
   updateDrive(dt, input) {
     // Werkstatt (workshop.js): das Auto fährt von selbst hinein/hinaus – keine Eingaben
     const auto = this.auto;
     if (auto) input = AUTO_INPUT;
+    if (this.sink(dt)) return;
     const c = this.car;
     const t = this.traffic.types[c.type];
     const dead = !!(c.dmg && c.dmg.dead);

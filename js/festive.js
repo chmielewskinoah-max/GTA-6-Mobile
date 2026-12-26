@@ -385,7 +385,24 @@ export class Festive {
     const C = new Bulbs();
     const grid = new Float32Array(16);
     const roofAt = (x, z) => { world.coverGrid(x - 2, z - 2, 4, grid); return Math.max(...grid); };
-    for (let i = -HALF_BLOCKS; i < HALF_BLOCKS; i++) {
+    const city = world.city;
+    if (city) {
+      let k = 0;
+      for (const e of city.lanes.edges) {
+        if (e.road || e.line.stub || e.closed || !(e.type === 'gasse' ? e.x1 < 160 && e.z0 > 100 : ['hauptallee', 'diagonale', 'borsen'].includes(e.line.id))) continue;
+        for (let s = e.m0 + 14; s < e.len - e.m1 - 12; s += e.type === 'gasse' ? 26 : 34) {
+          const p = city.lanes.at(e, s, 1, 0, {});
+          const ends = [];
+          for (const q of [-1, 1]) for (let o = e.hw + 1; o < e.hw + 9; o += 0.5) if (roofAt(p.x - p.tz * q * o, p.z + p.tx * q * o) > city.H(p.x, p.z) + 8) { ends.push(q * (o - 1.2)); break; }
+          if (ends.length < 2) continue;
+          const y = city.H(p.x, p.z) + 7.4;
+          const at = (o) => [p.x - p.tz * o, p.z + p.tx * o];
+          const [a, b, c] = [at(ends[0]), at(0), at(ends[1])];
+          C.chain([[a[0], y, a[1]], [b[0], y - 0.5, b[1]], [c[0], y, c[1]]], k % 2 ? [WARM, GOLD] : [COLD, WARM], { gap: 0.5, sag: 0.5, s: 0.6 });
+          star(C, b[0], y - 1.5, b[1], -p.tz, p.tx, 0.8, k++ % 2 ? GOLD : COLD);
+        }
+      }
+    } else for (let i = -HALF_BLOCKS; i < HALF_BLOCKS; i++) {
       for (const ax of [0, 1]) {
         const m = (i + 0.5) * BLOCK;
         const at = (o) => (ax ? [m, o] : [o, m]);

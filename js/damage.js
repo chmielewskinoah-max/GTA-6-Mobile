@@ -1305,6 +1305,19 @@ export class CarDamage {
     this.onExplosion?.(w.x, (c.y || 0) + 0.5, w.z, 1, c);
   }
 
+  /** Im tiefen Wasser: Motor aus, kein Feuer, Totalschaden. */
+  drown(c) {
+    const D = this.state(c);
+    if (D.dead) return;
+    D.dead = true;
+    D.fire = 0;
+    D.wreckT = WRECK_SMOKE; // raucht und brennt nicht
+    D.hp = 0;
+    D.eng = 0;
+    this.derive(c);
+    this.onDrown?.(c);
+  }
+
   /** Komplett reparieren (Werkstatt / Tankstelle). */
   repair(c) {
     if (!c.dmg || c.dmg.dead) return false;

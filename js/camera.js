@@ -165,7 +165,9 @@ export class ThirdPersonCamera {
     cam.position.copy(pv).addScaledVector(this.dir, this.currentDist);
     // seitlich aus Hindernissen herausschieben (Wände bei flachem Winkel, Palmen, Baumkronen)
     this.world.pushCamera(cam.position, CAM_RADIUS);
-    const minY = this.world.groundHeightAt(cam.position.x, cam.position.z, cam.position.y) + 0.25;
+    let minY = this.world.groundHeightAt(cam.position.x, cam.position.z, cam.position.y) + 0.25;
+    const wl = this.world.waterLevelAt?.(cam.position.x, cam.position.z) ?? null;
+    if (wl !== null && minY < wl + 0.3) minY = wl + 0.3; // nicht unter Wasser
     if (cam.position.y < minY) cam.position.y = minY;
     // nicht durch Brückenunterseiten und Zimmerdecken nach oben
     let ceil = Infinity;
