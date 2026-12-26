@@ -160,6 +160,11 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **„Mehr Leben“ ist komplett (0.44.0 bis 0.49.0)** – Leistungsvergleich mit dem Stand davor (0.43.0), gemessen an 15 festen Orten, inklusive Adventsschmuck:
+  - 25 % weniger Zeichenaufrufe (3484 → 2621) und 40 % weniger Dreiecke (15,2 → 9,1 Mio.)
+  - Bildzeit im Schnitt 8 % kürzer (Stadt −7 bis −10 %, Vorstadt −13 %, Skidorf unverändert), Rechenzeit je Bild unverändert
+  - Dauerlauf über 12 Spielminuten durch alle Gebiete: Speicher bleibt stabil, keine Fehler
+  - Gemessen ohne Grafikkarte im Software-Modus; auf iPhone und iPad noch nicht geprüft
 - **Handy & Feste (0.49.0)** – siebter Teil von „Mehr Leben“:
   - **Handy** (Knopf oben rechts, PC: **H**): Nachrichten, Kamera, Fotos, Statistik, Erfolge, Wetter, Kalender, Karte und Fahrzeuge. Das Spiel ist dabei pausiert.
   - **Nachrichten, die auf dich reagieren**: Nach einem weiten Sprung, einer Raserei, einem Totalschaden oder einem Rekord im Funpark melden sich der Nachrichtensender, die Polizei, der Werkstattmeister oder Bekannte. Auf manche kann man antworten, manche enthalten eine Route. Dazu kommen Wetterwarnungen. In den Einstellungen abschaltbar („Handy-Nachrichten“).

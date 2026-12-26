@@ -357,6 +357,9 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
     nur Startwerte, die Bewegung rechnet der Vertex-Shader. Neue Bereiche werden nachgeladen und sammeln sich an, solange nicht
     gezeichnet wird (sonst fehlten Raketen nach dem Verlassen eines Raums).
   - Baut erst, wenn ein Fest gilt; ausgeschaltet bleiben nur ein paar Abfragen je Sekunde.
+- **Leben 8: Abschluss** – Vergleich 0.43.0 → 0.49.0 (Software-Renderer, 844 × 390, 12 Orte Tag/Nacht): 6167 → 5687 ms in
+  Summe (−8 %), JS-Median 0,2–0,6 ms je Bild vorher wie nachher. Der Gewinn kommt aus Leben 1 (Räume nur in der Nähe) und
+  trägt alles, was danach dazukam.
 
 ## Nicht geschafft
 
