@@ -44,12 +44,16 @@ import { TuningMenu } from './tuningui.js';
 import { Fader } from './fader.js';
 import { Ambience } from './ambience.js';
 import { Nature } from './nature.js';
+import { Dots } from './dots.js';
+import { Daily } from './daily.js';
+import { AirTraffic } from './airtraffic.js';
+import { Scenes } from './scenes.js';
 import { Apartment } from './apartment.js';
 import { Outfits } from './outfits.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.46.0 · Wind und Vögel';
+const VERSION = '0.47.0 · Tagesablauf';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 
@@ -345,6 +349,11 @@ apartment.onSound = (name) => ambience.event(name);
 // Wind, Vögel, Fahnen, Kaminrauch, Atemwolken
 const nature = new Nature({ scene, world, fx, player, npcs, traffic, carCtl, dayNight, camera, renderer });
 nature.onFlutter = (x, z) => ambience.flutter(x, z);
+// Tagesablauf: Verkehr nach Uhrzeit, Liftbetrieb, Pistenraupen nachts, Linienflugzeug, kleine Straßenszenen
+const dots = new Dots(scene);
+const daily = new Daily({ scene, world, dayNight, traffic, npcs, rides, ambience, carCtl, player, camera, dots, survival });
+const airTraffic = new AirTraffic({ scene, world, planes, carCtl, player, camera, dayNight, dots, ambience });
+const scenes = new Scenes({ scene, renderer, world, traffic, npcs, player, camera, dayNight, dots, fx, carCtl });
 apartment.onOutfit = () => survival.flash(`Outfit: ${outfits.next()}`);
 // Eigene Fahrzeuge, Geld, Händler
 const garage = new Garage({ traffic, world, player, carCtl, npcs, survival, audio: engineAudio });
@@ -776,6 +785,9 @@ function frame(now) {
   tuningMenu.update();
   apartment.update(dt);
   nature.update(dt);
+  daily.update(dt);
+  airTraffic.update(dt);
+  scenes.update(dt);
   ambience.update(dt);
   const scopeFov = apartment.scopeCamera();
   if (scopeFov) player.object.visible = false;
@@ -818,6 +830,7 @@ function frame(now) {
   // Tageszeit, Licht und Schattenkamera (folgt dem Spieler)
   dayNight.update(dt, player.position);
   dayNight.follow(camera.position);
+  dots.update(renderer.domElement.height, 600 / dayNight.fogScale);
   navi.update(dt, player.position.x, player.position.z, carCtl.state !== 'foot');
   updateNaviHud();
   minimap.update(realDt);
@@ -891,4 +904,4 @@ overlay.classList.add('ready');
 overlay.addEventListener('pointerdown', startGame, { once: true });
 
 // für Debugging / Tests
-window.__game = { drawScene, player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls, skiFx, skiScore, updateSkiResume, skiLocker, skiMenu, strapOn, inSkiArea, fader, apartment, outfits, ambience, nature };
+window.__game = { drawScene, player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls, skiFx, skiScore, updateSkiResume, skiLocker, skiMenu, strapOn, inSkiArea, fader, apartment, outfits, ambience, nature, dots, daily, airTraffic, scenes };

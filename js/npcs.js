@@ -4,6 +4,7 @@ import { buildTemplate, instantiate, animateRig, randomSpec } from './character.
 import { mulberry32 } from './textures.js';
 import * as Rag from './ragdoll.js';
 import { segCylinder, segSphere } from './combat.js';
+import { Acts } from './npcacts.js';
 
 // Passanten, die auf den Gehwegen um die Blöcke laufen und an den
 // Zebrastreifen die Straße überqueren. Im Umland laufen sie auf Wegen
@@ -43,7 +44,11 @@ export class NpcManager {
       this.templates.push(buildTemplate(randomSpec(this.rand, i % 2 ? 'f' : 'm')));
     }
     this.npcs = [];
+    this.base = 0;      // Einstellung
+    this.scale = 1;     // Tageszeit (daily.js)
+    this.soft = false;  // weniger nötig: nur außer Sicht entfernen
     this.target = 0;
+    this.acts = new Acts(this, world, scene);
     this.frustum = new THREE.Frustum();
     this.projScreen = new THREE.Matrix4();
     this.firstFill = true;
@@ -315,7 +320,21 @@ export class NpcManager {
 
   /** 0 = aus, 1 = maximale Anzahl */
   setDensity(d) {
-    this.target = Math.round(THREE.MathUtils.clamp(d, 0, 1) * MAX_NPCS);
+    this.base = THREE.MathUtils.clamp(d, 0, 1);
+    this.soft = false;
+    this.retarget();
+  }
+
+  /** Tageszeit: 1 = so viele wie eingestellt. */
+  setScale(f) {
+    if (f === this.scale) return;
+    this.scale = f;
+    this.soft = true;
+    this.retarget();
+  }
+
+  retarget() {
+    this.target = Math.min(MAX_NPCS, Math.round(this.base * MAX_NPCS * this.scale));
   }
 
   get count() {
@@ -384,10 +403,39 @@ export class NpcManager {
     npc.obj.position.set(spot.x, this.world.groundHeightAt(spot.x, spot.z), spot.z);
     npc.heading = Math.atan2(npc.tx - spot.x, npc.tz - spot.z);
     npc.obj.rotation.y = npc.heading;
+    npc.phone = this.rand() < 0.14;
     this.scene.add(npc.obj);
     this.npcs.push(npc);
     this.track(npc);
+    this.trySeat(npc, playerPos, requireHidden);
     return npc;
+  }
+
+  /**
+   * Figur für eine kleine Szene (scenes.js) an eine feste Stelle setzen. Sie zählt nicht zur
+   * eingestellten Passantenzahl, solange `staff` gesetzt ist; danach läuft sie als Passant weiter.
+   */
+  place(x, z, heading, act, template = null) {
+    const rig = instantiate(template || this.templates[(Math.random() * this.templates.length) | 0]);
+    rig.root.rotation.order = 'YXZ';
+    const npc = {
+      rig, obj: rig.root, bi: 0, bj: 0, e: RING, dir: 1, corner: 0, state: 'act', timer: 0, tx: x, tz: z,
+      speed: 1.05 + Math.random() * 0.5, curSpeed: 0, heading, staff: true, act: { ph: Math.random() * 9, t: 1e9, ...act },
+    };
+    npc.obj.position.set(x, this.world.groundHeightAt(x, z), z);
+    npc.obj.rotation.set(0, heading, 0);
+    this.scene.add(npc.obj);
+    this.npcs.push(npc);
+    this.track(npc);
+    this.acts.animate(npc, 1, true);
+    return npc;
+  }
+
+  /** Manche sitzen gleich auf einer Bank oder warten an der Haltestelle. */
+  trySeat(npc, pp, hidden) {
+    if (this.rand() > 0.45 || this.acts.full) return;
+    const s = this.acts.pickSeat(pp, hidden ? this.frustum : null, hidden ? 20 : 5, SPAWN_MAX);
+    if (s) this.acts.sit(npc, s);
   }
 
   relocate(npc, playerPos, camera) {
@@ -395,6 +443,7 @@ export class NpcManager {
     if (!spot) return false;
     if (npc.dead) return false; // Tote werden nicht neu eingesetzt, sondern entfernt
     npc.state = 'walk';
+    npc.via = null;
     this.resetBody(npc);
     if (spot.route) {
       this.joinRoute(npc, spot.route, spot.i, spot.between);
@@ -407,6 +456,7 @@ export class NpcManager {
       this.setTargetToCorner(npc);
     }
     npc.obj.position.set(spot.x, this.world.groundHeightAt(spot.x, spot.z), spot.z);
+    this.trySeat(npc, playerPos, true);
     return true;
   }
 
@@ -561,9 +611,12 @@ export class NpcManager {
     npc.fromX = fromX;
     npc.fromZ = fromZ;
     npc.rig.lookYaw = 0;
+    npc.via = null;
+    npc.act = null; // aufgescheucht: Bank, Gespräch oder Arbeit ist vorbei
   }
 
   remove(npc) {
+    npc.gone = true;
     this.combat?.remove(npc.target);
     this.scene.remove(npc.obj);
     npc.obj.skeleton.dispose();
@@ -611,12 +664,13 @@ export class NpcManager {
     this.frustum.setFromProjectionMatrix(this.projScreen);
     const pp = player.position;
     this.updateNearRoutes(pp, dt);
+    this.acts.tick(dt, pp, camera);
 
     // Anzahl an Zielwert anpassen (pro Frame nur wenige, um Ruckler zu vermeiden).
     // Tote zählen nicht mit: für sie kommen sofort neue Passanten (außer Sicht) nach.
     const cap = this.capFor(pp);
     let deadN = 0;
-    for (const n of this.npcs) if (n.dead) deadN++;
+    for (const n of this.npcs) if (n.dead || n.staff) deadN++;
     let budget = this.firstFill ? MAX_NPCS : 2;
     while (this.npcs.length - deadN < cap && budget-- > 0) {
       if (!this.spawn(pp, camera, !this.firstFill)) break;
@@ -627,8 +681,10 @@ export class NpcManager {
       let far = null;
       let farD = -1;
       for (const n of this.npcs) {
-        if (n.dead) continue;
+        if (n.dead || n.staff) continue;
         const d = n.obj.position.distanceToSquared(pp);
+        if (this.soft && d < 80 * 80 && this.frustum.containsPoint(n.obj.position)) continue; // nicht vor den Augen verschwinden
+        if (this.soft && d < 25 * 25) continue;
         if (d > farD) { farD = d; far = n; }
       }
       if (!far) break;
@@ -641,6 +697,7 @@ export class NpcManager {
       const pos = npc.obj.position;
       const dist = Math.hypot(pos.x - pp.x, pos.z - pp.z);
       if (npc.dead && dist > DESPAWN) { (gone ||= []).push(npc); continue; }
+      if (npc.staff && dist > DESPAWN) continue; // räumt scenes.js auf
       if (dist > DESPAWN || (npc.stranded && dist > SPAWN_MIN && !this.frustum.containsPoint(pos))) {
         npc.stranded = false;
         // im Umland zu viele: nicht neu einsetzen, sondern still entfernen
@@ -656,6 +713,10 @@ export class NpcManager {
       let wantSpeed = 0;
       if (npc.state === 'rag') {
         if (this.updateBody(npc, dt, dist)) (gone ||= []).push(npc);
+        continue;
+      }
+      if (npc.state === 'act' && !(npc.stagT > 0)) {
+        this.acts.step(npc, dt, pp, dist);
         continue;
       }
       if (npc.state === 'flee') {
@@ -683,11 +744,15 @@ export class NpcManager {
           }
         }
       } else {
-        const dx = npc.tx - pos.x;
-        const dz = npc.tz - pos.z;
+        const via = npc.via;
+        const dx = (via ? via[0][0] : npc.tx) - pos.x;
+        const dz = (via ? via[0][1] : npc.tz) - pos.z;
         const d = Math.hypot(dx, dz);
         if (d < (npc.route ? 0.5 : 0.25)) {
-          if (npc.route) this.onRoutePointReached(npc);
+          if (via) {
+            via.shift();
+            if (!via.length) npc.via = null;
+          } else if (npc.route) this.onRoutePointReached(npc);
           else this.onCornerReached(npc);
         } else {
           wantSpeed = npc.state === 'cross' ? npc.speed * 1.15 : npc.speed;
@@ -730,7 +795,10 @@ export class NpcManager {
       npc.obj.rotation.y = npc.heading;
 
       // weit entfernte Figuren nicht animieren (spart Rechenzeit)
-      if (dist < 70) animateRig(npc.rig, dt, npc.curSpeed, true);
+      if (dist < 70) {
+        animateRig(npc.rig, dt, npc.curSpeed, true);
+        this.acts.overlay(npc, dt);
+      }
     }
     if (gone) for (const npc of gone) this.remove(npc);
   }

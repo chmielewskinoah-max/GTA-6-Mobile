@@ -12,6 +12,7 @@ import { TrafficSignals } from './signals.js';
 import { Rooms } from './rooms.js';
 import { InstPools } from './instpool.js';
 import { buildEntrance, HOME } from './apartment.js';
+import { buildStops } from './stops.js';
 import { CityWindows, Beacons } from './windows.js';
 import { sway } from './nature.js';
 
@@ -967,6 +968,16 @@ export function buildWorld(scene, renderer) {
     const S = ALPS.summit;
     for (const s of [-1, 1]) poleAt(ski, S.x + 9, S.z + s * 7, 5.5, { art: s < 0 ? 'tri' : 'check', c: s < 0 ? ['#a3262c', '#f7f3ea', '#a3262c'] : ['#d8541f', '#f7f3ea'], w: 1.7, h: 1.05 });
   }
+  // Bushaltestellen; Sitz- und Warteplätze für Passanten (npcacts.js)
+  const busStops = buildStops({
+    scene, renderer, colliders, propMat, markMat: dashMat, box: propBox, nightLights, BLOCK, LOT, HALF: HALF_BLOCKS, CURB,
+    skip: (x, z) => (workshop && x > workshop.x0 - 9 && x < workshop.x1 + 9 && Math.abs(z - workshop.frontZ) < 10) || (home && Math.hypot(x - home.door.x, z - home.door.z) < 14),
+  });
+  liveSpots.seats = [...busStops.seats, ...(outer.plan.ski.seats || [])];
+  for (const it of brk.items) {
+    if (it.type !== 'bench') continue;
+    for (const s of [-0.38, 0.38]) liveSpots.seats.push({ kind: 'sit', x: it.x + it.ux * s, y: it.y, z: it.z + it.uz * s, rot: it.rot, it, hy: 0 });
+  }
   nightLights.beaconLights = new Beacons(scene, nightLights.beacons);
   nightLights.lampHeads = headMat;
   nightLights.pools = pools;
@@ -1105,6 +1116,13 @@ export function buildWorld(scene, renderer) {
       }
     };
   };
+  /** Bucht vor einer Haltestelle: bleibt frei von parkenden Autos. */
+  const inBusBay = (x, z) => busStops.list.some((o) => {
+    const dx = x - o.x;
+    const dz = z - o.z;
+    const fz = dx * Math.sin(o.rot) + dz * Math.cos(o.rot);
+    return fz > 0 && fz < 4.5 && Math.abs(dx * Math.cos(o.rot) - dz * Math.sin(o.rot)) < 9;
+  });
   const EMPTY = [];
   /** Bewegliche Hindernisse (Kästen wie oben, Lage wird laufend aktualisiert). */
   const dynamic = [];
@@ -1581,6 +1599,7 @@ export function buildWorld(scene, renderer) {
     segHit,
     nightLights,
     liveSpots,
+    busStops: busStops.list,
     roads: net,
     terrain,
     parking: outer.parking,
@@ -1618,7 +1637,7 @@ export function buildWorld(scene, renderer) {
     /** Waffenläden: { id, name, sub, where, x, z (vor der Tür), y } */
     gunShops: outer.gunShops || [],
     /** Kein Parken vor der Werkstatt-Einfahrt */
-    noParking: (x, z) => !!workshop && x > workshop.x0 - 3 && x < workshop.x1 + 3 && Math.abs(z - workshop.frontZ) < 7,
+    noParking: (x, z) => (!!workshop && x > workshop.x0 - 3 && x < workshop.x1 + 3 && Math.abs(z - workshop.frontZ) < 7) || inBusBay(x, z),
     /** Daten für die Minimap (Bodenfarbe, Flächen, Felder, Häuser, Parks) */
     map: {
       heightFn: outer.heightFn,

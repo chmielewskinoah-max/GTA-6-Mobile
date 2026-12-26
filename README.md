@@ -160,6 +160,12 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Tagesablauf (0.47.0)** – fünfter Teil von „Mehr Leben“:
+  - **Berufsverkehr und ruhige Nächte**: Morgens und am späten Nachmittag sind mehr Autos und Fußgänger unterwegs, mittags etwas weniger, nachts sind die Straßen fast leer. Neue tauchen nur außer Sicht auf.
+  - **Passanten mit etwas zu tun**: Sie sitzen auf Bänken, warten an einer der 14 neuen Bushaltestellen (Glashäuschen, Fahrplan, beleuchtete Plakate, gelbe Busbucht), unterhalten sich zu zweit oder schauen aufs Handy. Wer erschrickt, springt auf und läuft weg.
+  - **Kleine Szenen am Straßenrand**: Der Lieferwagen vom „Paket-Käfer“ lädt aus, ein Auto steht mit Warnblinker, Dampf und Warndreieck am Rand, oder die Polizei kontrolliert mit Blaulicht. Den Streifenwagen kann man nehmen – das Blaulicht fährt mit.
+  - **Skigebiet bei Nacht**: Die Lifte stehen nachts still und laufen für dich an, sobald du an eine Station kommst. Vier Pistenraupen fahren mit Scheinwerfern und Drehlicht über die Pisten; sie halten an, wenn jemand im Weg steht, und man kann in jede einsteigen.
+  - **Linienflugzeug**: Alle paar Minuten landet am Flugplatz ein Passagierflugzeug, rollt zurück und startet wieder. Ist die Bahn belegt, startet es durch; steht jemand auf dem Rollweg, wartet es. Hoch am Himmel ziehen Flugzeuge mit Kondensstreifen vorbei.
 - **Wind und Vögel (0.46.0)** – vierter Teil von „Mehr Leben“:
   - **Wind**: Bäume, Palmen, Tannen und Gras wiegen sich gemeinsam in Böen, die man auch hört. Fahnen vor den Hochhäusern, am Terminal, im Skidorf und auf dem Gipfel wehen mit; der Windsack am Flugplatz zeigt die Richtung.
   - **Vogelschwärme** kreisen tagsüber über Stadt, Fluss und Bergen, am Abend verschwinden sie.
@@ -418,6 +424,12 @@ js/audio.js         Motorsound (Web Audio, synthetisch): Zündtakt, Last, Schalt
 js/ambience.js      Umgebungsgeräusche je Ort und Uhrzeit (synthetisch): Stadt, Wind, Vögel, Glocke, Schritte …
 js/nature.js        Wind (Bäume, Fahnen), Vogelschwärme, Tauben, Kaminrauch, Schneefahnen, Atemwolken
 js/schedule.js      Tagesablauf: wie belebt es zu welcher Stunde ist
+js/daily.js         Wendet den Tagesablauf an: Verkehrsdichte, Lifte nachts, Pistenraupen auf Runde
+js/npcacts.js       Tätigkeiten der Passanten (sitzen, warten, reden, Handy, Pakete tragen)
+js/stops.js         Bushaltestellen
+js/scenes.js        Kleine Szenen am Straßenrand (Lieferwagen, Panne, Polizeikontrolle)
+js/airtraffic.js    Linienflugzeug (Landung, Rollen, Start) und Kondensstreifen
+js/dots.js          Ein gemeinsames Objekt für alle beweglichen Lichtpunkte
 js/damage.js        Schadensmodell der Autos: Beulen, lose Teile, Scheiben, Feuer, Explosion; eigenes Modell auch für getunte Autos (Werkstatt-Optik)
 js/tuning.js        Werkstatt-Daten: Leistungsteile und Preise, Wirkung auf die Fahrphysik, Optik-Auswahl, Sprintzeiten, Reparaturpreis
 js/carlook.js       Werkstatt-Optik am Modell: Zweifarb-Dach, Felgen-Stile, Spoiler, Tieferlegung, Neon

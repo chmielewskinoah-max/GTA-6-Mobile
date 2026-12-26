@@ -460,7 +460,7 @@ export class Rides {
   /** Jedes Bild: abgestellte Fahrzeuge ausrollen lassen, ferne ausblenden. */
   update(dt, camPos) {
     for (const r of this.list) {
-      if (r !== this.active) r.park(dt);
+      if (r !== this.active && !r.auto) r.park(dt); // r.auto: Nachtschicht (daily.js)
       const d = Math.hypot(r.x - camPos.x, r.z - camPos.z);
       r.root.visible = d < (r.kind === 'groomer' ? 900 : 500);
     }

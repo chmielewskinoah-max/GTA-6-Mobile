@@ -326,6 +326,16 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
     Bewegung in den Vertex-Shader der Bäume – keine Rechnung je Baum auf der CPU.
   - Vogelschwärme: Bahnen und Flügelschlag komplett im Shader, ein Zeichenaufruf. Tauben: höchstens 8 echte Vögel.
   - Rauch und Schneefahnen: ein Points-Objekt, nur sichtbar, wenn man im Bergland ist.
+- **Leben 5: Tagesablauf** (0.47.0)
+  - `js/daily.js` prüft nur alle 2 s die Uhrzeit und stellt Zielzahlen (`traffic.setScale`, `npcs.setScale`); Autos und
+    Leute verschwinden dadurch nie im Bild, sondern nur weit weg oder außer Sicht.
+  - `js/npcacts.js`: `Acts` verwaltet Plätze (Bänke, Haltestellen) und Posen. Leute mit `staff` (Bote, Polizei) zählen
+    nicht zur Dichte und werden nicht versetzt. Nach einer Haltestelle läuft `npc.via` erst um das Häuschen herum.
+  - `js/scenes.js`: höchstens eine Szene, Start nur außer Sicht, Ende ab 150 m. Szenenautos tragen `car.scene`.
+  - `js/airtraffic.js`: gerechnet wird in Bahn-Koordinaten (Fahrtrichtung +z), am Ende gespiegelt – Anflug von Süden,
+    Start nach Norden. Der umgekehrte Weg führte durch die Berge (im Test gefunden: 41 m unter dem Boden).
+  - `js/dots.js`: alle beweglichen Lichter (Raupen, Flugzeug, Blaulicht) in einem Zeichenaufruf; keine neuen Lichtquellen.
+  - Lifte: `L.run` (0–1) bremst das Seil; nachts leer (`L.empty`), Neustart im Umkreis von 38 m um eine Station.
 
 ## Nicht geschafft
 

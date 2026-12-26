@@ -434,7 +434,21 @@ export class Traffic {
 
   /** 0 = kein Verkehr, 1 = maximal */
   setDensity(d) {
-    this.target = Math.round(THREE.MathUtils.clamp(d, 0, 1) * MAX_TRAFFIC);
+    this.base = THREE.MathUtils.clamp(d, 0, 1);
+    this.soft = false;
+    this.retarget();
+  }
+
+  /** Tageszeit: 1 = so viele Autos wie eingestellt (daily.js). */
+  setScale(f) {
+    if (f === this.scale) return;
+    this.scale = f;
+    this.soft = true;
+    this.retarget();
+  }
+
+  retarget() {
+    this.target = Math.min(MAX_TRAFFIC, Math.round((this.base ?? 0) * MAX_TRAFFIC * (this.scale ?? 1)));
   }
 
   get activeCount() {
@@ -981,14 +995,20 @@ export class Traffic {
     let budget = 3;
     for (const car of this.cars) {
       if (active >= this.target || budget <= 0) break;
-      if (!car.active) {
+      if (!car.active && !car.scene) {
         budget--;
         if (this.trySpawn(car, pp, true)) active++;
       }
     }
     if (active > this.target) {
       const sorted = this.cars.filter((c) => c.active && c.ai).sort((a, b) => Math.hypot(b.x - pp.x, b.z - pp.z) - Math.hypot(a.x - pp.x, a.z - pp.z));
-      for (let i = 0; i < active - this.target; i++) this.deactivate(sorted[i]);
+      for (let i = 0, n = active - this.target; i < sorted.length && n > 0; i++) {
+        const c = sorted[i];
+        // weniger Verkehr wegen der Uhrzeit: nur weit weg oder außer Sicht verschwinden lassen
+        if (this.soft && Math.hypot(c.x - pp.x, c.z - pp.z) < 95 && (Math.hypot(c.x - pp.x, c.z - pp.z) < 30 || this.frustum.containsPoint(_p.set(c.x, (c.y || 0) + 1, c.z)))) continue;
+        this.deactivate(c);
+        n--;
+      }
     }
 
     const people = driving && !this.playerOnSkis ? [] : [pp];
@@ -1033,7 +1053,7 @@ export class Traffic {
       this.skids.cutAll();
       this.snowTracks.cutAll();
     }
-    for (const c of this.personal) if (c.blinkT > 0) c.blinkT = Math.max(0, c.blinkT - dt);
+    for (const c of this.dynamic) if (c.blinkT > 0) c.blinkT = Math.max(0, c.blinkT - dt);
     this.updateLights(pp);
     this.flush();
   }

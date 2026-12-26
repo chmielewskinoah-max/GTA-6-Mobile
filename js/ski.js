@@ -44,7 +44,7 @@ const SQUARE = { x0: -1790, z0: -10, z1: 42 };
 
 export function planSki(net, pads) {
   const ground = (x, z) => pads.influence(x, z, net.influence(x, z, baseHeight(x, z)));
-  const ski = { lifts: [], buildings: [], features: [], obstacles: [], chimneys: [] };
+  const ski = { lifts: [], buildings: [], features: [], obstacles: [], chimneys: [], seats: [] };
   const S = ALPS.summit;
   ski.summit = pads.add({ cx: S.x, cz: S.z, hw: S.hw, hd: S.hd, y: S.y, blend: 30 });
 
@@ -692,11 +692,17 @@ export function buildSki(scene, renderer, ctx) {
       const [x, z] = lw(b, lx, lz);
       obb(x, z, Math.cos(b.rot), -Math.sin(b.rot), hx, hz, b.y - 0.5, b.y + h, { cam: false });
     };
+    /** Sitzplatz für Passanten (npcacts.js); turn = Drehung gegenüber dem Haus */
+    const seat = (lx, lz, turn) => {
+      const [x, z] = lw(b, lx, lz);
+      ski.seats.push({ kind: 'sit', x, y: heightFn(x, z), z, rot: b.rot + turn, hy: 0 });
+    };
     const bench = (lx, lz) => {
       g.push(box(1.7, 0.07, 0.42, '#8b5a33').translate(lx, 0.43, lz));
       g.push(box(1.7, 0.42, 0.06, '#8b5a33').translate(lx, 0.55, lz - 0.2));
       for (const e of [-0.7, 0.7]) g.push(box(0.07, 0.43, 0.38, '#3b3f44').translate(lx + e, 0, lz));
       col(lx, lz, 0.85, 0.25, 0.95);
+      for (const s of [-0.4, 0.4]) seat(lx + s, lz, 0);
     };
     const skiRack = (lx, lz) => {
       const colors = ['#e63946', '#1d7bd8', '#f4d03f', '#2ecc71', '#111111', '#ff7a1c', '#9b59b6'];
@@ -715,6 +721,7 @@ export function buildSki(scene, renderer, ctx) {
         for (const dz of [-0.85, 0.85]) {
           g.push(box(1.4, 0.07, 0.36, '#8b5a33').translate(lx, 0.44, fz + 2.6 + dz));
           for (const e of [-0.55, 0.55]) g.push(box(0.07, 0.44, 0.3, '#3b3f44').translate(lx + e, 0, fz + 2.6 + dz));
+          for (const e of [-0.36, 0.36]) seat(lx + e, fz + 2.6 + dz * 1.06, dz > 0 ? Math.PI : 0);
         }
         col(lx, fz + 2.6, 0.75, 1.05, 0.8);
       }
@@ -1008,6 +1015,7 @@ export function buildSki(scene, renderer, ctx) {
       ]);
       put(x, z, 'props', propMat, place(g, x, y, z, rot));
       obb(x, z, Math.cos(rot), -Math.sin(rot), 0.9, 0.28, y - 0.5, y + 1.0, { cam: false });
+      for (const s of [-0.42, 0.42]) ski.seats.push({ kind: 'sit', x: x + Math.cos(rot) * s, y, z: z - Math.sin(rot) * s, rot, hy: 0 });
     }
     // geschmückte Tanne mit Lichterkette und Stern
     {

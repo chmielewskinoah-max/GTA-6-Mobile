@@ -246,7 +246,7 @@ export class LiftRider {
     R.t += dt;
     if (R.skip) this.stepSkip(dt);
     // Lage nach diesem Bild (die Lifte rücken danach um dt × Grundtempo × Stufe weiter)
-    const o = L.poseAhead(R.i, dt * LIFT_RATE * (L.mul || 1), _o);
+    const o = L.poseAhead(R.i, dt * LIFT_RATE * (L.mul || 1) * (L.run ?? 1), _o);
     const ch = Math.cos(o.h);
     const sh = Math.sin(o.h);
     const toW = (lx, ly, lz, out) => {

@@ -643,6 +643,7 @@ export class LiftLine {
 
   /** Mitfahrende (Puppen) für Fahrzeug i in dieser Runde. */
   riders(i) {
+    if (this.empty) return 0; // nach Betriebsschluss (daily.js)
     const T = this.T;
     const e = this.e[i];
     if (T.key === 'tbar') {
@@ -849,7 +850,7 @@ export function buildLiftSystem(ski, H) {
       acc += dt;
       for (const L of lines) {
         // LIFT_RATE: Grundtempo; L.mul: Tempo-Stufe beim Mitfahren (liftride.js) – das ganze Seil läuft schneller
-        const dl = dt * LIFT_RATE * (L.mul || 1);
+        const dl = dt * LIFT_RATE * (L.mul || 1) * (L.run ?? 1); // L.run: nachts steht der Lift (daily.js)
         L.clock = (L.clock + dl) % L.Tcyc;
         L.pending += dl;
         const w = (dl * L.T.speed) / L.g2;
