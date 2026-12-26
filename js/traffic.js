@@ -214,7 +214,7 @@ export class Traffic {
       const type = pickType();
       const c = { type, x: p.x, y: 0, z: p.z, heading: p.heading, color: color(type), parked: true, locked: true, ai: false, driver: false, speed: 0, spin: 0, steer: 0 };
       c.baseColor = c.color;
-      const g = this.groundPose(c, -10);
+      const g = this.groundPose(c, p.y !== undefined ? p.y + 1 : -10);
       c.y = g.y;
       c.pitch = g.pitch;
       c.groll = g.roll;

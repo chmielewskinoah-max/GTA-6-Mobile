@@ -327,6 +327,8 @@ export class DayNight {
     const lit = wx ? Math.max(n, Math.min(0.6, Math.max(wx.dark - 0.3, (wx.fog - 1.2) * 0.2) * 0.9)) : n;
     const nl = this.world.nightLights;
     for (const m of nl.windows) m.emissiveIntensity = n * 0.75;
+    nl.hour = h;
+    nl.night = n;
     nl.beaconLights.update(this.time || 0, n, this.renderer.domElement.height, this.lightDist);
     nl.city.update(this.time || 0, h, n, (1 - n) * 0.24);
     nl.lampHeads.color.setRGB(0.2 + lit * 2.6, 0.2 + lit * 2.1, 0.2 + lit * 1.5);

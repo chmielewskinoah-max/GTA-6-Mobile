@@ -268,7 +268,7 @@ export class Minimap {
     // Gebäude: alle festen, mannshohen Kollisionskästen mit nennenswerter Grundfläche
     // (keine Bäume, Laternen, Zäune, Leitplanken)
     for (const c of this.world.colliders) {
-      if (c.solid === false || c.ceil || c.soft) continue;
+      if (c.solid === false || c.ceil || c.soft || c.map === false) continue;
       const h = c.maxY - (c.minY ?? 0);
       if (h < 2.2) continue;
       let poly;

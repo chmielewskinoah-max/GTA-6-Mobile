@@ -47,6 +47,12 @@ export class Bag {
       q.u.push(p[0] / s, -p[1] / s);
     }
   }
+  /** waagerechtes Dreieck in fester Höhe (Terrassen) */
+  level(key, [a, b, c], y, s) {
+    if ((b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]) < 0) [b, c] = [c, b];
+    const q = this.get(key, a[0], a[1]);
+    for (const p of [a, b, c]) { q.p.push(p[0], y, p[1]); q.n.push(0, 1, 0); q.u.push(p[0] / s, -p[1] / s); }
+  }
   /** beliebiges Viereck (vier Raumpunkte a,b,c,d reihum) mit Texturkoordinaten */
   quad(key, a, b, c, d, uv = [0, 0, 1, 0, 1, 1, 0, 1]) {
     const q = this.get(key, a[0], a[2]);
@@ -268,7 +274,9 @@ export function cityMaterials(renderer, mats) {
     cApron: wetSurface(new THREE.MeshStandardMaterial({ map: mats.sidewalk.map, color: 0xb4b1aa, roughness: 0.95, ...po(-9) }), { puddles: 0.9, dark: 0.6, gloss: 0.4 }),
     cSet: wetSurface(new THREE.MeshStandardMaterial({ map: cobble, color: 0xe6ddcd, roughness: 0.9, ...po(-9) }), { puddles: 0.5, dark: 0.62, gloss: 0.42 }),
     cLawn: new THREE.MeshStandardMaterial({ map: lawn, roughness: 1, ...po(-9) }),
-    cPath: new THREE.MeshStandardMaterial({ map: TX.dirtTexture(renderer), color: 0xf1e3c4, roughness: 1, ...po(-11) }),
+    cPath: new THREE.MeshStandardMaterial({ map: TX.terrainTexture(renderer), color: 0xe6cfa2, roughness: 1, ...po(-11) }),
+    cSand: new THREE.MeshStandardMaterial({ map: TX.terrainTexture(renderer), color: 0xf4dfae, roughness: 1, ...po(-11) }),
+    cTrack: new THREE.MeshStandardMaterial({ color: 0xa8553e, roughness: 0.95, ...po(-11) }),
     cCurb: mats.curb,
     cQuay: new THREE.MeshStandardMaterial({ map: quay, roughness: 0.95, side: THREE.DoubleSide }),
     cBed: new THREE.MeshStandardMaterial({ color: 0x4d5648, roughness: 1 }),
@@ -277,6 +285,8 @@ export function cityMaterials(renderer, mats) {
     cMarkY: mats.markYellow,
   };
 }
+
+const atRoad = (x, z, r) => { for (let k = 0; k < 8; k++) if (whatAt(x + Math.cos(k * 0.785) * r, z + Math.sin(k * 0.785) * r) === 1) return true; return false; };
 
 /** Bodenart hinter dem Gehweg */
 const YARD = { zentrum: ['cSlab', 3], mitte: ['cSlab', 3], altstadt: ['cSet', 2.6], strand: ['cSlab', 3], hang: ['cLawn', 5], west: ['cSlab', 3], fabrik: ['cApron', 4], hafen: ['cApron', 4] };
@@ -352,8 +362,9 @@ export function buildGround({ bag, colliders }) {
           continue;
         }
         if (deep) { emitCell(bag, key, cell, x, z, CURB + 0.012, size); continue; }
-        emitCell(bag, b.quay || !b.inner ? 'cSlab' : 'cWalk', full ? cell : clip(id, b.poly, x, z), x, z, CURB, 3);
-        if (b.inner && !b.quay) emitCell(bag, key, clip(`i${id}`, b.inner, x, z), x, z, CURB + 0.012, size);
+        const shore = b.use === 'park' && riverDist(x + 2, z + 2) < 32 && z < -106 && !atRoad(x + 2, z + 2, 6); // Ufer im Park: Wiese bis ans Wasser
+        emitCell(bag, shore ? 'cLawn' : b.quay || !b.inner ? 'cSlab' : 'cWalk', full ? cell : clip(id, b.poly, x, z), x, z, CURB, shore ? 5 : 3);
+        if (b.inner && !b.quay && !shore) emitCell(bag, key, clip(`i${id}`, b.inner, x, z), x, z, CURB + 0.012, size);
       }
     }
   }
@@ -461,8 +472,8 @@ function buildRiver(bag, colliders) {
       const a = W[i];
       const b = W[i + 1];
       const free = park(a[1]);
-      const ya = free ? SEA - 1.4 : H(a[0], a[1]) + CURB;
-      const yb = free ? SEA - 1.4 : H(b[0], b[1]) + CURB;
+      const ya = Math.max(free ? SEA - 1.4 : -Infinity, H(a[0], a[1]) + CURB);
+      const yb = Math.max(free ? SEA - 1.4 : -Infinity, H(b[0], b[1]) + CURB);
       const mx = (a[0] + b[0]) / 2;
       const mz = (a[1] + b[1]) / 2;
       const street = onStreet(mx, mz, 0);

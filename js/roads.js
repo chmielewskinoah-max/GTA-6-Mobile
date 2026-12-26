@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { ROADS, AIRFIELD, GORGE } from './layout.js';
-import { baseHeight, carveWater, smooth, nearestOnPolyline, snowCover } from './terrain.js';
+import { baseHeight, cityHeight, carveWater, smooth, nearestOnPolyline, snowCover } from './terrain.js';
+import { PANORAMA } from './city/streets.js';
+import { NEU } from './city/flag.js';
 
 // Straßen außerhalb des Rasters: weiche Kurven mit Höhenprofil (folgt geglättet dem Gelände,
 // begrenzte Steigung), Brücken, Markierungen, Leitplanken – und die Fahrwege für den Verkehr.
@@ -40,6 +42,11 @@ export const DEFS = {
   bergstrasse: {
     kind: 'country', priority: 2.5, layer: 2, shoulder: 2.5, blend: 14, smoothWin: 36, grade: 0.1,
     halfW: () => 3.8, mountain: true,
+  },
+  // Villenhügel (neue Stadt)
+  panorama: {
+    kind: 'country', priority: 2.2, layer: 2, shoulder: 3, blend: 12, smoothWin: 40, grade: 0.15, title: 'Panoramastraße',
+    halfW: (s, L) => 5 + smooth(26, 6, s) + smooth(26, 6, L - s), town: true, walk: [[0, 1e9]],
   },
   dorfstrasse: {
     kind: 'street', priority: 1.5, layer: 1, shoulder: 2.5, blend: 10, smoothWin: 30, grade: 0.06,
@@ -187,15 +194,16 @@ function crossing(a, b) {
 // ---------------------------------------------------------------- Netz
 
 export function buildRoadNetwork() {
-  const list = Object.entries(ROADS).map(([name, pts], i) => new Road(name, pts, DEFS[name], i));
+  const list = Object.entries(NEU ? { ...ROADS, panorama: PANORAMA } : ROADS).map(([name, pts], i) => new Road(name, pts, DEFS[name], i));
   const byName = Object.fromEntries(list.map((r) => [r.name, r]));
   const order = [...list].sort((a, b) => b.def.priority - a.def.priority);
 
   for (const road of order) {
     const def = road.def;
-    for (let i = 0; i < road.n; i++) road.y[i] = baseHeight(road.x[i], road.z[i]);
+    for (let i = 0; i < road.n; i++) road.y[i] = (def.town ? cityHeight : baseHeight)(road.x[i], road.z[i]);
     road.smoothY(def.smoothWin, false);
     const hold = (m) => Math.round(m / road.ds);
+    if (def.town) for (const i of [0, road.n - 1]) for (let k = 0; k < 3; k++) { const j = i ? i - k : k; road.fix(j, j, cityHeight(road.x[j], road.z[j])); }
     if (def.start) road.fix(0, hold(def.start.hold), def.start.y);
     if (def.end) road.fix(road.n - 1 - hold(def.end.hold), road.n - 1, def.end.y ?? road.y[road.n - 1]);
 

@@ -7,6 +7,7 @@ import { sidesOf, cornerLot, rowLot, overlap, ring, at } from './lots.js';
 import { drape } from './ground.js';
 import { SHOPS } from './facade.js';
 import { PLOTS } from './plots.js';
+import { buildSights } from './sights.js';
 
 // Häuser der Stadt. Jedes Viertel hat eigene Baustile, Höhen und Grundstücksgrößen; Ecken gibt es in
 // drei Arten: derselbe Raum hinter beiden Scheiben, abgeschrägt mit Eingang oder mit gemauertem Pfeiler.
@@ -31,7 +32,7 @@ const SCHIEFER = ['#4a5058', '#565b60', '#3f464c', '#5f5a55'].map(rgb);
 /** Farbe leicht verändern */
 const tone = (c, k) => [Math.min(1, c[0] * k), Math.min(1, c[1] * k), Math.min(1, c[2] * k)];
 
-export function buildHouses({ bag, colliders, H, put, mats, beacons }) {
+export function buildHouses({ bag, colliders, H, put, mats, beacons, villas }) {
   const B = new Builder();
   const out = { trees: [], palms: [], shops: [], podiums: [], doors: [], roofs: [], chimneys: [], garages: [] };
   let seed = 11;
@@ -456,7 +457,14 @@ export function buildHouses({ bag, colliders, H, put, mats, beacons }) {
       if (lot.corner && lot.P.length === 4 && st.roof === 'sattel') { st.roof = 'zelt'; }
       if (lot.cut) { st.corner = 'zu'; if (!Z.arc) st.eck = st.g; }
       if (Z.arc && lot.cut) st.corner = null;
-      const kind = lot.kind.slice();
+      // Seitenwand ohne Nachbarhaus: Fenster statt Brandwand
+      const kind = lot.kind.map((k, i) => {
+        if (k !== 'seite') return k;
+        const p = lot.P[i]; const q = lot.P[(i + 1) % lot.P.length]; const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        if (l < 4) return k;
+        const nx = ((q[1] - p[1]) / l) * 1.6; const nz = (-(q[0] - p[0]) / l) * 1.6;
+        return [0.2, 0.5, 0.8].some((t) => { const x = p[0] + (q[0] - p[0]) * t + nx; const z = p[1] + (q[1] - p[1]) * t + nz; return placed.some((P) => P !== lot.P && inPoly(P, x, z)); }) ? k : 'hof';
+      });
       const y = floorLevel(lot);
       const spec = { ...st, floors: f, y };
       const c = [(lot.P[0][0] + lot.P[lot.P.length >> 1][0]) / 2, (lot.P[0][1] + lot.P[lot.P.length >> 1][1]) / 2];
@@ -799,6 +807,9 @@ export function buildHouses({ bag, colliders, H, put, mats, beacons }) {
   }
   for (const c of corners) { R = mulberry32((c.x * 31 + c.z * 17) | 0); house(c.P, c.kind, c.spec); }
   out.corners = corners;
+  // besondere Orte: Rathaus, Oper, Kirche, Stadion, Parks …
+  R = mulberry32(99);
+  out.live = buildSights({ B, bag, house, style: (k) => STYLE[k](), ngon, colliders, H, out, tone, villas }).live;
   B.flush(put, mats);
   return out;
 }

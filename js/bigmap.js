@@ -32,8 +32,8 @@ const PLACES = [
   ...(NEU ? [
     { name: 'Innenstadt', x: 232, z: -20, big: true },
     { name: 'Altstadt', x: 60, z: 236, big: true },
-    { name: 'Stadtpark', x: -120, z: -160 },
-    { name: 'Villenhügel', x: 230, z: -350, big: true },
+    { name: 'Villenhügel', x: 200, z: -540, big: true },
+    { name: 'Nordhang', x: 230, z: -350 },
     { name: 'Strandviertel', x: 505, z: -60 },
     { name: 'Hafen', x: 610, z: 330 },
     { name: 'Weststadt', x: -120, z: 20 },
@@ -97,6 +97,7 @@ export class BigMap {
     // Kacheln je Detailstufe (Schlüssel j * n + i)
     this.levels = LEVELS.map((L) => ({ ...L, nx: Math.ceil(WW / L.size), nz: Math.ceil(WH / L.size), tiles: new Map() }));
     this.pool = [];
+    for (const p of minimap.world.city?.houses.live.places || []) if (p.id !== 'hafen' && p.id !== 'strand' && !PLACES.some((q) => q.name === p.name)) PLACES.push({ name: p.name, x: p.x, z: p.z, small: true });
 
     // Nebel: Erkundung weichgezeichnet, grau mit leichter Struktur
     this.fog = document.createElement('canvas');
@@ -836,7 +837,7 @@ export class BigMap {
       if (!ex.known(pl.x, pl.z)) continue;
       const [sx, sy] = toS(pl.x, pl.z);
       if (!inView(sx, sy, 80 * dpr)) continue;
-      const fs = Math.round((pl.big ? 15 : 12.5) * dpr * Math.max(0.85, Math.min(1.15, 0.9 + this.zoom * 0.4)));
+      const fs = Math.round((pl.big ? 15 : pl.small ? 10.5 : 12.5) * dpr * Math.max(0.85, Math.min(1.15, 0.9 + this.zoom * 0.4)));
       g.font = `italic 800 ${fs}px system-ui, -apple-system, sans-serif`;
       const hw = g.measureText(pl.name.toUpperCase()).width / 2 + 4 * dpr;
       const hh = fs * 0.62;

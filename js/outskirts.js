@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import { planVillas } from './city/villas.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SITES, AIRFIELD, TURBINES, POND, GORGE, WORLD } from './layout.js';
 import { sway } from './nature.js';
-import { fbm, vnoise, cityDistance, waterLevelAt, gorgeBed, snowCover, smooth } from './terrain.js';
+import { fbm, vnoise, cityDistance, waterLevelAt, gorgeBed, snowCover, smooth, cityHeight } from './terrain.js';
 import * as TX from './textures.js';
 import { PROP_GEOS } from './breakables.js';
 import { paint, box, cyl, place, flatQuad } from './geom.js';
@@ -157,7 +158,19 @@ function createPads() {
       for (const p of l) {
         const d = this.dist(p, x, z);
         if (d >= p.blend) continue;
-        const t = d / p.blend;
+        if (p.cut && h <= p.y) continue; // nur abtragen
+        if (p.fill) { // Böschung unterhalb einer Terrasse: aufschütten, weicher Fuß
+          const f = p.y - d * p.fill - d * d * 0.013 - h;
+          if (f > -1.2) h += f > 1.2 ? f : (f + 1.2) ** 2 / 4.8;
+          continue;
+        }
+        let b = p.blend;
+        if (p.cut) { // zur Straße hin kurz, zum Hang hin sanft
+          const lz = -(x - p.cx) * p.uz + (z - p.cz) * p.ux;
+          b = 6 + (b - 6) * smooth(-p.hd * 0.4, p.hd, lz);
+          if (d >= b) continue;
+        }
+        const t = d / b;
         const w = 1 - t * t * (3 - 2 * t);
         h += (p.y - h) * w;
       }
@@ -276,6 +289,7 @@ export function planOutskirts(net) {
   }
   // ---------- Skigebiet hinter dem Flugplatz ----------
   plan.ski = planSki(net, pads);
+  plan.villas = planVillas(net, pads, cityHeight);
   return plan;
 }
 

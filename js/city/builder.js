@@ -24,12 +24,15 @@ const LAYOUT = {
   hT: { uv: 2, color: 3 },              // Ziegeldächer
   hP: { color: 3 },                     // Anbauteile
   hD: { color: 3 },                     // feine Details (nur in der Nähe)
+  hG: { color: 3 },                     // leuchtet nachts in seiner Farbe
+  hW: { color: 3 },                     // Wasser in Becken
 };
 
 export class Builder {
   constructor() {
     this.tiles = new Map();
     this.seed = 1;
+    this.auto = false; // true: jede Fläche landet in der Kachel ihrer ersten Ecke
     this.ox = 0;
     this.oz = 0;
   }
@@ -50,6 +53,7 @@ export class Builder {
 
   /** Viereck a,b,c,d (gegen den Uhrzeigersinn von außen) in einen Topf mit Farbe */
   quad(key, a, b, c, d, color, uv = null) {
+    if (this.auto) this.at(a[0], a[2]);
     const q = this.bag(key);
     const ux = b[0] - a[0]; const uy = b[1] - a[1]; const uz = b[2] - a[2];
     const vx = c[0] - a[0]; const vy = c[1] - a[1]; const vz = c[2] - a[2];
@@ -66,6 +70,7 @@ export class Builder {
     }
   }
   tri(key, a, b, c, color, uv) {
+    if (this.auto) this.at(a[0], a[2]);
     const q = this.bag(key);
     const ux = b[0] - a[0]; const uy = b[1] - a[1]; const uz = b[2] - a[2];
     const vx = c[0] - a[0]; const vy = c[1] - a[1]; const vz = c[2] - a[2];
@@ -87,6 +92,7 @@ export class Builder {
   wall(p, q, y0, y1, o) {
     const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
     if (len < 0.02 || y1 - y0 < 0.02) return;
+    if (this.auto) this.at(p[0], p[1]);
     const b = this.bag('hF');
     const nx = (q[1] - p[1]) / len;
     const nz = -(q[0] - p[0]) / len;

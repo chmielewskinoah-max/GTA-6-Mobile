@@ -84,6 +84,18 @@ export const CITY_PROPS = {
       ]);
     },
   },
+  // Strandliegen mit Schirm (drei Farben), Blick = +z
+  ...Object.fromEntries(['#d1493a', '#2f7fb5', '#e9b53c'].map((c, n) => [`liege${n}`, {
+    def: { thr: 1.5, mass: 14, h: 2.3, hl: 1.1, hw: 0.9 },
+    geo: () => {
+      const bed = (x) => [
+        box(0.62, 0.06, 1.25, '#f3efe4', x, 0.32, 0.35), paintGeo(new THREE.BoxGeometry(0.62, 0.06, 0.75).rotateX(0.75).translate(x, 0.6, -0.52), '#f3efe4'), paintGeo(new THREE.BoxGeometry(0.5, 0.05, 1.2).translate(x, 0.385, 0.35), c),
+        ...[[-0.26, -0.2], [0.26, -0.2], [-0.26, 0.9], [0.26, 0.9]].map(([a, b]) => box(0.05, 0.34, 0.05, '#c9b48a', x + a, 0, b)),
+      ];
+      const cone = (s, col, y) => paintGeo(new THREE.ConeGeometry(1.35, 0.5, 8, 1, true).scale(s, 1, 1).translate(0, y, -0.3), col);
+      return mergeGeometries([cyl(0.03, 0.03, 2.3, 6, '#efe9da', 0, 0, -0.3), cone(1, c, 2.2), cone(-1, '#a99f8a', 2.19), ball(0.06, '#efe9da', 0, 2.47, -0.3, 0), ...bed(-0.72), ...bed(0.72)]);
+    },
+  }])),
   roller: { // Leih-Roller
     def: { thr: 2, mass: 18, h: 1.15, hl: 0.12, hw: 0.5, metal: true },
     geo: () => mergeGeometries([

@@ -181,6 +181,10 @@ export function streetSide({ lanes, H, houses, home, zoneOf }) {
   // ---------- Hof- und Gartenbäume aus houses.js ----------
   for (const [x, z, s] of houses.trees) if (riverDist(x, z) > 15 && x < coastX(z) - 20) out.trees.push([x, z, s, H(x, z) + CURB]);
   for (const [x, z, s] of houses.palms) out.palms.push([x, z, s, H(x, z) + CURB]);
+  if (houses.sandPalms) { out.palms.push(...houses.sandPalms); out.trees.push(...houses.sandTrees); }
+
+  // ---------- besondere Orte ----------
+  if (houses.live) { out.lamps.push(...houses.live.lamps); out.props.push(...houses.live.props); }
 
   // ---------- Ampeln ----------
   for (const n of lanes.nodes) {

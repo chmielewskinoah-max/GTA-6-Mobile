@@ -591,6 +591,8 @@ export function facadeMaterial(renderer, city) {
       .replace('#include <map_fragment>', FRAG_MAP)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = facRough;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = facMetal;')
+      // erleuchtete Fenster schlagen nachts durch den Dunst: Lichtermeer aus der Ferne
+      .replace('#include <fog_fragment>', '#include <fog_fragment>\n#ifdef USE_FOG\n  gl_FragColor.rgb += pow(min(winGlow, vec3(1.0)), vec3(0.55)) * fogFactor * uNow.y * 0.55 * exp(-vFogDepth * 0.0006);\n#endif')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += winGlow + diffuseColor.rgb * uAvg.z * (1.0 - facMetal) * vec3(0.20, 0.175, 0.14);');
   };
   mat.customProgramCacheKey = () => 'stadtFassade';

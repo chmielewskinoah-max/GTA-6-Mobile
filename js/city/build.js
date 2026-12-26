@@ -28,7 +28,7 @@ export function cityGround(H, x, z, y) {
   return RIVER_BED;
 }
 
-export function buildCity({ scene, renderer, put, mats, colliders, terrain, nightLights, roads }) {
+export function buildCity({ scene, renderer, put, mats, colliders, terrain, nightLights, roads, villas }) {
   const H = (x, z) => terrain.heightAt(x, z);
   measureJunctions();
   const lanes = new LaneNet(NET, roads);
@@ -36,7 +36,7 @@ export function buildCity({ scene, renderer, put, mats, colliders, terrain, nigh
   const M = cityMaterials(renderer, mats);
   const bag = new Bag(H);
   buildGround({ bag, colliders });
-  const houses = buildHouses({ bag, colliders, H, put, mats: houseMaterials(renderer, nightLights), beacons: nightLights.beacons });
+  const houses = buildHouses({ bag, colliders, H, put, mats: houseMaterials(renderer, nightLights), beacons: nightLights.beacons, villas });
   bag.flush(put, M);
   // Wasser: ein eigenes Netz für alles
   const wet = new Bag(H);
@@ -61,8 +61,19 @@ function houseMaterials(renderer, nightLights) {
     hR: wetSurface(new THREE.MeshStandardMaterial({ map: roofTexture(renderer), vertexColors: true, roughness: 0.95 }), { puddles: 0.5 }),
     hT: bounceLight(new THREE.MeshStandardMaterial({ map: roofTileTexture(renderer), vertexColors: true, roughness: 0.85 }), nightLights.city),
     hP: bounceLight(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), nightLights.city),
+    hG: glow(nightLights),
+    hW: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, metalness: 0.1 }),
     hD: bounceLight(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }), nightLights.city),
   };
+}
+
+/** Fenster und Lampen, die nachts in ihrer eigenen Farbe leuchten */
+function glow(nightLights) {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, emissive: 0xffe2b0, emissiveIntensity: 0 });
+  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance *= 0.25 + vColor.rgb * 3.0;'); };
+  m.customProgramCacheKey = () => 'cityGlow';
+  nightLights.windows.push(m);
+  return m;
 }
 
 /** Wasserflächen: Meer, Fluss, Parksee */

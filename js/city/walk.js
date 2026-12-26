@@ -3,8 +3,9 @@
 // hier den nächsten Gehweg.
 
 import { BLOCKS, RIM, NET } from './plan.js';
-import { inset, polyArea, inPoly } from './graph.js';
+import { inset, polyArea, inPoly, curve, resample } from './graph.js';
 import { along } from './ground.js';
+import { PARK_LOOP, PARK_LINKS, RIVER_PATH } from './streets.js';
 
 const CELL = 32;
 const K = 0.56;       // Lage auf dem Gehweg (0 = Bordstein, 1 = Hauswand)
@@ -57,13 +58,17 @@ export function buildWalks() {
     last = r.b;
   }
   flush();
+  // Parkwege
+  const ways = [];
+  for (const [P, links] of [[PARK_LOOP, PARK_LINKS], [RIVER_PATH, []]]) { add(resample(curve(P, false), 6), false); ways.push([rings[rings.length - 1], links]); }
 
   // ---------- Übergänge ----------
   const cross = [];
   /** nächste Stelle auf den Runden: { ring, i (Abschnitt), t, x, z, d } */
-  const nearest = (x, z, max) => {
+  const nearest = (x, z, max, ok = (r) => !ways.some((w) => w[0] === r)) => {
     let best = null;
     for (const r of rings) {
+      if (!ok(r)) continue;
       const n = r.P.length;
       for (let i = 0; i < (r.closed ? n : n - 1); i++) {
         const a = r.P[i];
@@ -91,6 +96,12 @@ export function buildWalks() {
       const B = nearest(p.x + p.tz * w, p.z - p.tx * w, 2.4);
       if (A && B && A.ring !== B.ring) cross.push([A, B]);
     }
+  }
+  // Zugänge der Parkwege zum nächsten Gehweg
+  for (const [ring, links] of ways) for (const l of links) {
+    const ends = [l[0], l[l.length - 1]].map((p) => ({ in: nearest(p[0], p[1], 4, (r) => r === ring), out: nearest(p[0], p[1], 16, (r) => r.block) }));
+    const A = ends.find((e) => e.in)?.in; const B = ends.find((e) => !e.in && e.out)?.out;
+    if (A && B) cross.push([A, B]);
   }
   for (const c of cross) for (const q of c) q.ring.cuts.push(q);
   for (const r of rings) {

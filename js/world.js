@@ -17,6 +17,7 @@ import { buildStops } from './stops.js';
 import { CityWindows, Beacons } from './windows.js';
 import { sway } from './nature.js';
 import { NEU } from './city/flag.js';
+import { SightsLive } from './city/sightslive.js';
 import { insidePoly, overPoly, pushOutOfPoly, rayPoly } from './polybox.js';
 import { cityHeight } from './terrain.js';
 import { covered, nearCity, coastX, zoneAt } from './city/plan.js';
@@ -710,6 +711,13 @@ export function buildWorld(scene, renderer) {
       out.r = tc.r; out.g = tc.g; out.b = tc.b;
     };
     const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: TX.terrainTexture(renderer), roughness: 1 });
+    // zweite, viel größere Lage derselben Textur: sonst sieht man auf Hängen aus der Ferne die Kacheln
+    terrainMat.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `
+        vec4 tFar = texture2D( map, vMapUv * 0.137 + 0.31 );
+        diffuseColor *= mix( texture2D( map, vMapUv ), tFar, 0.3 + 0.55 * smoothstep( 30.0, 220.0, length( vViewPosition ) ) );`);
+    };
+    terrainMat.customProgramCacheKey = () => 'terrain2';
     const edge = CITY_EDGE;
     const terrain = new Terrain(scene, terrainMat, {
       heightFn,
@@ -763,7 +771,7 @@ export function buildWorld(scene, renderer) {
     };
     const roadParts = buildRoadMeshes(net, mats, put, heightFn);
     colliders.push(...roadParts.colliders);
-    const city = NEU ? buildCity({ scene, renderer, put, mats, colliders, terrain, nightLights, roads: net }) : null;
+    const city = NEU ? buildCity({ scene, renderer, put, mats, colliders, terrain, nightLights, roads: net, villas: plan.villas }) : null;
 
     const treeSpots = [];
     const out = buildOutskirts(scene, renderer, { net, plan, heightFn, put, colliders, palmSpots, nightLights, mats, treeSpots, brk, bales, gunSites, rooms });
@@ -799,7 +807,7 @@ export function buildWorld(scene, renderer) {
       scene.add(m);
       meshes.push({ m, x0: b.ci * b.cell, z0: b.cj * b.cell, s: b.cell, far: b.key.startsWith('hD') ? 170 : Infinity }); // feine Hausteile nur in der Nähe
     }
-    return { city, net, plan, terrain, heightFn, colorFn, mapSurf, trees, meshes, lamps: roadParts.lamps, walks: [...roadParts.walks, ...out.walks], parking: out.parking, interiors: out.interiors, gunShops: out.gunShops, update: out.update, kit: out.kit };
+    return { city, net, plan, terrain, heightFn, colorFn, mapSurf, trees, meshes, lamps: roadParts.lamps, walks: [...roadParts.walks, ...out.walks], parking: [...out.parking, ...(city?.houses.live.cars || [])], interiors: out.interiors, gunShops: out.gunShops, update: out.update, kit: out.kit };
   }
 
   // Portal der eigenen Wohnung am Hochhaus (apartment.js)
@@ -813,6 +821,8 @@ export function buildWorld(scene, renderer) {
     palmSpots.push(...street.palms);
     lampSpots.push(...street.lamps);
   }
+  // Uhren, Brunnen, Riesenrad, Boote
+  const sightsLive = NEU ? new SightsLive({ scene, renderer, live: outer.city.houses.live, nightLights }) : null;
 
   // zusammengeführte Gebäude-Meshes
   for (const { material, geos } of buckets.values()) {
@@ -961,7 +971,7 @@ export function buildWorld(scene, renderer) {
       dummy.position.set(0, 0, out).applyMatrix4(dummy.matrix);
       dummy.position.y = y + 0.02;
       dummy.rotation.set(0, 0, 0);
-      if (lampH && x > -215) {
+      if (lampH && x > -215 && Math.abs(lampH(x, z) - y) < 0.6) {
         const px = dummy.position.x;
         const pz = dummy.position.z;
         dummy.position.y = lampH(px, pz) + CURB + 0.02;
@@ -1055,7 +1065,7 @@ export function buildWorld(scene, renderer) {
       for (const [ox, oz] of [[0, 0], [1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5], [2.5, 2.5], [-2.5, -2.5]]) {
         if (!free(x + ox, z + oz)) continue;
         const city = NEU ? nearCity(x, z) : Math.max(Math.abs(x), Math.abs(z)) < CITY_EDGE;
-        const y = NEU ? outer.terrain.heightAt(x + ox, z + oz) + (city ? CURB : 0) : city ? CURB : outer.terrain.heightAt(x + ox, z + oz);
+        const y = f.yy !== undefined ? f.yy : NEU ? outer.terrain.heightAt(x + ox, z + oz) + (city ? CURB : 0) : city ? CURB : outer.terrain.heightAt(x + ox, z + oz);
         list.push({ x: x + ox, z: z + oz, y: y + h, base: y, w: 2.1, h: 1.3, ...f });
         colliders.push({ minX: x + ox - 0.09, maxX: x + ox + 0.09, minZ: z + oz - 0.09, maxZ: z + oz + 0.09, minY: y - 1, maxY: y + h, cam: false, camPush: true });
         return;
@@ -1063,6 +1073,7 @@ export function buildWorld(scene, renderer) {
     };
     const [city, air, ski] = liveSpots.flags;
     if (home) for (const s of [-1, 1]) poleAt(city, home.door.x + Math.sin(home.rot) * 1.2 + Math.cos(home.rot) * s * 5.2, home.door.z + Math.cos(home.rot) * 1.2 - Math.sin(home.rot) * s * 5.2, 6.5, { art: 'split', c: ['#23262b', '#e6c26a', '#f4efe2'] });
+    (outer.city?.houses.live.flags || []).forEach((f, i) => poleAt(city, f.x, f.z, f.h, f.fix ? { art: 'split', c: ['#a8412f', '#f7f3ea', '#e6b43a'], yy: f.y } : [{ art: 'tri', c: ['#1f4f7a', '#f7f3ea', '#e6b43a'] }, { art: 'split', c: ['#e6b43a', '#1f4f7a', '#f7f3ea'] }][i % 2]));
     for (let k = 0; k < 3; k++) poleAt(air, -977.5, 22 + k * 3.4, 8, [{ art: 'tri', c: ['#20456b', '#f4f4f0', '#e8862e'] }, { art: 'split', c: ['#e8862e', '#20456b', '#bfe4ff'] }, { art: 'tri', c: ['#f4f4f0', '#20456b', '#f4f4f0'] }][k]);
     air.push({ x: -1058, z: -230, y: AIRFIELD.y + 6.6, base: null, art: 'sock', c: ['#ff7a1c', '#f7f3ea'] });
     const sq = outer.plan.ski.square;
@@ -1129,6 +1140,7 @@ export function buildWorld(scene, renderer) {
     const h = terrain.heightAt(x, z);
     const deck = net.deckAt(x, z);
     if (deck !== null && deck > h && y >= deck - 1.5) return deck;
+    if (NEU) { const v = outer.plan.villas.deckAt(x, z, y); if (v !== null && v > h) return v; } // Terrassen am Villenhügel
     return fieldTop(x, z, h + skiPlan.surfaceAt(x, z));
   }
 
@@ -1173,7 +1185,7 @@ export function buildWorld(scene, renderer) {
   function waterDepthAt(x, z, y = -Infinity) {
     if (!NEU && Math.abs(x) <= CITY_EDGE && Math.abs(z) <= CITY_EDGE) return 0;
     const wl = waterLevelAt(x, z);
-    return wl === null ? 0 : Math.max(0, wl - groundHeightAt(x, z, y));
+    return wl === null || y > wl + 0.3 ? 0 : Math.max(0, wl - groundHeightAt(x, z, y));
   }
 
   brk.build();
@@ -1709,6 +1721,7 @@ export function buildWorld(scene, renderer) {
   let visTimer = 0;
   function update(dt, cam) {
     outer.update(dt, cam);
+    sightsLive?.update(dt, cam, nightLights.hour ?? 12, nightLights.night ?? 0);
     if (city) city.waterMat.userData.time.value = (city.waterMat.userData.time.value + dt) % 3600;
     rooms.update(dt, cam, dt === 0);
     terrain.update(cam, viewDist, 2);
@@ -1770,6 +1783,7 @@ export function buildWorld(scene, renderer) {
     roads: net,
     terrain,
     parking: outer.parking,
+    villas: outer.plan.villas,
     walkRoutes: outer.walks,
     update,
     /** Innenräume: Aufbau in der Nähe, Außenwelt drinnen weglassen (rooms.js) */

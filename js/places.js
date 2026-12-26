@@ -17,9 +17,10 @@ const QUARTER = {
   hafen: P('city', 'Hafen', 'am Hafen'),
   fabrik: P('city', 'Fabrikviertel', 'im Fabrikviertel'),
   west: P('city', 'Weststadt', 'in der Weststadt'),
-  hang: P('city', 'Villenhügel', 'auf dem Villenhügel'),
+  hang: P('city', 'Nordhang', 'am Nordhang'),
 };
 const CITY_PARK = P('city', 'Stadtpark', 'im Stadtpark');
+const VILLAS = P('villas', 'Villenhügel', 'auf dem Villenhügel');
 const BEACH = P('beach', 'Strand', 'am Strand');
 const SEA_AT = P('sea', 'Meer', 'auf dem Meer');
 const EDGE = P('edge', 'Stadtrand', 'am Stadtrand');
@@ -53,6 +54,7 @@ export function placeAt(x, z, roads = null) {
       const w = whatAt(x, z);
       return w >= 10 && BLOCKS[w - 10].use === 'park' ? CITY_PARK : QUARTER[zoneAt(x, z)] || CITY;
     }
+    if (z < -440 && z > -780 && x > -190 && x < 560) return VILLAS;
     if (x > 440) return BEACH;
   } else if (Math.abs(x) < 212 && Math.abs(z) < 212) return CITY;
   if (x < -1580) {

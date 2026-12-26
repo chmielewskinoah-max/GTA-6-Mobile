@@ -485,11 +485,12 @@ export class Terrain {
     addEdge(north); addEdge(east); addEdge(south); addEdge(west);
 
     const index = [];
+    const hole = new Uint8Array(n * n);
     for (let j = 0; j < n; j++) {
       for (let i = 0; i < n; i++) {
         const x = ch.x0 + i * s;
         const z = ch.z0 + j * s;
-        if (this.holeFn(x, z, x + s, z + s)) continue;
+        if (this.holeFn(x, z, x + s, z + s)) { hole[j * n + i] = 1; continue; }
         const a = idx(i, j);
         const b = idx(i + 1, j);
         const cc = idx(i + 1, j + 1);
@@ -498,8 +499,11 @@ export class Terrain {
         index.push(a, cc, b, a, d, cc);
       }
     }
-    for (const { list, start } of edges) {
+    // Zelle hinter jedem Schürzenstück (Reihenfolge wie addEdge): keine Schürze an ausgelassenen Zellen
+    const behind = [(k) => k, (k) => k * n + n - 1, (k) => (n - 1) * n + n - 1 - k, (k) => (n - 1 - k) * n];
+    for (const [e, { list, start }] of edges.entries()) {
       for (let k = 0; k < list.length - 1; k++) {
+        if (hole[behind[e](k)]) continue;
         const a = list[k];
         const b = list[k + 1];
         const as = start + k;
