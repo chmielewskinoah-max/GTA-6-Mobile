@@ -41,10 +41,13 @@ import { measureViewport, viewW, viewH, viewInfo } from './viewport.js';
 import { SpawnPoint } from './spawnpoint.js';
 import { Workshops } from './workshop.js';
 import { TuningMenu } from './tuningui.js';
+import { Fader } from './fader.js';
+import { Apartment } from './apartment.js';
+import { Outfits } from './outfits.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.43.0 · Skifahren';
+const VERSION = '0.44.0 · Eigene Wohnung';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 
@@ -128,6 +131,7 @@ scene.add(sun, sun.target);
 
 // ---------- Spielobjekte ----------
 const world = buildWorld(scene, renderer);
+world.rooms.sun = sun;
 await loadStage(0.45, 'Figuren und Verkehr …');
 const player = new Player();
 player.position.copy(world.spawn);
@@ -310,6 +314,7 @@ survival.spawnPoint = spawnPoint;
 survival.placeAtSpawn();
 // Aktionspunkte in Gebäuden: Essen im Diner, Kaffee im Terminal-Café
 carCtl.onInteract = (id) => {
+  if (id.startsWith('home:')) return apartment.action(id);
   if (id === 'eat' || id === 'coffee') {
     const full = survival.hp >= 100;
     survival.hp = 100;
@@ -328,6 +333,11 @@ carCtl.onInteract = (id) => {
     skiMenu.open(); // Sporthaus Firngrat: Ski kaufen an der Kasse
   }
 };
+// Eigene Wohnung im Hochhaus (Schwarzblende, eigener Raum über der Karte) und Outfits
+const fader = new Fader();
+const outfits = new Outfits(player);
+const apartment = new Apartment({ renderer, scene, camera, world, player, tpCam, dayNight, traffic, survival, fader });
+apartment.onOutfit = () => survival.flash(`Outfit: ${outfits.next()}`);
 // Eigene Fahrzeuge, Geld, Händler
 const garage = new Garage({ traffic, world, player, carCtl, npcs, survival, audio: engineAudio });
 // Waffen: Inventar (gespeichert) und Treffer-System – Passanten, Autos und Spieler sind Trefferziele
@@ -441,7 +451,7 @@ const menu = new Menu(settings, {
   },
 });
 // Fahrzeug-Menü (pausiert ebenfalls)
-const thumbs = new CarThumbs(renderer, traffic, () => renderer.render(scene, camera));
+const thumbs = new CarThumbs(renderer, traffic, () => drawScene());
 const garageMenu = new GarageMenu({
   garage, thumbs, traffic, carCtl, survival, camera,
   onOpen() {
@@ -643,6 +653,15 @@ function plowBanks() {
   fx.snowSpray(banks.hitX, banks.hitY, banks.hitZ, (ox / ol) * push + ux * sp * 0.3, (oz / ol) * push + uz * sp * 0.3, Math.min(8, 2 + Math.round(moved * 3)));
 }
 
+/** Bild zeichnen: in Räumen nur, was man auch sieht (rooms.js), Autos nur im Bild. */
+function drawScene() {
+  const narrow = world.preRender(camera);
+  apartment.beforeDraw(camera);
+  if (!world.rooms.inside?.detached) traffic.cull(camera, narrow); // in der Wohnung ist die Karte ganz weg
+  renderer.render(scene, camera);
+  world.postRender();
+}
+
 let roomLightV = 0;
 function frame(now) {
   requestAnimationFrame(frame);
@@ -655,6 +674,8 @@ function frame(now) {
   // beim Tod kurz Zeitlupe
   const dt = realDt * survival.timeScale * guns.timeScale; // (Waffenrad offen: Zeitlupe)
   const input = survival.filter(controls.read());
+  fader.update(realDt);
+  if (fader.active) { input.moveX = input.moveY = 0; input.jump = input.sprint = false; }
 
   // beim Zielen / im Zielfernrohr feiner umsehen
   tpCam.rotate(input.lookX * guns.lookMul, input.lookY * guns.lookMul);
@@ -691,7 +712,7 @@ function frame(now) {
   const roomDist = world.interiorAt(player.position.x, player.position.z, player.position.y);
   tpCam.indoor = roomDist ? (carCtl.driving ? roomDist + 2.5 : roomDist) : 0;
   // Raumlicht für Figuren (sonst wären sie nachts in hellen Räumen fast schwarz)
-  const roomT = roomDist ? 0.1 + (dayNight.night ?? 0) * 0.4 : 0;
+  const roomT = apartment.inside ? apartment.roomLight : roomDist ? 0.1 + (dayNight.night ?? 0) * 0.4 : 0;
   roomLightV += (roomT - roomLightV) * Math.min(1, dt * 3);
   setRoomLight(roomLightV);
   if (shop.camActive) {
@@ -745,6 +766,9 @@ function frame(now) {
   }
   shop.postCamera(dt);
   tuningMenu.update();
+  apartment.update(dt);
+  const scopeFov = apartment.scopeCamera();
+  if (scopeFov) player.object.visible = false;
   // Waffe: Zielen, Feuern, Haltung (nach der Kamera: geschossen wird dorthin, wo sie hinschaut)
   guns.update(dt, input);
   npcs.update(dt, player, camera, busy && carCtl.state !== 'ski');
@@ -772,7 +796,7 @@ function frame(now) {
     if (!kickT && fovKick < 0.02) fovKick = 0;
   }
   // Zielen zoomt etwas heran, das Zielfernrohr stark
-  const fov = guns.fov(baseFov + fovKick);
+  const fov = scopeFov || guns.fov(baseFov + fovKick);
   if (Math.abs(fov - camera.fov) > 0.005) {
     camera.fov = fov;
     camera.updateProjectionMatrix();
@@ -796,8 +820,7 @@ function frame(now) {
     clockEl.classList.toggle('night', dayNight.isNight);
   }
 
-  traffic.cull(camera); // nur Autos im Bild an die Grafikkarte
-  renderer.render(scene, camera);
+  drawScene();
   fpsMeter.frame(frameStart);
 }
 
@@ -835,8 +858,7 @@ function primeAround() {
     camera.position.set(p.x, p.y + 2.5, p.z);
     camera.lookAt(p.x + Math.sin(a), p.y + 2.3, p.z + Math.cos(a));
     world.update(0, camera.position);
-    traffic.cull(camera);
-    renderer.render(scene, camera);
+    drawScene();
   }
 }
 await loadStage(0.55, 'Grafik wird vorbereitet …');
@@ -859,4 +881,4 @@ overlay.classList.add('ready');
 overlay.addEventListener('pointerdown', startGame, { once: true });
 
 // für Debugging / Tests
-window.__game = { player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls, skiFx, skiScore, updateSkiResume, skiLocker, skiMenu, strapOn, inSkiArea };
+window.__game = { drawScene, player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls, skiFx, skiScore, updateSkiResume, skiLocker, skiMenu, strapOn, inSkiArea, fader, apartment, outfits };

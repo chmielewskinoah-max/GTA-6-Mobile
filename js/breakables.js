@@ -76,7 +76,8 @@ export const PROP_GEOS = {
 // ---------------------------------------------------------------- Verwaltung
 
 export class Breakables {
-  constructor(scene) {
+  constructor(scene, pools = null) {
+    this.pools = pools;
     this.scene = scene;
     this.items = [];
     this.grid = new Map();
@@ -142,6 +143,18 @@ export class Breakables {
   build() {
     for (const k of this.kinds.values()) {
       if (!k.mats.length) continue;
+      if (this.pools && !k.colorable) {
+        // nur Teile im Bild zeichnen, kleine Sachen in der Ferne weglassen (instpool.js)
+        k.geo.computeBoundingBox();
+        const bb = k.geo.boundingBox;
+        const cy = (bb.min.y + bb.max.y) / 2;
+        const r = Math.max(Math.hypot(bb.max.x, bb.max.z), Math.hypot(bb.min.x, bb.min.z), Math.hypot(bb.max.x, bb.min.z), Math.hypot(bb.min.x, bb.max.z));
+        const R = Math.hypot(r, (bb.max.y - bb.min.y) / 2);
+        k.mesh = this.pools.add({ n: k.mats.length, cy, r: R, far: R < 1.3 ? 280 : Infinity, parts: [{ hi: k.geo, mat: k.material, shadow: k.shadow }] });
+        k.mats.forEach((m, i) => k.mesh.setMatrixAt(i, m));
+        k.mats = null;
+        continue;
+      }
       const mesh = new THREE.InstancedMesh(k.geo, k.material, k.mats.length);
       k.mats.forEach((m, i) => mesh.setMatrixAt(i, m));
       if (k.colorable) k.colors.forEach((c, i) => mesh.setColorAt(i, _c.set(c ?? 0xffffff)));

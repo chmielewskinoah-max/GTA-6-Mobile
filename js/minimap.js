@@ -295,6 +295,7 @@ export class Minimap {
     for (const b of w.bays || []) add('repair', b.door.x, b.door.z, b.name);
     if (w.dealer) add('dealer', w.dealer.x, w.dealer.z);
     for (const g of w.gunShops || []) add('gun', g.x, g.z, `Waffenladen „${g.name}“`);
+    if (w.home) add('home', w.home.door.x, w.home.door.z, 'Eigene Wohnung');
     const gas = w.sites?.gas;
     if (gas) add('gas', gas.cx, gas.cz);
     for (const it of this.mapInteractions()) {
@@ -960,7 +961,7 @@ const GORGE_BOX = (() => {
 
 /** Rundes Symbol mit kleinem Bildchen. */
 export function drawBlip(g, type, x, y, r) {
-  const bg = { repair: '#e2852a', dealer: '#2f9b58', gas: '#d24a3c', food: '#3f7fd1', coffee: '#8a5a3c', car: '#18a8e8', gun: '#353b47', spawn: '#f0b400', ski: '#c0392b' }[type] || '#555';
+  const bg = { repair: '#e2852a', dealer: '#2f9b58', gas: '#d24a3c', food: '#3f7fd1', coffee: '#8a5a3c', car: '#18a8e8', gun: '#353b47', spawn: '#f0b400', ski: '#c0392b', home: '#7a4fc4' }[type] || '#555';
   g.beginPath();
   g.arc(x, y, r, 0, Math.PI * 2);
   g.fillStyle = bg;
@@ -1058,6 +1059,12 @@ export function drawBlip(g, type, x, y, r) {
       g.quadraticCurveTo(sd * s * 0.78, -s * 0.92, sd * s * 0.95, -s * 0.8);
       g.stroke();
     }
+  } else if (type === 'home') {
+    // Eigene Wohnung: Hochhaus mit Fenstern
+    g.fillRect(-s * 0.55, -s * 0.9, s * 1.1, s * 1.8);
+    g.fillStyle = bg;
+    for (let i = 0; i < 3; i++) for (const k of [-0.32, 0.08]) g.fillRect(s * k, -s * 0.66 + i * s * 0.44, s * 0.24, s * 0.24);
+    g.fillRect(-s * 0.16, s * 0.62, s * 0.32, s * 0.28);
   } else if (type === 'spawn') {
     // Spawnpunkt: Haus (dunkel auf Gelb)
     g.fillStyle = '#1b1f26';

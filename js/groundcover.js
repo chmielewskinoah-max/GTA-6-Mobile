@@ -171,6 +171,7 @@ export class GroundCover {
       m.setColorAt(0, new THREE.Color(1, 1, 1)); // Instanzfarbe von Anfang an (kein Neukompilieren)
       m.instanceColor.setUsage(THREE.DynamicDrawUsage);
       m.count = 0;
+      m.userData.outdoor = true;
       m.frustumCulled = false; // liegt ohnehin rund um die Kamera
       m.receiveShadow = true;
       m.visible = false;

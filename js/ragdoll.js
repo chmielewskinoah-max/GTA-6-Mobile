@@ -88,6 +88,12 @@ export function step(obj, rig, dt, world, lieTime = 1.6) {
   return rd.phase;
 }
 
+/** Boden unter dem Körper – auch Zwischendecken, Dächer und die Wohnung hoch oben. */
+function groundUnder(world, x, z, y) {
+  const g = world.groundHeightAt(x, z, y);
+  return world.supportAt ? Math.max(g, world.supportAt(x, z, y - 0.3, 0.05)) : g;
+}
+
 function bodyAxis(rd, out) {
   _q.setFromAxisAngle(Y, rd.yaw);
   _q2.setFromAxisAngle(X, rd.pitch);
@@ -105,7 +111,8 @@ function simulate(rd, dt, world) {
     rd.axial += rd.axialV * h;
     rd.yaw += rd.yawV * h;
     // nicht durch Wände fliegen
-    _v.set(rd.c.x, rd.c.y - 0.6, rd.c.z);
+    // (Füße nicht unter den Boden, auf dem er liegt – sonst schöbe ihn eine Zwischendecke seitlich hinaus)
+    _v.set(rd.c.x, Math.max(rd.c.y - 0.6, Math.min(rd.c.y, (rd.g ?? -Infinity) + 0.05)), rd.c.z);
     if (world.resolveCollisions(_v, 0.3, 1.2)) {
       const dx = _v.x - rd.c.x;
       const dz = _v.z - rd.c.z;
@@ -121,7 +128,7 @@ function simulate(rd, dt, world) {
     }
     // Bodenkontakt: tiefster Punkt des Körpers (Füße, Kopf oder Rumpf)
     bodyAxis(rd, _ax);
-    const g = world.groundHeightAt(rd.c.x, rd.c.z, rd.c.y + 0.5);
+    const g = (rd.g = groundUnder(world, rd.c.x, rd.c.z, rd.c.y + 0.5));
     const low = Math.min(rd.c.y - Math.abs(_ax.y) * Math.max(COM, HEAD), rd.c.y) - THICK;
     if (low < g) {
       rd.c.y += g - low;
@@ -171,7 +178,7 @@ function settle(rd, dt, world) {
   rd.axial = wrap(rd.axial);
   let d = wrap(tA - rd.axial);
   rd.axial += d * Math.min(1, dt * 6);
-  const g = world.groundHeightAt(rd.c.x, rd.c.z, rd.c.y + 0.5 + (rd.sink || 0));
+  const g = groundUnder(world, rd.c.x, rd.c.z, rd.c.y + 0.5 + (rd.sink || 0));
   rd.c.y += (g + THICK - (rd.sink || 0) - rd.c.y) * Math.min(1, dt * 10);
 }
 
@@ -286,7 +293,7 @@ function getUp(obj, rig, rd, dt, world) {
   }
   const fx = Math.sin(rd.yaw);
   const fz = Math.cos(rd.yaw);
-  const g = world.groundHeightAt(rd.feet.x, rd.feet.z, rd.feet.y + 0.5);
+  const g = groundUnder(world, rd.feet.x, rd.feet.z, rd.feet.y + 0.5);
   const p = _pose;
   if (t < T1) {
     // 1) Oberkörper aufrichten (sitzen), Arme nach vorne

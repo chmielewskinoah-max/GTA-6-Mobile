@@ -62,7 +62,7 @@ function neonMat(map) {
 export function buildGunShop(K, site, ctx = {}) {
   const S = GUN_SHOPS[site.id];
   const alpine = S.style === 'alpine';
-  const F = K.frame(site.x, site.z, site.rot, site.y);
+  const F = K.frame(site.x, site.z, site.rot, site.y, `waffen:${site.id}`);
   const M = K.M;
   const hw = W / 2;
   const hd = D / 2;

@@ -1,3 +1,4 @@
+import { passCount } from './instpool.js';
 import * as THREE from 'three';
 import { BLOCK, HALF_BLOCKS } from './world.js';
 import { buildCarTypes, carMaterials, driverGeometries, wheelLoGeometry, DRIVER_SCALE } from './cars.js';
@@ -113,6 +114,7 @@ function matrixStore(n) {
     },
   };
 }
+const _flags = [];
 const _pose = { y: 0, pitch: 0, roll: 0, roof: false };
 const NO_BREAK = [0, 0, 0, 0];
 const _v1 = { x: 0, z: 0 };
@@ -142,6 +144,8 @@ export class Traffic {
     this.rand = mulberry32(777);
     this.steerGripScale = 1.25; // aus der Einstellung „Lenkbegrenzung bei Tempo“ (80 % → 1,25)
     this.hiCap = HI_CAP;
+    this.shadowRange = 72;  // so weit weg kann ein Auto noch einen Schatten in die Schattenkarte werfen
+    this.driverRange = 75;
     this.lodIn = LOD_IN;        // Detailgrad (Einstellung): ab hier detaillierte Modelle
     this.lodOut = LOD_OUT;
     const rand = this.rand;
@@ -283,12 +287,17 @@ export class Traffic {
       t.loStore = matrixStore(n);
       t.loCol = new Float32Array(n * 3).fill(1);
       t.loCars = [];
-      t.hiMesh = PARTS.map((part) => mk(t.hi[part], mats[part], HI_CAP_MAX, part !== 'lights'));
-      t.hiWheels = mk(t.wheelHi, mats.wheel, HI_CAP_MAX * 4, true);
+      // Detaillierte Autos ebenso: zuerst die im Bild, dahinter die, von denen man nur den Schatten
+      // sehen kann. Bild und Schatten zeichnen dann verschieden viele Instanzen (passCount).
+      t.hiMesh = PARTS.map((part) => passCount(mk(t.hi[part], mats[part], HI_CAP_MAX, part !== 'lights', true)));
+      for (const m of t.hiMesh) m.instanceMatrix = t.hiMesh[0].instanceMatrix;
+      t.hiWheels = passCount(mk(t.wheelHi, mats.wheel, HI_CAP_MAX * 4, true, true));
       // Instanzfarbe von Anfang an anlegen (sonst späteres Neukompilieren des Shaders)
       for (let i = 0; i < HI_CAP_MAX; i++) t.hiMesh[0].setColorAt(i, white);
+      t.hiMesh[0].instanceColor.setUsage(THREE.DynamicDrawUsage);
+      t.hiStore = matrixStore(HI_CAP_MAX);
+      t.hiWheelStore = matrixStore(HI_CAP_MAX * 4);
       t.hiCars = [];
-      this.setHiCount(t);
     });
     this.wheels = mk(wheelLoGeometry(), mats.wheel, all.length * 4, false, true);
     this.wheels.count = 0;
@@ -355,20 +364,24 @@ export class Traffic {
     this.driverTorso = new THREE.InstancedMesh(dg.torso, dmat, MAX_TRAFFIC + 1);
     this.driverHead = new THREE.InstancedMesh(dg.head, dmat, MAX_TRAFFIC + 1);
     const tmpC = new THREE.Color();
+    // Farben und Matrizen je Fahrer; cull() packt nur die in der Nähe und im Bild in die Instanzen
+    // (Schatten braucht es keinen: die Figur sitzt im Auto, das selbst einen wirft)
+    this.driverStore = matrixStore(MAX_TRAFFIC + 1);
+    this.driverCol = [new Float32Array((MAX_TRAFFIC + 1) * 3), new Float32Array((MAX_TRAFFIC + 1) * 3)];
     for (let i = 0; i <= MAX_TRAFFIC; i++) {
       const own = i === MAX_TRAFFIC;
-      this.driverTorso.setColorAt(i, tmpC.set(own ? '#7a7d55' : SHIRTS[(rand() * SHIRTS.length) | 0]));
-      this.driverHead.setColorAt(i, tmpC.set(own ? '#c08a62' : SKIN_TONES[(rand() * SKIN_TONES.length) | 0]));
-      this.driverTorso.setMatrixAt(i, HIDDEN);
-      this.driverHead.setMatrixAt(i, HIDDEN);
+      tmpC.set(own ? '#7a7d55' : SHIRTS[(rand() * SHIRTS.length) | 0]).toArray(this.driverCol[0], i * 3);
+      tmpC.set(own ? '#c08a62' : SKIN_TONES[(rand() * SKIN_TONES.length) | 0]).toArray(this.driverCol[1], i * 3);
     }
+    this.driverHead.instanceMatrix = this.driverTorso.instanceMatrix;
     for (const m of [this.driverTorso, this.driverHead]) {
+      m.setColorAt(0, tmpC);
+      m.instanceColor.setUsage(THREE.DynamicDrawUsage);
       m.frustumCulled = false;
-      m.castShadow = true;
+      m.castShadow = false;
       m.matrixAutoUpdate = false;
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       scene.add(m);
-      this.meshes.push(m);
     }
 
     for (const c of all) {
@@ -400,10 +413,6 @@ export class Traffic {
   recolor(c) {
     const t = this.types[c.type];
     c.color.toArray(t.loCol, c.slot * 3);
-    if (c.hiSlot >= 0) {
-      t.hiMesh[0].setColorAt(c.hiSlot, c.color);
-      t.hiMesh[0].instanceColor.needsUpdate = true;
-    }
   }
 
   /** Schaden vergessen (Auto wird für einen neuen Verkehrsteilnehmer wiederverwendet). */
@@ -481,10 +490,9 @@ export class Traffic {
     } else {
       const hi = c.hiSlot >= 0;
       const slot = hi ? c.hiSlot : c.slot;
-      const wheels = hi ? t.hiWheels : this.wheelStore;
+      const wheels = hi ? t.hiWheelStore : this.wheelStore;
       const wheelSlot = hi ? c.hiSlot * 4 : c.wheelSlot;
-      if (hi) for (const m of t.hiMesh) m.setMatrixAt(slot, _mb);
-      else t.loStore.setMatrixAt(slot, _mb);
+      (hi ? t.hiStore : t.loStore).setMatrixAt(slot, _mb);
       // Räder: Geometrie hat Radius 1 und Breite 1 → pro Rad skalieren (vorne/hinten verschieden)
       t.wheels.forEach((wh, i) => {
         if (D && D.tire[i] === 2) { wheels.setMatrixAt(wheelSlot + i, HIDDEN); return; }
@@ -508,24 +516,14 @@ export class Traffic {
 
   // ---------- Detailstufen ----------
 
-  setHiCount(t) {
-    const n = t.hiCars.length;
-    for (const m of t.hiMesh) { m.count = n; m.visible = n > 0; }
-    t.hiWheels.count = n * 4;
-    t.hiWheels.visible = n > 0;
-  }
-
   /** Auto bekommt das volle Modell (falls ein Platz frei ist). */
   takeHi(c) {
     const t = this.types[c.type];
     if (c.vis || t.hiCars.length >= this.hiCap) return false;
     c.hiSlot = t.hiCars.length;
     t.hiCars.push(c);
-    t.hiMesh[0].setColorAt(c.hiSlot, c.color);
-    t.hiMesh[0].instanceColor.needsUpdate = true;
     t.loStore.setMatrixAt(c.slot, HIDDEN);
     for (let i = 0; i < 4; i++) this.wheelStore.setMatrixAt(c.wheelSlot + i, HIDDEN);
-    this.setHiCount(t);
     this.writeMatrices(c);
     return true;
   }
@@ -539,11 +537,8 @@ export class Traffic {
     if (last !== c) {
       t.hiCars[s] = last;
       last.hiSlot = s;
-      t.hiMesh[0].setColorAt(s, last.color);
-      t.hiMesh[0].instanceColor.needsUpdate = true;
       this.writeMatrices(last);
     }
-    this.setHiCount(t);
   }
 
   /** Detailgrad: f = 1 Standard; kleiner = Autos früher vereinfacht. */
@@ -584,8 +579,7 @@ export class Traffic {
   }
 
   writeDriver(slot, matrix) {
-    this.driverTorso.setMatrixAt(slot, matrix || HIDDEN);
-    this.driverHead.setMatrixAt(slot, matrix || HIDDEN);
+    this.driverStore.setMatrixAt(slot, matrix || HIDDEN);
   }
 
   flush() {
@@ -597,9 +591,102 @@ export class Traffic {
    * Kamerabild liegen (inkl. Sichtweite) – dicht gepackt, damit unsichtbare Autos nichts kosten.
    * Am Bild ändert sich nichts: was außerhalb liegt, wäre ohnehin nicht zu sehen.
    */
-  cull(camera) {
+  /** Detaillierte Autos: erst die im Bild, dann die, die nur einen Schatten ins Bild werfen können. */
+  cullHi(camera, F) {
+    const cx = camera.position.x;
+    const cz = camera.position.z;
+    for (const t of this.types) {
+      const list = t.hiCars;
+      const im = t.hiMesh[0].instanceMatrix;
+      const wm = t.hiWheels.instanceMatrix;
+      const ic = t.hiMesh[0].instanceColor;
+      const S = t.hiStore;
+      const W = t.hiWheelStore;
+      let k = 0;
+      let seen = 0;
+      if (list.length) {
+        _sph.radius = t.length * 0.6 + 1.5;
+        _flags.length = 0;
+        for (let s = 0; s < list.length; s++) {
+          const o = s * 16;
+          _sph.center.set(S.src[o + 12], S.src[o + 13] + 0.7, S.src[o + 14]);
+          const f = S.hidden[s] ? 0 : F.intersectsSphere(_sph) ? 2
+            : Math.hypot(_sph.center.x - cx, _sph.center.z - cz) < this.shadowRange ? 1 : 0;
+          _flags.push(f);
+        }
+        for (let pass = 2; pass > 0; pass--) {
+          for (let s = 0; s < list.length; s++) {
+            if (_flags[s] !== pass) continue;
+            const a = s * 16;
+            for (let i = 0; i < 16; i++) im.array[k * 16 + i] = S.src[a + i];
+            list[s].color.toArray(ic.array, k * 3);
+            for (let w = 0; w < 4; w++) {
+              const b = (k * 4 + w) * 16;
+              const wa = (s * 4 + w) * 16;
+              const off = W.hidden[s * 4 + w];
+              for (let i = 0; i < 16; i++) wm.array[b + i] = off ? 0 : W.src[wa + i];
+            }
+            k++;
+          }
+          if (pass === 2) seen = k;
+        }
+      }
+      for (const m of t.hiMesh) {
+        m.visible = m.castShadow ? k > 0 : seen > 0;
+        m.nView = seen;
+        m.nShadow = k;
+        m.count = k;
+      }
+      t.hiWheels.visible = k > 0;
+      t.hiWheels.nView = seen * 4;
+      t.hiWheels.nShadow = k * 4;
+      t.hiWheels.count = k * 4;
+      if (!k) continue;
+      for (const [a, n] of [[im, k * 16], [wm, k * 64], [ic, k * 3]]) {
+        a.clearUpdateRanges();
+        a.addUpdateRange(0, n);
+        a.needsUpdate = true;
+      }
+    }
+  }
+
+  /** Fahrer: nur in der Nähe und im Bild (hinter Glas, klein – weiter weg nicht zu erkennen). */
+  cullDrivers(camera, F) {
+    const S = this.driverStore;
+    const im = this.driverTorso.instanceMatrix;
+    const c0 = this.driverTorso.instanceColor;
+    const c1 = this.driverHead.instanceColor;
+    let k = 0;
+    _sph.radius = 1.2;
+    for (let s = 0; s <= MAX_TRAFFIC; s++) {
+      if (S.hidden[s]) continue;
+      const o = s * 16;
+      _sph.center.set(S.src[o + 12], S.src[o + 13] + 0.5, S.src[o + 14]);
+      if (_sph.center.distanceToSquared(camera.position) > this.driverRange * this.driverRange || !F.intersectsSphere(_sph)) continue;
+      for (let i = 0; i < 16; i++) im.array[k * 16 + i] = S.src[o + i];
+      for (let i = 0; i < 3; i++) {
+        c0.array[k * 3 + i] = this.driverCol[0][s * 3 + i];
+        c1.array[k * 3 + i] = this.driverCol[1][s * 3 + i];
+      }
+      k++;
+    }
+    for (const m of [this.driverTorso, this.driverHead]) {
+      m.count = k;
+      m.visible = k > 0;
+    }
+    if (!k) return;
+    for (const [a, n] of [[im, k * 16], [c0, k * 3], [c1, k * 3]]) {
+      a.clearUpdateRanges();
+      a.addUpdateRange(0, n);
+      a.needsUpdate = true;
+    }
+  }
+
+  /** narrow: engerer Sichtkegel (Blick aus einem Raum durchs Fenster), sonst null. */
+  cull(camera, narrow = null) {
     camera.updateMatrixWorld();
-    _pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    if (narrow) _pv.copy(narrow);
+    else _pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     const F = this.cullFrustum.setFromProjectionMatrix(_pv);
     const ws = this.wheelStore;
     const wsrc = ws.src;
@@ -646,6 +733,8 @@ export class Traffic {
         ic.needsUpdate = true;
       }
     }
+    this.cullHi(camera, F);
+    this.cullDrivers(camera, F);
     this.wheels.count = kw;
     this.wheels.visible = kw > 0;
     if (kw) {

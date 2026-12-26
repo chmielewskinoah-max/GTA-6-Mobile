@@ -45,6 +45,7 @@ const LEGEND = [
   ['coffee', 'Café'],
   ['gun', 'Waffenladen'],
   ['ski', 'Sporthaus (Ski)'],
+  ['home', 'Eigene Wohnung'],
   ['car', 'Dein Auto'],
 ];
 

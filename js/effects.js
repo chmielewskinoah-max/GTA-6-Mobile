@@ -186,6 +186,7 @@ class ParticlePool {
     this.mat.uniforms.map.value = map;
     this.points = new THREE.Points(g, this.mat);
     this.points.frustumCulled = false;
+    this.points.userData.effect = true; // auch in der Wohnung zeichnen (rooms.js)
     this.points.renderOrder = additive ? 6 : 5;
     scene.add(this.points);
   }
@@ -289,6 +290,7 @@ class ChunkPool {
   constructor(scene, geo, mat, cap, shadow = false) {
     this.mesh = new THREE.InstancedMesh(geo, mat, cap);
     this.mesh.frustumCulled = false;
+    this.mesh.userData.effect = true; // auch in der Wohnung zeichnen (rooms.js)
     this.mesh.castShadow = shadow;
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.parts = [];
@@ -526,6 +528,7 @@ class Decals {
     });
     this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), this.mat, cap);
     this.mesh.frustumCulled = false;
+    this.mesh.userData.effect = true; // auch in der Wohnung zeichnen (rooms.js)
     this.mesh.renderOrder = 1;
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.list = [];
@@ -591,6 +594,7 @@ class Tracers {
     const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
     this.mesh = new THREE.InstancedMesh(geo, mat, cap);
     this.mesh.frustumCulled = false;
+    this.mesh.userData.effect = true; // auch in der Wohnung zeichnen (rooms.js)
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.renderOrder = 6;
     this.list = [];

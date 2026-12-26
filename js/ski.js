@@ -1273,7 +1273,7 @@ export function buildSki(scene, renderer, ctx) {
 
   function buildGarage(b) {
     // offene Halle für die Pistenraupe (Tor zur Straße, lokal +z)
-    const F = K.frame(b.x, b.z, b.rot, b.y);
+    const F = K.frame(b.x, b.z, b.rot, b.y, 'raupengarage');
     const X = b.w / 2;
     const Z = b.d / 2;
     const sk = (side) => ({ side, color: '#8a5a33', mat: propMat });
@@ -1283,7 +1283,7 @@ export function buildSki(scene, renderer, ctx) {
     F.wall(-X, Z, -X + 1.2, Z, { h: 6, color: '#cfc8bd', skin: sk(1) });
     F.wall(X - 1.2, Z, X, Z, { h: 6, color: '#cfc8bd', skin: sk(1) });
     F.box(0, 5.2, Z - 0.1, b.w - 2.4, 0.8, 0.25, '#8a5a33', { mat: propMat });
-    F.floor(-X + 0.2, -Z + 0.2, X - 0.2, Z - 0.2, 0.02, K.M.concrete, 3);
+    F.floor(-X + 0.2, -Z + 0.2, X - 0.2, Z - 0.2, 0.06, K.M.concrete, 3);
     F.box(0, 6, 0, b.w + 1.2, 0.4, b.d + 1.6, '#4a4f55', { mat: propMat });
     F.box(0, 6.4, 0, b.w + 1.0, 0.2, b.d + 1.4, '#f2f5f8', { mat: propMat });
     // Decke 8 cm unter dem Dach – deckungsgleich mit der Dachunterseite flimmerte sie
@@ -1292,11 +1292,12 @@ export function buildSki(scene, renderer, ctx) {
     F.box(X - 1, 0, -Z + 1.5, 0.8, 2.2, 2.6, '#6c737a', { mat: K.M.steel, col: FURN });
     F.lamp(0, 5.92, 0, 2.4, 0.4);
     F.zone(-X, -Z, X, Z, -0.5, 6, 3.2);
+    F.opening(-X + 1.2, Z, X - 1.2, Z, 0, 5.2, 0, 1);
     ski.garageSpot = { x: b.x, z: b.z, rot: b.rot, y: b.y };
   }
 
   function buildHut(b) {
-    const F = K.frame(b.x, b.z, b.rot, b.y);
+    const F = K.frame(b.x, b.z, b.rot, b.y, 'huette');
     const M = K.M;
     const FL = 0.5;
     const CE = 3.7;
@@ -1384,6 +1385,7 @@ export function buildSki(scene, renderer, ctx) {
       F.box(x, CE - 0.46, z, 0.03, 0.46, 0.03, '#333333');
     }
     F.zone(-X, -Z, X, Z + 1.2, FL - 0.7, CE, 2.6);
+    F.body = [[-X, -Z, X, Z, FL - 0.02, CE]];
     // Draußen: Liegestühle, Bänke, Skiständer, Schild
     const W = F.W;
     const [sx, sz] = W(0, Z + 0.14);
@@ -1410,7 +1412,7 @@ export function buildSki(scene, renderer, ctx) {
   // ================================================================ Gipfel
   function buildSummit() {
     const S = ski.summit;
-    const F = K.frame(-2938, -35, Math.PI / 2, S.y);
+    const F = K.frame(-2938, -35, Math.PI / 2, S.y, 'gipfel');
     const M = K.M;
     const FL = 0.4;
     const CE = 3.6;

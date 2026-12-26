@@ -76,6 +76,7 @@ export function createInteriorKit(renderer, ctx) {
   const interactions = [];
   const repairZones = [];
   const bays = []; // Werkstätten mit Rolltor (workshop.js)
+  const frames = []; // alle Gebäude (finish() teilt sie in Hülle und Einrichtung)
 
   // Grundhelligkeit innen: Flächen leuchten ein wenig in ihrer eigenen Farbe (nachts mehr).
   // Wirkt wie Raumbeleuchtung, ohne echte Lichtquellen (die auf dem Handy teuer wären).
@@ -87,15 +88,38 @@ export function createInteriorKit(renderer, ctx) {
       for (const m of panels) m.emissiveIntensity = 0.25 + v * 0.75;
     },
   });
+  // Lampen mit Abfall (nur Räume, die ctx.lamps mitbringen): { pos: [Vector4 (Kamerakoordinaten, 1/Reichweite²)], col: [Vector3] }
+  // Im Shader gerechnet wie die Grundhelligkeit – keine echten Lichtquellen, keine neuen Shader für den Rest der Welt.
+  const lamps = ctx.lamps || null;
   const withFill = (m) => {
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uFill = fill;
+      if (lamps) {
+        const n = lamps.pos.value.length;
+        sh.uniforms.uLp = lamps.pos;
+        sh.uniforms.uLc = lamps.col;
+        sh.fragmentShader = `uniform float uFill;\nuniform vec4 uLp[${n}];\nuniform vec3 uLc[${n}];\n` + sh.fragmentShader.replace(
+          '#include <emissivemap_fragment>',
+          `#include <emissivemap_fragment>
+          {
+            vec3 lampSum = uFill * vec3(1.0, 0.95, 0.88);
+            for (int i = 0; i < ${n}; i++) {
+              vec3 L = uLp[i].xyz + vViewPosition;
+              float d2 = dot(L, L);
+              float w = 0.3 + 0.7 * max(0.0, dot(normal, L) * inversesqrt(d2 + 0.0001));
+              lampSum += uLc[i] * (w / (1.0 + d2 * uLp[i].w));
+            }
+            totalEmissiveRadiance += diffuseColor.rgb * lampSum;
+          }`,
+        );
+        return;
+      }
       sh.fragmentShader = 'uniform float uFill;\n' + sh.fragmentShader.replace(
         '#include <emissivemap_fragment>',
         '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * uFill * vec3(1.0, 0.94, 0.84);',
       );
     };
-    m.customProgramCacheKey = () => 'interiorFill';
+    m.customProgramCacheKey = () => (lamps ? `interiorLamps${lamps.pos.value.length}` : 'interiorFill');
     return m;
   };
   const tex = (w, h, draw, opts) => TX.canvasTexture(renderer, w, h, draw, opts);
@@ -228,19 +252,44 @@ export function createInteriorKit(renderer, ctx) {
     return c;
   };
 
-  function frame(x0, z0, rot, y0) {
+  /** name: für die Raum-Verwaltung (rooms.js); show = ab dieser Entfernung ist die Einrichtung zu sehen. */
+  function frame(x0, z0, rot, y0, name = '', show = 120) {
     const c = Math.cos(rot);
     const s = Math.sin(rot);
     const W = (lx, lz) => [x0 + lx * c + lz * s, z0 - lx * s + lz * c];
+    const worldBox = (xa, za, xb, zb, ya, yb) => {
+      const [cx, cz] = W((xa + xb) / 2, (za + zb) / 2);
+      return { cx, cz, ux: c, uz: -s, hl: (xb - xa) / 2, hw: (zb - za) / 2, minY: y0 + ya, maxY: y0 + yb };
+    };
     const F = {
-      x0, z0, y0, rot, W, M,
+      x0, z0, y0, rot, W, M, name, show,
+      items: [],      // { mat, geo, lb (lokale Hülle), shell }
+      rooms: [],      // Innenraum-Zonen, lokal [xa, za, xb, zb, ya, yb]
+      body: null,     // was als „drinnen“ gilt, lokal wie rooms (Standard: die Zonen)
+      seals: null,    // Kästen, in denen die Kamera sicher drinnen ist (Standard: body)
+      openings: [],   // Türen und Fenster nach draußen: { q: [4 Ecken], c, n }
+      seeThrough: false,
+      asShell: false, // gerade gebaute Teile gehören zur Hülle (Außenwände, Decke)
       /** Geometrie in lokalen Koordinaten (y relativ zu y0) einsortieren. */
       geo(g, mat = M.int) {
         if (g.index) g = g.toNonIndexed();
+        g.computeBoundingBox();
+        F.items.push({ mat, geo: g, lb: g.boundingBox, shell: F.asShell });
+        g.boundingBox = null;
         g.rotateY(rot);
         g.translate(x0, y0, z0);
-        put(x0, z0, matKey(mat), mat, g);
         return g;
+      },
+      /** Öffnung nach draußen (Tür, Tor, Fenster) in der Ebene von a nach b, Außenseite = Normale (nx, nz) lokal. */
+      opening(ax, az, bx, bz, ya, yb, nx, nz) {
+        const [x1, z1] = W(ax, az);
+        const [x2, z2] = W(bx, bz);
+        F.openings.push({
+          q: [new THREE.Vector3(x1, y0 + ya, z1), new THREE.Vector3(x2, y0 + ya, z2), new THREE.Vector3(x2, y0 + yb, z2), new THREE.Vector3(x1, y0 + yb, z1)],
+          c: { x: (x1 + x2) / 2, y: y0 + (ya + yb) / 2, z: (z1 + z2) / 2 },
+          n: { x: nx * c + nz * s, z: -nx * s + nz * c },
+          w: Math.hypot(bx - ax, bz - az), h: yb - ya,
+        });
       },
       /** Kollisionskasten in beliebiger lokaler Richtung (dx, dz). */
       colDir(lx, lz, dx, dz, hl, hw, ya, yb, o = SOLID) {
@@ -322,7 +371,10 @@ export function createInteriorKit(renderer, ctx) {
         };
         const holes = (o.holes || []).map((h) => ({ a: h.s - h.w / 2, b: h.s + h.w / 2, y0: h.y0 || 0, y1: h.y1, glass: h.glass })).sort((p, q) => p.a - q.a);
         let s0 = 0;
+        const wasShell = F.asShell;
+        if (o.skin) F.asShell = true; // Außenwand
         for (const h of holes) {
+          if (o.skin) F.opening(ax + dx * h.a, az + dz * h.a, ax + dx * h.b, az + dz * h.b, y + h.y0, y + h.y1, nx * o.skin.side, nz * o.skin.side);
           piece(s0, h.a, y, y + H);
           piece(h.a, h.b, y, y + h.y0);
           piece(h.a, h.b, y + h.y1, y + H);
@@ -332,6 +384,7 @@ export function createInteriorKit(renderer, ctx) {
           s0 = h.b;
         }
         piece(s0, L, y, y + H);
+        F.asShell = wasShell;
       },
       /** Bodenbelag (nur Optik), UV in Metern / uvs. */
       floor(xa, za, xb, zb, y, mat, uvs = 1) {
@@ -377,7 +430,12 @@ export function createInteriorKit(renderer, ctx) {
       },
       /** Zimmerdecke (nicht begehbar): hält Kamera und Sprünge unten. */
       ceiling(xa, za, xb, zb, y, color = '#f5f3ee', visual = true) {
-        if (visual) F.box((xa + xb) / 2, y, (za + zb) / 2, xb - xa, 0.05, zb - za, color);
+        if (visual) {
+          const was = F.asShell;
+          F.asShell = true;
+          F.box((xa + xb) / 2, y, (za + zb) / 2, xb - xa, 0.05, zb - za, color);
+          F.asShell = was;
+        }
         F.col((xa + xb) / 2, (za + zb) / 2, (xb - xa) / 2, (zb - za) / 2, y, y + 0.35, { solid: false, ceil: true, noPush: true, cam: true });
       },
       /** Gerade Treppe ab (lx, lz) in Richtung (dx, dz): n Stufen, massive Blöcke. */
@@ -395,8 +453,8 @@ export function createInteriorKit(renderer, ctx) {
       },
       /** Innenraum: Kamera rückt hier auf höchstens dist Meter heran. */
       zone(xa, za, xb, zb, ya, yb, dist) {
-        const [cx, cz] = W((xa + xb) / 2, (za + zb) / 2);
-        zones.push({ cx, cz, ux: c, uz: -s, hl: (xb - xa) / 2, hw: (zb - za) / 2, minY: y0 + ya, maxY: y0 + yb, dist });
+        zones.push({ ...worldBox(xa, za, xb, zb, ya, yb), dist });
+        F.rooms.push([xa, za, xb, zb, ya, yb]);
       },
       lamp(lx, ly, lz, sx, sz) {
         F.box(lx, ly - 0.05, lz, sx, 0.05, sz, '#ffffff', { mat: M.lamp });
@@ -440,10 +498,46 @@ export function createInteriorKit(renderer, ctx) {
         }
       },
     };
+    F.worldBox = worldBox;
+    frames.push(F);
     return F;
   }
 
-  return { frame, M, panel, tex, zones, interactions, repairZones, bays, glows: ctx.glows, parking: ctx.parking };
+  // Materialien der Außenwelt (Fassaden, Dächer, Tore) gehören immer zur Hülle
+  const outerMats = new Set((ctx.keys || []).map(([m]) => m).filter((m) => m !== ctx.planeGlassMat));
+  // Diese Materialien werfen keine Schatten (wie in den Umland-Kacheln)
+  const noShadow = (mat) => /^(glassIn|lot)/.test(matKey(mat));
+  /** Beschreibung eines Gebäudes für rooms.js (Hülle/Einrichtung getrennt). */
+  function describe(F) {
+    const E = 0.02;
+    const body = F.body || F.rooms;
+    const inRoom = (b) => body.some(([xa, za, xb, zb, ya, yb]) =>
+      b.min.x > xa - E && b.max.x < xb + E && b.min.z > za - E && b.max.z < zb + E && b.min.y > ya - E && b.max.y < yb + E);
+    const inner = [];
+    const shell = [];
+    for (const it of F.items) (!it.shell && !outerMats.has(it.mat) && inRoom(it.lb) ? inner : shell).push({ mat: it.mat, geo: it.geo, shadow: !noShadow(it.mat) });
+    return {
+      name: F.name, show: F.show, inner, shell, openings: F.openings, seeThrough: F.seeThrough,
+      boxes: body.map((r) => F.worldBox(...r)), seals: (F.seals || body).map((r) => F.worldBox(...r)),
+    };
+  }
+  /**
+   * Alle bisher gebauten Gebäude einsortieren: die Hülle kommt in die Umland-Kacheln (put), die
+   * Einrichtung in die Raum-Verwaltung (rooms), die sie erst in der Nähe aufbaut.
+   */
+  function finish(rooms) {
+    for (const F of frames) {
+      if (F.rooms.length && rooms) {
+        const b = describe(F);
+        for (const it of b.shell) put(F.x0, F.z0, matKey(it.mat), it.mat, it.geo);
+        rooms.add(b);
+      } else for (const it of F.items) put(F.x0, F.z0, matKey(it.mat), it.mat, it.geo);
+      F.items = [];
+    }
+    frames.length = 0;
+  }
+
+  return { frame, finish, describe, fill, panels, M, panel, tex, floorMat, zones, interactions, repairZones, bays, glows: ctx.glows, parking: ctx.parking };
 }
 
 // ---------------------------------------------------------------- Texturen für Tafeln
@@ -460,7 +554,7 @@ function boardText(g, lines, { x = 20, y = 30, dy = 34, font = 'bold 26px sans-s
 /** Diner an der Landstraße: s = Grundstück, P/rot = Rahmen des Grundstücks, ext = Außenmaterialien. */
 export function buildDiner(K, s, P, rot, ext) {
   const [bx, bz] = P(0, 7);
-  const F = K.frame(bx, bz, rot, s.y);
+  const F = K.frame(bx, bz, rot, s.y, 'diner');
   const M = K.M;
   const FL = 0.6;   // Fußboden (Sockel)
   const CE = 3.95;  // Decke
@@ -639,6 +733,9 @@ export function buildDiner(K, s, P, rot, ext) {
   F.lamp(-8.2, CE, 0, 1.2, 0.5);
 
   F.zone(-14, -5.7, 14, 4.0, FL - 0.7, CE, 2.6);
+  // drinnen: Wagen (runde Enden ausgespart) und Windfang
+  F.body = [[-14, -3.8, 14, 3.8, FL - 0.02, CE + 0.06], [-1.4, -5.5, 1.4, -3.8, FL - 0.02, CE]];
+  F.seals = [[-12.6, -3.8, 12.6, 3.8, FL - 0.02, CE], [-1.4, -5.5, 1.4, -3.8, FL - 0.02, CE]];
 }
 
 // ---------------------------------------------------------------- Flugplatz
@@ -657,7 +754,7 @@ export function buildAirfieldBuildings(K, A, ext) {
 }
 
 function buildTerminal(K, A, ext) {
-  const T = K.frame(-989, 10, 0, A.y);
+  const T = K.frame(-989, 10, 0, A.y, 'terminal', 220);
   const M = K.M;
   const UP = 3.6;
   const CE2 = 6.8;
@@ -964,7 +1061,7 @@ function buildTerminal(K, A, ext) {
 }
 
 function buildWorkshop(K, A, ext) {
-  const S = K.frame(-964, 56, 0, A.y);
+  const S = K.frame(-964, 56, 0, A.y, 'werkstatt', 200);
   const M = K.M;
   const prop = ext.propMat;
   const wallOut = '#b9b4aa';
@@ -1099,7 +1196,7 @@ function buildWorkshop(K, A, ext) {
 }
 
 function buildTower(K, A, ext) {
-  const T = K.frame(-990, 78, 0, A.y);
+  const T = K.frame(-990, 78, 0, A.y, 'tower', 170);
   const M = K.M;
   const prop = ext.propMat;
   const SH = 17;          // Boden der Kanzel
@@ -1318,13 +1415,15 @@ function buildTower(K, A, ext) {
   T.zone(3.6, -4, 13.4, 4, -0.5, BH, 2.8);
   T.zone(-3.3, -3.3, 3.3, 3.3, -0.5, SH - 0.4, 2.0);
   T.zone(-5.3, -5.3, 5.3, 5.3, SH - 0.4, SH + 3.4, 3.2);
+  T.seeThrough = true; // Kanzel rundum verglast
+  T.seals = [[3.7, -3.9, 13.2, 3.9, -0.5, BH], [-2.3, -2.3, 2.3, 2.3, -0.5, SH - 0.4]];
 }
 
 const tx = (psi) => -Math.sin(psi);
 const tz = (psi) => Math.cos(psi);
 
 function buildHangar(K, A, ext, cfg) {
-  const H = K.frame(-984, cfg.z, 0, A.y);
+  const H = K.frame(-984, cfg.z, 0, A.y, 'hangar', cfg.open ? 260 : 60);
   const M = K.M;
   const metal = ext.metalMat;
   const prop = ext.propMat;
@@ -1368,6 +1467,7 @@ function buildHangar(K, A, ext, cfg) {
   for (const sd of [-1, 1]) H.box(-12.9, 0, sd * 14.29, 0.4, 4.5, 1.62, wallC, { mat: metal, col: true });
   H.box(-12.8, 4.0, 0, 0.5, 0.5, 26.96, '#6f777e', { mat: prop });
   H.col(-12.8, 0, 0.25, 13.5, 4.0, 4.5);
+  if (cfg.open) H.opening(-13, -13.5, -13, 13.5, 0, 4.0, -1, 0);
   if (!cfg.open) {
     H.box(-12.9, 0, 0, 0.12, 4.0, 27, '#7d858c', { mat: prop, col: true });
     for (let k = 1; k < 10; k++) H.box(-12.97, k * 0.4, 0, 0.03, 0.05, 27, '#6a7178', { mat: prop });

@@ -182,6 +182,7 @@ export class DayNight {
     });
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16), this.skyMat);
     this.sky.frustumCulled = false;
+    this.sky.userData.outdoor = true; // drinnen ohne Fensterblick nicht zeichnen (rooms.js)
     this.sky.renderOrder = -1;
     scene.add(this.sky);
 

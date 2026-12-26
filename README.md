@@ -160,6 +160,12 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Eigene Wohnung und leichtere Innenräume (0.44.0)** – erster Teil des Updates „Mehr Leben“:
+  - **Skyline Residenz**: Penthouse mitten in der Stadt (auf der Karte mit violettem Hochhaus-Symbol). Vor dem Eingang „Wohnung: nach oben“ tippen – kurze Blende, dann steht man oben. Wohnzimmer mit Sofaecke, Kamin und Fernseher, Flügel, Teleskop, Esstisch, Küche mit Insel, Schreibtisch, Bücherregal, Autovitrine, Schlafzimmer und Bad
+  - **Zum Benutzen**: Schlafen (Zeit vergeht, Leben voll), Kleiderschrank mit 8 Outfits (bleibt gespeichert), Fernseher mit 5 Kanälen, Lichtschalter, Espresso, Kühlschrank, Dusche, Klavier und Teleskop mit Zoom über die Stadt
+  - **Fensterblick** ist ein Bild der echten Stadt aus dieser Höhe, passend zu Uhrzeit und Himmel; Lampen, Kamin und Fernseher beleuchten den Raum
+  - **Innenräume in Stufen**: Einrichtung wird erst beim Annähern geladen (auf mehrere Bilder verteilt) und beim Weggehen wieder freigegeben. Drinnen wird nur gezeichnet, was man durch Fenster und Türen wirklich sieht
+  - **Leistung**: Bäume, Palmen, Laternen und Straßenmöbel werden nur noch gezeichnet, wenn sie im Bild sind, in der Ferne vereinfacht. Zusammen mit den Innenräumen im Schnitt rund 40 % weniger Dreiecke pro Bild (draußen 27–38 %, drinnen 30–62 %)
 - **Skifahren (0.43.0)**:
   - **Ski kaufen** im begehbaren **Sporthaus Firngrat** am Dorfplatz: drei Modelle – Bergfink 78 (Allround, 1.500 $), Twister Park (Freestyle, 4.500 $), Steilblitz RS (Race, 6.500 $). Gehören einem dauerhaft, bleiben nach dem Neuladen erhalten
   - **Anschnallen über das Waffenrad**: im Skigebiet stehen die gekauften Ski im Rad (auch ohne Waffen), wählen = auf dem Schnee angeschnallt; im Stand „Ski ab“
@@ -356,6 +362,12 @@ js/outskirts.js     Vorstadt, Tankstelle, Diner, Bauernhof, Felder, Flugplatz, W
 js/lifts.js         Lifte: Seilführung, Stützen, Tal-/Bergstationen (Warteschlange, Drehkreuze, Kasse, Schilder), Kuppel-Fahrprofil, fahrende Kabinen/Sessel/Bügel, Reifenförderer, Türen und Bügel
 js/ski.js           Skigebiet: Planung der Lifte und Pisten, Pistenmarkierung, Skidorf (Häuser an der Dorfstraße, Gärten, Dorfplatz, Kapelle, Läden, Fußwege, Schneewälle), Almhütte, Gipfelrestaurant, Funpark, Aussichtspunkt, Abstellplätze der Pistenraupen und Schneemobile
 js/interiors.js     Begehbare Gebäude: Bausatz (Wände mit Türen/Fenstern, Decken, Treppen, Raum-Zonen, Aktionspunkte) und Diner, Terminal, Werkstatt/Autohaus, Tower, Hangars
+js/rooms.js         Innenräume in Stufen: beim Annähern aufbauen, drinnen verdeckte Außenwelt weglassen, abgeschlossene Räume (Wohnung)
+js/instpool.js      Sammel-Instanzen (Bäume, Palmen, Laternen, Straßenmöbel): nur Sichtbares zeichnen, zwei Detailstufen
+js/apartment.js     Eigene Wohnung: Eingang, Einrichtung, Fensterblick als Bild der Stadt, Lampenlicht, Aktionen
+js/tv.js            Fernsehprogramm in der Wohnung (gezeichnete Kanäle)
+js/outfits.js       Kleiderschrank: Farb-Outfits der Figur (gespeichert)
+js/fader.js         Kurze Schwarzblende beim Betreten großer Innenräume
 js/geom.js          Kleine Geometrie-Helfer (Vertexfarben, Kästen, Zylinder, flache Rechtecke)
 js/aircraft.js      Kleinflugzeug (Rumpf/Flügel als glatte Profile, Lackierungen, bewegliches Fahrwerk, Cockpit), Kollisionskästen und Bausteine (Loft, Profile) für die Jets
 js/jets.js          Privatjets „Empyra 12“ und „Velura S“: Rumpf mit echten Fensteröffnungen, Luxus-Kabine, Cockpit, Winglets, Treppe; Maße und Kollisionskästen aus dem Bauplan

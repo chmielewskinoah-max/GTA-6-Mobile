@@ -9,6 +9,9 @@ import { planOutskirts, buildOutskirts, buildTrees } from './outskirts.js';
 import { Breakables, PROP_GEOS, paintGeo } from './breakables.js';
 import { Bales } from './bales.js';
 import { TrafficSignals } from './signals.js';
+import { Rooms } from './rooms.js';
+import { InstPools } from './instpool.js';
+import { buildEntrance, HOME } from './apartment.js';
 
 // Stadt (flaches Straßenraster mit Blöcken) in der Mitte, rundherum Gelände mit Hügeln,
 // Straßen und dem Umland (terrain.js, roads.js, outskirts.js).
@@ -84,15 +87,14 @@ function propBox(w, h, d, hex) {
 
 // ---------------------------------------------------------------- Palmen & Bäume
 
-function palmGeometry() {
+/** Palme; ohne Angaben das volle Modell, mit kleineren Zahlen die vereinfachte für die Ferne. */
+function palmGeometry(TS = 12, RS = 8, FL = 10, FW = 2) {
   const H = 7;
   const curve = new THREE.QuadraticBezierCurve3(
     new THREE.Vector3(0, 0, 0),
     new THREE.Vector3(0, H * 0.55, 0),
     new THREE.Vector3(0.9, H, 0)
   );
-  const TS = 12;
-  const RS = 8;
   const trunk = new THREE.TubeGeometry(curve, TS, 0.2, RS, false);
   const pos = trunk.attributes.position;
   const uv = trunk.attributes.uv;
@@ -113,7 +115,7 @@ function palmGeometry() {
   const n = 10;
   for (let f = 0; f < n; f++) {
     const len = 3.3;
-    const g = new THREE.PlaneGeometry(1.4, len, 2, 10);
+    const g = new THREE.PlaneGeometry(1.4, len, FW, FL);
     g.rotateX(-Math.PI / 2);
     g.translate(0, 0, len / 2);
     const droop = 0.18 + (f % 3) * 0.05;
@@ -131,11 +133,11 @@ function palmGeometry() {
   return { trunk, fronds: mergeGeometries(fronds) };
 }
 
-function bushyCrownGeometry() {
+function bushyCrownGeometry(detail = 2) {
   const rand = TX.mulberry32(5);
   const parts = [];
   for (const [x, y, z, r] of [[0, 3.4, 0, 1.5], [0.9, 3.0, 0.3, 1.1], [-0.8, 3.1, -0.4, 1.15], [0.1, 4.2, 0.2, 1.05], [-0.2, 2.8, 0.9, 1.0]]) {
-    const g = new THREE.IcosahedronGeometry(r, 2);
+    const g = new THREE.IcosahedronGeometry(r, detail);
     g.translate(x, y, z);
     parts.push(g);
   }
@@ -163,8 +165,10 @@ export function buildWorld(scene, renderer) {
     buckets.get(key).geos.push(geo);
   };
   const addCollider = (c) => { if (!sink) colliders.push(c); };
-  const brk = new Breakables(scene);
+  const instPools = new InstPools(scene); // Palmen, Bäume, Laternen, Stadtmöbel: nur was im Bild ist (instpool.js)
+  const brk = new Breakables(scene, instPools);
   const bales = new Bales(scene);
+  const rooms = new Rooms(scene, renderer);
 
   // ---------- Boden ----------
   const grassTex = TX.grassTexture(renderer);
@@ -317,6 +321,7 @@ export function buildWorld(scene, renderer) {
       for (let seg = 0; seg + 6 <= side.len; seg += 6) {
         if (rand() < 0.3) continue;
         const [px, pz] = side.at(seg + 2.16);
+        if (side.nx < 0 && Math.abs(cx - HOME.x) < 1 && Math.abs(pz - HOME.z) < 5) continue; // Portal der Wohnung
         const g = propBox(3.9, 0.08, 1.5, color);
         g.translate(0, 0, 0.75);
         g.rotateX(0.35);
@@ -664,7 +669,7 @@ export function buildWorld(scene, renderer) {
     colliders.push(...roadParts.colliders);
 
     const treeSpots = [];
-    const out = buildOutskirts(scene, renderer, { net, plan, heightFn, put, colliders, palmSpots, nightLights, mats, treeSpots, brk, bales, gunSites });
+    const out = buildOutskirts(scene, renderer, { net, plan, heightFn, put, colliders, palmSpots, nightLights, mats, treeSpots, brk, bales, gunSites, rooms });
 
     const fields = plan.fields;
     const trees = buildTrees(scene, treeSpots, {
@@ -691,13 +696,19 @@ export function buildWorld(scene, renderer) {
       b.geos.forEach((g) => g.dispose());
       const m = new THREE.Mesh(geo, b.material);
       m.receiveShadow = true;
+      m.name = b.key;
       m.castShadow = !FLAT.test(b.key);
       m.matrixAutoUpdate = false;
       scene.add(m);
       meshes.push({ m, x0: b.ci * OCELL, z0: b.cj * OCELL });
     }
-    return { net, plan, terrain, heightFn, colorFn, mapSurf, trees, meshes, lamps: roadParts.lamps, walks: [...roadParts.walks, ...out.walks], parking: out.parking, interiors: out.interiors, gunShops: out.gunShops, update: out.update };
+    return { net, plan, terrain, heightFn, colorFn, mapSurf, trees, meshes, lamps: roadParts.lamps, walks: [...roadParts.walks, ...out.walks], parking: out.parking, interiors: out.interiors, gunShops: out.gunShops, update: out.update, kit: out.kit };
   }
+
+  // Portal der eigenen Wohnung am Hochhaus (apartment.js)
+  const homeLight = new THREE.MeshStandardMaterial({ color: 0xf4f1e6, emissive: 0xffe6bc, emissiveIntensity: 0, roughness: 0.5 });
+  nightLights.windows.push(homeLight);
+  const home = buildEntrance({ put, propMat, lightMat: homeLight, colliders, renderer, nightLights, CURB });
 
   // zusammengeführte Gebäude-Meshes
   for (const { material, geos } of buckets.values()) {
@@ -705,6 +716,7 @@ export function buildWorld(scene, renderer) {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.matrixAutoUpdate = false;
+    mesh.userData.cityMass = CITY_EDGE + 60; // wirft in der Stadt auch in Räume Schatten (rooms.js)
     scene.add(mesh);
     geos.forEach((g) => g.dispose());
   }
@@ -732,18 +744,23 @@ export function buildWorld(scene, renderer) {
   // Laubbäume
   const trunkGeo = new THREE.CylinderGeometry(0.14, 0.24, 2.6, 8);
   trunkGeo.translate(0, 1.3, 0);
-  const trunks = new THREE.InstancedMesh(trunkGeo, new THREE.MeshStandardMaterial({ color: 0x5e4630, roughness: 1 }), treeSpots.length);
-  const crowns = new THREE.InstancedMesh(bushyCrownGeometry(), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 }), treeSpots.length);
+  const trunkLo = new THREE.CylinderGeometry(0.14, 0.24, 2.6, 5, 1, true).translate(0, 1.3, 0);
+  const treePool = instPools.add({
+    n: treeSpots.length, cy: 2.7, r: 3.3, lod: 95,
+    parts: [
+      { hi: trunkGeo, lo: trunkLo, mat: new THREE.MeshStandardMaterial({ color: 0x5e4630, roughness: 1 }), shadow: true },
+      { hi: bushyCrownGeometry(), lo: bushyCrownGeometry(1), mat: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 }), shadow: true, colored: true },
+    ],
+  });
   const leafColor = new THREE.Color();
   treeSpots.forEach(([x, z, s], i) => {
     dummy.position.set(x, CURB, z);
     dummy.rotation.y = rand() * Math.PI * 2;
     dummy.scale.setScalar(s);
     dummy.updateMatrix();
-    trunks.setMatrixAt(i, dummy.matrix);
-    crowns.setMatrixAt(i, dummy.matrix);
+    treePool.setMatrixAt(i, dummy.matrix);
     leafColor.setHSL(0.24 + rand() * 0.07, 0.42 + rand() * 0.15, 0.24 + rand() * 0.08);
-    crowns.setColorAt(i, leafColor);
+    treePool.setColorAt(i, leafColor);
     const r = 0.3 * s;
     colliders.push({ minX: x - r, maxX: x + r, minZ: z - r, maxZ: z + r, maxY: 3, cam: false, camPush: true });
     // Krone: nur die Kamera wird herausgeschoben
@@ -753,10 +770,17 @@ export function buildWorld(scene, renderer) {
 
   // Palmen
   const palm = palmGeometry();
-  const palmTrunks = new THREE.InstancedMesh(palm.trunk, new THREE.MeshStandardMaterial({ map: TX.palmBarkTexture(renderer), roughness: 0.95 }), palmSpots.length);
-  const palmFronds = new THREE.InstancedMesh(palm.fronds, new THREE.MeshStandardMaterial({
+  const palmLo = palmGeometry(4, 5, 4, 2);
+  const frondMat = new THREE.MeshStandardMaterial({
     map: TX.frondTexture(renderer), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85,
-  }), palmSpots.length);
+  });
+  const palmPool = instPools.add({
+    n: palmSpots.length, cy: 4.2, r: 5.6, lod: 75,
+    parts: [
+      { hi: palm.trunk, lo: palmLo.trunk, mat: new THREE.MeshStandardMaterial({ map: TX.palmBarkTexture(renderer), roughness: 0.95 }), shadow: true },
+      { hi: palm.fronds, lo: palmLo.fronds, mat: frondMat, shadow: true, colored: true },
+    ],
+  });
   palmSpots.forEach(([x, z, s = 0.8 + rand() * 0.45, py = CURB], i) => {
     dummy.position.set(x, py, z);
     dummy.rotation.y = rand() * Math.PI * 2;
@@ -774,20 +798,13 @@ export function buildWorld(scene, renderer) {
     }
     dummy.scale.setScalar(s);
     dummy.updateMatrix();
-    palmTrunks.setMatrixAt(i, dummy.matrix);
-    palmFronds.setMatrixAt(i, dummy.matrix);
+    palmPool.setMatrixAt(i, dummy.matrix);
     leafColor.setHSL(0, 0, 0.85 + rand() * 0.3);
-    palmFronds.setColorAt(i, leafColor);
+    palmPool.setColorAt(i, leafColor);
     colliders.push({ minX: x - 0.3, maxX: x + 0.3, minZ: z - 0.3, maxZ: z + 0.3, minY: py - 1, maxY: py + 1.5, cam: false, camPush: true });
   });
   dummy.rotation.set(0, 0, 0);
   dummy.scale.set(1, 1, 1);
-  // in 100-m-Zellen aufteilen: Zellen außerhalb des Bildes bzw. der Schattenkamera fallen weg
-  for (const m of [trunks, crowns, palmTrunks, palmFronds]) {
-    m.castShadow = true;
-    m.receiveShadow = true;
-    splitInstances(scene, m, 100);
-  }
 
   // Straßenlaternen
   const poleGeo = new THREE.CylinderGeometry(0.06, 0.1, 6, 8);
@@ -805,7 +822,10 @@ export function buildWorld(scene, renderer) {
     spot.push(Math.atan2(lx < BLOCK / 2 ? -1 : 1, lz < BLOCK / 2 ? -1 : 1), CURB);
   }
   lampSpots.push(...outer.lamps);
-  const poles = new THREE.InstancedMesh(lampGeo, new THREE.MeshStandardMaterial({ color: 0x3a3d42, roughness: 0.45, metalness: 0.7 }), lampSpots.length);
+  const poles = instPools.add({
+    n: lampSpots.length, cy: 3, r: 3.5, receive: false,
+    parts: [{ hi: lampGeo, mat: new THREE.MeshStandardMaterial({ color: 0x3a3d42, roughness: 0.45, metalness: 0.7 }), shadow: true }],
+  });
   const lampCols = [];
   lampSpots.forEach(([x, z, rot, y], i) => {
     dummy.position.set(x, y, z);
@@ -817,8 +837,6 @@ export function buildWorld(scene, renderer) {
     lampCols.push(col);
   });
   dummy.rotation.set(0, 0, 0);
-  poles.castShadow = true;
-  scene.add(poles);
 
   // Leuchtende Lampenköpfe + Lichtkegel auf dem Boden (nur nachts sichtbar)
   const headMat = new THREE.MeshBasicMaterial({ color: 0x333333 });
@@ -1012,6 +1030,32 @@ export function buildWorld(scene, renderer) {
       }
     }
   }
+  /**
+   * Feste Hindernisse nachträglich (Räume, die erst beim Betreten gebaut werden): gibt einen Schalter
+   * zurück – aus = sie sind für alle Abfragen nicht da.
+   */
+  const addStatic = (list) => {
+    let on = false;
+    for (const c of list) {
+      if (c.minY === undefined) c.minY = -1;
+      c.stamp = 0;
+    }
+    return (want) => {
+      if (want === on) return;
+      on = want;
+      for (const c of list) {
+        for (let i = Math.floor((c.minX - MARGIN) / CELL); i <= Math.floor((c.maxX + MARGIN) / CELL); i++) {
+          for (let j = Math.floor((c.minZ - MARGIN) / CELL); j <= Math.floor((c.maxZ + MARGIN) / CELL); j++) {
+            const k = key(i, j);
+            if (!grid.has(k)) grid.set(k, []);
+            const cell = grid.get(k);
+            if (on) cell.push(c);
+            else cell.splice(cell.indexOf(c), 1);
+          }
+        }
+      }
+    };
+  };
   const EMPTY = [];
   /** Bewegliche Hindernisse (Kästen wie oben, Lage wird laufend aktualisiert). */
   const dynamic = [];
@@ -1434,6 +1478,7 @@ export function buildWorld(scene, renderer) {
   let visTimer = 0;
   function update(dt, cam) {
     outer.update(dt, cam);
+    rooms.update(dt, cam, dt === 0);
     terrain.update(cam, viewDist, 2);
     groundCover.update(dt, cam);
     visTimer -= dt;
@@ -1454,6 +1499,9 @@ export function buildWorld(scene, renderer) {
   /** Detailgrad: ab welcher Entfernung Bäume und Gelände vereinfacht werden (1 = Standard). */
   function setDetail(f) {
     detail = f;
+    rooms.detail = f;
+    instPools.detail = f;
+    instPools.force = true;
     terrain.lodScale = f;
     visTimer = 0;
   }
@@ -1470,6 +1518,10 @@ export function buildWorld(scene, renderer) {
     resolveCollisions,
     /** Bewegliches Hindernis anmelden (obb-Kasten; solid = false schaltet es kurz ab). */
     addDynamic: (c) => dynamic.push(c),
+    addStatic,
+    interiors,
+    /** Hochhaus mit der eigenen Wohnung: Portal und Fensterblick (apartment.js) */
+    home,
     blockedAt,
     supportAt,
     ceilingAt,
@@ -1484,6 +1536,17 @@ export function buildWorld(scene, renderer) {
     parking: outer.parking,
     walkRoutes: outer.walks,
     update,
+    /** Innenräume: Aufbau in der Nähe, Außenwelt drinnen weglassen (rooms.js) */
+    rooms,
+    instPools,
+    /** direkt vor bzw. nach dem Zeichnen aufrufen; gibt den engen Sichtkegel zurück (Blick aus einem Raum) oder null */
+    preRender(cam) {
+      const narrow = rooms.preRender(cam);
+      if (rooms.inside?.detached) return null;
+      instPools.cull(cam, narrow, rooms.sealed);
+      return narrow;
+    },
+    postRender: () => rooms.postRender(),
     setViewDistance,
     setDetail,
     groundCover,
@@ -1522,46 +1585,6 @@ export function buildWorld(scene, renderer) {
       halfBlocks: HALF_BLOCKS,
     },
   };
-}
-
-/**
- * Eine große InstancedMesh in mehrere kleine aufteilen (eine pro Zelle von cell Metern), jede mit
- * eigener Hülle. So kann Three.js unsichtbare Zellen weglassen – im Bild und im Schattenpass.
- * Aussehen bleibt gleich (gleiche Geometrie, Materialien, Matrizen und Farben).
- */
-function splitInstances(scene, mesh, cell) {
-  const m4 = new THREE.Matrix4();
-  const p = new THREE.Vector3();
-  const col = new THREE.Color();
-  const groups = new Map();
-  for (let i = 0; i < mesh.count; i++) {
-    mesh.getMatrixAt(i, m4);
-    p.setFromMatrixPosition(m4);
-    const k = `${Math.floor(p.x / cell)}|${Math.floor(p.z / cell)}`;
-    let g = groups.get(k);
-    if (!g) groups.set(k, (g = []));
-    g.push(i);
-  }
-  const out = [];
-  for (const list of groups.values()) {
-    const m = new THREE.InstancedMesh(mesh.geometry, mesh.material, list.length);
-    list.forEach((src, j) => {
-      mesh.getMatrixAt(src, m4);
-      m.setMatrixAt(j, m4);
-      if (mesh.instanceColor) {
-        mesh.getColorAt(src, col);
-        m.setColorAt(j, col);
-      }
-    });
-    m.castShadow = mesh.castShadow;
-    m.receiveShadow = mesh.receiveShadow;
-    m.computeBoundingSphere();
-    m.matrixAutoUpdate = false;
-    scene.add(m);
-    out.push(m);
-  }
-  mesh.dispose?.();
-  return out;
 }
 
 /** Nach oben zeigende Dreiecke einer Weltraum-Geometrie als (x, z)-Liste mit Begrenzung ablegen. */

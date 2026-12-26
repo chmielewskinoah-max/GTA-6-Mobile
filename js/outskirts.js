@@ -953,9 +953,13 @@ export function buildOutskirts(scene, renderer, ctx) {
   scene.add(glowPts);
   nightLights.points = [...(nightLights.points || []), glowPts];
 
+  // Gebäude aufteilen: Hülle in die Umland-Kacheln, Einrichtung erst in der Nähe (rooms.js)
+  K.finish(ctx.rooms);
+
   return {
     parking,
     walks,
+    kit: K,
     interiors: { zones: K.zones, interactions: K.interactions, repairZones: K.repairZones, bays: K.bays, dealer: K.dealer || null },
     gunShops,
     update(dt, cam) {

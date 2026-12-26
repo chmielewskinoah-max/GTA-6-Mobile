@@ -20,7 +20,7 @@ export const SPORTSHOP_H = 3.1;
  * ctx: { propMat (Außenputz), glows }. Gibt Kartendaten zurück.
  */
 export function buildSportShop(K, b, ctx = {}) {
-  const F = K.frame(b.x, b.z, b.rot, b.y);
+  const F = K.frame(b.x, b.z, b.rot, b.y, 'sporthaus');
   const M = K.M;
   const H = SPORTSHOP_H;
   const T = 0.25;

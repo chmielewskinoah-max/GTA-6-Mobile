@@ -280,6 +280,33 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
   - Der alte Punkt „Keine Sounds (kommen später)“ aus Block B/C gilt fürs Skifahren nicht mehr:
     es gibt einen synthetischen Ski-Ton (Fahrtwind, Kantenkratzen, Landung).
 
+### Update „Mehr Leben“ (ab 0.44.0)
+
+Reihenfolge wie besprochen: Innenräume → Fenster → Geräusche → Wind/Vögel → Tagesablauf → Wetter →
+Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
+
+- **Leben 1: Innenräume in Stufen + Wohnung** (0.44.0)
+  - `js/rooms.js`: Räume melden Hülle, Einrichtung und Öffnungen an. Einrichtung entsteht ab ~25–40 m
+    scheibchenweise (`work`, wenige ms pro Bild); Materialien werden beim Laden über `rooms.warm`
+    übersetzt. Drinnen: `preRender` blendet alles aus, was nicht durch eine Öffnung zu sehen ist
+    (inkl. Schattenwerfer nach Sonnenstand), `postRender` stellt es wieder her.
+  - `detached` (Wohnung): Raum liegt auf y = 600 über dem Turm, die Außenwelt wird gar nicht
+    gezeichnet. Kollisionskörper nur, solange man drin ist (`world.addStatic`), weil Flugzeuge dort fliegen.
+  - Fensterblick: sechs Ansichten der Stadt werden hinter der Blende mit dem normalen Bild gerendert und
+    per `copyFramebufferToTexture` übernommen (ein Render-Target hätte alle Shader neu übersetzt). Ändert
+    sich die Uhrzeit, wird je Bild eine Seite erneuert.
+  - Lampen der Wohnung: 16 Punkte mit Abfall im Shader des Bausatzes (`ctx.lamps`), keine echten Lichter –
+    die Zahl der Lichtquellen in der Szene darf sich nicht ändern.
+  - `js/instpool.js`: ein InstancedMesh je Detailstufe, je Bild werden nur sichtbare Instanzen (und
+    Schattenwerfer in der Nähe) einsortiert.
+  - Messung Zeichenaufrufe / Dreiecke 0.43.0 → 0.44.0: Stadt 282/1777k → 235/1118k, Skidorf
+    174/691k → 144/496k, Waffenladen innen 287/1790k → 170/823k, Diner innen 270/1039k → 157/392k;
+    Summe über 15 Messpunkte 3484/15,2 Mio. → 2556/9,0 Mio. Wohnung selbst: 13 Aufrufe, 79k Dreiecke.
+  - Bildvergleich drinnen mit/ohne Ausblenden an 180 Standpunkten zu vier Uhrzeiten: höchstens
+    0,24 % abweichende Bildpunkte.
+  - Nebenbei: geschleuderte/tote Figuren bleiben jetzt auch auf Zwischendecken und Dächern liegen
+    (`ragdoll.js` `groundUnder`).
+
 ## Nicht geschafft
 
 - Aus Block A ist jetzt alles erledigt: Seit 0.43.0 gibt es Skifahren, die Ski bleiben nach dem
