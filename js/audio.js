@@ -4,6 +4,7 @@
 // (wann es knallt, entscheidet exhaust.js – auch für die Flammen).
 // iPhone/iPad geben Ton erst nach einer Berührung frei – deshalb wird der Audio-Kontext
 // beim ersten Tippen angelegt und bei jedem weiteren Tippen notfalls wieder aufgeweckt.
+// Im Stummmodus schaltet iOS den Ton von Webseiten ab, außer sie melden sich als Wiedergabe an (session()).
 
 const LIMIT_HZ = 14;
 // Der ganze Motor klingt etwas tiefer als die rechnerische Zündfrequenz (wirkt größer und satter)
@@ -14,6 +15,8 @@ const SYSTEMS = [
   { loud: 1.2, bass: 1.35, open: 1.22, drive: 1.3, rasp: 1.3, pop: 1.15 },
   { loud: 1.42, bass: 1.6, open: 1.55, drive: 1.7, rasp: 1.75, pop: 1.3 },
 ];
+const WAKE_CHECK = 900;    // ms nach dem Aufwecken: läuft der Ton wirklich?
+const MAX_REBUILDS = 3;    // so oft hintereinander wird ein hängender Tonkanal neu angelegt
 const POPS = 5;            // so viele verschiedene kurze Patscher …
 const BANGS = 4;           // … und lange, tiefe Knaller werden vorberechnet
 
@@ -78,15 +81,31 @@ export class EngineAudio {
     this.spec = null;
     this.opts = { sys: 0, turbo: 0 };
     this.lastBoost = 0;
-    const unlock = () => this.unlock();
+    this.silentOk = true;  // Ton auch im Stummmodus (Einstellung)
+    this.stuck = false;    // Tonkanal hängt (nach App-Wechsel oder Anruf) – beim nächsten Tippen neu anlegen
+    this.rebuilds = 0;
+    this.unsure = false;
+    this.checkT = 0;
+    const unlock = (e) => this.unlock(e);
     for (const ev of ['pointerdown', 'touchend', 'keydown', 'click']) window.addEventListener(ev, unlock, { capture: true, passive: true });
+    // war die App im Hintergrund, beim nächsten Tippen auf jeden Fall nachsehen
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { this.unsure = true; this.rebuilds = 0; } });
   }
 
   /** Audio-Kontext anlegen bzw. aufwecken (muss aus einer Berührung heraus passieren). */
-  unlock() {
+  unlock(e) {
     if (!this.wanted || this.paused) return;
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
+    // (auf dem Touchscreen gibt iOS den Ton erst beim Loslassen frei, nicht schon beim Aufsetzen des Fingers)
+    if (this.stuck && this.ctx && !(e?.type === 'pointerdown' && e.pointerType !== 'mouse')) {
+      this.stuck = false;
+      clearTimeout(this.checkT);
+      this.checkT = 0;
+      this.rebuilds++;
+      this.ctx.close().catch(() => {});
+      this.ctx = null;
+    }
     if (!this.ctx) {
       try {
         this.ctx = new AC({ latencyHint: 'interactive' });
@@ -102,7 +121,44 @@ export class EngineAudio {
         return;
       }
     }
-    if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
+    if (this.ctx.state !== 'running' || this.unsure) this.wake();
+  }
+
+  /**
+   * Ton (wieder) anlaufen lassen und kurz danach nachsehen, ob er wirklich läuft: iOS lässt den Tonkanal nach
+   * App-Wechseln oder Anrufen manchmal hängen (Zustand „interrupted“, oder „running“ mit stehender Uhr).
+   */
+  wake() {
+    const ctx = this.ctx;
+    ctx.resume().catch(() => {});
+    if (this.checkT) return;
+    const from = ctx.currentTime;
+    this.checkT = setTimeout(() => {
+      this.checkT = 0;
+      if (this.ctx !== ctx || this.paused || !this.wanted || document.hidden) return;
+      const ok = ctx.state === 'running' && ctx.currentTime > from;
+      this.unsure = false;
+      if (ok) this.rebuilds = 0;
+      // (ohne Berührung darf der Ton noch gar nicht anlaufen: dann nicht als hängend werten)
+      else this.stuck = this.rebuilds < MAX_REBUILDS && (navigator.userActivation?.hasBeenActive ?? true);
+    }, WAKE_CHECK);
+  }
+
+  /** Einstellung „Ton auch im Stummmodus“. */
+  setSilentOk(on) {
+    this.silentOk = on;
+    this.session();
+  }
+
+  /**
+   * iPhone/iPad (ab iOS 17): als „Wiedergabe“ angemeldet, ist das Spiel auch im Stummmodus zu hören; Musik aus
+   * anderen Apps hält dafür an. Sonst gilt die Voreinstellung (mischt sich dazu, aber stumm im Stummmodus).
+   */
+  session() {
+    const s = navigator.audioSession;
+    if (!s) return;
+    const type = this.silentOk && this.wanted ? 'playback' : 'auto';
+    try { if (s.type !== type) s.type = type; } catch { /* nicht unterstützt */ }
   }
 
   build() {
@@ -277,9 +333,10 @@ export class EngineAudio {
 
   /** Alles stumm: Kontext anhalten (spart Strom), sonst wieder anlaufen lassen. */
   refresh() {
+    this.session();
     if (!this.ctx) return;
     if (!this.wanted && this.ctx.state === 'running') this.ctx.suspend().catch(() => {});
-    else if (this.wanted && !this.paused && this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
+    else if (this.wanted && !this.paused && this.ctx.state !== 'running') this.wake();
   }
 
   /** Spiel pausiert (Menü, App im Hintergrund): Ton komplett anhalten. */
@@ -287,7 +344,7 @@ export class EngineAudio {
     this.paused = p;
     if (!this.ctx) return;
     if (p) this.ctx.suspend().catch(() => {});
-    else if (this.wanted) this.ctx.resume().catch(() => {});
+    else if (this.wanted) this.wake();
   }
 
   /** Kurze Töne direkt an den Ausgang (Funkschlüssel, Kasse) – unabhängig vom Motorsound. */

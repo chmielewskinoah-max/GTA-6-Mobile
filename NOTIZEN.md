@@ -848,6 +848,15 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
   Geprüft: Der Verlust sinkt genau um 25/45/65 % (Aufprall und Beschuss). Der Schaden am Fahrer bleibt gleich.
 - **Neue Sätze** (`armor`, `insured`) sind hinten an die drei mp3-Dateien angehängt; die alten Zeitmarken stimmen weiter.
 
+### Ton auf iPhone/iPad (0.54.1)
+
+- iOS behandelt Web Audio als „ambient“: im Stummmodus still, auch bei voller Lautstärke. `navigator.audioSession.type =
+  'playback'` (ab iOS 17) umgeht das, hält aber Musik aus anderen Apps an – deshalb die Einstellung `silentSound`.
+- `EngineAudio.wake()` prüft 0,9 s nach dem Aufwecken, ob die Uhr des Tonkanals läuft. Wenn nicht, wird er beim nächsten
+  Tippen neu angelegt (höchstens dreimal hintereinander). Umgebung, Ski und Stimmen hängen sich selbst an den neuen Kanal.
+- Nur mit nachgestellter Schnittstelle geprüft, nicht auf einem echten Gerät. Bekannt ist außerdem ein Apple-Fehler in iOS 26.0/26.1:
+  Web-Apps vom Home-Bildschirm verlieren den Ton nach dem ersten Start (WebKit 291892); das lässt sich im Spiel nicht beheben.
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

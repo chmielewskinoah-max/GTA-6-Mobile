@@ -61,7 +61,7 @@ import { Festive } from './festive.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.54.0 · Vollkasko & Schutz';
+const VERSION = '0.54.1 · Ton am iPad';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 
@@ -321,6 +321,7 @@ function updateSkiResume(dt) {
   carCtl.enterSki(model);
 }
 settings.watch('volume', (v) => engineAudio.setVolume(v / 100));
+settings.watch('silentSound', (v) => engineAudio.setSilentOk(v));
 const survival = new Survival({ player, traffic, npcs, carCtl, world, fx, tpCam, settings, breakables });
 // Spawnpunkt (auf der großen Karte festlegen; ohne eigenen: Skidorf) – dort beginnt das Spiel
 const spawnPoint = new SpawnPoint();

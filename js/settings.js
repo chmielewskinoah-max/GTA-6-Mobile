@@ -6,7 +6,7 @@ export const SETTINGS = [
     section: 'Ton & Spiel',
     id: 'volume',
     label: 'Motorsound',
-    hint: 'Motor, Funkschlüssel, Ski und Kasse. Ganz links: aus. Auf iPhone/iPad erst nach dem ersten Tippen hörbar (und nicht im Stumm-Modus).',
+    hint: 'Motor, Funkschlüssel, Ski und Kasse. Ganz links: aus. Auf iPhone/iPad erst nach dem ersten Tippen hörbar.',
     type: 'range',
     min: 0,
     max: 100,
@@ -24,6 +24,13 @@ export const SETTINGS = [
     step: 5,
     default: 60,
     format: (v) => (v === 0 ? 'Aus' : `${v} %`),
+  },
+  {
+    id: 'silentSound',
+    label: 'Ton auch im Stummmodus',
+    hint: 'Für iPhone/iPad. An: Das Spiel ist zu hören, auch wenn das Gerät stumm geschaltet ist – Musik aus anderen Apps hält dafür an. Aus: Deine Musik läuft weiter, im Stummmodus bleibt das Spiel aber still.',
+    type: 'toggle',
+    default: true,
   },
   {
     id: 'dayCycle',

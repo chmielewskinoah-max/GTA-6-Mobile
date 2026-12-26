@@ -21,7 +21,7 @@ class UiSound {
       const C = window.AudioContext || window.webkitAudioContext;
       if (!C) return;
       this.ctx = this.ctx || new C();
-      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
       const c = this.ctx;
       const t = c.currentTime + 0.01;
       const tone = (f, at, len, v) => {
