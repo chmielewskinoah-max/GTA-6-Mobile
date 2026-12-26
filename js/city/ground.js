@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import * as TX from '../textures.js';
 import { wetSurface } from '../wet.js';
-import { BLOCKS, RIM, NET, LINES, BOX, CURB, SEA, RIVER_BED, RIVER_HW, RIVER_LINE, OUTER_CURB, cellAt, cellBlocks, whatAt, riverDist, bridgeWalk, slabHeight, AT } from './plan.js';
+import { BLOCKS, RIM, NET, LINES, BOX, CURB, SEA, RIVER_BED, RIVER_HW, RIVER_LINE, OUTER_CURB, cellAt, cellBlocks, whatAt, nearestStreet, riverDist, bridgeWalk, slabHeight, AT } from './plan.js';
 import { lengths, offset, resample, inPoly } from './graph.js';
 
 // Boden der Stadt: Asphalt, Gehwege mit Bordstein, Höfe und Plätze, Flusskanal mit Kaimauern, Brücken
@@ -206,6 +206,12 @@ export function measureJunctions() {
     e.old = zoneOf(e);
   }
 }
+/** Liegt die ganze Zelle auf einer Altstadtgasse (weit genug weg von asphaltierten Straßen)? */
+function oldTown(x, z) {
+  if (x > 200 || z < 106) return false;
+  for (const [a, b] of [[0, 0], [Q, 0], [0, Q], [Q, Q], [Q / 2, Q / 2]]) if (nearestStreet(x + a, z + b)?.line.type !== 'gasse') return false;
+  return true;
+}
 /** Altstadtgassen bekommen Kopfsteinpflaster */
 function zoneOf(e) {
   const p = along(e, e.len / 2);
@@ -330,7 +336,8 @@ export function buildGround({ bag, colliders }) {
             P = half(P, gx / l, gz / l, (gx / l) * (x + 2) + (gz / l) * (z + 2) + RIVER_HW - r);
           }
         }
-        emitCell(bag, 'cRoad', P, x, z, 0, 8);
+        if (oldTown(x, z)) emitCell(bag, 'cCobble', P, x, z, 0, 2.6);
+        else emitCell(bag, 'cRoad', P, x, z, 0, 8);
       }
       if (!blocks) continue;
       for (const id of blocks) {
@@ -651,7 +658,7 @@ function buildMarks(bag) {
       if (t === 'allee') {
         for (const o of [-0.17, 0.17]) put('cMarkY', piece(P, L, s0, s1), o - 0.06, o + 0.06);
         for (const o of [-3.6, 3.6]) dash('cMarkW', P, L, s0, s1, o, 2.6, 3.6);
-      } else if (t === 'str') dash('cMarkY', P, L, s0, s1, 0, 3, 3);
+      } else if (t === 'str') dash(e.line.id === 'sternplatz' ? 'cMarkW' : 'cMarkY', P, L, s0, s1, 0, 3, 3);
     }
     if (t === 'gasse' || e.line.stub) continue;
     // Zebrastreifen und Haltelinien

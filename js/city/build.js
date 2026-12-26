@@ -4,6 +4,8 @@ import { BLOCKS, NET, CURB, SEA, RIVER_BED, RIVER_HW, RIVER_LINE, BOX, whatAt, b
 import { Bag, buildGround, cityMaterials, measureJunctions } from './ground.js';
 import { offset, resample } from './graph.js';
 import { buildHouses } from './houses.js';
+import { LaneNet } from './lanes.js';
+import { buildWalks } from './walk.js';
 import { facadeMaterial, bounceLight } from './facade.js';
 import { roofTexture, roofTileTexture } from '../textures.js';
 import { wetSurface } from '../wet.js';
@@ -26,9 +28,11 @@ export function cityGround(H, x, z, y) {
   return RIVER_BED;
 }
 
-export function buildCity({ scene, renderer, put, mats, colliders, terrain, nightLights }) {
+export function buildCity({ scene, renderer, put, mats, colliders, terrain, nightLights, roads }) {
   const H = (x, z) => terrain.heightAt(x, z);
   measureJunctions();
+  const lanes = new LaneNet(NET, roads);
+  const walks = buildWalks();
   const M = cityMaterials(renderer, mats);
   const bag = new Bag(H);
   buildGround({ bag, colliders });
@@ -46,7 +50,7 @@ export function buildCity({ scene, renderer, put, mats, colliders, terrain, nigh
   sea.matrixAutoUpdate = false;
   sea.renderOrder = 1;
   scene.add(sea);
-  return { net: NET, blocks: BLOCKS, H, waterMat, houses };
+  return { net: NET, blocks: BLOCKS, H, waterMat, houses, lanes, walks };
 }
 
 function houseMaterials(renderer, nightLights) {

@@ -81,7 +81,9 @@ export function buildStops(env) {
   const marks = [];
   const busy = (x0, x1, z0, z1) => colliders.some((c) => c.maxX > x0 && c.minX < x1 && c.maxZ > z0 && c.minZ < z1 && !(c.minY > 5));
   const SIDES = [[0, 1], [0, -1], [1, 0], [-1, 0]];
-  for (let tries = 0; tries < 900 && list.length < COUNT; tries++) {
+  const { spots = null, H = null } = env;
+  if (spots) for (const o of spots) build(o.x, o.z, o.y, o.rot, o.name);
+  else for (let tries = 0; tries < 900 && list.length < COUNT; tries++) {
     const i = Math.floor(rand() * HALF * 2) - HALF;
     const j = Math.floor(rand() * HALF * 2) - HALF;
     const [nx, nz] = SIDES[(rand() * 4) | 0];
@@ -97,11 +99,22 @@ export function buildStops(env) {
     const ax = Math.abs(nz) * 3.1 + Math.abs(nx) * 0.75;
     const az = Math.abs(nx) * 3.1 + Math.abs(nz) * 0.75;
     if (busy(x - ax, x + ax, z - az, z + az)) continue;
-    const rot = Math.atan2(nx, nz);
+    build(x, z, CURB, Math.atan2(nx, nz), NAMES[list.length % NAMES.length]);
+  }
+  function build(x, z, y, rot, name) {
+    const nx = Math.sin(rot);
+    const nz = Math.cos(rot);
     const k = list.length;
-    list.push({ x, z, rot, name: NAMES[k % NAMES.length] });
-    const M = new THREE.Matrix4().makeRotationY(rot).setPosition(x, CURB, z);
-    const add = (to, g) => to.push(g.applyMatrix4(M));
+    list.push({ x, z, y, rot, name });
+    const M = new THREE.Matrix4().makeRotationY(rot).setPosition(x, y, z);
+    const add = (to, g) => {
+      g.applyMatrix4(M);
+      if (to === marks && H) { // Linien liegen auf der (geneigten) Fahrbahn
+        const p = g.attributes.position;
+        for (let i = 0; i < p.count; i++) p.setY(i, H(p.getX(i), p.getZ(i)) + 0.014);
+      }
+      to.push(g);
+    };
     // Gestell: vier Pfosten, Dachrahmen, Bank, Sockel der Werbetafel
     for (const [px, pz] of [[-1.7, -0.45], [1.7, -0.45], [-1.7, 0.4], [1.7, 0.4]]) add(solid, box(0.07, 2.35, 0.07, '#3a4046').translate(px, 0, pz));
     add(solid, box(3.7, 0.07, 0.08, '#3a4046').translate(0, 2.35, -0.55));
@@ -125,7 +138,7 @@ export function buildStops(env) {
     // Bucht: gelbe Linien auf der Fahrbahn (vor dem Bordstein)
     const y0 = -CURB + 0.006;
     const curb = 0.85;
-    for (const [lx, lz, lw, ld] of [[0, curb + 2.35, 13, 0.14], [-6.5, curb + 1.25, 0.14, 2.3], [6.5, curb + 1.25, 0.14, 2.3]]) add(marks, new THREE.PlaneGeometry(lw, ld).rotateX(-Math.PI / 2).translate(lx, y0, lz).toNonIndexed());
+    for (const [lx, lz, lw, ld] of [[0, curb + 2.35, 13, 0.14], [-6.5, curb + 1.25, 0.14, 2.3], [6.5, curb + 1.25, 0.14, 2.3]]) add(marks, new THREE.PlaneGeometry(lw, ld, Math.max(1, Math.round(lw / 2)), 1).rotateX(-Math.PI / 2).translate(lx, y0, lz).toNonIndexed());
     for (let q = 0; q < 6; q++) {
       const g = new THREE.PlaneGeometry(2.55, 0.12).rotateX(-Math.PI / 2).rotateY(q % 2 ? 0.75 : -0.75).translate(-5.2 + q * 2.08, y0, curb + 1.25);
       add(marks, g.toNonIndexed());
@@ -138,7 +151,7 @@ export function buildStops(env) {
       const cz = z + lx * uz + lz * nz;
       const ex = Math.abs(ux) * hl + Math.abs(uz) * hw;
       const ez = Math.abs(uz) * hl + Math.abs(ux) * hw;
-      colliders.push({ minX: cx - ex, maxX: cx + ex, minZ: cz - ez, maxZ: cz + ez, minY: CURB + y0c, maxY: CURB + y1c, cam: false, camPush: true });
+      colliders.push({ minX: cx - ex, maxX: cx + ex, minZ: cz - ez, maxZ: cz + ez, minY: y + y0c, maxY: y + y1c, cam: false, camPush: true });
     };
     wall(0, -0.45, 1.75, 0.05, -1, 2.4);
     wall(-1.7, -0.02, 0.07, 0.47, -1, 2.3);
@@ -147,7 +160,7 @@ export function buildStops(env) {
     // Plätze: zwei auf der Bank, drei stehend; danach außen herum zurück auf den Gehweg
     const at = (lx, lz) => [x + lx * ux + lz * nx, z + lx * uz + lz * nz];
     const via = [at(2.05, -0.05), at(2.1, -1.15)];
-    const seat = (kind, lx, lz, w = via) => { const [sx, sz] = at(lx, lz); seats.push({ kind, x: sx, y: CURB, z: sz, rot, via: w, stop: k, hy: kind === 'sit' ? -0.02 : 0 }); };
+    const seat = (kind, lx, lz, w = via) => { const [sx, sz] = at(lx, lz); seats.push({ kind, x: sx, y, z: sz, rot, via: w, stop: k, hy: kind === 'sit' ? -0.02 : 0 }); };
     seat('sit', -1.05, -0.18);
     seat('sit', -0.2, -0.18);
     seat('stand', 0.75, 0.05);

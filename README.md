@@ -160,6 +160,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Korrektur (0.50.1)**: Der Reiter „Leistung“ im Werkstatt-Menü öffnet sich wieder (stürzte seit den Optik-Upgrades ab).
 - **Jets überarbeitet (0.50.0)**:
   - Neue Form beider Privatjets: Die Nase ist länger, läuft spitz zu und liegt vorne tief, die Frontscheibe hat Rahmen wie bei echten Jets. Die Haut um die Fenster spiegelt jetzt glatt.
   - Behoben: Trennwände, Schränke und Cockpitboden schauten aus dem Rumpf heraus. Der ganze Innenraum ist jetzt nach dem Rumpf geschnitten.

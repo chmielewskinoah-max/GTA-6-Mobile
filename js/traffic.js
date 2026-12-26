@@ -7,6 +7,9 @@ import { mulberry32 } from './textures.js';
 import { CarDamage } from './damage.js';
 import { TireMarks } from './marks.js';
 import { segBox } from './combat.js';
+import { NEU } from './city/flag.js';
+import { nearCity, bridgeAt } from './city/plan.js';
+import { CityDrivers } from './city/drivers.js';
 
 // Parkende Autos am Straßenrand + fließender Verkehr (Rechtsverkehr).
 
@@ -166,7 +169,22 @@ export class Traffic {
 
     // ---------- parkende Autos ----------
     this.parked = [];
-    for (const axis of ['x', 'z']) {
+    this.city = null;
+    if (NEU) {
+      const H = world.city.H;
+      this.city = new CityDrivers(this, world.city.lanes, H);
+      for (const [x, z, heading] of this.parkingSpots(world)) {
+        const type = pickType();
+        const col = color(type);
+        const c = { type, x, y: 0, z, heading, color: col, baseColor: col, parked: true, locked: true, ai: false, driver: false, speed: 0, spin: 0, steer: 0 };
+        const g = this.groundPose(c, H(x, z) + 1);
+        c.y = g.y;
+        c.pitch = g.pitch;
+        c.groll = g.roll;
+        this.parked.push(c);
+      }
+    }
+    for (const axis of NEU ? [] : ['x', 'z']) {
       for (let k = -HALF_BLOCKS; k <= HALF_BLOCKS; k++) {
         const line = k * BLOCK;
         for (let n = -EDGE; n < EDGE; n += BLOCK) {
@@ -225,7 +243,7 @@ export class Traffic {
       for (const [s0, pdir] of [[0, 1], [R.len, -1]]) {
         const q = R.sample(s0, {});
         const outX = q.tx * pdir;
-        if (Math.abs(outX) < 0.9) continue; // nur Enden quer zum Stadtrand (Straßen in x-Richtung)
+        if (NEU || Math.abs(outX) < 0.9) continue; // nur Enden quer zum Stadtrand (Straßen in x-Richtung)
         const dir = Math.sign(outX);
         const line = Math.round(q.z / BLOCK) * BLOCK;
         this.hwEntries.set(`x|${line}|${dir}|${dir * EDGE}`, { road: R, pdir, ps: pdir > 0 ? HW_ENTRY : R.len - HW_ENTRY });
@@ -762,6 +780,28 @@ export class Traffic {
     this.snowTracks.flush();
   }
 
+  /** Parkplätze am Straßenrand der Stadt: [x, z, Richtung] */
+  parkingSpots(world) {
+    const out = [];
+    const r = this.rand;
+    const p = {};
+    for (const L of world.city.lanes.edges) {
+      const park = L.line.park;
+      if (!park || L.line.stub || L.road || L.line.id === 'sternplatz') continue;
+      for (const side of [1, -1]) {
+        let run = r() < 0.5;
+        for (let s = L.m0 + 11; s < L.len - L.m1 - 11; s += 6.6) {
+          if (r() < 0.3) run = !run; // Gruppen und Lücken statt gleichmäßiger Reihen
+          if (r() > (run ? 0.46 : 0.07)) continue;
+          this.city.net.at(L, s + (r() - 0.5) * 1.1, side, park, p);
+          if (world.noParking?.(p.x, p.z) || bridgeAt(p.x, p.z, 7)) continue;
+          out.push([p.x, p.z, Math.atan2(p.tx, p.tz)]);
+        }
+      }
+    }
+    return out;
+  }
+
   // ---------- Spawnen ----------
 
   laneFree(axis, line, dir, s, minGap) {
@@ -776,9 +816,10 @@ export class Traffic {
     const r = this.rand;
     // in der Nähe des Highways (vor allem außerhalb der Stadt) dort einsetzen
     if (this.highway && this.hwNear.d < HW_SPAWN_MAX) {
-      const inCity = Math.abs(pp.x) < EDGE + 40 && Math.abs(pp.z) < EDGE + 40;
+      const inCity = NEU ? nearCity(pp.x, pp.z, 40) : Math.abs(pp.x) < EDGE + 40 && Math.abs(pp.z) < EDGE + 40;
       if ((!inCity || r() < 0.2) && this.spawnPath(car, pp, requireHidden)) return true;
     }
+    if (this.city) return this.city.spawn(car, pp, requireHidden, (x, y, z) => this.frustum.containsPoint(_p.set(x, y, z)));
     for (let tries = 0; tries < 20; tries++) {
       const axis = r() < 0.5 ? 'x' : 'z';
       const dir = r() < 0.5 ? 1 : -1;
@@ -900,6 +941,7 @@ export class Traffic {
   }
 
   release(car) {
+    if (this.city) return this.city.release(car);
     if (car.resKey && this.reserved.get(car.resKey) === car) this.reserved.delete(car.resKey);
     car.resKey = null;
   }
@@ -1871,6 +1913,7 @@ export class Traffic {
   }
 
   drive(car, dt, people) {
+    if (this.city && car.mode !== 'path') return this.city.drive(car, dt, people);
     const type = this.types[car.type];
     let target = car.maxSpeed;
 
@@ -1951,7 +1994,8 @@ export class Traffic {
     if (car.mode === 'path') {
       car.ps += car.pdir * dist;
       const R = car.road;
-      if (car.pdir > 0 ? car.ps >= R.len - 20 : car.ps <= 20) {
+      if (this.city?.fromHighway(car)); // zurück in der Stadt
+      else if (!this.city && (car.pdir > 0 ? car.ps >= R.len - 20 : car.ps <= 20)) {
         // zurück in die Stadt: auf die Fahrspur der Straße am Stadtrand wechseln
         const endZ = car.pdir > 0 ? R.z[R.n - 1] : R.z[0];
         const line = Math.round(endZ / BLOCK) * BLOCK;
@@ -1991,7 +2035,11 @@ export class Traffic {
       }
     }
 
-    // Lenkeinschlag der Vorderräder aus der Kursänderung
+    this.steerFrom(car, prevHeading, dt);
+  }
+
+  /** Lenkeinschlag der Vorderräder aus der Kursänderung */
+  steerFrom(car, prevHeading, dt) {
     let dh = car.heading - prevHeading;
     dh = Math.atan2(Math.sin(dh), Math.cos(dh));
     if (dt <= 0) return; // erstes Bild (dt = 0): sonst 0/0 = NaN im Lenkwinkel

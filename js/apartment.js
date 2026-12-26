@@ -4,13 +4,15 @@ import { paint } from './geom.js';
 import { createInteriorKit } from './interiors.js';
 import { signTexture } from './textures.js';
 import { drawChannel, CHANNELS } from './tv.js';
+import { NEU } from './city/flag.js';
+import { HOME_AT } from './city/streets.js';
 
 // Eigene Wohnung im Hochhaus: draußen nur das Portal, der Raum selbst entsteht erst beim ersten
 // Betreten (hinter der Schwarzblende) hoch über der Stadt. Drinnen wird die Außenwelt gar nicht
 // gezeichnet; hinter den Scheiben liegt ein Bild der echten Stadt, aufgenommen aus der Höhe der
 // Wohnung – nach Blickrichtung abgetastet, damit es wie echte Ferne wirkt.
 
-export const HOME = { x: 125, z: 25, view: 84 }; // Mitte des Hochhauses, Höhe der Wohnung über der Straße
+export const HOME = NEU ? { x: HOME_AT.x, z: HOME_AT.z + 20, view: 84 } : { x: 125, z: 25, view: 84 }; // Mitte des Hochhauses, Höhe der Wohnung über der Straße
 const Y0 = 600;      // hier steht der Raum (weit über allem)
 const X0 = -9;       // Westfenster
 const X1 = 7;
@@ -22,17 +24,37 @@ const _p = new THREE.Vector3();
 // ---------------------------------------------------------------- Portal am Hochhaus
 
 /** Eingang an der Westseite des Sockelbaus. put/mats = Töpfe der Stadt (world.js). Gibt die Lage zurück. */
-export function buildEntrance({ put, propMat, lightMat, colliders, renderer, nightLights, CURB }) {
+export function buildEntrance({ put: putRaw, propMat, lightMat, colliders, renderer, nightLights, CURB, site = null }) {
+  // site (neue Stadt): { x, z, y, nx, nz (nach außen), eye } – sonst das Hochhaus im alten Raster suchen
   let wall = Infinity;
   let tower = null;
-  for (const c of colliders) {
+  if (site) tower = site;
+  else for (const c of colliders) {
     if (c.minX > HOME.x || c.maxX < HOME.x || c.minZ > HOME.z || c.maxZ < HOME.z || !(c.maxY > 10)) continue;
     wall = Math.min(wall, c.minX);
     if (!tower || c.maxY > tower.maxY) tower = c;
   }
   if (!tower) return null;
-  const z = HOME.z;
-  const y = CURB;
+  if (!site) site = { x: wall, z: HOME.z, y: CURB, nx: -1, nz: 0, eye: [tower.minX - 1.1, HOME.view, tower.minZ - 1.1] };
+  // gebaut wird mit der Wand bei x = 0 und der Straße in −x, dann an die Stelle gedreht
+  wall = 0;
+  const z = 0;
+  const y = site.y;
+  const turn = Math.atan2(site.nz, -site.nx);
+  const cs = Math.cos(turn);
+  const sn = Math.sin(turn);
+  const put = (key, mat, g) => putRaw(key, mat, g.rotateY(turn).translate(site.x, 0, site.z));
+  const solid = (c) => {
+    const lx = (c.minX + c.maxX) / 2;
+    const lz = (c.minZ + c.maxZ) / 2;
+    const hl = (c.maxX - c.minX) / 2;
+    const hw = (c.maxZ - c.minZ) / 2;
+    const cx = site.x + lx * cs + lz * sn;
+    const cz = site.z - lx * sn + lz * cs;
+    const ex = Math.abs(cs) * hl + Math.abs(sn) * hw;
+    const ez = Math.abs(sn) * hl + Math.abs(cs) * hw;
+    colliders.push({ obb: true, cx, cz, ux: cs, uz: -sn, hl, hw, minX: cx - ex, maxX: cx + ex, minZ: cz - ez, maxZ: cz + ez, minY: y - 1, maxY: c.maxY, cam: c.cam });
+  };
   const B = (sx, sy, sz, color, lx, ly, lz, key = 'props', mat = propMat) => put(key, mat, paint(new THREE.BoxGeometry(sx, sy, sz), color).translate(wall - lx, y + ly + sy / 2, z + lz));
   const C = (rt, rb, h, seg, color, lx, ly, lz) => put('props', propMat, paint(new THREE.CylinderGeometry(rt, rb, h, seg), color).translate(wall - lx, y + ly + h / 2, z + lz));
   const stone = '#d8d0c0';
@@ -49,8 +71,8 @@ export function buildEntrance({ put, propMat, lightMat, colliders, renderer, nig
     // Buchsbaumkugeln in Kübeln
     B(0.62, 0.6, 0.62, '#3a3d42', 1.35, 0, s * 2.45);
     put('props', propMat, paint(new THREE.IcosahedronGeometry(0.4, 2), '#3f6a35').translate(wall - 1.35, y + 0.95, z + s * 2.45));
-    colliders.push({ minX: wall - 1.7, maxX: wall - 1.0, minZ: z + s * 2.45 - 0.34, maxZ: z + s * 2.45 + 0.34, maxY: y + 1.3, cam: false });
-    colliders.push({ minX: wall - 0.66, maxX: wall, minZ: z + s * 2.35 - 0.47, maxZ: z + s * 2.35 + 0.47, maxY: y + 3.7, cam: true });
+    solid({ minX: wall - 1.7, maxX: wall - 1.0, minZ: z + s * 2.45 - 0.34, maxZ: z + s * 2.45 + 0.34, maxY: y + 1.3, cam: false });
+    solid({ minX: wall - 0.66, maxX: wall, minZ: z + s * 2.35 - 0.47, maxZ: z + s * 2.35 + 0.47, maxY: y + 3.7, cam: true });
     // Türflügel
     B(0.05, 2.75, 1.5, '#1b2c38', 0.16, 0.08, s * 0.8);
     B(0.07, 2.75, 0.08, gold, 0.17, 0.08, s * 0.07);
@@ -74,9 +96,10 @@ export function buildEntrance({ put, propMat, lightMat, colliders, renderer, nig
   put('homeSign', sign, new THREE.PlaneGeometry(2.5, 0.62).rotateY(-Math.PI / 2).translate(wall - 0.635, y + 3.32, z));
   return {
     tower,
-    door: { x: wall - 1.5, y, z },
+    rot: Math.atan2(site.nx, site.nz), // Blick aus der Tür auf die Straße
+    door: { x: site.x + site.nx * 1.5, y, z: site.z + site.nz * 1.5 },
     // Aufnahmepunkt für den Fensterblick: knapp vor der Nordwest-Ecke des Turms
-    eye: new THREE.Vector3(tower.minX - 1.1, HOME.view, tower.minZ - 1.1),
+    eye: new THREE.Vector3(...site.eye),
   };
 }
 
@@ -835,8 +858,9 @@ export class Apartment {
     this.fader.run(() => {
       this.leave();
       const d = this.at.door;
-      this.player.position.set(d.x - 0.3, d.y, d.z);
-      this.face(-Math.PI / 2);
+      const r = this.at.rot;
+      this.player.position.set(d.x + Math.sin(r) * 0.3, d.y, d.z + Math.cos(r) * 0.3);
+      this.face(r);
       this.world.update(0, this.player.position);
       this.onSound?.('ding');
     }, { hold: 0.25 });

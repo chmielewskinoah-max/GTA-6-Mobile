@@ -31,8 +31,15 @@ function phase(t, axis) {
   return 2;
 }
 
+const SLOT = GREEN + YELLOW + ALLRED;
+/** Zustand der Armgruppe g von n Gruppen zur Zeit t (0 grün, 1 gelb, 2 rot) */
+function phaseOf(t, g, n) {
+  const s = (t + (n - g) * SLOT) % (n * SLOT);
+  return s < GREEN ? 0 : s < GREEN + YELLOW ? 1 : 2;
+}
+
 export class TrafficSignals {
-  constructor(brk, colliders, { BLOCK, ROAD, HALF_BLOCKS, CURB }) {
+  constructor(brk, colliders, { BLOCK, ROAD, HALF_BLOCKS, CURB, junctions = null }) {
     this.brk = brk;
     this.time = 0;
     this.map = new Map();
@@ -56,7 +63,30 @@ export class TrafficSignals {
     const one = new THREE.Vector3(1, 1, 1);
     const UP = new THREE.Vector3(0, 1, 0);
     const EDGE = HALF_BLOCKS * BLOCK;
-    for (let i = -HALF_BLOCKS + 1; i < HALF_BLOCKS; i++) {
+    /** Mast mit drei Lichtern aufstellen (rot = Richtung, in die die Lichter zeigen) */
+    const pole = (sig, x, y, z, rot, group) => {
+      q.setFromAxisAngle(UP, rot);
+      m.compose(v.set(x, y, z), q, one);
+      const refs = [brk.inst('signalPole', m)];
+      const lenses = [];
+      for (let k = 0; k < 3; k++) {
+        m.compose(v.set(x + Math.sin(rot) * 0.15, y + LENS_Y[k], z + Math.cos(rot) * 0.15), q, one);
+        const ref = brk.inst('signalLens', m, OFF[LENS[k]].getHex());
+        refs.push(ref);
+        lenses.push(ref[1]);
+      }
+      const it = brk.add({ type: 'signal', x, z, y, rot, ux: 1, uz: 0, hl: 0.12, hw: 0.12, h: 3.6, thr: 7, mass: 120, metal: true, refs, piece: poleGeo }, colliders);
+      it.signal = sig;
+      sig.heads.push({ group, lenses });
+    };
+    for (const J of junctions || []) {
+      const sig = { key: J.key, x: J.x, z: J.z, groups: J.groups, offset: J.offset, heads: [], broken: false, state: null };
+      for (const p of J.poles) pole(sig, p.x, p.y, p.z, p.rot, p.group);
+      J.node.sig = sig;
+      this.map.set(sig.key, sig);
+      this.list.push(sig);
+    }
+    if (!junctions) for (let i = -HALF_BLOCKS + 1; i < HALF_BLOCKS; i++) {
       for (let j = -HALF_BLOCKS + 1; j < HALF_BLOCKS; j++) {
         const nx = i * BLOCK;
         const nz = j * BLOCK;
@@ -118,6 +148,19 @@ export class TrafficSignals {
     let dirty = false;
     for (const sig of this.list) {
       if (sig.broken) continue;
+      if (sig.groups) {
+        const t = this.time + sig.offset;
+        let st = 0;
+        for (let g = 0; g < sig.groups; g++) st = st * 3 + phaseOf(t, g, sig.groups);
+        if (st === sig.state) continue;
+        sig.state = st;
+        for (const h of sig.heads) {
+          const on = 2 - phaseOf(t, h.group, sig.groups);
+          h.lenses.forEach((i, k) => mesh.setColorAt(i, k === on ? COLORS[LENS[k]] : OFF[LENS[k]]));
+        }
+        dirty = true;
+        continue;
+      }
       const t = (this.time + sig.offset) % CYCLE;
       const sz = phase(t, 'z');
       const sx = phase(t, 'x');
@@ -146,5 +189,11 @@ export class TrafficSignals {
     if (s === 0) return true;
     if (s === 1) return toStop < 1.5 + speed * speed / 12;
     return false;
+  }
+
+  /** Neue Stadt: darf die Armgruppe jetzt fahren? Gelb nur, wer nicht mehr halten kann. */
+  go(sig, group, toStop, speed) {
+    const p = phaseOf(this.time + sig.offset, group, sig.groups);
+    return p === 0 || (p === 1 && toStop < 1.5 + (speed * speed) / 12);
   }
 }

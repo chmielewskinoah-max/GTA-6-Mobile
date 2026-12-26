@@ -19,8 +19,12 @@ import { sway } from './nature.js';
 import { NEU } from './city/flag.js';
 import { insidePoly, overPoly, pushOutOfPoly, rayPoly } from './polybox.js';
 import { cityHeight } from './terrain.js';
-import { covered, nearCity, coastX } from './city/plan.js';
+import { covered, nearCity, coastX, zoneAt } from './city/plan.js';
 import { buildCity, cityGround } from './city/build.js';
+import { PLOTS } from './city/plots.js';
+import { HOME_AT } from './city/streets.js';
+import { streetSide } from './city/street.js';
+import { CITY_PROPS, lanternGeometry } from './city/props.js';
 
 // Stadt (flaches Straßenraster mit Blöcken) in der Mitte, rundherum Gelände mit Hügeln,
 // Straßen und dem Umland (terrain.js, roads.js, outskirts.js).
@@ -174,6 +178,7 @@ export function buildWorld(scene, renderer) {
     buckets.get(key).geos.push(geo);
   };
   const addCollider = (c) => { if (!sink) colliders.push(c); };
+  const putCity = put;
   const instPools = new InstPools(scene); // Palmen, Bäume, Laternen, Stadtmöbel: nur was im Bild ist (instpool.js)
   const brk = new Breakables(scene, instPools);
   const bales = new Bales(scene);
@@ -419,15 +424,33 @@ export function buildWorld(scene, renderer) {
   nightLights.windows.push(workshopLight);
   // Innenraum der Werkstatt: leicht warm "beleuchtet", sonst wirkt er im Schatten blau und leer
   const workshopInner = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, emissive: 0x2a251d });
-  /** cx: Mitte der Halle, fz: z der offenen Vorderseite, oz: Richtung zur Straße */
-  function addWorkshop(cx, fz, oz) {
+  /** site: { x, z (Mitte der offenen Vorderseite), y, rot (lokal +z zeigt zur Straße) } */
+  function addWorkshop(site) {
+    // gebaut wird um den Ursprung (Tor bei z = 0, Straße in +z), dann an die Stelle gedreht
+    const cx = 0;
+    const fz = 0;
+    const oz = 1;
+    const cs = Math.cos(site.rot);
+    const sn = Math.sin(site.rot);
+    const at = (lx, lz) => ({ x: site.x + lx * cs + lz * sn, z: site.z - lx * sn + lz * cs });
+    const put = (key, mat, g) => putCity(key, mat, g.rotateY(site.rot).translate(site.x, 0, site.z));
+    const solid = (c) => {
+      const p = at((c.minX + c.maxX) / 2, (c.minZ + c.maxZ) / 2);
+      const hl = (c.maxX - c.minX) / 2;
+      const hw = (c.maxZ - c.minZ) / 2;
+      const ex = Math.abs(cs) * hl + Math.abs(sn) * hw;
+      const ez = Math.abs(sn) * hl + Math.abs(cs) * hw;
+      const o = { obb: true, cx: p.x, cz: p.z, ux: cs, uz: -sn, hl, hw, minX: p.x - ex, maxX: p.x + ex, minZ: p.z - ez, maxZ: p.z + ez, minY: c.minY ?? y - 1, maxY: c.maxY, cam: c.cam };
+      colliders.push(o);
+      return o;
+    };
     const W = 12;
     const D = 13.5;
     const H = 5.4;
     const T = 0.3;
     const bz = fz - oz * D;           // Rückwand
     const cz = (fz + bz) / 2;
-    const y = CURB;
+    const y = site.y;
     const wall = '#d9d3c4';
     const dark = '#55595e';
     // Wände (hinten, links, rechts), Dach, Torkasten über der Öffnung
@@ -448,12 +471,11 @@ export function buildWorld(scene, renderer) {
       put('props', propMat, propBox(0.14, DH, 0.16, '#7f868d').translate(cx + sx * (DW / 2 + 0.05), y, fz + oz * 0.08));
     }
     put('wsInner', workshopInner, propBox(DW, H - DH, T, wall).translate(cx, y + DH, fzW));
-    colliders.push({ minX: cx - DW / 2, maxX: cx + DW / 2, minZ: fzW - T / 2, maxZ: fzW + T / 2, minY: y + DH, maxY: y + H + 0.4, cam: true });
+    solid({ minX: cx - DW / 2, maxX: cx + DW / 2, minZ: fzW - T / 2, maxZ: fzW + T / 2, minY: y + DH, maxY: y + H + 0.4, cam: true });
     // Torkasten außen über der Öffnung
     put('props', propMat, propBox(DW + 0.5, 0.62, 0.5, '#9aa1a8').translate(cx, y + DH, fz + oz * 0.25));
     put('props', propMat, propBox(DW + 0.52, 0.05, 0.52, '#7f868d').translate(cx, y + DH + 0.62, fz + oz * 0.25));
-    const doorCol = { minX: cx - DW / 2, maxX: cx + DW / 2, minZ: fzW - T / 2 - 0.05, maxZ: fzW + T / 2 + 0.05, maxY: y + DH, cam: true };
-    colliders.push(doorCol);
+    const doorCol = solid({ minX: cx - DW / 2, maxX: cx + DW / 2, minZ: fzW - T / 2 - 0.05, maxZ: fzW + T / 2 + 0.05, maxY: y + DH, cam: true });
     // Schild über dem Tor
     const signGeo = new THREE.PlaneGeometry(5.2, 1.3);
     if (oz > 0) signGeo.rotateY(0); else signGeo.rotateY(Math.PI);
@@ -477,18 +499,28 @@ export function buildWorld(scene, renderer) {
     // Kollision: Wände (die Öffnung bleibt frei)
     const z0 = Math.min(fz, bz);
     const z1 = Math.max(fz, bz);
-    colliders.push({ minX: cx - W / 2, maxX: cx + W / 2, minZ: bz - (oz > 0 ? 0 : T), maxZ: bz + (oz > 0 ? T : 0), maxY: y + H + 0.4, cam: true });
-    colliders.push({ minX: cx - W / 2, maxX: cx - W / 2 + T, minZ: z0, maxZ: z1, maxY: y + H + 0.4, cam: true });
-    colliders.push({ minX: cx + W / 2 - T, maxX: cx + W / 2, minZ: z0, maxZ: z1, maxY: y + H + 0.4, cam: true });
-    workshop = { x0: cx - W / 2 + T, x1: cx + W / 2 - T, z0: z0 + 0.2, z1: z1 - 0.2, frontZ: fz, oz, cx, cz };
+    solid({ minX: cx - W / 2, maxX: cx + W / 2, minZ: bz - (oz > 0 ? 0 : T), maxZ: bz + (oz > 0 ? T : 0), maxY: y + H + 0.4, cam: true });
+    solid({ minX: cx - W / 2, maxX: cx - W / 2 + T, minZ: z0, maxZ: z1, maxY: y + H + 0.4, cam: true });
+    solid({ minX: cx + W / 2 - T, maxX: cx + W / 2, minZ: z0, maxZ: z1, maxY: y + H + 0.4, cam: true });
+    workshop = { x: site.x, z: site.z, rot: site.rot };
     bays.push({
       id: 'city', name: 'Werkstatt in der Stadt',
-      door: { x: cx, z: fz - oz * 0.1, y, nx: 0, nz: oz, w: DW, h: DH },
-      stop: { x: cx, z: cz - oz * 1.2 },
-      room: { cx, cz, ux: 1, uz: 0, hl: W / 2 - T - 0.3, hw: D / 2 - T - 0.3, y0: y, y1: y + H - 0.3 },
+      door: { ...at(0, -0.1), y, nx: sn, nz: cs, w: DW, h: DH },
+      stop: at(0, cz - 1.2),
+      room: (({ x, z }) => ({ cx: x, cz: z, ux: cs, uz: -sn, hl: W / 2 - T - 0.3, hw: D / 2 - T - 0.3, y0: y, y1: y + H - 0.3 }))(at(0, cz)),
       col: doorCol,
     });
   }
+
+  /** Punkt vor (oder in) der Werkstatt: seitlich bis a, in der Tiefe bis b */
+  const atWorkshop = (x, z, a, b) => {
+    if (!workshop) return false;
+    const dx = x - workshop.x;
+    const dz = z - workshop.z;
+    const c = Math.cos(workshop.rot);
+    const n = Math.sin(workshop.rot);
+    return Math.abs(dx * c - dz * n) < a && Math.abs(dx * n + dz * c) < b;
+  };
 
   // ---------- Blöcke ----------
   const parkLawns = [];
@@ -565,7 +597,7 @@ export function buildWorld(scene, renderer) {
                 addBuilding(bx + ox * (q - w / 2 - 0.3), bz + oz * (q - d / 2 - 0.3), w, d, h);
               }
               sink = false;
-              addWorkshop(bx + ox * (q / 2), bz + oz * (q - 0.5), oz);
+              addWorkshop({ x: bx + ox * (q / 2), z: bz + oz * (q - 0.5), y: CURB, rot: oz > 0 ? 0 : Math.PI });
               continue;
             }
             if (r < 0.08) {
@@ -585,8 +617,32 @@ export function buildWorld(scene, renderer) {
   }
   if (!NEU) scene.add(sidewalkMesh);
 
+  // Waffenläden der neuen Stadt: Front an der Baulinie, 10 m tief
+  for (const p of PLOTS) if (p.id !== 'werkstatt') gunSites.push({ id: p.id, x: p.x - p.nx * 5.5, z: p.z - p.nz * 5.5, y: cityHeight(p.x, p.z) + CURB, rot: p.rot });
+
   // ---------- Umland: Gelände, Straßen, Vorstadt, Hof, Flugplatz ----------
   const outer = buildOuter();
+  let homeSite = null;
+  if (NEU) {
+    const p = PLOTS.find((q) => q.id === 'werkstatt');
+    addWorkshop({ x: p.x - p.nx * 0.4, z: p.z - p.nz * 0.4, y: outer.terrain.heightAt(p.x, p.z) + CURB, rot: p.rot });
+    // Eingang der eigenen Wohnung: gerades Stück Sockelwand, das dem Wunschpunkt am nächsten liegt
+    let best = null;
+    for (const o of outer.city.houses.podiums) {
+      for (let i = 0; i < o.P.length; i++) {
+        const a = o.P[i];
+        const b = o.P[(i + 1) % o.P.length];
+        const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (l < 5.6) continue;
+        const x = (a[0] + b[0]) / 2;
+        const z = (a[1] + b[1]) / 2;
+        const d = Math.hypot(x - HOME_AT.x, z - HOME_AT.z);
+        if (!best || d < best.d) best = { d, x, z, nx: (b[1] - a[1]) / l, nz: -(b[0] - a[0]) / l };
+      }
+    }
+    const [tx, tz] = HOME_AT.tower;
+    homeSite = { ...best, y: outer.terrain.heightAt(best.x + best.nx, best.z + best.nz) + CURB, eye: [tx - HOME_AT.r, 84, tz - HOME_AT.r] };
+  }
 
   function buildOuter() {
     const net = buildRoadNetwork();
@@ -707,7 +763,7 @@ export function buildWorld(scene, renderer) {
     };
     const roadParts = buildRoadMeshes(net, mats, put, heightFn);
     colliders.push(...roadParts.colliders);
-    const city = NEU ? buildCity({ scene, renderer, put, mats, colliders, terrain, nightLights }) : null;
+    const city = NEU ? buildCity({ scene, renderer, put, mats, colliders, terrain, nightLights, roads: net }) : null;
 
     const treeSpots = [];
     const out = buildOutskirts(scene, renderer, { net, plan, heightFn, put, colliders, palmSpots, nightLights, mats, treeSpots, brk, bales, gunSites, rooms });
@@ -749,7 +805,14 @@ export function buildWorld(scene, renderer) {
   // Portal der eigenen Wohnung am Hochhaus (apartment.js)
   const homeLight = new THREE.MeshStandardMaterial({ color: 0xf4f1e6, emissive: 0xffe6bc, emissiveIntensity: 0, roughness: 0.5 });
   nightLights.windows.push(homeLight);
-  const home = buildEntrance({ put, propMat, lightMat: homeLight, colliders, renderer, nightLights, CURB });
+  const home = buildEntrance({ put, propMat, lightMat: homeLight, colliders, renderer, nightLights, CURB, site: homeSite });
+  // alles, was an den Straßen der neuen Stadt steht
+  const street = NEU ? streetSide({ lanes: outer.city.lanes, H: outer.city.H, houses: outer.city.houses, home, zoneOf: zoneAt }) : null;
+  if (street) {
+    treeSpots.push(...street.trees);
+    palmSpots.push(...street.palms);
+    lampSpots.push(...street.lamps);
+  }
 
   // zusammengeführte Gebäude-Meshes
   for (const { material, geos } of buckets.values()) {
@@ -794,8 +857,8 @@ export function buildWorld(scene, renderer) {
     ],
   });
   const leafColor = new THREE.Color();
-  treeSpots.forEach(([x, z, s], i) => {
-    dummy.position.set(x, CURB, z);
+  treeSpots.forEach(([x, z, s, y = CURB], i) => {
+    dummy.position.set(x, y, z);
     dummy.rotation.y = rand() * Math.PI * 2;
     dummy.scale.setScalar(s);
     dummy.updateMatrix();
@@ -803,10 +866,10 @@ export function buildWorld(scene, renderer) {
     leafColor.setHSL(0.24 + rand() * 0.07, 0.42 + rand() * 0.15, 0.24 + rand() * 0.08);
     treePool.setColorAt(i, leafColor);
     const r = 0.3 * s;
-    colliders.push({ minX: x - r, maxX: x + r, minZ: z - r, maxZ: z + r, maxY: 3, cam: false, camPush: true });
+    colliders.push({ minX: x - r, maxX: x + r, minZ: z - r, maxZ: z + r, minY: y - 1, maxY: y + 3, cam: false, camPush: true });
     // Krone: nur die Kamera wird herausgeschoben
     const cr = 1.2 * s;
-    colliders.push({ minX: x - cr, maxX: x + cr, minZ: z - cr, maxZ: z + cr, minY: 2.4 * s, maxY: 4.6 * s, cam: false, camPush: true, solid: false });
+    colliders.push({ minX: x - cr, maxX: x + cr, minZ: z - cr, maxZ: z + cr, minY: y + 2.4 * s, maxY: y + 4.6 * s, cam: false, camPush: true, solid: false });
   });
 
   // Palmen
@@ -864,52 +927,56 @@ export function buildWorld(scene, renderer) {
     spot.push(Math.atan2(lx < BLOCK / 2 ? -1 : 1, lz < BLOCK / 2 ? -1 : 1), CURB);
   }
   lampSpots.push(...outer.lamps);
-  const poles = instPools.add({
-    n: lampSpots.length, cy: 3, r: 3.5, receive: false,
-    parts: [{ hi: lampGeo, mat: new THREE.MeshStandardMaterial({ color: 0x3a3d42, roughness: 0.45, metalness: 0.7 }), shadow: true }],
-  });
-  const lampCols = [];
-  lampSpots.forEach(([x, z, rot, y], i) => {
-    dummy.position.set(x, y, z);
-    dummy.rotation.y = rot;
-    dummy.updateMatrix();
-    poles.setMatrixAt(i, dummy.matrix);
-    const col = { minX: x - 0.15, maxX: x + 0.15, minZ: z - 0.15, maxZ: z + 0.15, minY: y - 1, maxY: y + 6, cam: false, camPush: true };
-    colliders.push(col);
-    lampCols.push(col);
-  });
-  dummy.rotation.set(0, 0, 0);
-
-  // Leuchtende Lampenköpfe + Lichtkegel auf dem Boden (nur nachts sichtbar)
+  // Bauart 0: moderner Mast mit Ausleger, 1: alte Laterne (nur neue Stadt)
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0x3a3d42, roughness: 0.45, metalness: 0.7 });
   const headMat = new THREE.MeshBasicMaterial({ color: 0x333333 });
-  const lampHeads = new THREE.InstancedMesh(new THREE.BoxGeometry(0.26, 0.04, 0.5).translate(0, 5.78, 1.3), headMat, lampSpots.length);
   const poolMat = new THREE.MeshBasicMaterial({
     map: TX.glowTexture(), color: 0xffc98a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending,
     depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8,
   });
+  // Lichtkegel auf dem Boden (nur nachts sichtbar), für beide Bauarten ein Netz
   const pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(11, 11).rotateX(-Math.PI / 2), poolMat, lampSpots.length);
-  lampSpots.forEach(([x, z], i) => {
-    poles.getMatrixAt(i, dummy.matrix);
-    lampHeads.setMatrixAt(i, dummy.matrix);
-    // Bodenpunkt unter dem Lampenkopf
-    dummy.position.set(0, 0, 1.3).applyMatrix4(dummy.matrix);
-    dummy.position.y = lampSpots[i][3] + 0.02;
-    dummy.rotation.set(0, 0, 0);
-    dummy.scale.set(1, 1, 1);
-    dummy.updateMatrix();
-    pools.setMatrixAt(i, dummy.matrix);
-  });
   pools.renderOrder = 2;
   pools.visible = false;
-  scene.add(lampHeads, pools);
-  // Laternen brechen ab, wenn ein Auto schnell genug dagegen fährt
-  const lampPiece = paintGeo(lampGeo.clone(), '#3a3d42');
-  lampSpots.forEach(([x, z, rot, y], i) => {
-    brk.add({
-      type: 'lamp', x, z, y, rot, hl: 0.15, hw: 0.15, h: 6, thr: 8, mass: 140, metal: true,
-      refs: [[poles, i], [lampHeads, i], [pools, i]], piece: lampPiece, col: lampCols[i],
-    }, colliders);
-  });
+  scene.add(pools);
+  const lantern = lanternGeometry();
+  const lampH = NEU ? outer.city.H : null;
+  let poolN = 0;
+  for (const [kind, geo, headGeo2, height, out] of [[0, lampGeo, new THREE.BoxGeometry(0.26, 0.04, 0.5).translate(0, 5.78, 1.3), 6, 1.3], [1, lantern.pole, lantern.head, 4.3, 0]]) {
+    const list = lampSpots.filter((q) => (q[4] || 0) === kind);
+    if (!list.length) continue;
+    const poles = instPools.add({ n: list.length, cy: height / 2, r: height * 0.58, receive: false, parts: [{ hi: geo, mat: poleMat, shadow: true }] });
+    const heads = new THREE.InstancedMesh(headGeo2, headMat, list.length); // leuchtende Köpfe
+    scene.add(heads);
+    const piece = paintGeo(geo.clone(), '#3a3d42'); // Laternen brechen ab, wenn ein Auto schnell genug dagegen fährt
+    list.forEach(([x, z, rot, y], i) => {
+      dummy.position.set(x, y, z);
+      dummy.rotation.y = rot;
+      dummy.updateMatrix();
+      poles.setMatrixAt(i, dummy.matrix);
+      heads.setMatrixAt(i, dummy.matrix);
+      const col = { minX: x - 0.15, maxX: x + 0.15, minZ: z - 0.15, maxZ: z + 0.15, minY: y - 1, maxY: y + height, cam: false, camPush: true };
+      colliders.push(col);
+      // Bodenpunkt unter dem Lampenkopf; an Hängen liegt der Lichtfleck in der Neigung des Bodens
+      dummy.position.set(0, 0, out).applyMatrix4(dummy.matrix);
+      dummy.position.y = y + 0.02;
+      dummy.rotation.set(0, 0, 0);
+      if (lampH && x > -215) {
+        const px = dummy.position.x;
+        const pz = dummy.position.z;
+        dummy.position.y = lampH(px, pz) + CURB + 0.02;
+        dummy.rotation.set(Math.atan((lampH(px, pz + 3) - lampH(px, pz - 3)) / -6), 0, Math.atan((lampH(px + 3, pz) - lampH(px - 3, pz)) / 6));
+      }
+      dummy.updateMatrix();
+      pools.setMatrixAt(poolN, dummy.matrix);
+      dummy.rotation.set(0, 0, 0);
+      brk.add({
+        type: 'lamp', x, z, y, rot, hl: 0.15, hw: 0.15, h: height, thr: 8, mass: 140, metal: true,
+        refs: [[poles, i], [heads, i], [pools, poolN]], piece, col,
+      }, colliders);
+      poolN++;
+    });
+  }
 
   // ---------- Stadtmöbel (Hydranten, Bänke, Mülltonnen, Schilder) und Ampeln ----------
   {
@@ -932,7 +999,21 @@ export function buildWorld(scene, renderer) {
     const m = new THREE.Matrix4();
     const one = new THREE.Vector3(1, 1, 1);
     const UP = new THREE.Vector3(0, 1, 0);
-    for (let i = -HALF_BLOCKS; i < HALF_BLOCKS; i++) {
+    if (street) {
+      for (const [name, o] of Object.entries(CITY_PROPS)) {
+        DEF[name] = o.def;
+        brk.kind(name, (pieces[name] = o.geo()));
+      }
+      for (const [type, x, z, rot, y] of street.props) {
+        q.setFromAxisAngle(UP, rot);
+        m.compose(dummy.position.set(x, y, z), q, one);
+        const d = DEF[type];
+        brk.add({
+          type, x, z, y, rot, ux: Math.cos(rot), uz: -Math.sin(rot), hl: d.hl, hw: d.hw, h: d.h, thr: d.thr, mass: d.mass, metal: d.metal,
+          refs: [brk.inst(type, m)], piece: pieces[type],
+        }, colliders);
+      }
+    } else for (let i = -HALF_BLOCKS; i < HALF_BLOCKS; i++) {
       for (let j = -HALF_BLOCKS; j < HALF_BLOCKS; j++) {
         const bx = (i + 0.5) * BLOCK;
         const bz = (j + 0.5) * BLOCK;
@@ -946,7 +1027,7 @@ export function buildWorld(scene, renderer) {
             if (type === 'hydrant') hydrant = true;
             const x = bx + nx * D + Math.abs(nz) * sOff;
             const z = bz + nz * D + Math.abs(nx) * sOff;
-            if (workshop && x > workshop.x0 - 2 && x < workshop.x1 + 2 && Math.abs(z - workshop.frontZ) < 5) continue;
+            if (atWorkshop(x, z, 8, 5)) continue;
             const rot = Math.atan2(nx, nz); // Vorderseite zur Straße
             q.setFromAxisAngle(UP, rot);
             m.compose(dummy.position.set(x, CURB, z), q, one);
@@ -960,7 +1041,7 @@ export function buildWorld(scene, renderer) {
       }
     }
   }
-  const signals = new TrafficSignals(brk, colliders, { BLOCK, ROAD, HALF_BLOCKS, CURB });
+  const signals = new TrafficSignals(brk, colliders, { BLOCK, ROAD, HALF_BLOCKS, CURB, junctions: street?.signals });
   for (const lift of outer.plan.ski.lifts) {
     lift.towers.forEach((t, i) => { if (i % 2 === 0) nightLights.beacons.push({ x: lift.ax + lift.ux * t.s, y: t.h + 0.6, z: lift.az + lift.uz * t.s, p: 0.5, s: 1.7 }); });
   }
@@ -973,15 +1054,15 @@ export function buildWorld(scene, renderer) {
       const free = (px, pz) => !colliders.some((c) => px > c.minX - 0.6 && px < c.maxX + 0.6 && pz > c.minZ - 0.6 && pz < c.maxZ + 0.6);
       for (const [ox, oz] of [[0, 0], [1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5], [2.5, 2.5], [-2.5, -2.5]]) {
         if (!free(x + ox, z + oz)) continue;
-        const city = Math.max(Math.abs(x), Math.abs(z)) < CITY_EDGE;
-        const y = city ? CURB : outer.terrain.heightAt(x + ox, z + oz);
+        const city = NEU ? nearCity(x, z) : Math.max(Math.abs(x), Math.abs(z)) < CITY_EDGE;
+        const y = NEU ? outer.terrain.heightAt(x + ox, z + oz) + (city ? CURB : 0) : city ? CURB : outer.terrain.heightAt(x + ox, z + oz);
         list.push({ x: x + ox, z: z + oz, y: y + h, base: y, w: 2.1, h: 1.3, ...f });
         colliders.push({ minX: x + ox - 0.09, maxX: x + ox + 0.09, minZ: z + oz - 0.09, maxZ: z + oz + 0.09, minY: y - 1, maxY: y + h, cam: false, camPush: true });
         return;
       }
     };
     const [city, air, ski] = liveSpots.flags;
-    if (home) for (const s of [-1, 1]) poleAt(city, home.door.x - 1.2, home.door.z + s * 5.2, 6.5, { art: 'split', c: ['#23262b', '#e6c26a', '#f4efe2'] });
+    if (home) for (const s of [-1, 1]) poleAt(city, home.door.x + Math.sin(home.rot) * 1.2 + Math.cos(home.rot) * s * 5.2, home.door.z + Math.cos(home.rot) * 1.2 - Math.sin(home.rot) * s * 5.2, 6.5, { art: 'split', c: ['#23262b', '#e6c26a', '#f4efe2'] });
     for (let k = 0; k < 3; k++) poleAt(air, -977.5, 22 + k * 3.4, 8, [{ art: 'tri', c: ['#20456b', '#f4f4f0', '#e8862e'] }, { art: 'split', c: ['#e8862e', '#20456b', '#bfe4ff'] }, { art: 'tri', c: ['#f4f4f0', '#20456b', '#f4f4f0'] }][k]);
     air.push({ x: -1058, z: -230, y: AIRFIELD.y + 6.6, base: null, art: 'sock', c: ['#ff7a1c', '#f7f3ea'] });
     const sq = outer.plan.ski.square;
@@ -991,8 +1072,8 @@ export function buildWorld(scene, renderer) {
   }
   // Bushaltestellen; Sitz- und Warteplätze für Passanten (npcacts.js)
   const busStops = buildStops({
-    scene, renderer, colliders, propMat, markMat: dashMat, box: propBox, nightLights, BLOCK, LOT, HALF: HALF_BLOCKS, CURB,
-    skip: (x, z) => (workshop && x > workshop.x0 - 9 && x < workshop.x1 + 9 && Math.abs(z - workshop.frontZ) < 10) || (home && Math.hypot(x - home.door.x, z - home.door.z) < 14),
+    scene, renderer, colliders, propMat, markMat: dashMat, box: propBox, nightLights, BLOCK, LOT, HALF: HALF_BLOCKS, CURB, spots: street?.stops, H: outer.city?.H,
+    skip: (x, z) => atWorkshop(x, z, 15, 10) || (home && Math.hypot(x - home.door.x, z - home.door.z) < 14),
   });
   liveSpots.seats = [...busStops.seats, ...(outer.plan.ski.seats || [])];
   for (const it of brk.items) {
@@ -1704,7 +1785,8 @@ export function buildWorld(scene, renderer) {
     setViewDistance,
     setDetail,
     groundCover,
-    spawn: new THREE.Vector3(0, 0, 8),
+    spawn: home && NEU ? new THREE.Vector3(home.door.x + Math.sin(home.rot) * 1.2, home.door.y, home.door.z + Math.cos(home.rot) * 1.2) : new THREE.Vector3(0, 0, 8),
+    city,
     breakables: brk,
     bales,
     signals,
@@ -1722,7 +1804,7 @@ export function buildWorld(scene, renderer) {
     /** Waffenläden: { id, name, sub, where, x, z (vor der Tür), y } */
     gunShops: outer.gunShops || [],
     /** Kein Parken vor der Werkstatt-Einfahrt */
-    noParking: (x, z) => (!!workshop && x > workshop.x0 - 3 && x < workshop.x1 + 3 && Math.abs(z - workshop.frontZ) < 7) || inBusBay(x, z),
+    noParking: (x, z) => atWorkshop(x, z, 6.5, 10) || inBusBay(x, z),
     /** Daten für die Minimap (Bodenfarbe, Flächen, Felder, Häuser, Parks) */
     map: {
       heightFn: outer.heightFn,

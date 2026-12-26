@@ -238,7 +238,7 @@ export class TuningMenu {
     const row = (label, a, b, unit, better) => {
       const diff = next && b !== a && (a === null || b === null || Math.abs(b - a) > 0.05);
       const good = diff && (b === null ? false : a === null ? true : better === 'lower' ? b < a : b > a);
-      const short = b === null ? '—' : b.toFixed(unit === 's' ? 1 : 0);
+      const short = b == null ? '—' : b.toFixed(unit === 's' ? 1 : 0);
       return `<div class="sh-stat"><span>${label}</span><b>${fmt(a, unit)}</b>${diff ? `<em class="${good ? 'up' : 'down'}">→ ${short}</em>` : ''}</div>`;
     };
     let html = `<div class="sh-stats">

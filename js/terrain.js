@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { WORLD, CITY_EDGE, AIRFIELD, BUMPS, FARMLAND, GORGE, POND, ALPS } from './layout.js';
 import { NEU } from './city/flag.js';
 import { landHeight, levelled, carveCity, coastX, lakeDist, riverDist, whatAt, SEA } from './city/plan.js';
+import { levelPlots } from './city/plots.js';
 
 // Gelände: Höhenfunktion (Hügel, Schlucht, Teich, Flugplatz-Ebene, Skigebiet, Berge am Kartenrand),
 // ein 4-m-Höhenraster für Physik und Darstellung und Kacheln (200 m) mit drei Detailstufen.
@@ -121,7 +122,8 @@ export function baseHeight(x, z) {
 }
 
 /** Fertige Höhe im Stadtgebiet: Straßen quer eben, Wasser ausgegraben (nur neue Stadt). */
-export const cityHeight = (x, z) => carveCity(x, z, levelled(x, z, baseHeight));
+const streetLevel = (x, z) => levelled(x, z, baseHeight);
+export const cityHeight = (x, z) => carveCity(x, z, levelPlots(x, z, streetLevel(x, z), streetLevel));
 
 function inland(x, z) {
   const dCity = cityDistance(x, z);

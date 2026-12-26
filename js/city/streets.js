@@ -88,7 +88,7 @@ export const STREETS = [
 export const STUBS = [
   { id: 'zuHighwayNord', at: [-200, -100], to: [-216, -100], type: 'str' },
   { id: 'zuWestallee', at: [-200, 0], to: [-216, 0], type: 'str' },
-  { id: 'zuHighwaySued', at: [-200, 100], to: [-216, 100], type: 'str' },
+  { id: 'zuHighwaySued', at: [-200, 100], to: [-219, 100], type: 'str' },
   { id: 'zuVillenWest', at: [56, -424], to: [51, -444], type: 'str' },
   { id: 'zuVillenOst', at: [352, -458], to: [357, -478], type: 'str' },
 ];
@@ -130,3 +130,15 @@ export const HARBOR = { x0: 590, z0: 272, z1: 486, y: -10 };
 
 /** Villenhügel im Norden: Kamm [x, z, Höhe] und Reichweite der Hänge */
 export const VILLA_RIDGE = { R: 330, pts: [[-40, -800, 62], [90, -822, 92], [215, -806, 108], [340, -770, 96], [452, -704, 66]] };
+
+/**
+ * Freigehaltene Grundstücke für begehbare Gebäude: at = Punkt im Block nahe der gewünschten Straße,
+ * w × d = Breite und Tiefe. Die Lage an der Baulinie rechnet plots.js.
+ */
+export const PLOTS = [
+  { id: 'werkstatt', at: [230, 92], w: 13.6, d: 15.5 },
+  { id: 'kaliber', at: [482, -14], w: 13.4, d: 11.6 },
+  { id: 'zielwerk', at: [-112, 84], w: 13.4, d: 11.6 },
+];
+/** Eigene Wohnung: Eingang am Sockel dieses Blocks, möglichst nah an diesem Punkt */
+export const HOME_AT = { x: 164, z: -44, tower: [160, -13], r: 14 };

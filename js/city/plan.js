@@ -255,7 +255,7 @@ export function centroid(P) {
   }
   return [x / (3 * a), z / (3 * a)];
 }
-function zoneAt(x, z) {
+export function zoneAt(x, z) {
   const r = Math.hypot(x - CENTER.x, z - CENTER.z);
   if (r < 118) return 'zentrum';
   if (z < -248) return 'hang';

@@ -6,6 +6,7 @@ import { Builder, shrink, rgb, L, G } from './builder.js';
 import { sidesOf, cornerLot, rowLot, overlap, ring, at } from './lots.js';
 import { drape } from './ground.js';
 import { SHOPS } from './facade.js';
+import { PLOTS } from './plots.js';
 
 // Häuser der Stadt. Jedes Viertel hat eigene Baustile, Höhen und Grundstücksgrößen; Ecken gibt es in
 // drei Arten: derselbe Raum hinter beiden Scheiben, abgeschrägt mit Eingang oder mit gemauertem Pfeiler.
@@ -32,7 +33,7 @@ const tone = (c, k) => [Math.min(1, c[0] * k), Math.min(1, c[1] * k), Math.min(1
 
 export function buildHouses({ bag, colliders, H, put, mats, beacons }) {
   const B = new Builder();
-  const out = { trees: [], palms: [], shops: [], doors: [], roofs: [], chimneys: [], garages: [] };
+  const out = { trees: [], palms: [], shops: [], podiums: [], doors: [], roofs: [], chimneys: [], garages: [] };
   let seed = 11;
   let room = 1;
   const corners = []; // Eckhäuser, aus denen am Ende die wenigen Läden gewählt werden
@@ -381,6 +382,8 @@ export function buildHouses({ bag, colliders, H, put, mats, beacons }) {
     if (sides.length < 2) return;
     const placed = [];
     const free = (P) => placed.every((q) => !overlap(P, q));
+    const plots = PLOTS.filter((q) => q.block === b.id);
+    for (const q of plots) placed.push(q.P);
     const D = rnd(...Z.D);
     const hill = b.cx * 0.013 + b.cz * 0.017;
     const mid = (Z.f[0] + Z.f[1]) / 2;
@@ -416,8 +419,9 @@ export function buildHouses({ bag, colliders, H, put, mats, beacons }) {
     sides.forEach((s, i) => { if (s.len - wb[i] - wa[(i + 1) % n] > sides[long].len - wb[long] - wa[(long + 1) % n]) long = i; });
     sides.forEach((s, i) => {
       let p = wb[i]; const e = s.len - wa[(i + 1) % n];
-      const gap = i === long && e - p > 14 ? p + (e - p) * rnd(0.3, 0.7) : null;
-      const parts = gap === null ? [[p, e]] : [[p, gap - 2.1], [gap + 2.1, e]];
+      const plot = plots.find((q) => q.side === i);
+      const gap = i === long && e - p > 14 && !plot ? p + (e - p) * rnd(0.3, 0.7) : null;
+      const parts = plot ? [[p, plot.s0 - 0.2], [plot.s1 + 0.2, e]] : gap === null ? [[p, e]] : [[p, gap - 2.1], [gap + 2.1, e]];
       if (gap !== null) passage(b, s, gap, D);
       for (const [p0, e0] of parts) {
         p = p0;
@@ -649,6 +653,7 @@ export function buildHouses({ bag, colliders, H, put, mats, beacons }) {
     const y = (Math.min(...F) + Math.max(...F)) / 2 + 0.02;
     const st = STYLE[o.base || 'raster']();
     const p = podium(P, o.podium, { ...st, y, corner: 'zu', eck: st.g, garden: true });
+    out.podiums.push({ id: b.id, P, y });
     for (const t of o.towers) {
       const s = { ...STYLE[t.st](), ...(t.tint ? { tint: rgb(t.tint) } : {}) };
       TOWER[t.k](t.x, t.z, t.rot || 0, t.w, t.d || t.w, t.f, p.y2, { ...s, office: t.office ?? s.office });
