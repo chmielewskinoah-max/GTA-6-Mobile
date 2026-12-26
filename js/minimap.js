@@ -183,7 +183,8 @@ export class Minimap {
       const h = c.maxY - (c.minY ?? 0);
       if (h < 2.2) continue;
       let poly;
-      if (c.obb) {
+      if (c.poly) poly = Array.from(c.poly);
+      else if (c.obb) {
         const long = Math.max(c.hl, c.hw) * 2;
         if (long < 1.6 || c.hl * c.hw * 4 < 1.2) continue;
         const vx = -c.uz;

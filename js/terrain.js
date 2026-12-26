@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { WORLD, CITY_EDGE, AIRFIELD, BUMPS, FARMLAND, GORGE, POND, ALPS } from './layout.js';
+import { NEU } from './city/flag.js';
+import { landHeight, levelled, carveCity, coastX, lakeDist, riverDist, whatAt, SEA } from './city/plan.js';
 
 // Gelände: Höhenfunktion (Hügel, Schlucht, Teich, Flugplatz-Ebene, Skigebiet, Berge am Kartenrand),
 // ein 4-m-Höhenraster für Physik und Darstellung und Kacheln (200 m) mit drei Detailstufen.
@@ -110,6 +112,18 @@ function rectMask(x, z, x0, x1, z0, z1, blend) {
 
 /** Natürliches Gelände ohne Wasser und ohne Straßen. */
 export function baseHeight(x, z) {
+  if (!NEU) return rim(x, z, inland(x, z));
+  if (x < -208) return rim(x, z, inland(x, z));
+  const h = landHeight(x, z, inland);
+  // Randberge laufen zur Küste hin aus
+  const c = smooth(30, -160, x - coastX(z));
+  return c > 0 ? rim(x, z, h, c) : h;
+}
+
+/** Fertige Höhe im Stadtgebiet: Straßen quer eben, Wasser ausgegraben (nur neue Stadt). */
+export const cityHeight = (x, z) => carveCity(x, z, levelled(x, z, baseHeight));
+
+function inland(x, z) {
   const dCity = cityDistance(x, z);
   const ramp = smooth(18, 170, dCity);
   let h = 0;
@@ -137,10 +151,14 @@ export function baseHeight(x, z) {
   if (a > 0) h = lerp(h, AIRFIELD.y, a);
   // Skigebiet: Talboden, Talstufe, Hochtal, Bergkessel
   if (x < ALPS.valley.x0 + 40) h = alpine(x, z, h);
-  // Berge am Kartenrand (im Westen höher)
+  return h;
+}
+
+/** Berge am Kartenrand (im Westen höher); k = Anteil */
+function rim(x, z, h, k = 1) {
   const e = Math.min(x - WORLD.x0, WORLD.x1 - x, z - WORLD.z0, WORLD.z1 - z);
   if (e < 270) {
-    const H = 150 + 150 * smooth(-1300, -1800, x);
+    const H = (150 + 150 * smooth(-1300, -1800, x)) * k;
     h += Math.pow((270 - e) / 270, 1.6) * H * (0.8 + 0.25 * vnoise(x / 120, z / 120));
   }
   return h;
@@ -302,6 +320,10 @@ export function carveWater(x, z, h) {
 
 /** Wasserspiegel an der Stelle (oder null, wenn kein Wasser). */
 export function waterLevelAt(x, z) {
+  if (NEU && x > -170) {
+    if (x > coastX(z) - 40 || lakeDist(x, z) < 24) return SEA;
+    return riverDist(x, z) < 24 && (whatAt(x, z) === 2 || z < -106 || x > 640) ? SEA : null;
+  }
   const dp = Math.hypot(x - POND.x, z - POND.z);
   if (dp < POND.r * 1.15) return POND.y;
   if (x > GORGE_BOX.x0 && x < GORGE_BOX.x1 && z > GORGE_BOX.z0 && z < GORGE_BOX.z1) {

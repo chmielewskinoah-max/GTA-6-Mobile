@@ -16,6 +16,11 @@ import { buildEntrance, HOME } from './apartment.js';
 import { buildStops } from './stops.js';
 import { CityWindows, Beacons } from './windows.js';
 import { sway } from './nature.js';
+import { NEU } from './city/flag.js';
+import { insidePoly, overPoly, pushOutOfPoly, rayPoly } from './polybox.js';
+import { cityHeight } from './terrain.js';
+import { covered, nearCity, coastX } from './city/plan.js';
+import { buildCity, cityGround } from './city/build.js';
 
 // Stadt (flaches Straßenraster mit Blöcken) in der Mitte, rundherum Gelände mit Hügeln,
 // Straßen und dem Umland (terrain.js, roads.js, outskirts.js).
@@ -188,7 +193,7 @@ export function buildWorld(scene, renderer) {
   );
   asphalt.rotation.x = -Math.PI / 2;
   asphalt.receiveShadow = true;
-  scene.add(asphalt);
+  if (!NEU) scene.add(asphalt);
 
   // ---------- Straßenmarkierungen ----------
   const markOpts = { roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 };
@@ -236,8 +241,10 @@ export function buildWorld(scene, renderer) {
     mesh.receiveShadow = true;
     scene.add(mesh);
   };
-  instancedFlat(dashes, dashMat);
-  instancedFlat(stripes, markMat);
+  if (!NEU) {
+    instancedFlat(dashes, dashMat);
+    instancedFlat(stripes, markMat);
+  }
   dummy.scale.set(1, 1, 1);
 
   // ---------- Materialien ----------
@@ -491,7 +498,7 @@ export function buildWorld(scene, renderer) {
   const lampSpots = [];
   let blockIndex = 0;
 
-  for (let i = -HALF_BLOCKS; i < HALF_BLOCKS; i++) {
+  if (!NEU) for (let i = -HALF_BLOCKS; i < HALF_BLOCKS; i++) {
     for (let j = -HALF_BLOCKS; j < HALF_BLOCKS; j++) {
       const bx = (i + 0.5) * BLOCK;
       const bz = (j + 0.5) * BLOCK;
@@ -576,7 +583,7 @@ export function buildWorld(scene, renderer) {
       }
     }
   }
-  scene.add(sidewalkMesh);
+  if (!NEU) scene.add(sidewalkMesh);
 
   // ---------- Umland: Gelände, Straßen, Vorstadt, Hof, Flugplatz ----------
   const outer = buildOuter();
@@ -585,7 +592,7 @@ export function buildWorld(scene, renderer) {
     const net = buildRoadNetwork();
     const plan = planOutskirts(net);
     const heightFn = (x, z) => {
-      const h = plan.pads.influence(x, z, net.influence(x, z, carveWater(x, z, baseHeight(x, z))));
+      const h = plan.pads.influence(x, z, net.influence(x, z, NEU && x > -240 ? cityHeight(x, z) : carveWater(x, z, baseHeight(x, z))));
       // die Fahrbahn selbst bleibt exakt auf Straßenhöhe (Grundstücke daneben dürfen sie nicht anheben)
       const r = net.nearest(x, z, 3);
       return r ? h + (r.y - h) * (1 - smooth(0, 3, r.edge)) : h;
@@ -609,6 +616,7 @@ export function buildWorld(scene, renderer) {
     const PLOWED = C('#c9ccd0');
     const tc = new THREE.Color();
     const sc = new THREE.Color();
+    const sc2 = new THREE.Color();
     const colorFn = (x, z, h, ny, out) => {
       tc.copy(LUSH).lerp(DRY, smooth(-0.15, 0.55, vnoise(x / 140, z / 140)) * 0.75);
       const f = fbm(x / 260 + 3, z / 260 - 7, 3);
@@ -631,10 +639,17 @@ export function buildWorld(scene, renderer) {
         sc.lerp(SNOW_ROCK, Math.min(1, (1 - smooth(0.7, 0.84, ny)) + crag * 0.8) * (1 - 0.8 * pm));
         tc.lerp(sc, sn);
       }
+      if (NEU && x > 300) {
+        // Strand: heller Sand, zum Wasser hin nass und dunkler
+        const d = x - coastX(z);
+        const s = smooth(-66 + 8 * vnoise(x / 9, z / 9), -52, d) * (1 - smooth(3.5, 6, h)) * (1 - smooth(-560, -640, z) * 0.0);
+        if (s > 0) tc.lerp(sc.set('#e6d3a3').lerp(MUD, 0.45 * smooth(-3.0, -4.2, h)).lerp(sc2.set('#5f7f7a'), smooth(-4.4, -8, h)), s);
+      }
       const n = net.nearest(x, z, 6);
       if (n && n.edge > -0.5) tc.lerp(sn > 0.4 ? PLOWED : GRAVEL, (1 - smooth(n.road.def.shoulder - 1.5, n.road.def.shoulder + 1.5, n.edge)) * 0.85);
       const wl = waterLevelAt(x, z);
-      if (wl !== null && h < wl + 0.8) tc.lerp(MUD, 1 - smooth(wl + 0.2, wl + 0.8, h));
+      if (wl !== null && x > 300 && NEU);
+      else if (wl !== null && h < wl + 0.8) tc.lerp(MUD, 1 - smooth(wl + 0.2, wl + 0.8, h));
       else if (Math.hypot(x - POND.x, z - POND.z) < POND.r * 1.35) tc.lerp(MUD, 0.5);
       out.r = tc.r; out.g = tc.g; out.b = tc.b;
     };
@@ -644,11 +659,12 @@ export function buildWorld(scene, renderer) {
       heightFn,
       colorFn,
       nearRoad: (x, z) => net.near(x, z),
-      holeFn: (x0, z0, x1, z1) => x0 >= -edge && x1 <= edge && z0 >= -edge && z1 <= edge,
+      holeFn: NEU ? covered : (x0, z0, x1, z1) => x0 >= -edge && x1 <= edge && z0 >= -edge && z1 <= edge,
     });
 
     // ---------- Gebündelte Meshes in 400-m-Kacheln (nur Sichtbares wird gezeichnet) ----------
     const OCELL = 400;
+    const HOUSE = /^h[A-Z]/;
     // flache Flächen (Parkplätze, Gehwege, Hofplatz) merkt sich die Minimap als 2D-Dreiecke
     const MAP_SURF = { lot: 'lot', dirtLot: 'dirt', sidewalk: 'walk', lotPave: 'walk', lotPath: 'walk', lotDrive: 'walk' };
     const mapSurf = { lot: [], dirt: [], walk: [] };
@@ -659,11 +675,12 @@ export function buildWorld(scene, renderer) {
       if (material.userData.live && !geo.attributes.aLive) geo.setAttribute('aLive', new THREE.Float32BufferAttribute(new Float32Array(geo.attributes.position.count), 1));
       const sk = MAP_SURF[key];
       if (sk) captureSurface(mapSurf[sk], geo);
-      const ci = Math.floor(x / OCELL);
-      const cj = Math.floor(z / OCELL);
+      const cell = HOUSE.test(key) ? 200 : OCELL; // Häuser der Stadt: kleinere Kacheln
+      const ci = Math.floor(x / cell);
+      const cj = Math.floor(z / cell);
       const k = `${key}|${ci}|${cj}`;
       let b = ob.get(k);
-      if (!b) ob.set(k, (b = { key, material, ci, cj, geos: [] }));
+      if (!b) ob.set(k, (b = { key, material, ci, cj, cell, geos: [] }));
       b.geos.push(geo);
     };
 
@@ -690,6 +707,7 @@ export function buildWorld(scene, renderer) {
     };
     const roadParts = buildRoadMeshes(net, mats, put, heightFn);
     colliders.push(...roadParts.colliders);
+    const city = NEU ? buildCity({ scene, renderer, put, mats, colliders, terrain, nightLights }) : null;
 
     const treeSpots = [];
     const out = buildOutskirts(scene, renderer, { net, plan, heightFn, put, colliders, palmSpots, nightLights, mats, treeSpots, brk, bales, gunSites, rooms });
@@ -699,7 +717,7 @@ export function buildWorld(scene, renderer) {
       heightFn,
       colliders,
       exclude: (x, z) => {
-        if (net.nearest(x, z, 7)) return true;
+        if (net.nearest(x, z, 7) || (NEU && (nearCity(x, z, 5) || x > coastX(z) - 72))) return true;
         if (net.bridgeDist(x, z) < 12) return true;
         if (plan.pads.inside(x, z, 4)) return true;
         if (waterLevelAt(x, z) !== null || Math.hypot(x - POND.x, z - POND.z) < POND.r * 1.3) return true;
@@ -711,7 +729,7 @@ export function buildWorld(scene, renderer) {
       },
     });
 
-    const FLAT = /^(road|mark|sidewalk|curb|lot|dirtLot|field|reeds|glassIn)/; // werfen keine Schatten
+    const FLAT = /^(c[A-Z]|road|mark|sidewalk|curb|lot|dirtLot|field|reeds|glassIn)/; // werfen keine Schatten
     const meshes = [];
     for (const b of ob.values()) {
       const geo = mergeGeometries(b.geos);
@@ -723,9 +741,9 @@ export function buildWorld(scene, renderer) {
       m.castShadow = !FLAT.test(b.key);
       m.matrixAutoUpdate = false;
       scene.add(m);
-      meshes.push({ m, x0: b.ci * OCELL, z0: b.cj * OCELL });
+      meshes.push({ m, x0: b.ci * b.cell, z0: b.cj * b.cell, s: b.cell, far: b.key.startsWith('hD') ? 170 : Infinity }); // feine Hausteile nur in der Nähe
     }
-    return { net, plan, terrain, heightFn, colorFn, mapSurf, trees, meshes, lamps: roadParts.lamps, walks: [...roadParts.walks, ...out.walks], parking: out.parking, interiors: out.interiors, gunShops: out.gunShops, update: out.update, kit: out.kit };
+    return { city, net, plan, terrain, heightFn, colorFn, mapSurf, trees, meshes, lamps: roadParts.lamps, walks: [...roadParts.walks, ...out.walks], parking: out.parking, interiors: out.interiors, gunShops: out.gunShops, update: out.update, kit: out.kit };
   }
 
   // Portal der eigenen Wohnung am Hochhaus (apartment.js)
@@ -1008,14 +1026,18 @@ export function buildWorld(scene, renderer) {
   }
 
   // ---------- Abfragen ----------
-  const { terrain, net } = outer;
+  const { terrain, net, city } = outer;
+  terrain.heightAtFn = (x, z) => terrain.heightAt(x, z);
   const skiPlan = outer.plan.ski; // Funpark: Schanzen und Halfpipe liegen auf dem Hang
   /**
    * Bodenhöhe. y = aktuelle Höhe des Objekts: Unter einer Brücke zählt das Gelände,
    * darauf die Fahrbahn (ohne y: die höchste Fläche).
    */
   function groundHeightAt(x, z, y = Infinity) {
-    if (Math.abs(x) <= CITY_EDGE && Math.abs(z) <= CITY_EDGE) {
+    if (NEU) {
+      const g = cityGround(terrain.heightAtFn, x, z, y);
+      if (g !== null) return g;
+    } else if (Math.abs(x) <= CITY_EDGE && Math.abs(z) <= CITY_EDGE) {
       if (Math.abs(x) > CITY_HALF || Math.abs(z) > CITY_HALF) return 0;
       const lx = ((x % BLOCK) + BLOCK) % BLOCK;
       const lz = ((z % BLOCK) + BLOCK) % BLOCK;
@@ -1068,7 +1090,7 @@ export function buildWorld(scene, renderer) {
 
   /** Wassertiefe an der Stelle (0 = trocken). */
   function waterDepthAt(x, z) {
-    if (Math.abs(x) <= CITY_EDGE && Math.abs(z) <= CITY_EDGE) return 0;
+    if (!NEU && Math.abs(x) <= CITY_EDGE && Math.abs(z) <= CITY_EDGE) return 0;
     const wl = waterLevelAt(x, z);
     return wl === null ? 0 : Math.max(0, wl - terrain.heightAt(x, z));
   }
@@ -1184,6 +1206,7 @@ export function buildWorld(scene, renderer) {
   const localRef = { x: 0, z: 0 };
   const obbBox = { minX: 0, maxX: 0, minZ: 0, maxZ: 0 };
   function pushOut(c, pos, radius, overhead = false, ref = null) {
+    if (c.poly) return pushOutOfPoly(c, pos, radius, overhead);
     if (!c.obb) return pushOutOfBox(c, pos, radius, overhead, ref);
     if (pos.x < c.minX - radius || pos.x > c.maxX + radius || pos.z < c.minZ - radius || pos.z > c.maxZ + radius) return false;
     const dx = pos.x - c.cx;
@@ -1245,7 +1268,7 @@ export function buildWorld(scene, renderer) {
       const roof = c.roof !== undefined;
       if (!roof && (c.solid === false || c.maxY > yMax || c.maxY <= best)) continue;
       if (x < c.minX - r || x > c.maxX + r || z < c.minZ - r || z > c.maxZ + r) continue;
-      if (c.obb) {
+      if (c.poly) { if (!overPoly(c, x, z, r)) continue; } else if (c.obb) {
         const dx = x - c.cx;
         const dz = z - c.cz;
         if (Math.abs(dx * c.ux + dz * c.uz) > c.hl + r || Math.abs(-dx * c.uz + dz * c.ux) > c.hw + r) continue;
@@ -1268,7 +1291,7 @@ export function buildWorld(scene, renderer) {
    * Autos und Figuren stoßen erst dort an – direkt unter dem Überbau, nicht schon an der Böschung.
    */
   function ceilingAt(x, z, y) {
-    if (Math.abs(x) <= CITY_EDGE && Math.abs(z) <= CITY_EDGE) return Infinity;
+    if (!NEU && Math.abs(x) <= CITY_EDGE && Math.abs(z) <= CITY_EDGE) return Infinity;
     let ceil = Infinity;
     const deck = net.deckAt(x, z);
     if (deck !== null && y < deck - 1.5) ceil = deck - 1.75;
@@ -1284,6 +1307,7 @@ export function buildWorld(scene, renderer) {
       }
       if (!c.ceil || c.minY <= y + 0.5 || c.minY >= ceil) continue;
       if (x < c.minX || x > c.maxX || z < c.minZ || z > c.maxZ) continue;
+      if (c.poly && !insidePoly(c, x, z)) continue;
       if (c.obb) {
         const dx = x - c.cx;
         const dz = z - c.cz;
@@ -1323,7 +1347,8 @@ export function buildWorld(scene, renderer) {
           if (c.obb && Math.min(c.hl, c.hw) < 0.7) continue;
           const fn = typeof c.roof === 'function' ? c.roof : null;
           const top = fn ? 0 : c.ceil ? c.minY + 0.1 : typeof c.roof === 'number' ? c.roof : c.maxY;
-          mark(c.minX, c.maxX, c.minZ, c.maxZ, top, fn || c.obb ? (x, z) => {
+          mark(c.minX, c.maxX, c.minZ, c.maxZ, top, fn || c.obb || c.poly ? (x, z) => {
+            if (c.poly && !insidePoly(c, x, z)) return null;
             if (c.obb) {
               const dx = x - c.cx;
               const dz = z - c.cz;
@@ -1390,6 +1415,11 @@ export function buildWorld(scene, renderer) {
         for (const c of list) {
           if (!c.cam || c.stamp === rayStamp) continue;
           c.stamp = rayStamp;
+          if (c.poly) {
+            const t = rayPoly(c, origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, maxDist);
+            if (t >= 0 && (best === null || t < best)) best = t;
+            continue;
+          }
           let ox = origin.x;
           let oz = origin.z;
           let dx = dir.x;
@@ -1438,6 +1468,7 @@ export function buildWorld(scene, renderer) {
    */
   const segHit = { c: null, t: 1 };
   function segTest(c, ax, ay, az, dx, dy, dz) {
+    if (c.poly) return rayPoly(c, ax, ay, az, dx, dy, dz, 1);
     let ox = ax;
     let oz = az;
     let ddx = dx;
@@ -1542,7 +1573,7 @@ export function buildWorld(scene, renderer) {
   const LAWN_COL = new THREE.Color('#5d8f3c').multiplyScalar(0.8);
   const gcc = { r: 0, g: 0, b: 0 };
   const gcPlan = outer.plan;
-  const inCityBox = (x, z, m = 0) => Math.abs(x) <= CITY_EDGE + m && Math.abs(z) <= CITY_EDGE + m;
+  const inCityBox = NEU ? (x, z, m = 0) => nearCity(x, z, m) : (x, z, m = 0) => Math.abs(x) <= CITY_EDGE + m && Math.abs(z) <= CITY_EDGE + m;
   const groundCover = new GroundCover(scene, {
     heightAt: (x, z) => (inCityBox(x, z) ? CURB + 0.02 : terrain.heightAt(x, z)),
     sample(x, z, S) {
@@ -1597,6 +1628,7 @@ export function buildWorld(scene, renderer) {
   let visTimer = 0;
   function update(dt, cam) {
     outer.update(dt, cam);
+    if (city) city.waterMat.userData.time.value = (city.waterMat.userData.time.value + dt) % 3600;
     rooms.update(dt, cam, dt === 0);
     terrain.update(cam, viewDist, 2);
     groundCover.update(dt, cam);
@@ -1605,9 +1637,9 @@ export function buildWorld(scene, renderer) {
       visTimer = 0.25;
       outer.trees.update(cam, viewDist, 140 * detail);
       for (const o of outer.meshes) {
-        const dx = Math.max(o.x0 - cam.x, 0, cam.x - o.x0 - 400);
-        const dz = Math.max(o.z0 - cam.z, 0, cam.z - o.z0 - 400);
-        o.m.visible = Math.hypot(dx, dz) < viewDist + 40;
+        const dx = Math.max(o.x0 - cam.x, 0, cam.x - o.x0 - o.s);
+        const dz = Math.max(o.z0 - cam.z, 0, cam.z - o.z0 - o.s);
+        o.m.visible = Math.hypot(dx, dz) < Math.min(viewDist + 40, o.far * detail);
       }
     }
   }

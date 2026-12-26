@@ -180,7 +180,7 @@ function windowOn(h, t, office) {
   return h[3] < 0.42 && t > 17.2 + h[0] * 1.4 && t < 19.4 + h[1];
 }
 
-const LIT_GLSL = `
+export const LIT_GLSL = `
 vec4 wHash(vec2 p) {
   vec4 p4 = fract(vec4(p.xyxy) * vec4(.1031, .1030, .0973, .1099));
   p4 += dot(p4, p4.wzxy + 33.33);
@@ -209,23 +209,11 @@ vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;
   vFace = vec4(normal.x, normal.z, floor((dot(vWP.xz, wT) - uv.x * uGeo.x) * 0.97 + 0.137), floor(dot(vWP.xz, normal.xz) * 0.97 + 0.137));
 }`;
 
-const FRAG_PARS = `
-varying vec3 vWP;
-flat varying vec4 vFace;
-uniform vec4 uGeo;   // Meter je Textur (x, y), Breite einer Einheit, Stockwerkshöhe
-uniform float uKind; // 0 Wohnhaus, 1 Büro, 2 Laden, 3 Vorstadthaus
-uniform vec4 uNow;   // Stunden seit Mittag, Nacht 0..1, Sekunden, unechte Räume an (Reichweite in m)
-uniform vec4 uAvg;   // Anteil beleuchteter Fenster (Wohnung, Büro), Tageslicht, Laden offen
-uniform sampler2D tRooms;
-uniform sampler2D tSigns;
-const float SHOP_BACK[27] = float[27](${SHOPS.map((s) => s[2].toFixed(1)).join(', ')});
-const float SHOP_MID[27] = float[27](${SHOPS.map((s) => s[3].toFixed(1)).join(', ')});
-${LIT_GLSL}
-vec4 wCard(float i, vec2 u, float lod) {
+const CARD_GLSL = `vec4 wCard(float i, vec2 u, float lod) {
   vec2 c = vec2(mod(i, 4.0), 3.0 - floor(i / 4.0));
   return textureLod(tRooms, (c + clamp(u, 0.008, 0.992)) * 0.25, lod);
-}
-// Raum hinter der Scheibe: q = Stelle auf der Scheibe (m), S = Breite/Höhe, D = Tiefe, v = Blickrichtung hinein
+}`;
+export const ROOM_GLSL = `// Raum hinter der Scheibe: q = Stelle auf der Scheibe (m), S = Breite/Höhe, D = Tiefe, v = Blickrichtung hinein
 vec3 wRoom(vec2 q, vec2 S, float D, vec3 v, vec4 h, float back, float mid, vec3 lamp, float day, float lod) {
   vec3 inv = 1.0 / max(abs(v), vec3(0.001));
   float tx = (v.x > 0.0 ? S.x - q.x : q.x) * inv.x;
@@ -264,6 +252,20 @@ vec3 wRoom(vec2 q, vec2 S, float D, vec3 v, vec4 h, float back, float mid, vec3 
   return a * (lamp * fall + vec3(0.82, 0.92, 1.0) * day * exp(-p.z * 0.30)) + lamp * glow * 1.3;
 }`;
 
+const FRAG_PARS = `
+varying vec3 vWP;
+flat varying vec4 vFace;
+uniform vec4 uGeo;   // Meter je Textur (x, y), Breite einer Einheit, Stockwerkshöhe
+uniform float uKind; // 0 Wohnhaus, 1 Büro, 2 Laden, 3 Vorstadthaus
+uniform vec4 uNow;   // Stunden seit Mittag, Nacht 0..1, Sekunden, unechte Räume an (Reichweite in m)
+uniform vec4 uAvg;   // Anteil beleuchteter Fenster (Wohnung, Büro), Tageslicht, Laden offen
+uniform sampler2D tRooms;
+uniform sampler2D tSigns;
+const float SHOP_BACK[27] = float[27](${SHOPS.map((s) => s[2].toFixed(1)).join(', ')});
+const float SHOP_MID[27] = float[27](${SHOPS.map((s) => s[3].toFixed(1)).join(', ')});
+${LIT_GLSL}
+${CARD_GLSL}
+${ROOM_GLSL}`;
 // nach map_fragment: Fenster, Schild und Rollladen berechnen
 const FRAG_MAP = `#include <map_fragment>
 vec3 winGlow = vec3(0.0);

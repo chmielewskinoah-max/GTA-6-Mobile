@@ -3,6 +3,7 @@
 // Fußgängern, Navi und Karte benutzt.
 
 import { STREETS, STUBS, RIVER, TYPES, SEA, CENTER, SLABS, AREAS, HILLS, LAKE, COAST, HARBOR, VILLA_RIDGE } from './streets.js';
+import { NEU } from './flag.js';
 import { curve, buildGraph, inset, inPoly, polyArea, offset } from './graph.js';
 
 export { SEA, CENTER, TYPES, HARBOR, LAKE };
@@ -13,7 +14,7 @@ const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
 const lerp = (a, b, t) => a + (b - a) * t;
 
 const mk = (s, stub = false) => ({ id: s.id, name: s.name || '', type: s.type, ...TYPES[s.type], closed: !!s.closed, stub, P: curve(s.pts || [s.at, s.to], !!s.closed) });
-const lines = [...STREETS.map((s) => mk(s)), ...STUBS.map((s) => mk(s, true))];
+const lines = NEU ? [...STREETS.map((s) => mk(s)), ...STUBS.map((s) => mk(s, true))] : [];
 const river = mk({ id: 'fluss', name: 'Silberfluss', type: 'fluss', pts: RIVER });
 
 /** Straßennetz ohne Fluss (Verkehr, Navi) */
@@ -159,15 +160,16 @@ function hills(x, z) {
 }
 
 /**
- * Höhe im Osten der Karte (ab dem westlichen Stadtrand). old = bisheriges Gelände an der Stelle:
+ * Höhe im Osten der Karte (ab dem westlichen Stadtrand). oldFn = bisheriges Gelände:
  * am Westrand und weit draußen im Norden und Süden geht es darin über.
  */
-export function landHeight(x, z, old) {
+export function landHeight(x, z, oldFn) {
   const west = smooth(-208, -118, x);
-  if (west <= 0) return old;
+  if (west <= 0) return oldFn(x, z);
   // Einflussgebiet der Stadt (nach Süden und Norden auslaufend)
   const far = smooth(470, 640, z) + smooth(-880, -1080, z);
   let h = hills(x, z);
+  const old = far > 0 || west < 1 ? oldFn(x, z) : 0;
   if (far > 0) h = lerp(h, old, Math.min(1, far));
   h = lerp(old, h, west);
   // Strandebene
@@ -210,7 +212,12 @@ export function carveCity(x, z, h) {
     const t = ld < 0 ? SEA - 0.2 + ld * 0.12 : SEA - 0.2 + ld * 0.24;
     h = Math.min(h, Math.max(SEA - 2.6, t));
   }
-  if (x > 634) {
+  if (z < -106 && x < 60 && z > -240) {
+    // Flusslauf im Park: flache Ufer statt Kaimauern
+    const r = riverDist(x, z);
+    if (r < 34) h = lerp(h, Math.min(h, lerp(SEA - 1.6, Math.max(h, SEA), smooth(12, 33, r))), smooth(-106, -122, z));
+  }
+  if (x > 650) {
     const r = riverDist(x, z);
     if (r < 13 + 11) h = Math.min(h, lerp(SEA - 3.2, Math.max(h, SEA - 3.2), smooth(13.5, 24, r)));
   }
@@ -276,12 +283,12 @@ for (const b of BLOCKS) {
   b.inner = innerPoly(b);
   if (b.quay) b.use = 'ufer';
 }
-for (const a of AREAS) {
+for (const a of NEU ? AREAS : []) {
   const b = BLOCKS.find((q) => inPoly(q.poly, a.at[0], a.at[1]));
   if (b) b.use = a.use;
   else console.warn('Stadtplan: kein Block für', a.use);
 }
-for (const s of SLABS) {
+for (const s of NEU ? SLABS : []) {
   const poly = [];
   s.pts.forEach((p, i) => {
     const q = s.pts[(i + 1) % s.pts.length];
@@ -396,6 +403,10 @@ const mixed = new Map(); // Zelle → [Blocknummern / 'R'-Viereckindizes]
   RIM.forEach((r, i) => { edge([r.a, r.b, r.c, r.d], -1 - i); });
 }
 
+/** Höhe des Hafenkais (eben; an der Hafenstraße auf Straßenhöhe) */
+export const SLAB_Y = 1.7;
+export const slabHeight = (H, x, z) => lerp(H(Math.min(x, 556), z), SLAB_Y, smooth(536, 556, x));
+
 /** Brücke über dem Fluss: { line, d, x, z, tx, tz } wenn (x, z) auf Fahrbahn oder Brückengehweg liegt, sonst null */
 export function bridgeAt(x, z, m = 0) {
   if (riverDist(x, z) > river.hw + 0.4 + m) return null;
@@ -457,3 +468,8 @@ export function nearCity(x, z, m = 0) {
 export const LINES = lines;
 export const STREET = Object.fromEntries(lines.map((l) => [l.id, l]));
 export { FULL };
+
+/** Rasterzelle (1 m): 0 außen, 1 Straße, 2 Fluss, 3 Randgehweg, 4 Brücke?, ≥ 10 Block, −1 gemischt */
+export const cellAt = (i, j) => (i < 0 || j < 0 || i >= RW || j >= RH ? 0 : raster[j * RW + i]);
+export const cellBlocks = (i, j) => (mixed.get(j * RW + i) || []).filter((id) => id >= 0);
+export const RIVER_HW = river.hw;
