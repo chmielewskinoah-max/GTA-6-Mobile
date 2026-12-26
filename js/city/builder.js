@@ -249,8 +249,19 @@ export class Builder {
     } else {
       this.tri('hP', V(C, y), V(B, y), V(r1, top - 0.02), wallTint);
       this.tri('hP', V(A, y), V(D, y), V(r0, top - 0.02), wallTint);
+      if (rise > 2.3) for (const [l, r] of [[C, B], [A, D]]) this.attic(l, r, y + rise * 0.24, Math.min(1.25, rise * 0.34));
     }
     return top;
+  }
+
+  /** Dachbodenfenster mitten im Giebel (l → r = von außen links nach rechts) */
+  attic(l, r, y, h) {
+    const len = Math.hypot(r[0] - l[0], r[1] - l[1]);
+    const ux = (r[0] - l[0]) / len; const uz = (r[1] - l[1]) / len;
+    const V = (t, k, d) => [(l[0] + r[0]) / 2 + ux * t - uz * d, k, (l[1] + r[1]) / 2 + uz * t + ux * d];
+    const pane = (w, y0, y1, d, c) => this.quad('hD', V(-w, y0, d), V(w, y0, d), V(w, y1, d), V(-w, y1, d), c);
+    pane(0.55, y, y + h, 0.03, [0.84, 0.81, 0.74]);
+    for (const s of [-1, 1]) { const m = V(0.225 * s, y, 0); this.quad('hD', ...[[-0.19, 0.1], [0.19, 0.1], [0.19, h - 0.1], [-0.19, h - 0.1]].map(([t, k]) => [m[0] + ux * t - uz * 0.05, y + k, m[2] + uz * t + ux * 0.05]), [0.033, 0.06, 0.078]); }
   }
 
   /** Alles ausgeben: put(x, z, key, material, geo) */

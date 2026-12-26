@@ -11,13 +11,13 @@ import { LIT_GLSL, ROOM_GLSL } from '../windows.js';
 // hoch, davon liegen zwei je Schicht (unten ab 0 m und ab 6 m).
 
 export const L = {
-  putz: 0, altbau: 1, fachwerk: 2, deco: 3, klinker: 4, loft: 5, band: 6, glas: 7, raster: 8, beton: 9, balkon: 10, blech: 11, wand: 16, ziegel: 17,
+  putz: 0, altbau: 1, fachwerk: 2, deco: 3, klinker: 4, loft: 5, band: 6, glas: 7, raster: 8, beton: 9, balkon: 10, blech: 11, wand: 16, ziegel: 17, seite: 18, seiteZ: 19,
 };
 /** Erdgeschosse: [Schicht, Versatz in m] */
 export const G = {
   laden: [12, 0], lobby: [12, 6], sockel: [13, 0], gasse: [13, 6], tor: [14, 0], hotel: [14, 6], stein: [15, 0], glatt: [15, 6],
 };
-const LAYERS = 18;
+const LAYERS = 20;
 const SZ = 512;
 const M = SZ / 12; // Pixel je Meter
 
@@ -219,6 +219,24 @@ PAINT.wand = (p, R) => { p.rect(0, 0, SZ, SZ, '#f2f1ee', 0.94, 't'); p.stains(R,
 
 PAINT.ziegel = (p, R) => { p.bricks(0, 0, SZ, SZ, R, 220, 145); p.stains(R, 16); };
 
+// Seitenwände über dem Nachbardach: wenige kleine Fenster (Treppenhaus, Bad), Lüftung, Regenrohr
+function sideWall(p, R, frame) {
+  const win = (x, y, w, h) => {
+    p.rect(x - 5, y - 5, w + 10, h + 10, frame, 0.7); p.shade(x - 5, y - 5, w + 10, 2, 0.15);
+    p.glass(x, y, w, h); p.rect(x + w / 2 - 1.5, y, 3, h, frame, 0.7);
+    p.rect(x - 9, y + h + 5, w + 18, 5, '#d9d4c8', 0.85); p.shade(x - 7, y + h + 10, w + 14, 4, 0.2);
+  };
+  cells((x, y, k, r) => {
+    if (k === 0) win(x + 40, y + 28, 44, 62);
+    else if (k === 2) win(x + 52, y + 40, 28, 40);
+    else if (k === 1 && r % 2) { p.rect(x + 54, y + 44, 22, 16, '#6d7276', 0.6); for (let i = 0; i < 4; i++) p.shade(x + 56, y + 46 + i * 4, 18, 1.5, 0.35); }
+  });
+  p.rect(3 * 128 + 96, 0, 6, SZ, '#8d9296', 0.5); p.shade(3 * 128 + 102, 0, 4, SZ, 0.2); // Regenrohr
+  for (let r = 0; r < 4; r++) p.rect(3 * 128 + 93, r * 128 + 60, 12, 4, '#6d7276', 0.6);
+}
+PAINT.seite = (p, R) => { PAINT.wand(p, R); sideWall(p, R, '#ece8de'); };
+PAINT.seiteZ = (p, R) => { PAINT.ziegel(p, R); sideWall(p, R, '#30352f'); };
+
 /** Erdgeschosse: oy = Unterkante in Pixeln, 192 px hoch */
 const BASE = {
   laden(p, y, R) {
@@ -392,7 +410,7 @@ vec4 wCard(float i, vec2 u, float lod) {
 ${ROOM_GLSL.replaceAll('back == 12.0 ? 12.0 : 0.0', 'back')}
 // Notbehelf ohne Fassadenbilder: Putz, Fensterrahmen, Scheibe – nur gerechnet
 void wPlain(inout vec4 col, inout vec4 aux, float floorH) {
-  bool blank = vW2.x > 15.5 || (vW2.x > 14.5 && vW2.w > -0.5);
+  bool blank = (vW2.x > 15.5 && vW2.x < 17.5) || (vW2.x > 14.5 && vW2.w > -0.5);
   vec2 q = vec2(mod(vWm.x, 3.0), mod(vWm.y, floorH));
   vec2 lo = uKind > 0.5 ? vec2(0.12, 0.45) : vec2(0.85, 0.85), hi = vec2(3.0 - lo.x, floorH - (uKind > 0.5 ? 0.3 : 0.5));
   float frame = step(lo.x, q.x) * step(q.x, hi.x) * step(lo.y, q.y) * step(q.y, hi.y);

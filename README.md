@@ -163,6 +163,8 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Weniger kahle Wände (0.52.2)**: Seitenwände, die über das Nachbarhaus ragen, haben jetzt kleine Fenster, Lüftungen und
+  Regenrohre; Giebel haben Dachbodenfenster. Nachts leuchten die Fenster mit.
 - **Schwarze Häuser behoben (0.52.1)**: Wirft das iPhone beim App-Wechsel den Grafikspeicher weg, malt das Spiel
   Fassaden und Umgebungslicht danach neu. Beim Start und bei jeder Rückkehr prüft es, ob die Bilder da sind;
   fehlen sie trotzdem, zeichnet es einfache Wände mit Fenstern statt schwarzer Flächen.

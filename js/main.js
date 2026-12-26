@@ -61,7 +61,7 @@ import { Festive } from './festive.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.52.1 · Neue Werkstätten';
+const VERSION = '0.52.2 · Neue Werkstätten';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 
@@ -658,6 +658,7 @@ document.addEventListener('visibilitychange', () => {
 canvas.addEventListener('webglcontextrestored', () => {
   world.cityGuard.repaint();
   dayNight.updateEnv();
+  setTimeout(drawScene, 50); // auch im Pausenmenü soll dahinter wieder ein Bild stehen
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => world.cityGuard.check(), 700); });
 window.addEventListener('keydown', (e) => {

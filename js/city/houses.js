@@ -93,7 +93,15 @@ export function buildHouses({ bag, colliders, H, put, mats, beacons, villas }) {
       // Sockel bis unter das Gelände
       const g0 = Math.min(ground(p), ground(q));
       if (g0 < y - 0.03) for (let t = y; t > lo + 0.05; t -= 4.4) B.wall(p, q, Math.max(lo, t - 4.4), t, { layer: G.stein[0], off: G.stein[1], tint: WHITE, seed: s, plain: true });
-      if (k === 'seite') { B.wall(p, q, y, y2, { layer: o.up === 'klinker' || o.up === 'loft' ? L.ziegel : L.wand, tint: tone(o.tint, 0.92), seed: s, plain: true }); continue; }
+      if (k === 'seite') {
+        const brick = o.up === 'klinker' || o.up === 'loft';
+        const f = { tint: tone(o.tint, 0.92), seed: s + 0.7 };
+        // unten steht das Nachbarhaus davor, darüber kleine Fenster
+        const w = len > 5 && o.floors > 0 && o.up !== 'blech' ? y1 : y2;
+        B.wall(p, q, y, w, { ...f, layer: brick ? L.ziegel : L.wand, plain: true });
+        if (w < y2) B.wall(p, q, w, y2, { ...f, layer: brick ? L.seiteZ : L.seite, shift: (s + i * 2) % 4 });
+        continue;
+      }
       const pier = o.corner === 'zu' ? 1.15 : 0;
       const edge = (j) => windowed(kind[(j + n) % n]);
       const opt = { cr: ids[i], cl: ids[(i + 1) % n], pier0: edge(i - 1) ? pier : 0, pier1: edge(i + 1) ? pier : 0 };
