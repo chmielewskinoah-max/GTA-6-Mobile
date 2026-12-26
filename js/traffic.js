@@ -1,25 +1,17 @@
 import { passCount } from './instpool.js';
 import * as THREE from 'three';
-import { BLOCK, HALF_BLOCKS } from './world.js';
 import { buildCarTypes, carMaterials, driverGeometries, wheelLoGeometry, DRIVER_SCALE } from './cars.js';
 import { beamTexture, glowTexture } from './textures.js';
 import { mulberry32 } from './textures.js';
 import { CarDamage } from './damage.js';
 import { TireMarks } from './marks.js';
 import { segBox } from './combat.js';
-import { NEU } from './city/flag.js';
 import { nearCity, bridgeAt } from './city/plan.js';
 import { CityDrivers } from './city/drivers.js';
 
 // Parkende Autos am Straßenrand + fließender Verkehr (Rechtsverkehr).
 
 export const MAX_TRAFFIC = 30;
-const EDGE = HALF_BLOCKS * BLOCK;
-const LANE = 2.7;          // Fahrspurmitte, Abstand zur Straßenmitte
-const PARK = 4.85;         // Parkspur
-const APPROACH = 10;       // Haltelinie vor der Kreuzungsmitte
-const SPAWN_MIN = 35;
-const SPAWN_MAX = 120;
 const DESPAWN = 150;
 const ACCEL = 3.5;
 const BRAKE = 9;
@@ -38,7 +30,6 @@ const HW_SPAWN_MAX = 280;
 const HW_DESPAWN = 340;    // ... und verschwindet erst weiter weg (lange Sichtachsen)
 const HW_LAT = 6;          // erlaubte Querbeschleunigung in Kurven (m/s²)
 const HW_BRAKE = 3.5;      // vorausschauendes Bremsen vor Kurven (m/s²)
-const HW_ENTRY = 14;       // Einfädelpunkt hinter dem Stadtrand (m)
 
 // Fahrphysik für vom Spieler gesteuerte / rollende Autos.
 // Leistung und Fahrverhalten stehen pro Modell in cars.js (perf / handling).
@@ -204,14 +195,6 @@ const _v2 = { x: 0, z: 0 };
 const _smp = {};
 const _smp2 = {};
 
-const headingOf = (axis, dir) => (axis === 'z' ? (dir > 0 ? 0 : Math.PI) : dir > 0 ? Math.PI / 2 : -Math.PI / 2);
-function lanePos(axis, line, dir, s) {
-  return axis === 'z' ? [line - dir * LANE, s] : [s, line + dir * LANE];
-}
-function nextNode(s, dir) {
-  return dir > 0 ? Math.floor((s + 0.001) / BLOCK) * BLOCK + BLOCK : Math.ceil((s - 0.001) / BLOCK) * BLOCK - BLOCK;
-}
-
 export class Traffic {
   constructor(scene, world, fx) {
     this.world = world;
@@ -235,7 +218,6 @@ export class Traffic {
     const mats = carMaterials();
     this.mats = mats; // auch für die Vorschaubilder im Fahrzeug-Menü
     this.target = 0;
-    this.reserved = new Map();
     this.frustum = new THREE.Frustum();
     this.projScreen = new THREE.Matrix4();
 
@@ -248,44 +230,17 @@ export class Traffic {
 
     // ---------- parkende Autos ----------
     this.parked = [];
-    this.city = null;
-    if (NEU) {
-      const H = world.city.H;
-      this.city = new CityDrivers(this, world.city.lanes, H);
-      for (const [x, z, heading] of this.parkingSpots(world)) {
-        const type = pickType();
-        const col = color(type);
-        const c = { type, x, y: 0, z, heading, color: col, baseColor: col, parked: true, locked: true, ai: false, driver: false, speed: 0, spin: 0, steer: 0 };
-        const g = this.groundPose(c, H(x, z) + 1);
-        c.y = g.y;
-        c.pitch = g.pitch;
-        c.groll = g.roll;
-        this.parked.push(c);
-      }
-    }
-    for (const axis of NEU ? [] : ['x', 'z']) {
-      for (let k = -HALF_BLOCKS; k <= HALF_BLOCKS; k++) {
-        const line = k * BLOCK;
-        for (let n = -EDGE; n < EDGE; n += BLOCK) {
-          for (const side of [-1, 1]) {
-            if (Math.abs(line) === EDGE && Math.sign(line) === side) continue; // Stadtrand: keine Gehwegseite
-            for (const off of [13, 19.5, 26, 32.5]) {
-              if (rand() > 0.3) continue;
-              const s = n + off + (rand() - 0.5) * 1.2;
-              const type = pickType();
-              let x, z, heading;
-              if (axis === 'z') {
-                x = line + side * PARK; z = s; heading = side < 0 ? 0 : Math.PI;
-              } else {
-                z = line + side * PARK; x = s; heading = side > 0 ? Math.PI / 2 : -Math.PI / 2;
-              }
-              const col = color(type);
-              if (world.noParking?.(x, z)) continue; // Einfahrt der Werkstatt frei lassen
-              this.parked.push({ type, x, y: 0, z, heading, color: col, baseColor: col, parked: true, locked: true, ai: false, driver: false, speed: 0, spin: 0, steer: 0 });
-            }
-          }
-        }
-      }
+    const H = world.city.H;
+    this.city = new CityDrivers(this, world.city.lanes, H);
+    for (const [x, z, heading] of this.parkingSpots(world)) {
+      const type = pickType();
+      const col = color(type);
+      const c = { type, x, y: 0, z, heading, color: col, baseColor: col, parked: true, locked: true, ai: false, driver: false, speed: 0, spin: 0, steer: 0 };
+      const g = this.groundPose(c, H(x, z) + 1);
+      c.y = g.y;
+      c.pitch = g.pitch;
+      c.groll = g.roll;
+      this.parked.push(c);
     }
 
     // ---------- parkende Autos im Umland (Einfahrten, Tankstelle, Diner, Hof, Flugplatz) ----------
@@ -312,22 +267,10 @@ export class Traffic {
     });
     this.parked.push(...this.personal);
 
-    // ---------- Highway: Geschwindigkeitsprofil und Auffahrten am Stadtrand ----------
+    // ---------- Highway: Geschwindigkeitsprofil (Auf- und Abfahrten: city/drivers.js) ----------
     this.highway = world.roads?.byName?.highway || null;
-    this.hwEntries = new Map();
     this.hwNear = { i: 0, d: Infinity };
-    if (this.highway) {
-      const R = this.highway;
-      this.prepRoad(R);
-      for (const [s0, pdir] of [[0, 1], [R.len, -1]]) {
-        const q = R.sample(s0, {});
-        const outX = q.tx * pdir;
-        if (NEU || Math.abs(outX) < 0.9) continue; // nur Enden quer zum Stadtrand (Straßen in x-Richtung)
-        const dir = Math.sign(outX);
-        const line = Math.round(q.z / BLOCK) * BLOCK;
-        this.hwEntries.set(`x|${line}|${dir}|${dir * EDGE}`, { road: R, pdir, ps: pdir > 0 ? HW_ENTRY : R.len - HW_ENTRY });
-      }
-    }
+    if (this.highway) this.prepRoad(this.highway);
 
     // ---------- Verkehrs-Pool ----------
     this.cars = [];
@@ -910,51 +853,14 @@ export class Traffic {
 
   // ---------- Spawnen ----------
 
-  laneFree(axis, line, dir, s, minGap) {
-    for (const o of this.cars) {
-      if (!o.active || !o.ai || o.mode !== 'lane' || o.axis !== axis || o.line !== line || o.dir !== dir) continue;
-      if (Math.abs(o.s - s) < minGap) return false;
-    }
-    return true;
-  }
-
   trySpawn(car, pp, requireHidden) {
     const r = this.rand;
     // in der Nähe des Highways (vor allem außerhalb der Stadt) dort einsetzen
     if (this.highway && this.hwNear.d < HW_SPAWN_MAX) {
-      const inCity = NEU ? nearCity(pp.x, pp.z, 40) : Math.abs(pp.x) < EDGE + 40 && Math.abs(pp.z) < EDGE + 40;
+      const inCity = nearCity(pp.x, pp.z, 40);
       if ((!inCity || r() < 0.2) && this.spawnPath(car, pp, requireHidden)) return true;
     }
-    if (this.city) return this.city.spawn(car, pp, requireHidden, (x, y, z) => this.frustum.containsPoint(_p.set(x, y, z)));
-    for (let tries = 0; tries < 20; tries++) {
-      const axis = r() < 0.5 ? 'x' : 'z';
-      const dir = r() < 0.5 ? 1 : -1;
-      // Straße in der Nähe des Spielers
-      const across = axis === 'z' ? pp.x : pp.z;
-      const along = axis === 'z' ? pp.z : pp.x;
-      const k = THREE.MathUtils.clamp(Math.round(across / BLOCK + (r() - 0.5) * 4), -HALF_BLOCKS, HALF_BLOCKS);
-      const line = k * BLOCK;
-      const seg = THREE.MathUtils.clamp(Math.floor(along / BLOCK + (r() - 0.5) * 4), -HALF_BLOCKS, HALF_BLOCKS - 1) * BLOCK;
-      const s = seg + 14 + r() * 22;
-      const [x, z] = lanePos(axis, line, dir, s);
-      const d = Math.hypot(x - pp.x, z - pp.z);
-      if (d < (requireHidden ? SPAWN_MIN : 15) || d > SPAWN_MAX) continue;
-      if (!this.laneFree(axis, line, dir, s, 16)) continue;
-      if (requireHidden && this.frustum.containsPoint(_p.set(x, 1, z)) && tries < 15) continue;
-      this.resetDamage(car);
-      Object.assign(car, {
-        active: true, ai: true, driver: true, locked: false, broken: false, player: false, y: 0,
-        pitch: 0, groll: 0, air: false, vy: 0, road: null,
-        mode: 'lane', axis, line, dir, s, x, z, steer: 0,
-        heading: headingOf(axis, dir),
-        node: nextNode(s, dir),
-        plan: null,
-        maxSpeed: 8 + r() * 4,
-        speed: 6,
-      });
-      return true;
-    }
-    return false;
+    return this.city.spawn(car, pp, requireHidden, (x, y, z) => this.frustum.containsPoint(_p.set(x, y, z)));
   }
 
   /** Auto auf dem Highway einsetzen (Abschnitt in der Nähe des Spielers, möglichst außer Sicht). */
@@ -1047,81 +953,7 @@ export class Traffic {
   }
 
   release(car) {
-    if (this.city) return this.city.release(car);
-    if (car.resKey && this.reserved.get(car.resKey) === car) this.reserved.delete(car.resKey);
-    car.resKey = null;
-  }
-
-  // ---------- Kreuzungen ----------
-
-  planManeuver(car) {
-    const r = this.rand;
-    const { axis, dir, line, node } = car;
-    const f = axis === 'z' ? [0, dir] : [dir, 0];
-    const options = [];
-    if (Math.abs(node + dir * BLOCK) <= EDGE) options.push({ kind: 'straight', w: 0.55 });
-    for (const [kind, h, w] of [['right', [-f[1], f[0]], 0.25], ['left', [f[1], -f[0]], 0.2]]) {
-      const newAxis = h[0] !== 0 ? 'x' : 'z';
-      const newDir = h[0] || h[1];
-      if (Math.abs(line + newDir * BLOCK) <= EDGE) options.push({ kind, newAxis, newDir, w });
-    }
-    // Auffahrt auf den Highway am Stadtrand
-    const entry = this.hwEntries.get(`${axis}|${line}|${dir}|${node}`);
-    if (entry) options.push({ kind: 'highway', entry, w: 0.6 });
-    let total = options.reduce((a, o) => a + o.w, 0);
-    let pick = r() * total;
-    let choice = options[0];
-    for (const o of options) { pick -= o.w; if (pick <= 0) { choice = o; break; } }
-
-    const [x0, z0] = lanePos(axis, line, dir, node - dir * APPROACH);
-    let p2;
-    let p1;
-    let next;
-    if (choice.kind === 'straight') {
-      p2 = lanePos(axis, line, dir, node + dir * APPROACH);
-      p1 = [(x0 + p2[0]) / 2, (z0 + p2[1]) / 2];
-      next = { axis, line, dir, s: node + dir * APPROACH };
-    } else if (choice.kind === 'highway') {
-      const e = choice.entry;
-      const q = this.placeOnPath({ road: e.road, ps: e.ps, pdir: e.pdir, lane: 0, laneF: 0 });
-      p2 = [q.x, q.z];
-      p1 = [(x0 + p2[0]) / 2, (z0 + p2[1]) / 2];
-      next = { path: true, road: e.road, pdir: e.pdir, ps: e.ps };
-    } else {
-      p2 = lanePos(choice.newAxis, node, choice.newDir, line + choice.newDir * APPROACH);
-      // Schnittpunkt der beiden Fahrspuren als Kontrollpunkt
-      p1 = axis === 'z' ? [x0, p2[1]] : [p2[0], z0];
-      next = { axis: choice.newAxis, line: node, dir: choice.newDir, s: line + choice.newDir * APPROACH };
-    }
-    const curve = new THREE.QuadraticBezierCurve(new THREE.Vector2(x0, z0), new THREE.Vector2(...p1), new THREE.Vector2(...p2));
-    const key = axis === 'z' ? `${line},${node}` : `${node},${line}`;
-    car.plan = { curve, len: curve.getLength(), next, key, turn: choice.kind !== 'straight' && choice.kind !== 'highway' };
-  }
-
-  /** Darf das Auto in die Kreuzung? Nur das vorderste Auto der Spur, nur bei freier Kreuzung und freier Ausfahrt. */
-  canEnter(car) {
-    const plan = car.plan;
-    const holder = this.reserved.get(plan.key);
-    if (holder && holder !== car) return false;
-    const stopAt = car.node - car.dir * APPROACH;
-    // Ampel: bei Rot (und Gelb, wenn man noch halten kann) warten
-    if (this.signals && !this.signals.canGo(plan.key, car.axis, (stopAt - car.s) * car.dir, car.speed)) return false;
-    const nx = plan.next;
-    if (nx.path && !this.pathFree(nx.road, nx.pdir, nx.ps, 18)) return false;
-    for (const o of this.cars) {
-      if (o === car || !o.active || !o.ai || o.mode !== 'lane') continue;
-      // jemand steht vor mir an derselben Haltelinie
-      if (o.axis === car.axis && o.line === car.line && o.dir === car.dir) {
-        const ahead = (o.s - car.s) * car.dir;
-        if (ahead > 0 && (o.s - stopAt) * car.dir <= 0.01) return false;
-      }
-      // Ausfahrt zugestaut
-      if (o.axis === nx.axis && o.line === nx.line && o.dir === nx.dir) {
-        const d = (o.s - nx.s) * nx.dir;
-        if (d > -2 && d < this.types[o.type].length + 5) return false;
-      }
-    }
-    return true;
+    this.city.release(car);
   }
 
   // ---------- Update ----------
@@ -2018,29 +1850,11 @@ export class Traffic {
     return true;
   }
 
+  /** Verkehr ohne Spieler: in der Stadt fährt city/drivers.js, hier nur der Highway (mode „path“). */
   drive(car, dt, people) {
-    if (this.city && car.mode !== 'path') return this.city.drive(car, dt, people);
+    if (car.mode !== 'path') return this.city.drive(car, dt, people);
     const type = this.types[car.type];
-    let target = car.maxSpeed;
-
-    if (car.mode === 'lane') {
-      const toApproach = (car.node - car.dir * APPROACH - car.s) * car.dir;
-      if (toApproach < 25 && !car.plan) this.planManeuver(car);
-      if (car.plan && !car.resKey) {
-        if (toApproach < 12 && this.canEnter(car)) {
-          this.reserved.set(car.plan.key, car);
-          car.resKey = car.plan.key;
-        } else {
-          // Kreuzung belegt oder Ausfahrt voll: rechtzeitig vor der Haltelinie anhalten
-          target = Math.min(target, Math.sqrt(Math.max(0, 2 * BRAKE * 0.5 * (toApproach - 0.5))));
-        }
-      }
-      if (car.plan?.turn) target = Math.min(target, Math.max(4.5, toApproach * 0.6));
-    } else if (car.mode === 'path') {
-      target = this.pathLimit(car) * car.speedF;
-    } else {
-      target = car.maxSpeed * (car.plan.turn ? 0.5 : 0.9);
-    }
+    let target = this.pathLimit(car) * car.speedF;
     const free = target;
 
     // Hindernisse voraus: andere Autos und Personen
@@ -2070,7 +1884,7 @@ export class Traffic {
       target = Math.min(target, Math.max(0, gap) * 1.1);
     }
 
-    if (car.mode === 'path') this.laneChange(car, dt, target < free - 2);
+    this.laneChange(car, dt, target < free - 2);
 
     const rate = target < car.speed ? BRAKE : ACCEL;
     car.braking = target < car.speed - 0.4 || car.speed < 0.3;
@@ -2078,69 +1892,8 @@ export class Traffic {
     const dist = car.speed * dt;
     car.spin += dist / type.wheelR;
     const prevHeading = car.heading;
-
-    if (car.mode === 'lane') {
-      const stopAt = car.node - car.dir * APPROACH;
-      let ns = car.s + car.dir * dist;
-      if (car.plan && (ns - stopAt) * car.dir >= 0) {
-        if (car.resKey === car.plan.key) {
-          car.mode = 'turn';
-          car.t = 0;
-        } else {
-          ns = stopAt; // an der Haltelinie warten
-          car.speed = 0;
-        }
-      }
-      car.s = ns;
-      if (car.mode === 'lane') {
-        [car.x, car.z] = lanePos(car.axis, car.line, car.dir, car.s);
-        car.heading = headingOf(car.axis, car.dir);
-      }
-    }
-    if (car.mode === 'path') {
-      car.ps += car.pdir * dist;
-      const R = car.road;
-      if (this.city?.fromHighway(car)); // zurück in der Stadt
-      else if (!this.city && (car.pdir > 0 ? car.ps >= R.len - 20 : car.ps <= 20)) {
-        // zurück in die Stadt: auf die Fahrspur der Straße am Stadtrand wechseln
-        const endZ = car.pdir > 0 ? R.z[R.n - 1] : R.z[0];
-        const line = Math.round(endZ / BLOCK) * BLOCK;
-        Object.assign(car, { mode: 'lane', axis: 'x', line, dir: 1, s: car.x, plan: null, road: null, y: 0, pitch: 0, groll: 0, maxSpeed: 8 + this.rand() * 4 });
-        car.node = nextNode(car.s, 1);
-        [car.x, car.z] = lanePos('x', line, 1, car.s);
-        car.heading = headingOf('x', 1);
-      } else {
-        this.placeOnPath(car);
-      }
-    }
-    if (car.mode === 'turn') {
-      const plan = car.plan;
-      car.t += dist / plan.len;
-      if (car.t > 0.75) this.release(car); // Kreuzung frühzeitig für das nächste Auto freigeben
-      if (car.t >= 1 && plan.next.path) {
-        // auf den Highway eingefädelt
-        const nx = plan.next;
-        this.release(car);
-        const lane = this.rand() < 0.6 ? 1 : 0;
-        Object.assign(car, { mode: 'path', road: nx.road, pdir: nx.pdir, ps: nx.ps, lane, laneF: 0, plan: null, speedF: 0.85 + this.rand() * 0.2, laneTimer: 3 });
-        this.placeOnPath(car);
-      } else if (car.t >= 1) {
-        Object.assign(car, plan.next);
-        car.mode = 'lane';
-        car.node = nextNode(car.s, car.dir);
-        car.plan = null;
-        this.release(car);
-        [car.x, car.z] = lanePos(car.axis, car.line, car.dir, car.s);
-        car.heading = headingOf(car.axis, car.dir);
-      } else {
-        const pt = plan.curve.getPoint(car.t);
-        const tan = plan.curve.getTangent(car.t);
-        car.x = pt.x;
-        car.z = pt.y;
-        car.heading = Math.atan2(tan.x, tan.y);
-      }
-    }
-
+    car.ps += car.pdir * dist;
+    if (!this.city.fromHighway(car)) this.placeOnPath(car); // am Ende zurück in die Stadt
     this.steerFrom(car, prevHeading, dt);
   }
 

@@ -329,7 +329,7 @@ export function buildOutskirts(scene, renderer, ctx) {
   const propMatInst = propMat.clone();
   const metalMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.75, side: THREE.DoubleSide });
   const atlas = TX.houseAtlas(renderer);
-  const houseMat = nightLights.city.facade(new THREE.MeshStandardMaterial({ map: atlas.map, emissiveMap: atlas.mask, roughness: 0.9 }), 3);
+  const houseMat = nightLights.city.facade(new THREE.MeshStandardMaterial({ map: atlas.map, emissiveMap: atlas.mask, roughness: 0.9 }));
   const roofMat = new THREE.MeshStandardMaterial({ map: TX.roofTileTexture(renderer), vertexColors: true, roughness: 0.85, side: THREE.DoubleSide });
   const glassMat = new THREE.MeshStandardMaterial({ color: 0x4f6a7c, roughness: 0.06, metalness: 0.9, emissive: 0x6e5a3a, emissiveIntensity: 0, side: THREE.DoubleSide });
   const fieldMats = TX.cropTextures(renderer).map((t) => new THREE.MeshStandardMaterial({ map: t, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));

@@ -1,4 +1,3 @@
-import { nearCity } from './plan.js';
 
 // KI-Fahrer in der Stadt: fahren auf den Spuren aus lanes.js, halten an Ampeln und Haltelinien,
 // geben Vorfahrt, bremsen für alles, was auf ihrem Weg liegt. Gerechnet wird mit dem Weg voraus
@@ -353,5 +352,3 @@ export class CityDrivers {
     return false;
   }
 }
-
-export const cityNear = (p) => nearCity(p.x, p.z, 40);

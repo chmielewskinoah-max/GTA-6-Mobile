@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { BLOCK, HALF_BLOCKS } from './world.js';
 import { inTown } from './city/where.js';
 import { normUp, applyTune, perfPrice, PERF_PARTS } from './tuning.js';
 
@@ -746,39 +745,13 @@ export class Garage {
   /** Mögliche Abstellplätze rund um (cx, cz): Parkspuren in der Stadt, Straßenränder im Umland, Parkplätze. */
   candidates(cx, cz, rMax) {
     const out = [];
-    const EDGE = HALF_BLOCKS * BLOCK;
-    const PARK = 4.85;
     // Stadt: Parkspuren wie die der geparkten Autos (nicht in Kreuzungen)
     const city = this.world.city;
-    if (city) {
-      const near = (e) => e.x0 < cx + rMax && e.x1 > cx - rMax && e.z0 < cz + rMax && e.z1 > cz - rMax;
-      city.lanes.kerb(6.5, 11, (e, s, side, p) => {
-        if (Math.abs(p.x - cx) > rMax || Math.abs(p.z - cz) > rMax || this.world.noParking?.(p.x, p.z)) return;
-        out.push({ x: p.x, z: p.z, heading: Math.atan2(p.tx, p.tz), kind: 'city', y: city.H(p.x, p.z) });
-      }, near);
-    } else if (Math.abs(cx) < EDGE + rMax && Math.abs(cz) < EDGE + rMax) {
-      for (const axis of ['x', 'z']) {
-        const across = axis === 'z' ? cx : cz;
-        const along = axis === 'z' ? cz : cx;
-        for (let k = -HALF_BLOCKS; k <= HALF_BLOCKS; k++) {
-          const line = k * BLOCK;
-          if (Math.abs(line - across) > rMax) continue;
-          for (let n = -EDGE; n < EDGE; n += BLOCK) {
-            for (const off of [13, 19.5, 26, 32.5]) {
-              const s = n + off;
-              if (Math.abs(s - along) > rMax) continue;
-              for (const side of [-1, 1]) {
-                if (Math.abs(line) === EDGE && Math.sign(line) === side) continue;
-                let x; let z; let heading;
-                if (axis === 'z') { x = line + side * PARK; z = s; heading = side < 0 ? 0 : Math.PI; } else { z = line + side * PARK; x = s; heading = side > 0 ? Math.PI / 2 : -Math.PI / 2; }
-                if (this.world.noParking?.(x, z)) continue;
-                out.push({ x, z, heading, kind: 'city', y: 0 });
-              }
-            }
-          }
-        }
-      }
-    }
+    const near = (e) => e.x0 < cx + rMax && e.x1 > cx - rMax && e.z0 < cz + rMax && e.z1 > cz - rMax;
+    city.lanes.kerb(6.5, 11, (e, s, side, p) => {
+      if (Math.abs(p.x - cx) > rMax || Math.abs(p.z - cz) > rMax || this.world.noParking?.(p.x, p.z)) return;
+      out.push({ x: p.x, z: p.z, heading: Math.atan2(p.tx, p.tz), kind: 'city', y: city.H(p.x, p.z) });
+    }, near);
     // Umland: am rechten Fahrbahnrand (nicht auf dem Highway, nicht auf Brücken)
     const net = this.world.roads;
     for (const R of net?.list || []) {
@@ -793,7 +766,7 @@ export class Garage {
           const off = (q.hw - 1.3) * pdir;
           const x = q.x - q.tz * off;
           const z = q.z + q.tx * off;
-          if (city ? inTown(x, z, 8) : Math.abs(x) < EDGE + 10 && Math.abs(z) < EDGE + 10) continue;
+          if (inTown(x, z, 8)) continue;
           out.push({ x, z, heading: Math.atan2(q.tx * pdir, q.tz * pdir), kind: 'road', y: q.y });
         }
       }

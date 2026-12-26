@@ -1,6 +1,4 @@
 import * as THREE from 'three';
-import { BLOCK, ROAD, HALF_BLOCKS } from './world.js';
-import { NEU } from './city/flag.js';
 import { nearCity } from './city/plan.js';
 import { buildTemplate, instantiate, animateRig, randomSpec } from './character.js';
 import { mulberry32 } from './textures.js';
@@ -8,13 +6,12 @@ import * as Rag from './ragdoll.js';
 import { segCylinder, segSphere } from './combat.js';
 import { Acts } from './npcacts.js';
 
-// Passanten, die auf den Gehwegen um die Blöcke laufen und an den
+// Passanten, die auf den Gehwegen um die Blöcke laufen (city/walk.js) und an den
 // Zebrastreifen die Straße überqueren. Im Umland laufen sie auf Wegen
 // (Gehwege an den Straßen, Runden um Tankstelle, Diner, Hof, Flugplatz).
 
 export const MAX_NPCS = 40;
 const TEMPLATE_COUNT = 18;          // verschiedene Outfits (halb Männer, halb Frauen)
-const RING = (BLOCK - ROAD) / 2 - 1.9; // Abstand des Laufwegs von der Blockmitte
 const SPAWN_MIN = 28;
 const SPAWN_MAX = 85;
 const DESPAWN = 115;
@@ -23,13 +20,9 @@ const ROUTE_STEP = 4;      // Wege im Umland werden in höchstens so lange Stüc
 const ROUTE_SPACING = 22;  // im Umland höchstens ein Passant pro so viel Meter Weg in der Nähe
 const MIN_GAP = 3.5;       // Mindestabstand beim Einsetzen
 
-// Ecken eines Blocks (Vorzeichen), im Uhrzeigersinn von oben gesehen
-const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
-const cornerIndex = (sx, sz) => CORNERS.findIndex(([a, b]) => a === sx && b === sz);
-const CITY_LIMIT = HALF_BLOCKS * BLOCK + ROAD / 2;
 const _Y = new THREE.Vector3(0, 1, 0);
 const _v = new THREE.Vector3();
-const outsideCity = (x, z) => NEU ? !nearCity(x, z, 14) : Math.max(Math.abs(x), Math.abs(z)) > CITY_LIMIT + 20;
+const outsideCity = (x, z) => !nearCity(x, z, 14);
 const BODY_H = 1.98;       // Größe einer Figur (bei Maßstab 1), Kopf ab HEAD_Y, Beine bis LEGS_Y
 const HEAD_Y = 1.66;
 const LEGS_Y = 0.86;
@@ -41,7 +34,7 @@ export class NpcManager {
   constructor(scene, world) {
     this.scene = scene;
     this.world = world;
-    this.walks = world.city?.walks || null; // Gehwege der neuen Stadt (city/walk.js)
+    this.walks = world.city.walks; // Gehwege der Stadt (city/walk.js)
     this.rand = mulberry32(4242);
     this.templates = [];
     for (let i = 0; i < TEMPLATE_COUNT; i++) {
@@ -350,44 +343,16 @@ export class NpcManager {
   randomRingPoint(playerPos, camera, requireHidden) {
     const r = this.rand;
     let best = null;
-    if (this.walks) {
-      for (let tries = 0; tries < 48; tries++) {
-        const q = this.walks.pick(playerPos.x, playerPos.z, SPAWN_MAX, r);
-        if (!q) continue;
-        const d = Math.hypot(q.x - playerPos.x, q.z - playerPos.z);
-        if (d < (requireHidden ? SPAWN_MIN : 6) || d > SPAWN_MAX || this.crowded(q.x, q.z)) continue;
-        const e = (r() - 0.5) * 1.1;
-        const [nx, nz] = q.ring.n[q.i];
-        const c = { ring: q.ring, wi: q.i, e, x: q.x + nx * e, z: q.z + nz * e };
-        if (!requireHidden || !this.frustum.containsPoint(_v.set(c.x, this.world.groundHeightAt(c.x, c.z) + 1, c.z))) return c;
-        best = best || c;
-      }
-      return best;
-    }
-    for (let tries = 0; tries < 24; tries++) {
-      const bi = Math.floor(playerPos.x / BLOCK + (r() - 0.5) * 4);
-      const bj = Math.floor(playerPos.z / BLOCK + (r() - 0.5) * 4);
-      if (bi < -HALF_BLOCKS || bi >= HALF_BLOCKS || bj < -HALF_BLOCKS || bj >= HALF_BLOCKS) continue;
-      const e = RING + (r() - 0.5) * 0.9;
-      const side = (r() * 4) | 0;
-      const t = r() * 2 - 1;
-      const [ax, az] = CORNERS[side];
-      const [bx2, bz2] = CORNERS[(side + 1) % 4];
-      const cx = (bi + 0.5) * BLOCK;
-      const cz = (bj + 0.5) * BLOCK;
-      // Punkt auf der Kante zwischen Ecke side und side+1
-      const f = (t + 1) / 2;
-      const x = cx + e * (ax + (bx2 - ax) * f);
-      const z = cz + e * (az + (bz2 - az) * f);
-      const d = Math.hypot(x - playerPos.x, z - playerPos.z);
-      const min = requireHidden ? SPAWN_MIN : 6;
-      if (d < min || d > SPAWN_MAX) continue;
-      if (this.crowded(x, z)) continue;
-      const candidate = { bi, bj, e, x, z, side };
-      if (!requireHidden) return candidate;
-      const visible = this.frustum.containsPoint(new THREE.Vector3(x, 1, z));
-      if (!visible) return candidate;
-      best = best || candidate;
+    for (let tries = 0; tries < 48; tries++) {
+      const q = this.walks.pick(playerPos.x, playerPos.z, SPAWN_MAX, r);
+      if (!q) continue;
+      const d = Math.hypot(q.x - playerPos.x, q.z - playerPos.z);
+      if (d < (requireHidden ? SPAWN_MIN : 6) || d > SPAWN_MAX || this.crowded(q.x, q.z)) continue;
+      const e = (r() - 0.5) * 1.1;
+      const [nx, nz] = q.ring.n[q.i];
+      const c = { ring: q.ring, wi: q.i, e, x: q.x + nx * e, z: q.z + nz * e };
+      if (!requireHidden || !this.frustum.containsPoint(_v.set(c.x, this.world.groundHeightAt(c.x, c.z) + 1, c.z))) return c;
+      best = best || c;
     }
     return best;
   }
@@ -402,12 +367,8 @@ export class NpcManager {
     const npc = {
       rig,
       obj: rig.root,
-      bi: spot.bi,
-      bj: spot.bj,
       e: spot.e,
       dir,
-      // Ziel-Ecke: bei Laufrichtung +1 die nächste Ecke, sonst die aktuelle Kante rückwärts
-      corner: dir === 1 ? (spot.side + 1) % 4 : spot.side,
       state: 'walk',
       timer: 0,
       tx: 0,
@@ -417,8 +378,7 @@ export class NpcManager {
       heading: 0,
     };
     if (spot.route) this.joinRoute(npc, spot.route, spot.i, spot.between);
-    else if (spot.ring) this.joinWalk(npc, spot);
-    else this.setTargetToCorner(npc);
+    else this.joinWalk(npc, spot);
     npc.obj.position.set(spot.x, this.world.groundHeightAt(spot.x, spot.z), spot.z);
     npc.heading = Math.atan2(npc.tx - spot.x, npc.tz - spot.z);
     npc.obj.rotation.y = npc.heading;
@@ -438,7 +398,7 @@ export class NpcManager {
     const rig = instantiate(template || this.templates[(Math.random() * this.templates.length) | 0]);
     rig.root.rotation.order = 'YXZ';
     const npc = {
-      rig, obj: rig.root, bi: 0, bj: 0, e: RING, dir: 1, corner: 0, state: 'act', timer: 0, tx: x, tz: z,
+      rig, obj: rig.root, e: 0, dir: 1, state: 'act', timer: 0, tx: x, tz: z,
       speed: 1.05 + Math.random() * 0.5, curSpeed: 0, heading, staff: true, act: { ph: Math.random() * 9, t: 1e9, ...act },
     };
     npc.obj.position.set(x, this.world.groundHeightAt(x, z), z);
@@ -466,16 +426,9 @@ export class NpcManager {
     this.resetBody(npc);
     if (spot.route) {
       this.joinRoute(npc, spot.route, spot.i, spot.between);
-    } else if (spot.ring) {
-      npc.route = null;
-      this.joinWalk(npc, spot);
     } else {
       npc.route = null;
-      npc.bi = spot.bi;
-      npc.bj = spot.bj;
-      npc.e = spot.e;
-      npc.corner = npc.dir === 1 ? (spot.side + 1) % 4 : spot.side;
-      this.setTargetToCorner(npc);
+      this.joinWalk(npc, spot);
     }
     npc.obj.position.set(spot.x, this.world.groundHeightAt(spot.x, spot.z), spot.z);
     this.trySeat(npc, playerPos, true);
@@ -507,25 +460,10 @@ export class NpcManager {
       return;
     }
     npc.route = null;
-    if (this.walks) {
-      const q = this.walks.near(pos.x, pos.z, 90);
-      npc.state = 'walk';
-      if (q) this.joinWalk(npc, { ring: q.ring, wi: q.i, e: npc.e });
-      else { npc.state = 'idle'; npc.timer = 1e9; npc.stranded = true; }
-      return;
-    }
-    npc.bi = THREE.MathUtils.clamp(Math.floor(pos.x / BLOCK), -HALF_BLOCKS, HALF_BLOCKS - 1);
-    npc.bj = THREE.MathUtils.clamp(Math.floor(pos.z / BLOCK), -HALF_BLOCKS, HALF_BLOCKS - 1);
-    npc.e = RING;
-    let best = 0;
-    let bestD = Infinity;
-    CORNERS.forEach(([sx, sz], i) => {
-      const d = Math.hypot((npc.bi + 0.5) * BLOCK + sx * RING - pos.x, (npc.bj + 0.5) * BLOCK + sz * RING - pos.z);
-      if (d < bestD) { bestD = d; best = i; }
-    });
-    npc.corner = best;
+    const q = this.walks.near(pos.x, pos.z, 90);
     npc.state = 'walk';
-    this.setTargetToCorner(npc);
+    if (q) this.joinWalk(npc, { ring: q.ring, wi: q.i, e: npc.e });
+    else { npc.state = 'idle'; npc.timer = 1e9; npc.stranded = true; }
   }
 
   /** Neuer Passant an einer bestimmten Stelle (z. B. aus dem Auto gezogener Fahrer). */
@@ -534,7 +472,7 @@ export class NpcManager {
     const rig = instantiate(template);
     rig.root.rotation.order = 'YXZ';
     const npc = {
-      rig, obj: rig.root, bi: 0, bj: 0, e: RING, dir: 1, corner: 0, state: 'walk',
+      rig, obj: rig.root, e: 0, dir: 1, state: 'walk',
       timer: 0, tx: x, tz: z, speed: 1.05 + this.rand() * 0.55, curSpeed: 0, heading,
     };
     npc.obj.position.set(x, this.world.groundHeightAt(x, z, y), z);
@@ -652,7 +590,7 @@ export class NpcManager {
     this.npcs.splice(this.npcs.indexOf(npc), 1);
   }
 
-  // ---------- Gehwege der neuen Stadt: Runde (ring), Zielpunkt (wi), seitlicher Versatz (e)
+  // ---------- Gehwege der Stadt: Runde (ring), Zielpunkt (wi), seitlicher Versatz (e)
 
   /** Auf einen Gehweg setzen: Abschnitt spot.wi, Ziel ist sein Ende in Laufrichtung. */
   joinWalk(npc, spot) {
@@ -703,40 +641,6 @@ export class NpcManager {
     if (npc.state === 'cross') npc.dir = this.rand() < 0.5 ? 1 : -1; // drüben links oder rechts weiter
     npc.fromLink = false;
     this.nextWalk(npc);
-  }
-
-  setTargetToCorner(npc) {
-    const [sx, sz] = CORNERS[npc.corner];
-    npc.tx = (npc.bi + 0.5) * BLOCK + sx * npc.e;
-    npc.tz = (npc.bj + 0.5) * BLOCK + sz * npc.e;
-  }
-
-  /** An einer Ecke angekommen: weiterlaufen, warten oder Straße überqueren. */
-  onCornerReached(npc) {
-    const r = this.rand();
-    if (r < 0.12) {
-      npc.state = 'idle';
-      npc.timer = 1.5 + this.rand() * 3;
-      return;
-    }
-    const [sx, sz] = CORNERS[npc.corner];
-    if (r < 0.42) {
-      // Straße überqueren: entweder in x- oder in z-Richtung zum Nachbarblock
-      const alongX = this.rand() < 0.5;
-      const nbi = npc.bi + (alongX ? sx : 0);
-      const nbj = npc.bj + (alongX ? 0 : sz);
-      if (nbi >= -HALF_BLOCKS && nbi < HALF_BLOCKS && nbj >= -HALF_BLOCKS && nbj < HALF_BLOCKS) {
-        npc.bi = nbi;
-        npc.bj = nbj;
-        npc.corner = cornerIndex(alongX ? -sx : sx, alongX ? sz : -sz);
-        this.setTargetToCorner(npc);
-        npc.state = 'cross';
-        return;
-      }
-    }
-    npc.corner = (npc.corner + npc.dir + 4) % 4;
-    this.setTargetToCorner(npc);
-    npc.state = 'walk';
   }
 
   // ---------- Update ----------
@@ -820,11 +724,7 @@ export class NpcManager {
           npc.state = 'walk';
           if (npc.route) {
             this.setRouteTarget(npc);
-          } else if (npc.ring) this.nextWalk(npc);
-          else {
-            npc.corner = (npc.corner + npc.dir + 4) % 4;
-            this.setTargetToCorner(npc);
-          }
+          } else this.nextWalk(npc);
         }
       } else {
         const via = npc.via;
@@ -836,8 +736,7 @@ export class NpcManager {
             via.shift();
             if (!via.length) npc.via = null;
           } else if (npc.route) this.onRoutePointReached(npc);
-          else if (npc.ring) this.onWalkPoint(npc);
-          else this.onCornerReached(npc);
+          else this.onWalkPoint(npc);
         } else {
           wantSpeed = npc.state === 'cross' ? npc.speed * 1.15 : npc.speed;
           if (this.acts.rain > 0.3 && !npc.umb) wantSpeed *= 1.5; // ohne Schirm schnell weiter

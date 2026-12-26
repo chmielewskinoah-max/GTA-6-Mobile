@@ -2,9 +2,8 @@ import * as THREE from 'three';
 import { ROADS, AIRFIELD, GORGE } from './layout.js';
 import { baseHeight, cityHeight, carveWater, smooth, nearestOnPolyline, snowCover } from './terrain.js';
 import { PANORAMA } from './city/streets.js';
-import { NEU } from './city/flag.js';
 
-// Straßen außerhalb des Rasters: weiche Kurven mit Höhenprofil (folgt geglättet dem Gelände,
+// Straßen außerhalb der Stadt: weiche Kurven mit Höhenprofil (folgt geglättet dem Gelände,
 // begrenzte Steigung), Brücken, Markierungen, Leitplanken – und die Fahrwege für den Verkehr.
 
 const STEP = 2; // Abstand der Stützpunkte (m)
@@ -194,7 +193,7 @@ function crossing(a, b) {
 // ---------------------------------------------------------------- Netz
 
 export function buildRoadNetwork() {
-  const list = Object.entries(NEU ? { ...ROADS, panorama: PANORAMA } : ROADS).map(([name, pts], i) => new Road(name, pts, DEFS[name], i));
+  const list = Object.entries({ ...ROADS, panorama: PANORAMA }).map(([name, pts], i) => new Road(name, pts, DEFS[name], i));
   const byName = Object.fromEntries(list.map((r) => [r.name, r]));
   const order = [...list].sort((a, b) => b.def.priority - a.def.priority);
 

@@ -6,7 +6,7 @@
 // und dahinter das Skigebiet in den Bergen. Die anderen Himmelsrichtungen folgen später.
 
 export const WORLD_HALF = 1500;   // Kartenrand im Osten, Norden und Süden (±)
-export const CITY_EDGE = 206;     // Rand des Stadt-Asphalts
+export const CITY_EDGE = 206;     // flacher Kern in der Kartenmitte (darauf baut das Gelände auf)
 /** Kartenrand (das Skigebiet verlängert die Karte nach Westen) */
 export const WORLD = { x0: -3500, x1: WORLD_HALF, z0: -WORLD_HALF, z1: WORLD_HALF };
 const EDGE_PAD = 70;

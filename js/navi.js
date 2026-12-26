@@ -1,13 +1,10 @@
 // Navi: Wegpunkt auf der großen Karte setzen, Route über Straßen berechnen, auf Minimap und großer
 // Karte anzeigen. Beim Ankommen verschwindet der Wegpunkt von selbst.
 //
-// Straßengraph: Knoten an Stadtkreuzungen (50-m-Raster), an Enden und Kreuzungen/Einmündungen der
-// Landstraßen. Kanten der Landstraßen merken sich ihren Abschnitt, damit die Route der echten
-// Straße folgt (nicht der Luftlinie zwischen den Knoten).
+// Straßengraph: Knoten an den Kreuzungen der Stadt, an Enden und Kreuzungen/Einmündungen der
+// Landstraßen. Kanten merken sich ihren Abschnitt, damit die Route der echten Straße folgt (nicht
+// der Luftlinie zwischen den Knoten).
 
-import { BLOCK, HALF_BLOCKS } from './world.js';
-
-const CITY = HALF_BLOCKS * BLOCK;   // Straßenmitten der Stadt reichen von -CITY bis +CITY
 const HASH = 4;                     // Raster für Straßenpunkte (m)
 const ARRIVE_CAR = 24;              // so nah gilt das Ziel im Auto als erreicht (m)
 const ARRIVE_FOOT = 9;
@@ -53,26 +50,15 @@ export class Navi {
       nodes[b].adj.push({ to: a, len, geo, fwd: false });
     };
 
-    // neue Stadt: Knoten an den Kreuzungen, Straßenstücke später wie Landstraßen
-    const net = this.world.city?.net;
-    const cityNode = net ? net.nodes.map((n) => addNode(n.x, n.z)) : null;
-    // alte Stadt: Raster
-    const N = net ? -1 : HALF_BLOCKS;
-    // erst alle Knoten in fester Reihenfolge (nodeIdAt rechnet den Index direkt aus), dann die Kanten
-    for (let a = -N; a <= N; a++) for (let b = -N; b <= N; b++) addNode(a * BLOCK, b * BLOCK);
-    const cityId = (a, b) => this.nodeIdAt(a * BLOCK, b * BLOCK);
-    for (let a = -N; a <= N; a++) {
-      for (let b = -N; b <= N; b++) {
-        if (a < N) link(cityId(a, b), cityId(a + 1, b), BLOCK);
-        if (b < N) link(cityId(a, b), cityId(a, b + 1), BLOCK);
-      }
-    }
+    // Stadt: Knoten an den Kreuzungen, Straßenstücke unten wie Landstraßen
+    const net = this.world.city.net;
+    const cityNode = net.nodes.map((n) => addNode(n.x, n.z));
 
     // Landstraßen
     const lands = this.world.roads?.list || [];
     const roads = [...lands];
     const ends = []; // [Straße der Stadt, Knoten am Anfang, Knoten am Ende]
-    for (const e of net?.edges || []) {
+    for (const e of net.edges) {
       const L = [0];
       for (let i = 1; i < e.P.length; i++) L.push(L[i - 1] + Math.hypot(e.P[i][0] - e.P[i - 1][0], e.P[i][1] - e.P[i - 1][1]));
       const len = L[L.length - 1];
@@ -155,21 +141,14 @@ export class Navi {
       for (const e of [0, r.n - 1]) {
         const x = r.x[e];
         const z = r.z[e];
-        if (net) {
-          // Anschluss an die Stadt: Ende einer Zufahrtsstraße in der Nähe
-          let q = null;
-          for (const o of net.nodes) {
-            if (o.out.length !== 1) continue;
-            const d = Math.hypot(o.x - x, o.z - z);
-            if (d < 34 && (!q || d < q.d)) q = { d, id: cityNode[o.id] };
-          }
-          if (q) { cityLinks.push([ri, e, q.id, q.d]); continue; }
-        } else if (Math.abs(x) <= CITY + 16 && Math.abs(z) <= CITY + 16) {
-          const a = Math.max(-N, Math.min(N, Math.round(x / BLOCK)));
-          const b = Math.max(-N, Math.min(N, Math.round(z / BLOCK)));
-          const d = Math.hypot(a * BLOCK - x, b * BLOCK - z);
-          if (d < 22) { cityLinks.push([ri, e, cityId(a, b), d]); continue; }
+        // Anschluss an die Stadt: Ende einer Zufahrtsstraße in der Nähe
+        let q = null;
+        for (const o of net.nodes) {
+          if (o.out.length !== 1) continue;
+          const d = Math.hypot(o.x - x, o.z - z);
+          if (d < 34 && (!q || d < q.d)) q = { d, id: cityNode[o.id] };
         }
+        if (q) { cityLinks.push([ri, e, q.id, q.d]); continue; }
         const b = nearOther(ri, x, z, r.y[e], 14);
         if (b && b.d < roads[b.oi].hw[b.j] + 6) accept(ri, e, b.oi, b.j);
       }
@@ -196,30 +175,7 @@ export class Navi {
 
   /** Nächste Stelle im Straßennetz: { x, z, d, ends: [[node, len, geoPts]] } */
   snap(x, z) {
-    let best = null;
-    // Stadt
-    if (!this.world.city && Math.abs(x) < CITY + 40 && Math.abs(z) < CITY + 40) {
-      const N = HALF_BLOCKS;
-      const cx = Math.max(-CITY, Math.min(CITY, x));
-      const cz = Math.max(-CITY, Math.min(CITY, z));
-      const a = Math.max(-N, Math.min(N, Math.round(x / BLOCK)));
-      const b = Math.max(-N, Math.min(N, Math.round(z / BLOCK)));
-      // senkrechte Straße x = a·BLOCK
-      const vx = a * BLOCK;
-      const dv = Math.hypot(x - vx, z - cz);
-      // waagrechte Straße z = b·BLOCK
-      const hz = b * BLOCK;
-      const dh = Math.hypot(x - cx, z - hz);
-      const id = (p, q) => this.nodeIdAt(p * BLOCK, q * BLOCK);
-      if (dv <= dh) {
-        const b0 = Math.max(-N, Math.min(N - 1, Math.floor(cz / BLOCK)));
-        best = { x: vx, z: cz, d: dv, ends: [[id(a, b0), Math.abs(cz - b0 * BLOCK), null], [id(a, b0 + 1), Math.abs((b0 + 1) * BLOCK - cz), null]] };
-      } else {
-        const a0 = Math.max(-N, Math.min(N - 1, Math.floor(cx / BLOCK)));
-        best = { x: cx, z: hz, d: dh, ends: [[id(a0, b), Math.abs(cx - a0 * BLOCK), null], [id(a0 + 1, b), Math.abs((a0 + 1) * BLOCK - cx), null]] };
-      }
-    }
-    // Landstraßen: erst in der Nähe suchen, sonst alle Punkte
+    // erst in der Nähe suchen, sonst alle Punkte
     let rb = null;
     const consider = (ri, i) => {
       const r = this.roads[ri];
@@ -235,27 +191,17 @@ export class Navi {
       }
     }
     if (!rb) this.roads.forEach((r, ri) => { for (let i = 0; i < r.n; i++) consider(ri, i); });
-    if (rb && (!best || rb.d < best.d)) {
-      const r = this.roads[rb.ri];
-      const R = this.roadNodes[rb.ri];
-      let k = 0;
-      while (k + 1 < R.idx.length - 1 && R.idx[k + 1] <= rb.i) k++;
-      const i0 = R.idx[k];
-      const i1 = R.idx[k + 1];
-      best = {
-        x: r.x[rb.i], z: r.z[rb.i], d: rb.d,
-        ends: [[R.ids[k], (rb.i - i0) * r.ds, { ri: rb.ri, from: rb.i, to: i0 }], [R.ids[k + 1], (i1 - rb.i) * r.ds, { ri: rb.ri, from: rb.i, to: i1 }]],
-      };
-    }
-    return best;
-  }
-
-  nodeIdAt(x, z) {
-    // Stadtknoten wurden zuerst angelegt: Index direkt berechnen
-    const N = HALF_BLOCKS;
-    const a = Math.round(x / BLOCK) + N;
-    const b = Math.round(z / BLOCK) + N;
-    return a * (2 * N + 1) + b;
+    if (!rb) return null;
+    const r = this.roads[rb.ri];
+    const R = this.roadNodes[rb.ri];
+    let k = 0;
+    while (k + 1 < R.idx.length - 1 && R.idx[k + 1] <= rb.i) k++;
+    const i0 = R.idx[k];
+    const i1 = R.idx[k + 1];
+    return {
+      x: r.x[rb.i], z: r.z[rb.i], d: rb.d,
+      ends: [[R.ids[k], (rb.i - i0) * r.ds, { ri: rb.ri, from: rb.i, to: i0 }], [R.ids[k + 1], (i1 - rb.i) * r.ds, { ri: rb.ri, from: rb.i, to: i1 }]],
+    };
   }
 
   // ======================================================== Route

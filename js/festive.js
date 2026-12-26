@@ -3,7 +3,6 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, cyl, paint, place } from './geom.js';
 import { canvasTexture, glowTexture } from './textures.js';
 import { buildTemplate, instantiate } from './character.js';
-import { BLOCK, HALF_BLOCKS } from './world.js';
 
 // Ereignisse nach Datum (echtes Datum des Geräts):
 //  - Advent bis Dreikönig: Lichterketten an allen Häusern im Skidorf, Girlanden über der Dorfstraße und
@@ -386,41 +385,19 @@ export class Festive {
     const grid = new Float32Array(16);
     const roofAt = (x, z) => { world.coverGrid(x - 2, z - 2, 4, grid); return Math.max(...grid); };
     const city = world.city;
-    if (city) {
-      let k = 0;
-      for (const e of city.lanes.edges) {
-        if (e.road || e.line.stub || e.closed || !(e.type === 'gasse' ? e.x1 < 160 && e.z0 > 100 : ['hauptallee', 'diagonale', 'borsen'].includes(e.line.id))) continue;
-        for (let s = e.m0 + 14; s < e.len - e.m1 - 12; s += e.type === 'gasse' ? 26 : 34) {
-          const p = city.lanes.at(e, s, 1, 0, {});
-          const ends = [];
-          for (const q of [-1, 1]) for (let o = e.hw + 1; o < e.hw + 9; o += 0.5) if (roofAt(p.x - p.tz * q * o, p.z + p.tx * q * o) > city.H(p.x, p.z) + 8) { ends.push(q * (o - 1.2)); break; }
-          if (ends.length < 2) continue;
-          const y = city.H(p.x, p.z) + 7.4;
-          const at = (o) => [p.x - p.tz * o, p.z + p.tx * o];
-          const [a, b, c] = [at(ends[0]), at(0), at(ends[1])];
-          C.chain([[a[0], y, a[1]], [b[0], y - 0.5, b[1]], [c[0], y, c[1]]], k % 2 ? [WARM, GOLD] : [COLD, WARM], { gap: 0.5, sag: 0.5, s: 0.6 });
-          star(C, b[0], y - 1.5, b[1], -p.tz, p.tx, 0.8, k++ % 2 ? GOLD : COLD);
-        }
-      }
-    } else for (let i = -HALF_BLOCKS; i < HALF_BLOCKS; i++) {
-      for (const ax of [0, 1]) {
-        const m = (i + 0.5) * BLOCK;
-        const at = (o) => (ax ? [m, o] : [o, m]);
-        // nur wo auf beiden Seiten ein Haus steht, an dem sie hängen kann
-        let ok = true;
+    let k = 0;
+    for (const e of city.lanes.edges) {
+      if (e.road || e.line.stub || e.closed || !(e.type === 'gasse' ? e.x1 < 160 && e.z0 > 100 : ['hauptallee', 'diagonale', 'borsen'].includes(e.line.id))) continue;
+      for (let s = e.m0 + 14; s < e.len - e.m1 - 12; s += e.type === 'gasse' ? 26 : 34) {
+        const p = city.lanes.at(e, s, 1, 0, {});
         const ends = [];
-        for (const q of [-1, 1]) {
-          let e = 0;
-          for (let o = 7; o < 15 && !e; o += 0.5) if (roofAt(...at(q * o)) > 8) e = o - 1.4;
-          if (!e) ok = false;
-          ends.push(q * e);
-        }
-        if (!ok) continue;
-        const [x0, z0] = at(ends[0]);
-        const [x1, z1] = at(ends[1]);
-        const y = 7.6;
-        C.chain([[x0, y, z0], [at(0)[0], y - 0.5, at(0)[1]], [x1, y, z1]], i % 2 ? [WARM, GOLD] : [COLD, WARM], { gap: 0.5, sag: 0.5, s: 0.6 });
-        star(C, at(0)[0], y - 1.5, at(0)[1], ax ? 0 : 1, ax ? 1 : 0, 0.8, i % 2 ? GOLD : COLD);
+        for (const q of [-1, 1]) for (let o = e.hw + 1; o < e.hw + 9; o += 0.5) if (roofAt(p.x - p.tz * q * o, p.z + p.tx * q * o) > city.H(p.x, p.z) + 8) { ends.push(q * (o - 1.2)); break; }
+        if (ends.length < 2) continue;
+        const y = city.H(p.x, p.z) + 7.4;
+        const at = (o) => [p.x - p.tz * o, p.z + p.tx * o];
+        const [a, b, c] = [at(ends[0]), at(0), at(ends[1])];
+        C.chain([[a[0], y, a[1]], [b[0], y - 0.5, b[1]], [c[0], y, c[1]]], k % 2 ? [WARM, GOLD] : [COLD, WARM], { gap: 0.5, sag: 0.5, s: 0.6 });
+        star(C, b[0], y - 1.5, b[1], -p.tz, p.tx, 0.8, k++ % 2 ? GOLD : COLD);
       }
     }
 

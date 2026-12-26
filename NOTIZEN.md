@@ -360,6 +360,12 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - **Leben 8: Abschluss** – Vergleich 0.43.0 → 0.49.0 (Software-Renderer, 844 × 390, 12 Orte Tag/Nacht): 6167 → 5687 ms in
   Summe (−8 %), JS-Median 0,2–0,6 ms je Bild vorher wie nachher. Der Gewinn kommt aus Leben 1 (Räume nur in der Nähe) und
   trägt alles, was danach dazukam.
+- **Aufgeräumt 0.51.1**: altes Straßenraster (`BLOCK`, `HALF_BLOCKS`, Schalter `NEU`/`city/flag.js`) aus allen Modulen entfernt, dazu die
+  Fassaden- und Ladentexturen der alten Stadt. `windows.js` enthält nur noch Zimmer, Lichtzeiten und das Material der Vorstadthäuser.
+  - Geprüft: 9 Bilder vorher/nachher praktisch gleich (höchstens 0,1 % abweichende Bildpunkte); Bodenhöhen, Parkplätze, Navi-Netz und
+    Straßenmöbel haben dieselben Prüfsummen. Ladezeit unverändert.
+  - `CITY_EDGE` (layout.js) bleibt: Das Gelände wächst weiter um diesen flachen Kern herum, auch unter der neuen Stadt.
+  - Karte: Die Anschlussstücke (`STUBS`) zur Panoramastraße gehören zu keiner Fahrspur-Kante der Stadt und werden eigens gezeichnet.
 - **Neue Stadt 0.51.0** (`js/city/`)
   - Rückfragen beantwortet: alles neu und größer, viel Höhenunterschied, gebogene Straßen, Ecken gemischt, nur ganz wenige Läden,
     Küste, Altstadt, Park, Fluss, Villengegend.

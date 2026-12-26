@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BLOCK, HALF_BLOCKS } from './world.js';
 import { inTown } from './city/where.js';
 import { buildTemplate } from './character.js';
 import { box, cyl, tint, at as move } from './carkit.js';
@@ -11,9 +10,6 @@ import { canvasTexture, glowTexture } from './textures.js';
 // aufgebaut, dass man das Erscheinen nicht sieht. Alle Netze gibt es einmal und sie werden
 // wiederverwendet; die Autos kommen aus dem Verkehrs-Vorrat.
 
-const EDGE = HALF_BLOCKS * BLOCK;
-const PARK = 4.85;           // Mitte der Parkspur (wie traffic.js)
-const KERB = 6;              // Bordstein
 const SUV = 5;               // Automodell der Polizei
 const END = 158;             // so weit weg wird abgebaut
 const rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
@@ -154,7 +150,7 @@ export class Scenes {
 
   hidden(x, z, r = 6) {
     const c = this.camera.position;
-    const y = this.world.city ? this.world.groundHeightAt(x, z) : 0;
+    const y = this.world.groundHeightAt(x, z);
     _s.center.set(x, y + 1.2, z);
     _s.radius = r;
     if (!this.frustum.intersectsSphere(_s)) return true;
@@ -175,38 +171,20 @@ export class Scenes {
     const city = this.world.city;
     if (!inTown(pp.x, pp.z, 30)) return null;
     for (let tries = 0; tries < 26; tries++) {
-      let x; let z; let heading;
-      let y = 0;
-      let n; // zum Gehweg
-      if (city) {
-        const q = city.lanes.pick(pp.x, pp.z, 118, Math.random);
-        if (!q || !q.e.line.park || q.e.line.stub || q.e.road || q.e.line.id === 'sternplatz') continue;
-        const { e, s } = q;
-        if (s < e.m0 + 9 + len / 2 || s > e.len - e.m1 - 9 - len / 2) continue;
-        const p = city.lanes.at(e, s, Math.random() < 0.5 ? 1 : -1, e.line.park, {});
-        ({ x, z } = p);
-        y = city.H(x, z);
-        heading = Math.atan2(p.tx, p.tz);
-        n = [-Math.cos(heading), Math.sin(heading)];
-        // eben genug und gerade genug?
-        const g = [Math.sin(heading) * len / 2, Math.cos(heading) * len / 2];
-        if (Math.abs(city.H(x + g[0], z + g[1]) - city.H(x - g[0], z - g[1])) > len * 0.02) continue;
-        const r = city.lanes.at(e, s + len / 2, 1, 0, {});
-        if (Math.abs(r.tx * p.tz - r.tz * p.tx) > 0.06) continue;
-      } else {
-        const axis = Math.random() < 0.5 ? 'x' : 'z';
-        const across = axis === 'z' ? pp.x : pp.z;
-        const along = axis === 'z' ? pp.z : pp.x;
-        const line = THREE.MathUtils.clamp(Math.round(across / BLOCK + rnd(-1.6, 1.6)), -HALF_BLOCKS, HALF_BLOCKS) * BLOCK;
-        const seg = THREE.MathUtils.clamp(Math.floor(along / BLOCK + rnd(-2, 2)), -HALF_BLOCKS, HALF_BLOCKS - 1) * BLOCK;
-        const side = Math.random() < 0.5 ? 1 : -1;
-        if (Math.abs(line) === EDGE && Math.sign(line) === side) continue;
-        const s = seg + rnd(13 + len / 2, 37 - len / 2);
-        x = axis === 'z' ? line + side * PARK : s;
-        z = axis === 'z' ? s : line + side * PARK;
-        heading = axis === 'z' ? (side < 0 ? 0 : Math.PI) : side > 0 ? Math.PI / 2 : -Math.PI / 2;
-        n = axis === 'z' ? [side, 0] : [0, side];
-      }
+      const q = city.lanes.pick(pp.x, pp.z, 118, Math.random);
+      if (!q || !q.e.line.park || q.e.line.stub || q.e.road || q.e.line.id === 'sternplatz') continue;
+      const { e, s } = q;
+      if (s < e.m0 + 9 + len / 2 || s > e.len - e.m1 - 9 - len / 2) continue;
+      const p = city.lanes.at(e, s, Math.random() < 0.5 ? 1 : -1, e.line.park, {});
+      const { x, z } = p;
+      const y = city.H(x, z);
+      const heading = Math.atan2(p.tx, p.tz);
+      const n = [-Math.cos(heading), Math.sin(heading)]; // zum Gehweg
+      // eben genug und gerade genug?
+      const g = [Math.sin(heading) * len / 2, Math.cos(heading) * len / 2];
+      if (Math.abs(city.H(x + g[0], z + g[1]) - city.H(x - g[0], z - g[1])) > len * 0.02) continue;
+      const r = city.lanes.at(e, s + len / 2, 1, 0, {});
+      if (Math.abs(r.tx * p.tz - r.tz * p.tx) > 0.06) continue;
       const d = Math.hypot(x - pp.x, z - pp.z);
       if (d < 34 || d > 118) continue;
       const f = [Math.sin(heading), Math.cos(heading)];

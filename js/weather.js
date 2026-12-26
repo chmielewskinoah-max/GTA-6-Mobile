@@ -2,8 +2,6 @@ import * as THREE from 'three';
 import { WIND } from './nature.js';
 import { WET } from './wet.js';
 import { snowCover } from './terrain.js';
-import { CITY_EDGE } from './layout.js';
-import { NEU } from './city/flag.js';
 
 // Wetter: klar, wolkig, bedeckt, Niesel, Regen, Gewitter und Nebel in der Stadt und auf dem Land;
 // im Skigebiet stattdessen Schneefall bis Schneesturm. Zwei Wetterlagen (Tal und Berge) laufen
@@ -47,7 +45,7 @@ const VERT = /* glsl */`
 attribute vec4 aSeed;
 attribute vec3 aQ;            // Ecke x −1/1, y −1/1, z Art (0 Tropfen/Flocke, 1 Spritzer)
 uniform vec3 uCenter, uBox, uShift, uVel, uPlane, uCam;
-uniform float uSnow, uTime, uPx, uCity;
+uniform float uSnow, uTime, uPx;
 uniform sampler2D uCover;
 uniform vec3 uCov;
 varying vec2 vUv;
@@ -73,8 +71,7 @@ void main() {
     vec2 q = s.xz + fract(vec2(n * 0.3719, n * 0.7177));
     vec2 b = uBox.xz * 0.8;
     vec2 p = uCenter.xz + (fract(q - uCenter.xz / b) - 0.5) * b;
-    vec2 road = abs(mod(p + 25.0, 50.0) - 25.0);
-    float y = uCity > 0.5 ? (min(road.x, road.y) < 6.0 ? 0.02 : 0.17) : uPlane.x + dot(uPlane.yz, p - uCenter.xz) + 0.05;
+    float y = uPlane.x + dot(uPlane.yz, p - uCenter.xz) + 0.05;
     if (roof(p) > y + 0.6) return;
     float r = 0.03 + 0.12 * t;
     float d = distance(p, uCam.xz);
@@ -220,7 +217,7 @@ export class Weather {
     this.u = {
       uCenter: { value: new THREE.Vector3() }, uBox: { value: BOX }, uShift: { value: this.shift }, uVel: { value: new THREE.Vector3() },
       uPlane: { value: new THREE.Vector3() }, uCam: { value: new THREE.Vector3() },
-      uSnow: { value: 0 }, uTime: { value: 0 }, uPx: { value: 0.002 }, uCity: { value: 1 }, uAlpha: { value: 0.4 },
+      uSnow: { value: 0 }, uTime: { value: 0 }, uPx: { value: 0.002 }, uAlpha: { value: 0.4 },
       uCover: { value: this.coverTex }, uCov: { value: new THREE.Vector3(0, 0, COVER) }, uColor: { value: new THREE.Color(1, 1, 1) },
     };
     this.field = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
@@ -308,9 +305,7 @@ export class Weather {
       this.wantSnow = smooth(-900, -1150, cam.x) * smooth(0.25, 0.6, snowCover(cam.x, cam.z, cam.y));
       const x = this.u.uCenter.value.x;
       const z = this.u.uCenter.value.z;
-      const inCity = !NEU && Math.abs(x) < CITY_EDGE - 9 && Math.abs(z) < CITY_EDGE - 9;
-      this.u.uCity.value = inCity ? 1 : 0;
-      if (!inCity && n.fall > 0.02 && this.snow < 0.5) {
+      if (n.fall > 0.02 && this.snow < 0.5) {
         const g = this.world.groundHeightAt(x, z, cam.y);
         this.u.uPlane.value.set(g, (this.world.groundHeightAt(x + 4, z, cam.y) - g) / 4, (this.world.groundHeightAt(x, z + 4, cam.y) - g) / 4);
       }

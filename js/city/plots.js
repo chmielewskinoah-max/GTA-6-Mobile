@@ -1,7 +1,6 @@
 // Freigehaltene Grundstücke (Werkstatt, Waffenläden): Lage an der Baulinie, ebener Baugrund.
 
 import { PLOTS as LIST } from './streets.js';
-import { NEU } from './flag.js';
 import { BLOCKS } from './plan.js';
 import { inPoly } from './graph.js';
 import { sidesOf, at, rowLot } from './lots.js';
@@ -12,7 +11,7 @@ const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
  * { id, w, d, block, side, s0, s1, x, z (Mitte der Front), nx, nz (zur Straße), tx, tz, rot (lokal +z zeigt zur Straße), P }
  */
 export const PLOTS = [];
-for (const q of NEU ? LIST : []) {
+for (const q of LIST) {
   const b = BLOCKS.find((o) => inPoly(o.poly, q.at[0], q.at[1]));
   if (!b?.inner) { console.warn('Grundstück ohne Block', q.id); continue; }
   const { sides } = sidesOf(b.inner);

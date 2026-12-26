@@ -3,7 +3,6 @@
 // Fußgängern, Navi und Karte benutzt.
 
 import { STREETS, STUBS, RIVER, TYPES, SEA, CENTER, SLABS, AREAS, HILLS, LAKE, COAST, HARBOR, VILLA_RIDGE } from './streets.js';
-import { NEU } from './flag.js';
 import { curve, buildGraph, inset, inPoly, polyArea, offset } from './graph.js';
 
 export { SEA, CENTER, TYPES, HARBOR, LAKE };
@@ -14,7 +13,7 @@ const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
 const lerp = (a, b, t) => a + (b - a) * t;
 
 const mk = (s, stub = false) => ({ id: s.id, name: s.name || '', type: s.type, ...TYPES[s.type], closed: !!s.closed, stub, P: curve(s.pts || [s.at, s.to], !!s.closed) });
-const lines = NEU ? [...STREETS.map((s) => mk(s)), ...STUBS.map((s) => mk(s, true))] : [];
+const lines = [...STREETS.map((s) => mk(s)), ...STUBS.map((s) => mk(s, true))];
 const river = mk({ id: 'fluss', name: 'Silberfluss', type: 'fluss', pts: RIVER });
 
 /** Straßennetz ohne Fluss (Verkehr, Navi) */
@@ -283,12 +282,12 @@ for (const b of BLOCKS) {
   b.inner = innerPoly(b);
   if (b.quay) b.use = 'ufer';
 }
-for (const a of NEU ? AREAS : []) {
+for (const a of AREAS) {
   const b = BLOCKS.find((q) => inPoly(q.poly, a.at[0], a.at[1]));
   if (b) b.use = a.use;
   else console.warn('Stadtplan: kein Block für', a.use);
 }
-for (const s of NEU ? SLABS : []) {
+for (const s of SLABS) {
   const poly = [];
   s.pts.forEach((p, i) => {
     const q = s.pts[(i + 1) % s.pts.length];
@@ -466,7 +465,6 @@ export function nearCity(x, z, m = 0) {
   return false;
 }
 export const LINES = lines;
-export const STREET = Object.fromEntries(lines.map((l) => [l.id, l]));
 export { FULL };
 
 /** Rasterzelle (1 m): 0 außen, 1 Straße, 2 Fluss, 3 Randgehweg, 4 Brücke?, ≥ 10 Block, −1 gemischt */

@@ -4,7 +4,6 @@ import { paint } from './geom.js';
 import { createInteriorKit } from './interiors.js';
 import { signTexture } from './textures.js';
 import { drawChannel, CHANNELS } from './tv.js';
-import { NEU } from './city/flag.js';
 import { HOME_AT } from './city/streets.js';
 
 // Eigene Wohnung im Hochhaus: draußen nur das Portal, der Raum selbst entsteht erst beim ersten
@@ -12,7 +11,7 @@ import { HOME_AT } from './city/streets.js';
 // gezeichnet; hinter den Scheiben liegt ein Bild der echten Stadt, aufgenommen aus der Höhe der
 // Wohnung – nach Blickrichtung abgetastet, damit es wie echte Ferne wirkt.
 
-export const HOME = NEU ? { x: HOME_AT.x, z: HOME_AT.z + 20, view: 84 } : { x: 125, z: 25, view: 84 }; // Mitte des Hochhauses, Höhe der Wohnung über der Straße
+const HOME = { x: HOME_AT.x, z: HOME_AT.z + 20 }; // hier steht der Raum (hoch über dem Hochhaus)
 const Y0 = 600;      // hier steht der Raum (weit über allem)
 const X0 = -9;       // Westfenster
 const X1 = 7;
@@ -23,21 +22,13 @@ const _p = new THREE.Vector3();
 
 // ---------------------------------------------------------------- Portal am Hochhaus
 
-/** Eingang an der Westseite des Sockelbaus. put/mats = Töpfe der Stadt (world.js). Gibt die Lage zurück. */
-export function buildEntrance({ put: putRaw, propMat, lightMat, colliders, renderer, nightLights, CURB, site = null }) {
-  // site (neue Stadt): { x, z, y, nx, nz (nach außen), eye } – sonst das Hochhaus im alten Raster suchen
-  let wall = Infinity;
-  let tower = null;
-  if (site) tower = site;
-  else for (const c of colliders) {
-    if (c.minX > HOME.x || c.maxX < HOME.x || c.minZ > HOME.z || c.maxZ < HOME.z || !(c.maxY > 10)) continue;
-    wall = Math.min(wall, c.minX);
-    if (!tower || c.maxY > tower.maxY) tower = c;
-  }
-  if (!tower) return null;
-  if (!site) site = { x: wall, z: HOME.z, y: CURB, nx: -1, nz: 0, eye: [tower.minX - 1.1, HOME.view, tower.minZ - 1.1] };
+/**
+ * Eingang am Sockelbau. put/mats = Töpfe der Stadt (world.js). Gibt die Lage zurück.
+ * site: { x, z, y, nx, nz (nach außen), eye }
+ */
+export function buildEntrance({ put: putRaw, propMat, lightMat, colliders, renderer, nightLights, site }) {
   // gebaut wird mit der Wand bei x = 0 und der Straße in −x, dann an die Stelle gedreht
-  wall = 0;
+  const wall = 0;
   const z = 0;
   const y = site.y;
   const turn = Math.atan2(site.nz, -site.nx);
@@ -95,7 +86,6 @@ export function buildEntrance({ put: putRaw, propMat, lightMat, colliders, rende
   nightLights.windows.push(sign);
   put('homeSign', sign, new THREE.PlaneGeometry(2.5, 0.62).rotateY(-Math.PI / 2).translate(wall - 0.635, y + 3.32, z));
   return {
-    tower,
     rot: Math.atan2(site.nx, site.nz), // Blick aus der Tür auf die Straße
     door: { x: site.x + site.nx * 1.5, y, z: site.z + site.nz * 1.5 },
     // Aufnahmepunkt für den Fensterblick: knapp vor der Nordwest-Ecke des Turms

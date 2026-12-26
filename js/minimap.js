@@ -91,21 +91,6 @@ export class Minimap {
     this.grids = T && T.grids instanceof Map && BLK * BASE_M === 200 ? T.grids : null;
     this.img = this.baseCtx.createImageData(BLK, BLK);
     this.col = { r: 0, g: 0, b: 0 };
-    // die Stadt hat kein Gelände (dort zeichnen die Kacheln Asphalt und Blöcke)
-    const ch = this.map.city ? 0 : this.map.cityHalf;
-    for (let bj = 0; bj < BLK_Z; bj++) {
-      for (let bi = 0; bi < BLK_X; bi++) {
-        const x0 = WORLD.x0 + bi * BLK * BASE_M;
-        const z0 = WORLD.z0 + bj * BLK * BASE_M;
-        const x1 = x0 + (BLK - 1) * BASE_M;
-        const z1 = z0 + (BLK - 1) * BASE_M;
-        if (x0 > -ch + 12 && x1 < ch - 12 && z0 > -ch + 12 && z1 < ch - 12) {
-          this.blockDone[bj * BLK_X + bi] = 1;
-          this.blocksLeft--;
-        }
-      }
-    }
-
     // ---------- Kacheln ----------
     this.tiles = new Map();
     this.pool = [];
@@ -162,7 +147,7 @@ export class Minimap {
     if (this.enabled && this.last) this.draw(this.last.x, this.last.z, this.last.car);
   }
 
-  /** Neue Stadt: Meer, Fluss, Straßen, Blöcke (Parks grün) – aus dem Stadtplan. */
+  /** Stadt: Meer, Fluss, Straßen, Blöcke (Parks grün) – aus dem Stadtplan. */
   drawCity(g, hit) {
     const C = this.map.city;
     if (!hit(BOX.x0, WORLD.x1, WORLD.z0, WORLD.z1)) return;
@@ -216,6 +201,13 @@ export class Minimap {
         g.lineTo(e.x[m - 1], e.z[m - 1]);
         g.lineWidth = e.hw * 2 + (pass ? 0 : 2.4);
         g.lineCap = 'round';
+        g.stroke();
+      }
+      // kurze Anschlüsse an die Landstraßen (Highway, Panoramastraße)
+      for (const e of C.net.edges) {
+        if (!e.line.stub) continue;
+        path(e.P, false);
+        g.lineWidth = e.line.hw * 2 + (pass ? 0 : 2.4);
         g.stroke();
       }
     }
@@ -314,7 +306,7 @@ export class Minimap {
     // Straßen als Linienzüge (Abschnitte mit gleicher Breite; Brücken extra, die liegen obenauf)
     this.roads = [];
     this.caps = [];
-    const atCity = this.map.city ? (x, z) => nearCity(x, z, 30) : (x, z) => Math.abs(x) <= this.map.cityHalf + 1 && Math.abs(z) <= this.map.cityHalf + 1;
+    const atCity = (x, z) => nearCity(x, z, 30);
     for (const r of this.world.roads.list) {
       const kind = r.def.kind;
       // freie Enden (nicht an der Stadt, nicht an einer anderen Straße) bekommen eine runde Kappe
@@ -459,7 +451,6 @@ export class Minimap {
   workRow(job) {
     const data = this.img.data;
     const j = job.j0 + job.row;
-    const ch = this.map.city ? 0 : this.map.cityHalf;
     // Licht von Nordwesten (wie üblich auf Karten)
     const lx = -0.55, ly = 0.75, lz = -0.37;
     for (let ii = 0; ii < job.w; ii++) {
@@ -467,10 +458,6 @@ export class Minimap {
       const x = WORLD.x0 + i * BASE_M;
       const z = WORLD.z0 + j * BASE_M;
       const o = (job.row * BLK + ii) * 4;
-      if (Math.abs(x) < ch - 4 && Math.abs(z) < ch - 4) {
-        data[o] = 90; data[o + 1] = 92; data[o + 2] = 96; data[o + 3] = 255;
-        continue;
-      }
       const h = this.hAt(i, j);
       const dx = (this.hAt(i + 1, j) - this.hAt(i - 1, j)) / (2 * BASE_M);
       const dz = (this.hAt(i, j + 1) - this.hAt(i, j - 1)) / (2 * BASE_M);
@@ -639,39 +626,7 @@ export class Minimap {
     }
 
     // 4) Stadt: Asphalt, Blöcke, Parks
-    const ch = this.map.cityHalf;
-    if (this.map.city) this.drawCity(g, hit);
-    else if (hit(-ch, ch, -ch, ch)) {
-      g.fillStyle = COL.roadCase;
-      g.fillRect(-ch - 1.2, -ch - 1.2, ch * 2 + 2.4, ch * 2 + 2.4);
-      g.fillStyle = COL.road;
-      g.fillRect(-ch, -ch, ch * 2, ch * 2);
-      const B = this.map.block;
-      const L = this.map.lot;
-      const n = this.map.halfBlocks;
-      for (let i = -n; i < n; i++) {
-        for (let j = -n; j < n; j++) {
-          const bx = (i + 0.5) * B;
-          const bz = (j + 0.5) * B;
-          if (!hit(bx - L, bx + L, bz - L, bz + L)) continue;
-          g.fillStyle = COL.roadCase;
-          g.fillRect(bx - L / 2 - 1, bz - L / 2 - 1, L + 2, L + 2);
-          g.fillStyle = COL.block;
-          g.fillRect(bx - L / 2, bz - L / 2, L, L);
-        }
-      }
-      g.fillStyle = COL.lawn;
-      for (const l of this.map.lawns || []) g.fillRect(l.x - l.s / 2, l.z - l.s / 2, l.s, l.s);
-      // Mittellinien der Stadtstraßen
-      g.strokeStyle = 'rgba(214,170,60,0.55)';
-      g.lineWidth = 0.5;
-      g.beginPath();
-      for (let k = -n; k <= n; k++) {
-        g.moveTo(k * B, -ch); g.lineTo(k * B, ch);
-        g.moveTo(-ch, k * B); g.lineTo(ch, k * B);
-      }
-      g.stroke();
-    }
+    this.drawCity(g, hit);
 
     // 5) Flächen: Gehwege, Parkplätze, Hofplatz
     if (idx) {

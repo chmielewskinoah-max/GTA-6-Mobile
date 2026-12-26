@@ -252,10 +252,8 @@ class Pigeons {
 
   okSpot(x, z) {
     const W = this.world;
-    if (!inTown(x, z, W.city ? 0 : -6)) return false;
-    if (W.city) { // nur auf Gehwegen und Plätzen
-      if (!W.city.walkable(x, z)) return false;
-    } else if (W.groundHeightAt(x, z) < 0.08) return false; // Fahrbahn liegt tiefer als der Gehweg
+    if (!inTown(x, z)) return false;
+    if (!W.city.walkable(x, z)) return false; // nur auf Gehwegen und Plätzen
     return this.free(x, z, 1.5);
   }
 

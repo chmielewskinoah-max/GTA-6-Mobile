@@ -6,8 +6,6 @@ import * as TX from './textures.js';
 // dazu Haltestellenschild und gelbe Bucht auf der Fahrbahn. Alle Haltestellen zusammen sind nur
 // vier Netze. Warteplätze für Passanten landen in `seats` (npcacts.js).
 
-const COUNT = 14;
-const NAMES = ['Rathausplatz', 'Alte Post', 'Lindenhof', 'Nordpark', 'Museum', 'Markthalle', 'Kanalstraße', 'Oper', 'Uferweg', 'Stadtbad', 'Gartenstraße', 'Südtor', 'Bibliothek', 'Werftallee'];
 
 // Zeichenfläche: 4 Spalten × 1 Zeile (drei Plakate, ein Fahrplan), darunter das runde Schild
 function atlas(renderer) {
@@ -67,40 +65,18 @@ const quad = (w, h, u0, v0, u1, v1) => {
 };
 
 /**
- * env: { scene, renderer, colliders, propMat, markMat, box(w,h,d,farbe), nightLights, seed, BLOCK, LOT, HALF, CURB, skip(x,z) }
+ * env: { scene, renderer, colliders, propMat, markMat, box(w,h,d,farbe), nightLights, spots: [{ x, z, y, rot, name }], H(x, z) }
  * @returns {{ list, seats }} list: { x, z, rot, name } je Haltestelle
  */
 export function buildStops(env) {
-  const { scene, renderer, colliders, propMat, box, nightLights, BLOCK, LOT, HALF, CURB } = env;
-  const rand = TX.mulberry32(env.seed || 4711);
+  const { scene, renderer, colliders, propMat, box, nightLights, spots, H } = env;
   const list = [];
   const seats = [];
   const solid = [];
   const glass = [];
   const print = [];
   const marks = [];
-  const busy = (x0, x1, z0, z1) => colliders.some((c) => c.maxX > x0 && c.minX < x1 && c.maxZ > z0 && c.minZ < z1 && !(c.minY > 5));
-  const SIDES = [[0, 1], [0, -1], [1, 0], [-1, 0]];
-  const { spots = null, H = null } = env;
-  if (spots) for (const o of spots) build(o.x, o.z, o.y, o.rot, o.name);
-  else for (let tries = 0; tries < 900 && list.length < COUNT; tries++) {
-    const i = Math.floor(rand() * HALF * 2) - HALF;
-    const j = Math.floor(rand() * HALF * 2) - HALF;
-    const [nx, nz] = SIDES[(rand() * 4) | 0];
-    const s = (rand() - 0.5) * 16;
-    // Stadtrand: dort fährt niemand am Gehweg entlang
-    const bx = (i + 0.5) * BLOCK;
-    const bz = (j + 0.5) * BLOCK;
-    const D = LOT / 2 - 0.85;
-    const x = bx + nx * D + Math.abs(nz) * s;
-    const z = bz + nz * D + Math.abs(nx) * s;
-    if (env.skip?.(x, z)) continue;
-    if (list.some((o) => Math.hypot(o.x - x, o.z - z) < 62)) continue;
-    const ax = Math.abs(nz) * 3.1 + Math.abs(nx) * 0.75;
-    const az = Math.abs(nx) * 3.1 + Math.abs(nz) * 0.75;
-    if (busy(x - ax, x + ax, z - az, z + az)) continue;
-    build(x, z, CURB, Math.atan2(nx, nz), NAMES[list.length % NAMES.length]);
-  }
+  for (const o of spots) build(o.x, o.z, o.y, o.rot, o.name);
   function build(x, z, y, rot, name) {
     const nx = Math.sin(rot);
     const nz = Math.cos(rot);
@@ -109,7 +85,7 @@ export function buildStops(env) {
     const M = new THREE.Matrix4().makeRotationY(rot).setPosition(x, y, z);
     const add = (to, g) => {
       g.applyMatrix4(M);
-      if (to === marks && H) { // Linien liegen auf der (geneigten) Fahrbahn
+      if (to === marks) { // Linien liegen auf der (geneigten) Fahrbahn
         const p = g.attributes.position;
         for (let i = 0; i < p.count; i++) p.setY(i, H(p.getX(i), p.getZ(i)) + 0.014);
       }
@@ -135,12 +111,11 @@ export function buildStops(env) {
     // Glas: Rückwand, rechte Seite, Dach
     add(glass, quad(3.3, 1.85, 0, 0, 1, 1).translate(0, 1.38, -0.45));
     add(glass, quad(3.6, 1.15, 0, 0, 1, 1).rotateX(-Math.PI / 2).translate(0, 2.4, 0.02));
-    // Bucht: gelbe Linien auf der Fahrbahn (vor dem Bordstein)
-    const y0 = -CURB + 0.006;
+    // Bucht: gelbe Linien auf der Fahrbahn (vor dem Bordstein; Höhe kommt in add aus H)
     const curb = 0.85;
-    for (const [lx, lz, lw, ld] of [[0, curb + 2.35, 13, 0.14], [-6.5, curb + 1.25, 0.14, 2.3], [6.5, curb + 1.25, 0.14, 2.3]]) add(marks, new THREE.PlaneGeometry(lw, ld, Math.max(1, Math.round(lw / 2)), 1).rotateX(-Math.PI / 2).translate(lx, y0, lz).toNonIndexed());
+    for (const [lx, lz, lw, ld] of [[0, curb + 2.35, 13, 0.14], [-6.5, curb + 1.25, 0.14, 2.3], [6.5, curb + 1.25, 0.14, 2.3]]) add(marks, new THREE.PlaneGeometry(lw, ld, Math.max(1, Math.round(lw / 2)), 1).rotateX(-Math.PI / 2).translate(lx, 0, lz).toNonIndexed());
     for (let q = 0; q < 6; q++) {
-      const g = new THREE.PlaneGeometry(2.55, 0.12).rotateX(-Math.PI / 2).rotateY(q % 2 ? 0.75 : -0.75).translate(-5.2 + q * 2.08, y0, curb + 1.25);
+      const g = new THREE.PlaneGeometry(2.55, 0.12).rotateX(-Math.PI / 2).rotateY(q % 2 ? 0.75 : -0.75).translate(-5.2 + q * 2.08, 0, curb + 1.25);
       add(marks, g.toNonIndexed());
     }
     // Hindernisse: Rückwand, Werbetafel, Mast (Dach ist begehbar)

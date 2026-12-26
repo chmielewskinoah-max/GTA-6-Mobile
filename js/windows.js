@@ -1,8 +1,9 @@
 // Lebendige Fenster: hinter jeder Scheibe ein unechter Raum mit Tiefe (nur gerechnet, keine Geometrie),
-// Zimmerlichter gehen abends nach und nach an und nachts wieder aus, Läden öffnen und schließen
-// (Rollladen, Leuchtschild), manche Fernseher flimmern, manche Leuchtreklame flackert.
+// Zimmerlichter gehen abends nach und nach an und nachts wieder aus, manche Fernseher flimmern.
 //
 // Alles passiert im Pixel-Shader der vorhandenen Fassaden: keine zusätzlichen Zeichenaufrufe.
+// Hier liegen die gemeinsamen Teile (Zimmer, Lichtzeiten) und das Material der Vorstadthäuser und
+// Skidorf-Fenster; die Fassaden der Stadt baut city/facade.js darauf auf.
 // Die Zeit t zählt in Stunden ab 12 Uhr mittags (0 = Mittag, 12 = Mitternacht, 18 = 6 Uhr früh).
 
 import * as THREE from 'three';
@@ -135,41 +136,6 @@ function drawRooms(g) {
   });
 }
 
-// Ladennamen (frei erfunden) mit Schildfarbe und Einrichtung: [Rückwand 12 = Warenregale, 13 = Theke, Mitte: 14 = Puppen,
-// 15 = Auslagetisch, 9 = Tisch mit Stühlen, 11 = Schreibtisch]
-const SHOPS = [
-  ['Bücher Lindholm', '#1f5e8c', 12, 15], ['Bäckerei Krume', '#b56a2e', 13, 15], ['MODA VERDE', '#232323', 12, 14], ['Café Morgenrot', '#b8322c', 13, 9],
-  ['Blumen Iris', '#2f7d4a', 13, 15], ['Pizza Tornado', '#c0392b', 13, 9], ['SOHLE 7', '#d79a22', 12, 14], ['Eisdiele Polar', '#0f7d8c', 13, 9],
-  ['TechnikEck', '#2c3e74', 12, 11], ['Salon Schnitt', '#c2185b', 13, 11], ['Spielwaren Kobold', '#e07b1f', 12, 15], ['Nudelbar Kato', '#a3302b', 13, 9],
-  ['Optik Klarblick', '#16697a', 12, 11], ['Saftladen', '#6aa121', 13, 9], ['RADWERK', '#37474f', 12, 15], ['Döner Palast', '#c98a1b', 13, 9],
-  ['Vinyl & Mehr', '#6a3d8f', 12, 15], ['Teehaus Jadeblatt', '#2f6b5a', 13, 9], ['Kiosk Nachteule', '#1d2a5a', 12, 15], ['Uhren Wendt', '#5b4636', 12, 11],
-  ['Haus der Farben', '#8c3f8f', 12, 15], ['Burger Brigade', '#b8322c', 13, 9], ['Fundgrube', '#7a5a2a', 12, 15], ['Reisebüro Fernweh', '#1f7fa8', 13, 11],
-  ['Zoo Pfote', '#4a8a3a', 12, 15], ['Apotheke Löwe', '#b01f3a', 12, 11], ['Sushi Welle', '#24566b', 13, 9],
-];
-const SIGN_W = 512;
-const SIGN_H = 73;
-
-function drawSigns(g) {
-  const cell = (i, bg, fg, text, font) => {
-    const x = (i % 2) * SIGN_W;
-    const y = ((i / 2) | 0) * SIGN_H;
-    g.fillStyle = bg;
-    g.fillRect(x, y, SIGN_W, SIGN_H);
-    g.strokeStyle = 'rgba(255,255,255,0.65)';
-    g.lineWidth = 3;
-    g.strokeRect(x + 5, y + 5, SIGN_W - 10, SIGN_H - 10);
-    g.fillStyle = fg;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    let s = 46;
-    do g.font = font(s); while (g.measureText(text).width > SIGN_W - 50 && --s > 20);
-    g.fillText(text, x + SIGN_W / 2, y + SIGN_H / 2 + 3);
-  };
-  const fonts = [(s) => `bold ${s}px sans-serif`, (s) => `italic bold ${s}px Georgia, serif`, (s) => `bold ${s}px Georgia, serif`, (s) => `900 ${s}px "Arial Narrow", Impact, sans-serif`];
-  SHOPS.forEach(([n, c], i) => cell(i, c, '#fffaf0', n, fonts[(i * 7) % 4]));
-  cell(27, '#7e1f1f', '#ffffff', 'GESCHLOSSEN', fonts[0]);
-}
-
 // ---------------------------------------------------------------- Lichter nach Uhrzeit (gleiche Regeln in JS und Shader)
 
 const fract = (x) => x - Math.floor(x);
@@ -200,13 +166,13 @@ vec3 wLamp(float k) {
 const VERT_PARS = `
 varying vec3 vWP;
 flat varying vec4 vFace;
-uniform vec4 uGeo;`;
+`;
 const VERT = `
 vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;
 {
   vec2 wT = vec2(normal.z, -normal.x);
   // Kennzahl des Hauses und der Wand: jede Fassade bekommt ihre eigenen Räume
-  vFace = vec4(normal.x, normal.z, floor((dot(vWP.xz, wT) - uv.x * uGeo.x) * 0.97 + 0.137), floor(dot(vWP.xz, normal.xz) * 0.97 + 0.137));
+  vFace = vec4(normal.x, normal.z, floor((dot(vWP.xz, wT) - uv.x * 8.0) * 0.97 + 0.137), floor(dot(vWP.xz, normal.xz) * 0.97 + 0.137));
 }`;
 
 const CARD_GLSL = `vec4 wCard(float i, vec2 u, float lod) {
@@ -255,98 +221,41 @@ vec3 wRoom(vec2 q, vec2 S, float D, vec3 v, vec4 h, float back, float mid, vec3 
 const FRAG_PARS = `
 varying vec3 vWP;
 flat varying vec4 vFace;
-uniform vec4 uGeo;   // Meter je Textur (x, y), Breite einer Einheit, Stockwerkshöhe
-uniform float uKind; // 0 Wohnhaus, 1 Büro, 2 Laden, 3 Vorstadthaus
+#define uKind 3.0    // Vorstadthaus (0 Wohnhaus, 1 Büro, 2 Laden: city/facade.js)
 uniform vec4 uNow;   // Stunden seit Mittag, Nacht 0..1, Sekunden, unechte Räume an (Reichweite in m)
 uniform vec4 uAvg;   // Anteil beleuchteter Fenster (Wohnung, Büro), Tageslicht, Laden offen
 uniform sampler2D tRooms;
-uniform sampler2D tSigns;
-const float SHOP_BACK[27] = float[27](${SHOPS.map((s) => s[2].toFixed(1)).join(', ')});
-const float SHOP_MID[27] = float[27](${SHOPS.map((s) => s[3].toFixed(1)).join(', ')});
 ${LIT_GLSL}
 ${CARD_GLSL}
 ${ROOM_GLSL}`;
-// nach map_fragment: Fenster, Schild und Rollladen berechnen
+// nach map_fragment: Fenster berechnen (Textur 8 × 18 m, ein Fenster je 4 m und Stockwerk)
 const FRAG_MAP = `#include <map_fragment>
 vec3 winGlow = vec3(0.0);
-float winShut = 0.0;
 {
   vec4 mask = texture2D(emissiveMap, vEmissiveMapUv);
-  vec2 wm = vMapUv * uGeo.xy;
-  vec2 px = fwidth(wm);
-  vec3 wV = vWP - cameraPosition;
-  float dist = length(wV);
-  float t = uNow.x, night = uNow.y;
-  float lampI = 0.16 + 0.62 * night;
-  float unit = floor(wm.x / uGeo.z);
-  float row = floor(wm.y / uGeo.w);
-  vec2 q = vec2(wm.x - unit * uGeo.z, wm.y - row * uGeo.w);
-  if (uKind == 3.0) row = floor((vWP.y - q.y) * 0.97 + 0.137);
-  vec2 seed = vec2(vFace.z * 7.0 + 31.0, vFace.w * 5.0 + row * 3.0 + vFace.x * 11.0);
-  vec4 h = wHash(seed + vec2(unit, 0.0));
-  if (uKind == 2.0) {
-    // ---- Laden: Schild, Öffnungszeiten, Rollladen
-    vec2 s = vec2(q.x * 42.667, 192.0 - q.y * 42.667);
-    float id = floor(h.x * 26.99);
-    vec2 su = (s - 8.0) / vec2(240.0, 34.0);
-    vec2 g = px * vec2(42.667 / 240.0 * 0.5, 42.667 / 34.0 / 14.028);
-    vec2 cell = vec2(mod(id, 2.0) * 0.5, 1.0 - (floor(id / 2.0) + 1.0) * 0.071289);
-    vec3 sign = textureGrad(tSigns, cell + vec2(su.x * 0.5, (1.0 - su.y) * 0.071289), vec2(g.x, 0.0), vec2(0.0, g.y)).rgb;
-    diffuseColor.rgb = mix(diffuseColor.rgb, sign, mask.b);
-    float sOn = (t < 12.3 + h.y || h.y > 0.6 || t > 18.0) ? 1.0 : 0.12;
-    if (h.w > 0.9) { // Wackelkontakt
-      float burst = step(0.62, fract(sin(floor(uNow.z * 0.7) * 12.9898 + h.x * 78.0) * 43758.5));
-      sOn *= 1.0 - 0.85 * burst * step(0.45, fract(sin(floor(uNow.z * 15.0) * 78.233 + h.y * 37.0) * 24634.6));
-    }
-    winGlow += sign * mask.b * sOn * night * 0.95;
-    float closeT = 7.4 + h.y * 2.6;
-    float openT = 19.4 + h.z * 1.6;
-    bool always = h.w < 0.16;
-    bool shutters = fract(h.w * 13.0) > 0.34;
-    float open = (always || t < closeT || t > openT) ? 1.0 : 0.0;
-    float down = always || !shutters ? 0.0 : t < 15.0 ? smoothstep(closeT, closeT + 0.16, t) : 1.0 - smoothstep(openT - 0.16, openT, t);
-    float inWin = step(12.0, s.x) * step(s.x, 172.0) + step(184.0, s.x) * step(s.x, 246.0);
-    winShut = inWin * step(52.0, s.y) * step(s.y, mix(50.0, 187.0, down));
-    if (winShut > 0.0) {
-      float wave = mix(0.5 + 0.5 * sin(s.y * 1.35), 0.55, smoothstep(0.03, 0.09, px.y));
-      vec3 steel = mix(vec3(0.33, 0.35, 0.37), 0.24 + 0.16 * cos(6.283 * (h.x + vec3(0.0, 0.33, 0.67))), step(0.6, h.z) * 0.8);
-      diffuseColor.rgb = steel * (0.55 + 0.5 * wave);
-      vec2 cu = (s - vec2(50.0, 104.0)) / vec2(84.0, 12.0);
-      if (cu.x > 0.0 && cu.x < 1.0 && cu.y > 0.0 && cu.y < 1.0 && dist < 60.0)
-      {
-        diffuseColor.rgb = textureLod(tSigns, vec2(0.5 + cu.x * 0.5, 1.0 - (13.0 + cu.y) * 0.071289), log2(max(dist * 0.12, 1.0)) + 0.8).rgb;
-        winGlow += diffuseColor.rgb * night * 0.22;
-      }
-    }
-    float vis = mask.r * (1.0 - winShut);
-    if (vis > 0.01) {
-      vec3 lamp = wLamp(fract(h.x * 9.0) * 0.86) * (open > 0.5 ? 1.0 : 0.16);
-      vec3 c = lamp * lampI * 0.8;
-      float near = uNow.w > 0.0 ? 1.0 - smoothstep(uNow.w * 0.6, uNow.w, dist) : 0.0;
-      if (near > 0.0) {
-        vec3 v = vec3(dot(wV.xz, vec2(vFace.y, -vFace.x)), wV.y, -dot(wV.xz, vFace.xy)) / dist;
-        float f = 0.05 + 0.95 * pow(1.0 - clamp(v.z, 0.0, 1.0), 5.0);
-        c = mix(c, wRoom(vec2(q.x, max(q.y - 0.12, 0.0)), vec2(6.0, 3.5), 5.5, v, h, SHOP_BACK[int(id)], SHOP_MID[int(id)], lamp * lampI * 1.25, uAvg.z, log2(max(dist * 0.09, 1.0))) * (1.0 - f), near);
-        diffuseColor.rgb *= 1.0 - 0.45 * near * mask.r;
-      }
-      winGlow += c * vis;
-    }
-  } else if (mask.r + mask.g > 0.01) {
-    // ---- Wohnungen und Büros
-    float office = uKind == 1.0 ? 1.0 : 0.0;
-    float W = uGeo.z;
+  if (mask.r + mask.g > 0.01) {
+    vec2 wm = vMapUv * vec2(8.0, 18.0);
+    vec2 px = fwidth(wm);
+    vec3 wV = vWP - cameraPosition;
+    float dist = length(wV);
+    float t = uNow.x;
+    float lampI = 0.16 + 0.62 * uNow.y;
+    float unit = floor(wm.x / 4.0);
+    vec2 q = vec2(wm.x - unit * 4.0, wm.y - floor(wm.y / 3.0) * 3.0);
+    float row = floor((vWP.y - q.y) * 0.97 + 0.137);
+    vec2 seed = vec2(vFace.z * 7.0 + 31.0, vFace.w * 5.0 + row * 3.0 + vFace.x * 11.0);
+    vec4 h = wHash(seed + vec2(unit, 0.0));
+    float W = 4.0;
     float grp = floor(unit * 0.5);
-    vec4 hg = wHash(seed + vec2(grp + 400.0, 0.0));
     vec2 r = q;
-    if (hg.x < 0.45) { // zwei Einheiten = ein großer Raum
+    if (wHash(seed + vec2(grp + 400.0, 0.0)).x < 0.45) { // zwei Einheiten = ein großer Raum
       h = wHash(seed + vec2(grp + 900.0, 0.0));
       r.x += (unit - grp * 2.0) * W;
       W *= 2.0;
     }
-    float on = wOn(h, t, office);
-    if (office > 0.5 && t > 7.0 && t < 17.5 && wHash(vec2(row + 7.0, vFace.z * 3.0 + vFace.w)).x < 0.07) on = 1.0; // Putzkolonne im Stockwerk
-    vec3 lamp = office > 0.5 ? mix(vec3(0.86, 0.95, 1.0), vec3(1.0, 0.90, 0.74), step(0.55, h.w)) : wLamp(fract(h.w * 7.0));
-    if (office < 0.5 && fract(h.x * 23.0) < 0.12 && t > 7.0 && t < 12.6) { // jemand sieht fern
+    float on = wOn(h, t, 0.0);
+    vec3 lamp = wLamp(fract(h.w * 7.0));
+    if (fract(h.x * 23.0) < 0.12 && t > 7.0 && t < 12.6) { // jemand sieht fern
       lamp = vec3(0.42, 0.62, 1.0) * (0.62 + 0.30 * sin(uNow.z * 6.1 + h.y * 40.0) * sin(uNow.z * 2.3 + h.z * 9.0));
       on = 0.75;
     }
@@ -356,9 +265,9 @@ float winShut = 0.0;
     if (near > 0.0 && mask.r > 0.01) {
       vec3 v = vec3(dot(wV.xz, vec2(vFace.y, -vFace.x)), wV.y, -dot(wV.xz, vFace.xy)) / dist;
       float f = 0.05 + 0.95 * pow(1.0 - clamp(v.z, 0.0, 1.0), 5.0);
-      vec3 room = wRoom(vec2(r.x, max(r.y - 0.12, 0.0)), vec2(W, 2.8), office > 0.5 ? 5.0 : 4.0, v, h, office * 4.0, office > 0.5 ? 11.0 : 8.0, lamp * lampI * 1.15, uAvg.z, log2(max(dist * 0.09, 1.0)));
-      if (office < 0.5 && h.z < 0.62) { // Vorhänge links und rechts
-        float cx = abs(q.x - uGeo.z * 0.5);
+      vec3 room = wRoom(vec2(r.x, max(r.y - 0.12, 0.0)), vec2(W, 2.8), 4.0, v, h, 0.0, 8.0, lamp * lampI * 1.15, uAvg.z, log2(max(dist * 0.09, 1.0)));
+      if (h.z < 0.62) { // Vorhänge links und rechts
+        float cx = abs(q.x - 2.0);
         float cu = step(0.80 - 0.36 * h.y, cx) * (1.0 - step(1.3, cx));
         vec3 cloth = (0.6 + 0.35 * cos(6.283 * (h.w + vec3(0.0, 0.33, 0.67)))) * (0.8 + 0.2 * sin(q.x * 42.0));
         room = mix(room, cloth * (lamp * lampI * 0.55 + uAvg.z * 0.8), cu * 0.94);
@@ -368,7 +277,7 @@ float winShut = 0.0;
     }
     // sehr weit weg: Fenster kleiner als ein Bildpunkt – Mittelwert statt Flimmern
     float far = smoothstep(0.7, 1.7, px.x + px.y);
-    c = mix(c, vec3(0.86, 0.74, 0.58) * lampI * 0.6 * mix(uAvg.x, uAvg.y, office), far);
+    c = mix(c, vec3(0.86, 0.74, 0.58) * lampI * 0.6 * uAvg.x, far);
     winGlow += c * mask.r + lamp * lampI * 0.42 * mask.g;
   }
 }`;
@@ -390,8 +299,6 @@ export class CityWindows {
     this.now = { value: new THREE.Vector4(0, 0, 0, 100) };
     this.avg = { value: new THREE.Vector4() };
     this.rooms = { value: tex(1024, 1024, drawRooms) };
-    this.signs = { value: tex(1024, 1024, drawSigns) };
-    this.live = [];
     this.range = 100;
     // feste Stichprobe für die Durchschnittswerte
     const R = mulberry32(99);
@@ -399,10 +306,9 @@ export class CityWindows {
     this.hour = -1;
   }
 
-  /** Fassadenmaterial umrüsten. emissiveMap = Maske (rot: Glas, grün: Jalousie, blau: Ladenschild). */
-  facade(mat, kind) {
-    const geo = [[12, 12, 3, 3], [12, 12, 3, 3], [12, 4.5, 6, 4.5], [8, 18, 4, 3]][kind];
-    const U = { uGeo: { value: new THREE.Vector4(...geo) }, uKind: { value: kind }, uNow: this.now, uAvg: this.avg, tRooms: this.rooms, tSigns: this.signs };
+  /** Material der Vorstadthäuser umrüsten. emissiveMap = Maske (rot: Glas, grün: Jalousie). */
+  facade(mat) {
+    const U = { uNow: this.now, uAvg: this.avg, tRooms: this.rooms };
     mat.emissive.set(0x000000);
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U);
@@ -410,8 +316,6 @@ export class CityWindows {
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${FRAG_PARS}`)
         .replace('#include <map_fragment>', FRAG_MAP)
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.5, winShut);')
-        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.35, winShut);')
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += winGlow;');
     };
     mat.customProgramCacheKey = () => 'cityWindows';

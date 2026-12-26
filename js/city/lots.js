@@ -103,14 +103,6 @@ export function overlap(P, Q, m = 0.3) {
   return true;
 }
 
-export function isConvex(P) {
-  for (let i = 0; i < P.length; i++) {
-    const a = P[i]; const b = P[(i + 1) % P.length]; const c = P[(i + 2) % P.length];
-    if (cross(b[0] - a[0], b[1] - a[1], c[0] - b[0], c[1] - b[1]) < -0.02) return false;
-  }
-  return polyArea(P) > 0;
-}
-
 /**
  * Eckgrundstück: Vieleck, dessen Vorderkanten an beiden Straßen liegen.
  * a = Seite vor der Ecke, b = Seite danach, wa/wb = Länge an den Straßen, D = Tiefe,

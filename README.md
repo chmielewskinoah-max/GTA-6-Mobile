@@ -160,6 +160,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Aufgeräumt (0.51.1)**: Der Code der alten Stadt ist komplett entfernt (rund 1.400 Zeilen weniger), Aussehen und Verhalten sind gleich geblieben. Behoben: Auf der Karte und Minimap war die Panoramastraße nicht mit der Stadt verbunden.
 - **Neue Stadt (0.51.0)**: Das alte, quadratische Straßenraster ist weg. Die Stadt wurde komplett neu geplant und gebaut:
   - **Straßennetz**: 48 Straßen mit Kurven, Alleen, Ringen und Gassen statt Schachbrett, dazu eine Ringstraße um den Sternplatz; Ampeln stehen nur an großen Kreuzungen. Es geht spürbar bergauf und bergab – vom Hafen auf Meereshöhe bis zum Nordhang (gut 20 m) und weiter auf den Villenhügel (rund 80 m)
   - **Viertel** mit eigenen Baustilen, Höhen und Straßenbildern: Hochhausviertel mit sechs verschiedenen Turmformen (bis 190 m), Innenstadt, **Altstadt** mit Gassen, Kopfsteinpflaster und Ziegeldächern, Weststadt, Fabrikviertel mit Backsteinlofts, **Hafen**, Strandviertel mit runden Ecken und Balkonbändern, Wohnhäuser am Nordhang
@@ -442,7 +443,7 @@ js/rooms.js         Innenräume in Stufen: beim Annähern aufbauen, drinnen verd
 js/instpool.js      Sammel-Instanzen (Bäume, Palmen, Laternen, Straßenmöbel): nur Sichtbares zeichnen, bis zu drei Detailstufen
 js/apartment.js     Eigene Wohnung: Eingang, Einrichtung, Fensterblick als Bild der Stadt, Lampenlicht, Aktionen
 js/tv.js            Fernsehprogramm in der Wohnung (gezeichnete Kanäle)
-js/windows.js       Lebendige Fenster: unechte Räume, Licht nach Uhrzeit, Ladenschilder, Rollläden, Warnlichter
+js/windows.js       Lebendige Fenster: unechte Räume, Licht nach Uhrzeit (Grundlage für city/facade.js), Warnlichter
 js/outfits.js       Kleiderschrank: Farb-Outfits der Figur (gespeichert)
 js/fader.js         Kurze Schwarzblende beim Betreten großer Innenräume
 js/geom.js          Kleine Geometrie-Helfer (Vertexfarben, Kästen, Zylinder, flache Rechtecke)
@@ -451,7 +452,7 @@ js/jets.js          Privatjets „Empyra 12“ und „Velura S“: Rumpf mit ech
 js/boarding.js     Ein- und Aussteigen am Flugzeug: Weg über die Treppe, Bücken an der Tür, Treppe auf/zu, ruhige Kamera, Überspringen
 js/planes.js        Fliegbare Flugzeuge: Flugmodell (Auftrieb, Widerstand, Schub, Strömungsabriss), Rollen am Boden, Landung und Absturz, Wrack und neues Flugzeug, Verfolger- und Cockpitkamera
 js/flightui.js      Bedienung im Flugzeug (Gas-Schieber, Bremse, Fahrwerk, Kamera, Tastatur), Flug-HUD, Warnungen und Cockpit-Instrumente
-js/textures.js      Prozedurale Canvas-Texturen (Fassaden, Boden, Palmen)
+js/textures.js      Prozedurale Canvas-Texturen (Boden, Dächer, Vorstadthäuser, Palmen)
 js/character.js     Figuren-Baukasten (Lucas + Zufalls-Outfits), Skinning, Animation
 js/player.js        Bewegung, Physik, Animation
 js/camera.js        Third-Person-Kamera (im Lift: fest mitgeführt, zoombar)
@@ -518,7 +519,7 @@ js/marks.js         Reifenspuren als durchgehende Bänder (Drift, Schnee)
 js/groundcover.js   Gras & Pflanzen: Grasbüschel, Blumen, Steine, Büsche rund um die Kamera (Instanzen, Wind, weiches Ausblenden)
 js/ragdoll.js       Geschleuderte Figuren: Flug, Liegen, Aufsteh-Animation
 js/breakables.js    Zerstörbare Requisiten (Laternen, Zäune, Hydranten, Zapfsäulen …)
-js/signals.js       Ampeln an den Kreuzungen
+js/signals.js       Ampeln an den großen Kreuzungen
 js/daynight.js      Tag-Nacht-Zyklus: Himmel-Shader, Licht, Nebel, Stadtbeleuchtung
 js/settings.js      Einstellungen (neue Optionen hier eintragen)
 js/menu.js          Pause-/Optionsmenü

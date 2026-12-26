@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import * as Rag from './ragdoll.js';
 import { SPEED_DISPLAY } from './traffic.js';
-import { BLOCK, HALF_BLOCKS } from './world.js';
 import { inTown } from './city/where.js';
 import { AIRFIELD } from './layout.js';
 import { segCylinder } from './combat.js';
@@ -431,8 +430,8 @@ export class Survival {
   /** Spawnpunkt prüfen: nächste freie Stelle um (x, z) am Boden (nicht auf Brücken oder in Gebäuden). */
   spawnSpotNear(x, z) {
     const ground = this.world.groundHeightAt(x, z, -Infinity);
-    const walks = this.world.city?.walks;
-    if (walks && inTown(x, z, 20) && this.freeAt(x, z, ground) === null) { // Stelle verbaut oder im Fluss: nächster Gehweg
+    const walks = this.world.city.walks;
+    if (inTown(x, z, 20) && this.freeAt(x, z, ground) === null) { // Stelle verbaut oder im Fluss: nächster Gehweg
       for (const s of walks.around(x, z, 160)) {
         const g = this.freeAt(s.x, s.z, this.world.groundHeightAt(s.x, s.z));
         if (g !== null) return { x: s.x, y: g, z: s.z, heading: Math.PI };
@@ -445,46 +444,13 @@ export class Survival {
   findSpawn(mode) {
     const W = this.world;
     const free = (x, z, y = 0) => this.freeAt(x, z, y);
-    const ring = (bi, bj, k) => {
-      const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
-      const [sx, sz] = corners[k % 4];
-      const e = (BLOCK - 12) / 2 - 1.9;
-      return [(bi + 0.5) * BLOCK + sx * e, (bj + 0.5) * BLOCK + sz * e];
-    };
     if (mode === 'near') {
       const d = this.deathPos;
       // in der Stadt: nächster freier Punkt auf dem Gehweg (nicht in Gassen oder auf der Fahrbahn)
-      const CITY = HALF_BLOCKS * BLOCK + 6;
-      const walks = W.city?.walks;
-      if (walks) {
-        for (const s of walks.around(d.x, d.z, 70)) {
-          if (s.d < 5) continue;
-          const g = free(s.x, s.z, W.groundHeightAt(s.x, s.z));
-          if (g !== null) return { x: s.x, y: g, z: s.z, heading: Math.atan2(d.x - s.x, d.z - s.z) };
-        }
-      } else if (Math.abs(d.x) < CITY && Math.abs(d.z) < CITY) {
-        const cands = [];
-        const bi0 = Math.floor(d.x / BLOCK);
-        const bj0 = Math.floor(d.z / BLOCK);
-        for (let bi = Math.max(-HALF_BLOCKS, bi0 - 1); bi <= Math.min(HALF_BLOCKS - 1, bi0 + 1); bi++) {
-          for (let bj = Math.max(-HALF_BLOCKS, bj0 - 1); bj <= Math.min(HALF_BLOCKS - 1, bj0 + 1); bj++) {
-            for (let k = 0; k < 4; k++) {
-              const [ax, az] = ring(bi, bj, k);
-              const [cx, cz] = ring(bi, bj, k + 1);
-              for (let t = 0; t < 1; t += 0.08) {
-                const x = ax + (cx - ax) * t;
-                const z = az + (cz - az) * t;
-                const dist = Math.hypot(x - d.x, z - d.z);
-                if (dist > 5) cands.push([dist, x, z]);
-              }
-            }
-          }
-        }
-        cands.sort((a, b) => a[0] - b[0]);
-        for (const [, x, z] of cands) {
-          const g = free(x, z, 0);
-          if (g !== null) return { x, y: g, z, heading: Math.atan2(d.x - x, d.z - z) };
-        }
+      for (const s of W.city.walks.around(d.x, d.z, 70)) {
+        if (s.d < 5) continue;
+        const g = free(s.x, s.z, W.groundHeightAt(s.x, s.z));
+        if (g !== null) return { x: s.x, y: g, z: s.z, heading: Math.atan2(d.x - s.x, d.z - s.z) };
       }
       // nächster freier Punkt um den Unfallort (lieber etwas abseits der Fahrbahn)
       const spot = this.spotAround(d, free, false);

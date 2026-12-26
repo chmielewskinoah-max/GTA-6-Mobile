@@ -1,6 +1,5 @@
 import { ALPS, AIRFIELD, FARMLAND, POND } from './layout.js';
 import { nearestOnPolyline } from './terrain.js';
-import { NEU } from './city/flag.js';
 import { nearCity, zoneAt, coastX, whatAt, BLOCKS } from './city/plan.js';
 
 // Ortsangaben für Nachrichten, Statistik und Fotos: placeAt(x, z) → { id, name, at }
@@ -8,7 +7,7 @@ import { nearCity, zoneAt, coastX, whatAt, BLOCKS } from './city/plan.js';
 
 const P = (id, name, at) => ({ id, name, at });
 const CITY = P('city', 'Stadt', 'in der Innenstadt');
-/** Viertel der neuen Stadt (id bleibt „city“, damit Statistik und Nachrichten weiter passen) */
+/** Viertel der Stadt (id bleibt „city“, damit Statistik und Nachrichten weiter passen) */
 const QUARTER = {
   zentrum: P('city', 'Hochhausviertel', 'im Hochhausviertel'),
   mitte: P('city', 'Innenstadt', 'in der Innenstadt'),
@@ -48,15 +47,13 @@ const pistes = ALPS.pistes.map((p) => ({ p, at: p.c === 'park' ? PARK : P('piste
 
 /** Ort an (x, z). roads = world.roads.list (Landstraßen). */
 export function placeAt(x, z, roads = null) {
-  if (NEU) {
-    if (x > coastX(z) + 6) return SEA_AT;
-    if (nearCity(x, z, 6)) {
-      const w = whatAt(x, z);
-      return w >= 10 && BLOCKS[w - 10].use === 'park' ? CITY_PARK : QUARTER[zoneAt(x, z)] || CITY;
-    }
-    if (z < -440 && z > -780 && x > -190 && x < 560) return VILLAS;
-    if (x > 440) return BEACH;
-  } else if (Math.abs(x) < 212 && Math.abs(z) < 212) return CITY;
+  if (x > coastX(z) + 6) return SEA_AT;
+  if (nearCity(x, z, 6)) {
+    const w = whatAt(x, z);
+    return w >= 10 && BLOCKS[w - 10].use === 'park' ? CITY_PARK : QUARTER[zoneAt(x, z)] || CITY;
+  }
+  if (z < -440 && z > -780 && x > -190 && x < 560) return VILLAS;
+  if (x > 440) return BEACH;
   if (x < -1580) {
     if (Math.hypot(x - ALPS.summit.x, z - ALPS.summit.z) < 55) return SUMMIT;
     let best = null;

@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { WORLD, CITY_EDGE, AIRFIELD, BUMPS, FARMLAND, GORGE, POND, ALPS } from './layout.js';
-import { NEU } from './city/flag.js';
 import { landHeight, levelled, carveCity, coastX, lakeDist, riverDist, whatAt, SEA } from './city/plan.js';
 import { levelPlots } from './city/plots.js';
 
@@ -59,7 +58,7 @@ export const smooth = (e0, e1, x) => {
 };
 const lerp = (a, b, t) => a + (b - a) * t;
 
-/** Abstand eines Punktes zur Stadtfläche (0 innerhalb). */
+/** Abstand zum flachen Kern in der Kartenmitte (0 innerhalb); darum herum wachsen die Hügel. */
 export function cityDistance(x, z) {
   const dx = Math.max(Math.abs(x) - CITY_EDGE, 0);
   const dz = Math.max(Math.abs(z) - CITY_EDGE, 0);
@@ -113,7 +112,6 @@ function rectMask(x, z, x0, x1, z0, z1, blend) {
 
 /** Natürliches Gelände ohne Wasser und ohne Straßen. */
 export function baseHeight(x, z) {
-  if (!NEU) return rim(x, z, inland(x, z));
   if (x < -208) return rim(x, z, inland(x, z));
   const h = landHeight(x, z, inland);
   // Randberge laufen zur Küste hin aus
@@ -121,7 +119,7 @@ export function baseHeight(x, z) {
   return c > 0 ? rim(x, z, h, c) : h;
 }
 
-/** Fertige Höhe im Stadtgebiet: Straßen quer eben, Wasser ausgegraben (nur neue Stadt). */
+/** Fertige Höhe im Stadtgebiet: Straßen quer eben, Wasser ausgegraben. */
 const streetLevel = (x, z) => levelled(x, z, baseHeight);
 export const cityHeight = (x, z) => carveCity(x, z, levelPlots(x, z, streetLevel(x, z), streetLevel));
 
@@ -322,7 +320,7 @@ export function carveWater(x, z, h) {
 
 /** Wasserspiegel an der Stelle (oder null, wenn kein Wasser). */
 export function waterLevelAt(x, z) {
-  if (NEU && x > -170) {
+  if (x > -170) {
     if (x > coastX(z) - 40 || lakeDist(x, z) < 24) return SEA;
     if (riverDist(x, z) > 24) return null;
     const w = whatAt(x, z); // Fluss oder Brücke darüber

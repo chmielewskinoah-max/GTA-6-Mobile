@@ -5,7 +5,6 @@
 // grauem Nebel; Symbole und Ortsnamen erscheinen erst, wenn man dort war.
 // Solange die Karte offen ist, ist das Spiel pausiert.
 
-import { NEU } from './city/flag.js';
 import { WORLD } from './layout.js';
 import { MAP_CONST, drawBlip } from './minimap.js';
 import { EXPLORE_CELL, EXPLORE_W, EXPLORE_H } from './explore.js';
@@ -29,16 +28,14 @@ const FOG_M = EXPLORE_CELL / FOG_RES;
 
 // Ortsnamen (erscheinen, sobald man dort war)
 const PLACES = [
-  ...(NEU ? [
-    { name: 'Innenstadt', x: 232, z: -20, big: true },
-    { name: 'Altstadt', x: 60, z: 236, big: true },
-    { name: 'Villenhügel', x: 200, z: -540, big: true },
-    { name: 'Nordhang', x: 230, z: -350 },
-    { name: 'Strandviertel', x: 505, z: -60 },
-    { name: 'Hafen', x: 610, z: 330 },
-    { name: 'Weststadt', x: -120, z: 20 },
-    { name: 'Fabrikviertel', x: 330, z: 300 },
-  ] : [{ name: 'Innenstadt', x: 0, z: -125, big: true }]),
+  { name: 'Innenstadt', x: 232, z: -20, big: true },
+  { name: 'Altstadt', x: 60, z: 236, big: true },
+  { name: 'Villenhügel', x: 200, z: -540, big: true },
+  { name: 'Nordhang', x: 230, z: -350 },
+  { name: 'Strandviertel', x: 505, z: -60 },
+  { name: 'Hafen', x: 610, z: 330 },
+  { name: 'Weststadt', x: -120, z: 20 },
+  { name: 'Fabrikviertel', x: 330, z: 300 },
   { name: 'Flugplatz', x: -1040, z: 300, big: true },
   { name: 'Skidorf', x: -1732, z: 40, big: true },
   { name: 'Vorstadt', x: -348, z: -86 },
