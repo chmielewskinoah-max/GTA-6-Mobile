@@ -416,8 +416,9 @@ export function buildHouses({ bag, colliders, H, put, mats, beacons, villas }) {
       lots.push({ ...lot, corner: true, cut: cutOn });
     });
     // längste Seite bekommt den Durchgang in den Hof
+    const room4 = (i) => sides[i].len - wb[i] - wa[(i + 1) % n] - (plots.some((q) => q.side === i) ? 1000 : 0);
     let long = 0;
-    sides.forEach((s, i) => { if (s.len - wb[i] - wa[(i + 1) % n] > sides[long].len - wb[long] - wa[(long + 1) % n]) long = i; });
+    sides.forEach((s, i) => { if (room4(i) > room4(long)) long = i; });
     sides.forEach((s, i) => {
       let p = wb[i]; const e = s.len - wa[(i + 1) % n];
       const plot = plots.find((q) => q.side === i);

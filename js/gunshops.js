@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { gunGeometry } from './gunmodels.js';
+import { placeAt } from './places.js';
 
 // Waffenläden (frei erfundene Namen): begehbarer Laden mit Theke, Auslage an den Wänden,
 // Munitionsregal und Neonschildern. Gebaut mit dem Bausatz aus interiors.js; an der Theke öffnet
 // „Waffen kaufen“ das Kaufmenü (gunshopui.js).
 
 export const GUN_SHOPS = {
-  kaliber: { name: 'Kaliber', sub: 'Waffen & Munition', where: 'Stadt (Ost)', style: 'city', neon: '#ff3b55', neon2: '#ffd04a' },
-  zielwerk: { name: 'Zielwerk', sub: 'Waffen & Munition', where: 'Stadt (West)', style: 'city', neon: '#3ee6ff', neon2: '#ff5ad1' },
+  kaliber: { name: 'Kaliber', sub: 'Waffen & Munition', style: 'city', neon: '#ff3b55', neon2: '#ffd04a' },
+  zielwerk: { name: 'Zielwerk', sub: 'Waffen & Munition', style: 'city', neon: '#3ee6ff', neon2: '#ff5ad1' },
   firnwald: { name: 'Jagdhaus Firnwald', sub: 'Jagd & Waffen', where: 'Skidorf', style: 'alpine', neon: '#7dff72', neon2: '#ffb347', sign: 'JAGDHAUS' },
 };
 
@@ -290,5 +291,5 @@ export function buildGunShop(K, site, ctx = {}) {
   F.interact(0, cz + 0.9, 0, 1.5, 'Waffen kaufen', `gunshop:${site.id}`);
 
   const [dx, dz] = F.W(0, hd + 1.6);
-  return { id: site.id, name: S.name, sub: S.sub, where: S.where, x: dx, z: dz, y: site.y };
+  return { id: site.id, name: S.name, sub: S.sub, where: S.where || placeAt(dx, dz).name, x: dx, z: dz, y: site.y };
 }

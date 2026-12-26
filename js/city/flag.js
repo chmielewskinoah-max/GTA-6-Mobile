@@ -1,2 +1,2 @@
-// Baustelle: die neue Stadt ist nur mit „?stadt=neu“ in der Adresse zu sehen, bis sie fertig ist.
-export const NEU = typeof location === 'undefined' || new URLSearchParams(location.search).get('stadt') === 'neu';
+// Die neue Stadt ist seit 0.51.0 Standard (das alte Straßenraster fällt danach aus dem Code).
+export const NEU = true;

@@ -132,7 +132,7 @@ export class Garage {
   // ---------- Speichern ----------
 
   load() {
-    const fresh = { v: 1, money: START_MONEY, vehicles: [], selected: null, lastSale: 0, earned: 0, sold: 0, archived: [] };
+    const fresh = { v: 1, city: 2, money: START_MONEY, vehicles: [], selected: null, lastSale: 0, earned: 0, sold: 0, archived: [] };
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return fresh;
@@ -155,6 +155,9 @@ export class Garage {
         v.id ||= uid();
         out.vehicles.push(v);
       }
+      // Spielstand aus der alten Stadt (vor 0.51.0): dort abgestellte Autos kommen an den nächsten Straßenrand
+      if (d.city !== 2) for (const v of out.vehicles) if (v.pos && Math.abs(v.pos.x) < 215 && Math.abs(v.pos.z) < 215) v.pos.drive = 1;
+      out.city = 2;
       if (!out.vehicles.some((v) => v.id === out.selected)) out.selected = out.vehicles[0]?.id ?? null;
       return out;
     } catch {
