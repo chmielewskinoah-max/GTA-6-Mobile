@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { SPEED_DISPLAY, ACCEL_SCALE, BRAKE_GAIN } from './traffic.js';
 import { EngineSim } from './engine.js';
+import { Exhaust, RevDemo } from './exhaust.js';
 
 // Auto übernehmen und fahren:
 //  - parkendes, abgeschlossenes Auto: Scheibe einschlagen -> einsteigen
@@ -146,6 +147,8 @@ export class CarController {
     this.carName = document.getElementById('car-name');
     // Drehzahl/Gang (Anzeige + Sound), Launch Control
     this.engine = new EngineSim();
+    this.exhaust = new Exhaust(traffic); // Pops & Bangs, Auspuffflammen
+    this.demo = null;        // Werkstatt: Probehören läuft
     this.audio = null;       // Motorsound (wird von main.js gesetzt)
     this.gearEl = document.getElementById('gear');
     this.revFill = document.getElementById('rev-fill');
@@ -684,10 +687,11 @@ export class CarController {
     if (!Number.isFinite(c.squat + c.squatV)) c.squat = c.squatV = 0;
 
     // Drehzahl / Gang / Motorsound
-    this.engine.update(dt, {
+    const eng = this.engine;
+    eng.update(dt, {
       kmh: c.speed * 3.6 * SPEED_DISPLAY,
       gas: auto ? c.autoGas || 0 : c.hold ? gasIn : Math.max(0, throttle),
-      brake: auto ? !!c.autoBrake : !!input.brake || (input.throttleAxis !== null && input.throttleAxis < -0.05),
+      brake: auto ? (c.autoBrake ? 0.4 : 0) : input.brake ? 1 : input.throttleAxis < -0.05 ? -input.throttleAxis : 0,
       armed: c.hold,
       launch: lc.state === 'go',
       burn: c.burn || 0,
@@ -695,7 +699,14 @@ export class CarController {
       dead,
       stutter: !!(c.dmg && c.dmg.cut > 0),
     });
-    this.audio?.update(dt, this.engine);
+    c.shiftK = eng.shiftK;
+    // Hochschalten unter Last: Nase nickt kurz ein, dann schiebt das Heck wieder (Stärke je nach Getriebe)
+    if (eng.shifted > 0 && eng.cut > 0 && !c.air) c.squatV -= eng.box.nod * (1 + 0.6 * (c.launchK || 0));
+    if (!this.demo) {
+      this.audio?.update(dt, eng, c.boost || 0);
+      this.exhaust.update(dt, c, eng, c.personal && !auto ? c.pops || 0 : 0, this.audio);
+    }
+    if (this.demo) this.runDemo(dt);
     this.updateDriveUi(dead, kmh0, c);
     if (input.handbrake !== this.hbShown) {
       this.hbShown = input.handbrake;
@@ -799,15 +810,45 @@ export class CarController {
   /** Motor an. */
   startEngine() {
     const car = this.car;
+    this.demo = null;
+    this.exhaust.reset();
     const t = this.traffic.types[car.type];
     const motor = t.motor || MOTOR_DEFAULT;
     this.engine.start(motor, (car.perfT || t.perf).vmax); // (getunte Höchstgeschwindigkeit: Gänge passen sich an)
     this.speedo.classList.toggle('turbo', !!car.turbo);
-    this.audio?.start(motor);
+    this.audio?.start(motor, { sys: car.personal ? car.sys : 0, turbo: car.turbo });
+  }
+
+  /** Werkstatt, Probehören: Motor mit dieser Auspuffanlage / Software im Stand hochdrehen. up = tuning.js-Stand. */
+  startDemo({ sys, pops, turbo }) {
+    const c = this.car;
+    if (!c || this.state !== 'drive') return;
+    const t = this.traffic.types[c.type];
+    const motor = t.motor || MOTOR_DEFAULT;
+    this.demo = new RevDemo(motor, t.perf.vmax);
+    this.demo.pops = pops;
+    this.exhaust.reset();
+    this.audio?.start(motor, { sys, turbo });
+  }
+
+  stopDemo() {
+    if (!this.demo) return;
+    this.demo = null;
+    this.exhaust.reset();
+    this.audio?.stop();
+  }
+
+  runDemo(dt) {
+    const D = this.demo;
+    if (!D.update(dt)) { this.stopDemo(); return; }
+    this.audio?.update(dt, D.engine, D.boost);
+    this.exhaust.update(dt, this.car, D.engine, D.pops, this.audio);
   }
 
   /** Motor aus, Launch Control zurück (beim Aussteigen). */
   stopEngine() {
+    this.demo = null;
+    this.exhaust.reset();
     this.audio?.stop();
     this.lc.state = 'off';
     this.kick = 0;

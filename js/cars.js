@@ -438,7 +438,8 @@ MODELS.push({
   palette: ['#f5c400', '#f5c400', '#c1121f', '#c1121f', BLACK, '#f2f2f0', '#a9adb2', '#1e4fb8'],
   perf: { Pw: 299, aT: 9.7, vmax: 330, brake: 16.5 },
   // V8 hinter den Sitzen, hell und kreischend
-  motor: { cyl: 8, idle: 1000, red: 8000, launch: 4500, gears: 7, sub: 0.28, rasp: 0.55, bright: 1.1 },
+  motor: { cyl: 8, idle: 1000, red: 8000, launch: 4500, gears: 7, sub: 0.28, rasp: 0.55, bright: 1.1, box: 'dct' },
+  tips: [[0.28, 0.42, -2.38], [-0.28, 0.42, -2.38]], // Endrohre: x, y, z (und wie steil nach oben)
   handling: { grip: 25, maxSteer: 0.6, steerRate: 15, yawResp: 22, driftYaw: 2.5, driftHold: 0.6, driftLose: 2.0, slideGrip: 1.0, power: 0.5, roll: 0.005 },
 });
 
@@ -544,7 +545,8 @@ MODELS.push({
   palette: ['#4cc21a', '#4cc21a', '#ff7a00', '#f2c200', BLACK, '#f2f2f0', '#5b2a86'],
   perf: { Pw: 267, aT: 10.0, vmax: 350, brake: 16.5 },
   // V12, sehr hoch drehend und glatt
-  motor: { cyl: 12, idle: 950, red: 8700, launch: 4200, gears: 7, sub: 0.14, rasp: 0.4, bright: 1.25 },
+  motor: { cyl: 12, idle: 950, red: 8700, launch: 4200, gears: 7, sub: 0.14, rasp: 0.4, bright: 1.25, box: 'single' },
+  tips: [[0.14, 0.6, -2.55], [-0.14, 0.6, -2.55]], // Endrohre: x, y, z (und wie steil nach oben)
   handling: { grip: 26, maxSteer: 0.58, steerRate: 13, yawResp: 20, driftYaw: 2.1, driftHold: 1.1, driftLose: 2.6, slideGrip: 1.6, power: 0, roll: 0.005 },
 });
 
@@ -654,7 +656,8 @@ MODELS.push({
   palette: ['#b9bdc2', '#b9bdc2', '#f2f2f0', '#c8102e', '#1f6fd1', '#3a8f3a', BLACK, '#f2d000'],
   perf: { Pw: 192, aT: 9.1, vmax: 296, brake: 17 },
   // Sechszylinder-Boxer im Heck, metallisch, dreht bis 9000
-  motor: { cyl: 6, idle: 900, red: 9000, launch: 5200, gears: 7, sub: 0.35, rasp: 0.75, bright: 1.0 },
+  motor: { cyl: 6, idle: 900, red: 9000, launch: 5200, gears: 7, sub: 0.35, rasp: 0.75, bright: 1.0, box: 'dct' },
+  tips: [[0.09, 0.4, -2.37], [-0.09, 0.4, -2.37]], // Endrohre: x, y, z (und wie steil nach oben)
   handling: { grip: 27, maxSteer: 0.6, steerRate: 17, yawResp: 24, driftYaw: 2.3, driftHold: 0.65, driftLose: 2.1, slideGrip: 1.0, power: 0.35, roll: 0.004 },
 });
 
@@ -747,7 +750,8 @@ MODELS.push({
   palette: ['#ff6a13', '#ff6a13', '#f2f2f0', BLACK, '#1a4fd6', '#5b5f66', '#e8c51a'],
   perf: { Pw: 354, aT: 10.0, vmax: 335, brake: 18 },
   // V8 mit zwei Turbos, rau und aggressiv
-  motor: { cyl: 8, idle: 1050, red: 8200, launch: 4000, gears: 7, sub: 0.3, rasp: 0.7, bright: 0.95 },
+  motor: { cyl: 8, idle: 1050, red: 8200, launch: 4000, gears: 7, sub: 0.3, rasp: 0.7, bright: 0.95, box: 'dct' },
+  tips: [[0.11, 0.97, -2.22, 0.9], [-0.11, 0.97, -2.22, 0.9]], // Endrohre: x, y, z (und wie steil nach oben)
   handling: { grip: 29, maxSteer: 0.6, steerRate: 16, yawResp: 24, driftYaw: 2.2, driftHold: 0.7, driftLose: 2.2, slideGrip: 1.1, power: 0.3, roll: 0.003 },
 });
 
@@ -877,7 +881,8 @@ MODELS.push({
   palette: ['#1d3fb0', '#1d3fb0', '#4a6fd8', '#f2f2f0', '#b0b4b8', '#a3101c', '#d9d3c4'],
   perf: { Pw: 398, aT: 11.6, vmax: 420, brake: 16 },
   // 16 Zylinder, tief und mächtig, dreht nicht so hoch
-  motor: { cyl: 16, idle: 850, red: 6800, launch: 3400, gears: 7, sub: 0.22, rasp: 0.35, bright: 0.8 },
+  motor: { cyl: 16, idle: 850, red: 6800, launch: 3400, gears: 7, sub: 0.22, rasp: 0.35, bright: 0.8, box: 'dct' },
+  tips: [[0.12, 0.33, -2.33], [-0.12, 0.33, -2.33]], // Endrohre: x, y, z (und wie steil nach oben)
   handling: { grip: 24, maxSteer: 0.58, steerRate: 12, yawResp: 17, driftYaw: 1.8, driftHold: 1.2, driftLose: 2.8, slideGrip: 1.7, power: 0, roll: 0.004 },
 });
 
@@ -993,7 +998,8 @@ MODELS.push({
   palette: ['#e39a12', '#e39a12', '#f2c200', BLACK, '#f2f2f0', '#6b6f75', '#3f7f2f'],
   perf: { Pw: 164, aT: 9.5, vmax: 306, brake: 14.5 },
   // V8 vorne, blubbernd (ungleichmäßige Zündfolge)
-  motor: { cyl: 8, idle: 750, red: 6800, launch: 3800, gears: 8, sub: 0.6, rasp: 0.45, bright: 0.75 },
+  motor: { cyl: 8, idle: 750, red: 6800, launch: 3800, gears: 8, sub: 0.6, rasp: 0.45, bright: 0.75, box: 'auto' },
+  tips: [[0.57, 0.46, -2.63], [-0.57, 0.46, -2.63]], // Endrohre: x, y, z (und wie steil nach oben)
   handling: { grip: 21, maxSteer: 0.58, steerRate: 11, yawResp: 14, driftYaw: 1.9, driftHold: 1.0, driftLose: 2.6, slideGrip: 1.5, power: 0, roll: 0.012 },
 });
 
@@ -1022,6 +1028,7 @@ function buildType(d) {
     palette: d.palette,
     perf: d.perf,
     motor: d.motor,
+    tips: d.tips,
     handling: d.handling,
     hi: hiB.geos,
     lo: loB.geos,

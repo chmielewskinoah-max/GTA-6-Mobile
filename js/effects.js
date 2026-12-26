@@ -1046,6 +1046,39 @@ export class Effects {
     }
   }
 
+  /**
+   * Auspuffflamme (Pops & Bangs): kurze, spitze Stichflamme aus dem Endrohr in Richtung d.
+   * Fährt mit dem Auto mit (vx/vz = Geschwindigkeit des Autos). k: Größe.
+   */
+  backfire(x, y, z, dx, dy, dz, k, vx = 0, vz = 0) {
+    // Flammenzunge: deckend orange (auch bei Tag gut zu sehen), nach hinten schmaler, darin ein heller Kern
+    for (let i = 0; i < 7; i++) {
+      const u = i / 6;
+      const at = 0.06 + u * 0.62 * k;
+      const sp = (1 + u * 3.5 + rnd()) * k;
+      const o = {
+        x: x + dx * at, y: y + dy * at, z: z + dz * at,
+        vx: vx + dx * sp + (rnd() - 0.5) * 0.6, vy: dy * sp + (rnd() - 0.3) * 0.6, vz: vz + dz * sp + (rnd() - 0.5) * 0.6,
+        life: 0.09 + rnd() * 0.05, s0: (0.5 - 0.22 * u) * k, s1: (0.34 - 0.2 * u) * k,
+        c0: COL.flameBody, c1: COL.flameTip, a: 1, drag: 0.4, acc: 0.8, fade: 0,
+      };
+      this.soft.emit(o);
+      if (i < 5) this.glow.emit({ ...o, s0: o.s0 * 0.85, s1: o.s1 * 0.5, c0: i < 2 ? COL.flash : COL.fireCore, c1: COL.fireMid, a: 0.95 });
+    }
+    this.glow.emit({ x: x + dx * 0.05, y, z: z + dz * 0.05, vx, vz, life: 0.06, s0: 0.8 * k, s1: 0.35 * k, c0: COL.fireMid, c1: COL.fireEnd, a: 0.8, drag: 0, acc: 0, fade: 0, spin: 0 });
+    if (rnd() < 0.35) {
+      this.soft.emit({
+        x: x + dx * 0.2, y, z: z + dz * 0.2, vx: vx * 0.6 + dx, vy: 0.3, vz: vz * 0.6 + dz,
+        life: 0.5 + rnd() * 0.3, s0: 0.12 * k, s1: 0.7 * k, c0: COL.smokeGrey, c1: COL.smokeLight, a: 0.16, drag: 2, acc: 0.4, fade: 0.1,
+      });
+    }
+    if (this.lightOn !== false) {
+      this.muzzleT = 0.06;
+      this.muzzlePeak = 11 * k;
+      this.muzzlePos.set(x + dx * 0.4, y + 0.1, z + dz * 0.4);
+    }
+  }
+
   /** Ausgeworfene Hülse (Messing) bzw. Schrotpatrone (rot). */
   casing(x, y, z, vx, vy, vz, shell = false) {
     this.chunks.emit({

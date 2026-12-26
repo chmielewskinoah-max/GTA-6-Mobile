@@ -2,12 +2,12 @@ import { formatMoney, colorName } from './garage.js';
 import {
   PERF_PARTS, FINISHES, RIMS, RIM_COLORS, SPOILERS, LOWERING, TINTS, NEON_COLORS,
   PAINT_COST, ROOF_COST, RIM_COLOR_COST, NEON_COST,
-  normUp, perfPrice, tuneFor, sprintTimes, repairCost, needsRepair, damageList,
+  normUp, perfPrice, tuneFor, turboOf, sprintTimes, repairCost, needsRepair, damageList,
 } from './tuning.js';
 
 // Werkstatt-Menü (rechts, das Spiel läuft weiter und die Kamera zeigt das Auto):
 // 1. Reparatur (nur wenn beschädigt), 2. Upgrades (eigenes Auto: Leistung / Optik) bzw.
-// Verkaufen (geklautes Auto), immer „Rausfahren“.
+// Klang mit Probehören, Verkaufen (geklautes Auto), immer „Rausfahren“.
 // Auswahl = Vorschau am Auto, „Kaufen“ übernimmt sie.
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -114,6 +114,7 @@ export class TuningMenu {
   close() {
     if (!this.isOpen) return;
     this.cancelPreview();
+    this.carCtl.stopDemo();
     this.isOpen = false;
     this.el.classList.add('hidden');
     document.body.classList.remove('shop-menu');
@@ -149,7 +150,7 @@ export class TuningMenu {
   renderTabs() {
     const tabs = [];
     if (needsRepair(this.car.dmg) || this.tab === 'repair') tabs.push(['repair', 'Reparatur']);
-    if (this.vehicle) tabs.push(['perf', 'Leistung'], ['look', 'Optik']);
+    if (this.vehicle) tabs.push(['perf', 'Leistung'], ['sound', 'Klang'], ['look', 'Optik']);
     else tabs.push(['sale', 'Verkaufen']);
     this.q('.sh-tabs').innerHTML = tabs.map(([k, n]) => `<button data-tab="${k}" class="${k === this.tab ? 'on' : ''}">${n}</button>`).join('');
   }
@@ -159,6 +160,7 @@ export class TuningMenu {
     const st = body.scrollTop;
     if (this.tab === 'repair') body.innerHTML = this.repairHtml();
     else if (this.tab === 'perf') body.innerHTML = this.perfHtml();
+    else if (this.tab === 'sound') body.innerHTML = this.soundHtml();
     else if (this.tab === 'look') body.innerHTML = this.lookHtml();
     else body.innerHTML = this.saleHtml();
     body.scrollTop = st;
@@ -277,21 +279,50 @@ export class TuningMenu {
       ${row('Bremskraft', cur.brake, next?.brake, '%')}
       ${row('Grip', cur.grip, next?.grip, '%')}
     </div>`;
-    for (const P of PERF_PARTS) {
-      const have = up[P.key];
-      const pick = this.sel?.kind === 'perf' && this.sel.part === P.key ? this.sel.value : null;
-      const show = pick ?? have;
-      html += `<div class="sh-part">
-        <div class="sh-part-head"><span class="sh-ico">${P.icon}</span><b>${esc(P.name)}</b><small>${have ? esc(P.levels[have]) : 'Serie'}</small></div>
-        <div class="sh-seg">${P.levels.map((name, i) => {
+    for (const P of PERF_PARTS) if (!P.sound) html += this.partHtml(P, up, list);
+    return html;
+  }
+
+  /** Ein Teil mit seinen Stufen (Leistung und Klang). */
+  partHtml(P, up, list) {
+    const have = up[P.key];
+    const pick = this.sel?.kind === 'perf' && this.sel.part === P.key ? this.sel.value : null;
+    const none = P.software ? 'Ohne' : 'Serie';
+    return `<div class="sh-part">
+        <div class="sh-part-head"><span class="sh-ico">${P.icon}</span><b>${esc(P.name)}</b><small>${have ? esc(P.levels[have]) : none}</small></div>
+        <div class="sh-seg n${P.levels.length}">${P.levels.map((name, i) => {
           const price = perfPrice(P.key, i, list);
           return `<button data-perf="${P.key}" data-lvl="${i}" class="${i === have ? 'have' : ''}${i === pick ? ' pick' : ''}">
-            <b>${i ? esc(name) : 'Serie'}</b><small>${i === have ? '✓' : i ? formatMoney(price) : '—'}</small></button>`;
+            <b>${i ? esc(name) : none}</b><small>${i === have ? '✓' : i > have ? formatMoney(price) : 'kostenlos'}</small></button>`;
         }).join('')}</div>
-        <div class="sh-info">${esc(P.info[show])}</div>
+        <div class="sh-info">${esc(P.info[pick ?? have])}</div>
       </div>`;
-    }
-    return html;
+  }
+
+  // ----- Klang (Auspuffanlage, Pops & Bangs) mit Probehören
+
+  /** Klang mit der aktuellen Auswahl (noch nicht gekauft) bzw. wie eingebaut. */
+  soundUp() {
+    const up = normUp(this.vehicle.up);
+    return this.sel?.kind === 'perf' ? { ...up, [this.sel.part]: this.sel.value } : up;
+  }
+
+  soundHtml() {
+    const v = this.vehicle;
+    const up = normUp(v.up);
+    const list = this.g.listPrice(v.model);
+    const S = this.soundUp();
+    const [ex, po] = ['exhaust', 'pops'].map((k) => PERF_PARTS.find((p) => p.key === k).levels[S[k]]);
+    const mute = !(this.carCtl.audio?.volume > 0);
+    return `<button class="sh-btn wide sh-listen" data-act="listen"${mute ? ' disabled' : ''}>▶ Probehören
+        <small>${mute ? 'Motorsound ist aus (Einstellungen)' : `${esc(ex)} · Pops ${esc(po)}${S.turbo ? ' · Turbo' : ''}`}</small></button>
+      ${PERF_PARTS.filter((P) => P.sound).map((P) => this.partHtml(P, up, list)).join('')}`;
+  }
+
+  listen() {
+    const up = this.soundUp();
+    this.shop.look('rear');
+    this.carCtl.startDemo({ sys: up.exhaust, pops: up.pops, turbo: turboOf(up) });
   }
 
   stats(t, up) {
@@ -315,7 +346,8 @@ export class TuningMenu {
     const price = lvl > up[part] ? perfPrice(part, lvl, this.g.listPrice(v.model)) : 0;
     this.sel = {
       kind: 'perf', part, value: lvl, price,
-      verb: lvl > up[part] ? `${P.levels[lvl]} einbauen` : lvl ? `Auf ${P.levels[lvl]} zurück` : 'Zurück auf Serie',
+      verb: lvl > up[part] ? `${P.levels[lvl]} ${P.software ? 'aufspielen' : 'einbauen'}`
+        : lvl ? `Auf ${P.levels[lvl]} zurück` : P.software ? 'Software entfernen' : 'Zurück auf Serie',
     };
     this.broke(price);
     this.render();
@@ -430,9 +462,10 @@ export class TuningMenu {
     };
     // kostenlos (zurück auf Serie): ohne Szene
     if (!s.price) { run(); this.render(); return; }
+    this.carCtl.stopDemo();
     // die Vorschau erst zurücknehmen: der Umbau erscheint mitten in der Szene
     this.cancelPreview();
-    const kind = s.kind === 'perf' ? (s.part === 'engine' || s.part === 'turbo' ? 'engine' : 'wheels')
+    const kind = s.kind === 'perf' ? ({ engine: 'engine', turbo: 'engine', exhaust: 'exhaust', pops: 'software' }[s.part] || 'wheels')
       : { color: 'paint', finish: 'paint', roof: 'paint', tint: 'glass', rims: 'wheels', rimColor: 'wheels', lower: 'wheels' }[s.part] || 'body';
     this.scene(kind, s.part === 'color' || s.part === 'roof' ? s.value : v.color, run, s.kind === 'perf' ? 'power' : 'style');
   }
@@ -455,6 +488,8 @@ export class TuningMenu {
         this.cancelPreview();
         this.sel = null;
         this.tab = d.tab;
+        this.carCtl.stopDemo();
+        if (d.tab === 'sound') this.shop.look('rear');
         if (d.tab === 'look') this.shop.look(LOOK_TABS.find((l) => l.key === this.look).view);
         this.render();
       }
@@ -476,6 +511,7 @@ export class TuningMenu {
         this.shop.leave();
         break;
       case 'buy': this.buy(); break;
+      case 'listen': this.listen(); break;
       case 'repair': this.doRepair(); break;
       case 'sell': this.doSell(); break;
       case 'next':

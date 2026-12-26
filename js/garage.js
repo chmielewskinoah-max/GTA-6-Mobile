@@ -469,12 +469,12 @@ export class Garage {
   }
 
   /**
-   * Leistungsteil einbauen (Stufe 0–3). Höhere Stufe kostet ihren Preis, eine niedrigere
+   * Leistungs- oder Klangteil einbauen (Stufe 0 bis höchstens 3). Höhere Stufe kostet ihren Preis, eine niedrigere
    * (oder zurück auf Serie) ist kostenlos. Gilt sofort für das Auto in der Welt.
    */
   buyPerf(v, part, level) {
     const P = PERF_PARTS.find((p) => p.key === part);
-    if (!v || !P || !(level >= 0 && level <= 3)) return { ok: false, msg: 'Dieses Teil gibt es nicht.' };
+    if (!v || !P || !(level >= 0 && level < P.levels.length)) return { ok: false, msg: 'Dieses Teil gibt es nicht.' };
     v.up = normUp(v.up);
     const cur = v.up[part];
     if (level === cur) return { ok: false, msg: 'Ist schon eingebaut.' };
@@ -484,7 +484,8 @@ export class Garage {
     this.refreshCar(v);
     this.save();
     this.changed();
-    return { ok: true, msg: level ? `${P.name}: ${P.levels[level]} eingebaut` : `${P.name}: zurück auf Serie`, price };
+    const done = P.software ? 'aufgespielt' : 'eingebaut';
+    return { ok: true, msg: level ? `${P.name}: ${P.levels[level]} ${done}` : P.software ? `${P.name}: Software entfernt` : `${P.name}: zurück auf Serie`, price };
   }
 
   /** Optik ändern (patch = Felder von v.up, price = Gesamtpreis). Neue Farbe: patch.color. */

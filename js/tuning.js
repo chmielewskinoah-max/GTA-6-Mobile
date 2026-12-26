@@ -5,7 +5,7 @@ import { ACCEL_SCALE, SPEED_DISPLAY } from './traffic.js';
 // Leistungsteile kosten einen Anteil vom Listenpreis des Autos, Optik hat feste Preise.
 // Gespeichert wird je eigenem Fahrzeug in garage.js (v.up).
 
-/** Leistung: je Teil Stufe 0 (Serie) bis 3. share = Anteil vom Listenpreis je Stufe. */
+/** Leistung und Klang: je Teil Stufe 0 (Serie) bis 3. share = Anteil vom Listenpreis je Stufe. */
 export const PERF_PARTS = [
   {
     key: 'engine', name: 'Motor', icon: '⚙️', share: [0, 0.04, 0.08, 0.14],
@@ -26,6 +26,22 @@ export const PERF_PARTS = [
     key: 'tires', name: 'Reifen & Fahrwerk', icon: '🛞', share: [0, 0.03, 0.06, 0.1],
     levels: ['Serie', 'Sport', 'Semi-Slick', 'Rennfahrwerk'],
     info: ['Werkszustand', 'Mehr Grip, straffer', 'Viel Grip, rutscht weniger', 'Maximaler Grip, auch auf Schnee'],
+  },
+  // --- Klang (eigener Bereich im Menü, keine Wirkung auf die Fahrwerte)
+  {
+    key: 'exhaust', sound: true, name: 'Auspuffanlage', icon: '🔊', share: [0, 0.025, 0.055],
+    levels: ['Serie', 'Sport', 'Rennanlage'],
+    info: ['Werkszustand', 'Tiefer und lauter, Pops kräftiger', 'Offen und brachial, Pops am kräftigsten'],
+  },
+  {
+    key: 'pops', sound: true, name: 'Pops & Bangs', icon: '💥', share: [0, 0.008, 0.016, 0.03], software: true,
+    levels: ['Ohne', 'Dezent', 'Sport', 'Brachial'],
+    info: [
+      'Keine Software – der Auspuff bleibt beim Gaswegnehmen ruhig',
+      'Leises Blubbern beim Gaswegnehmen und Runterschalten',
+      'Kräftiges Knattern, Schlag beim Hochschalten, ab und zu eine Flamme',
+      'Tiefe, laute Knaller mit Flammen – auch am Launch-Begrenzer',
+    ],
   },
 ];
 
@@ -108,6 +124,8 @@ export function normUp(u) {
     turbo: lvl(o.turbo, 3),
     brakes: lvl(o.brakes, 3),
     tires: lvl(o.tires, 3),
+    exhaust: lvl(o.exhaust, 2),
+    pops: lvl(o.pops, 3),
     finish: FINISHES.some((f) => f.key === o.finish) ? o.finish : 'gloss',
     roof: hex(o.roof),
     rims: lvl(o.rims, RIMS.length - 1),
@@ -144,7 +162,12 @@ export function tuneFor(t, up) {
   };
 }
 
-/** Upgrades (Fahrwerte) an einen Welt-Datensatz hängen bzw. entfernen. */
+/** Schub des eingebauten Turbos (0 = keiner). */
+export function turboOf(up) {
+  return TURBO[up.turbo];
+}
+
+/** Upgrades (Fahrwerte und Klang) an einen Welt-Datensatz hängen bzw. entfernen. */
 export function applyTune(c, t, up) {
   const T = tuneFor(t, up);
   c.perfT = T ? T.perf : null;
@@ -152,6 +175,8 @@ export function applyTune(c, t, up) {
   c.turbo = T ? T.turbo : 0;
   c.snowK = T ? T.snowK : 1;
   if (!c.turbo) c.boost = 0;
+  c.sys = up?.exhaust || 0;
+  c.pops = up?.pops || 0;
 }
 
 /**

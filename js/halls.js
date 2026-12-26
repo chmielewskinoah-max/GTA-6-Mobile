@@ -342,14 +342,16 @@ export class Halls {
   // ---------- Umbau-Szene ----------
 
   /**
-   * kind: 'repair' | 'engine' | 'wheels' | 'body' (Schrauben mit Funken) | 'paint' | 'glass'.
+   * kind: 'repair' | 'engine' | 'wheels' | 'exhaust' | 'body' (Schrauben mit Funken) | 'paint' | 'glass' |
+   * 'software' (Laptop am Auto: keine Bühne, keine Funken, nur Piepen).
    * apply() übernimmt den Umbau mitten in der Szene, done() am Ende.
    */
   work(kind, color, apply, done) {
     const H = this.cur;
     if (!H || this.scene2) return false;
     const spray = kind === 'paint' || kind === 'glass';
-    this.scene2 = { kind, spray, color: new THREE.Color(color || '#dfe6ee'), t: 0, apply, done, speed: 1, next: 0, snd: 0, lift: spray ? 0.28 : 1 };
+    const soft = kind === 'software';
+    this.scene2 = { kind, spray, soft, color: new THREE.Color(color || '#dfe6ee'), t: 0, apply, done, speed: 1, next: 0, snd: 0, lift: soft ? 0 : spray ? 0.28 : 1 };
     const m = H.mech;
     H.walkT = 0;
     const [x, z] = H.F.W(...H.D.mech.work);
@@ -359,7 +361,7 @@ export class Halls {
     m.go([[x, z]], H.rot + H2 * 0.92, 'work');
     m.shake = false;
     if (!this.voice.talking && rnd() < 0.6) this.say('work');
-    this.onSound?.('liftUp');
+    if (!soft) this.onSound?.('liftUp');
     return true;
   }
 
@@ -375,15 +377,16 @@ export class Halls {
     const top = LIFT_H[H.D.lift] * S.lift;
     H.h = top * (S.t < ACT1 ? smooth(S.t / UP) : 1 - smooth((S.t - ACT1) / (END - ACT1)));
     const act = S.t > ACT0 && S.t < ACT1;
-    H.mech.shake = act && !S.spray;
-    if (act && S.speed < 2) {
+    H.mech.shake = act && !S.spray && !S.soft;
+    if (S.soft) this.typing(S, act, dt);
+    else if (act && S.speed < 2) {
       S.next -= dt;
       if (S.next <= 0) { S.next = S.spray ? 0.03 : 0.055; this.burst(S, H); }
       S.snd -= dt;
       if (S.snd <= 0) { S.snd = S.spray ? 9 : 0.62 + rnd() * 0.2; this.onSound?.(S.spray ? 'spray' : S.kind === 'repair' && rnd() < 0.5 ? 'hammer' : 'wrench'); }
     }
     if (S.apply && S.t >= APPLY) { const f = S.apply; S.apply = null; f(); }
-    if (!S.down && S.t >= ACT1) { S.down = true; if (S.speed < 2) this.onSound?.('liftDown'); }
+    if (!S.down && S.t >= ACT1) { S.down = true; if (S.speed < 2 && !S.soft) this.onSound?.('liftDown'); }
     if (S.t >= END) {
       this.scene2 = null;
       H.h = 0;
@@ -391,6 +394,13 @@ export class Halls {
       H.mech.go([H.F.W(...H.D.mech.idle)], H.rot + H2 * 0.95, 'idle');
       S.done?.();
     }
+  }
+
+  /** Software aufspielen: Tastatur-Piepen, am Ende eine Bestätigung. */
+  typing(S, act, dt) {
+    if (S.speed > 2) return;
+    if (act && (S.snd -= dt) <= 0) { S.snd = 0.13 + rnd() * 0.1; this.audio?.beep([900 + rnd() * 500], 0.03, 0.1, 'square', 0.03); }
+    if (!S.ok && S.t >= ACT1) { S.ok = true; this.audio?.beep([1050, 1400, 2100], 0.08, 0.09, 'sine', 0.1); }
   }
 
   /** Funken am Schrauber und an wechselnden Stellen bzw. Farbnebel ums Auto. */
@@ -420,7 +430,7 @@ export class Halls {
     if (rnd() < 0.62) H.mech.tip(_v);
     else {
       const k = wh[(rnd() * 4) | 0];
-      const p = S.kind === 'engine' ? [(rnd() - 0.5) * 0.9, wh[0].z + (rnd() - 0.5) * 0.6, 0.12] : S.kind === 'wheels' ? [k.x * 1.02, k.z, k.r] : [(rnd() < 0.5 ? -1 : 1) * t.width * 0.48, (rnd() - 0.5) * t.length * 0.85, 0.45 + rnd() * 0.3];
+      const p = S.kind === 'exhaust' ? [(rnd() - 0.5) * 0.9, -t.length / 2 + 0.25 + rnd() * 0.5, 0.28 + rnd() * 0.12] : S.kind === 'engine' ? [(rnd() - 0.5) * 0.9, wh[0].z + (rnd() - 0.5) * 0.6, 0.12] : S.kind === 'wheels' ? [k.x * 1.02, k.z, k.r] : [(rnd() < 0.5 ? -1 : 1) * t.width * 0.48, (rnd() - 0.5) * t.length * 0.85, 0.45 + rnd() * 0.3];
       const [x, z] = W(p[0], p[1]);
       _v.set(x, y0 + p[2], z);
     }

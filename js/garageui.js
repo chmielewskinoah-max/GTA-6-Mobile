@@ -1,3 +1,4 @@
+import { BOXES } from './engine.js';
 import * as THREE from 'three';
 import { viewW, viewH } from './viewport.js';
 import { PRICES, REPAINT_COST, formatMoney, colorName } from './garage.js';
@@ -443,7 +444,7 @@ export class GarageMenu {
         <div class="gm-rows">
           <div class="gm-row"><span>Spitze</span><em>${t.perf.vmax} km/h</em></div>
           <div class="gm-row"><span>Motor</span><em>${t.motor?.cyl ? `${t.motor.cyl} Zylinder · ` : ''}${ENGINE[t.engine] || ''}</em></div>
-          <div class="gm-row"><span>Getriebe</span><em>${t.motor?.gears || 7} Gänge</em></div>
+          <div class="gm-row"><span>Getriebe</span><em>${t.motor?.gears || 7} Gänge · ${(BOXES[t.motor?.box] || BOXES.dct).name}</em></div>
           <div class="gm-row"><span>Preis</span><em class="gm-price-big">${formatMoney(price)}</em></div>
         </div>
         ${own ? '' : `<div class="gm-sub">Farbe · ${colorName(d.color)}</div>

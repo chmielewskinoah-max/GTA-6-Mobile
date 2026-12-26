@@ -1306,6 +1306,7 @@ export class Traffic {
     // Launch Control / Karosserieneigung zurücksetzen
     c.hold = false;
     c.launchK = 0;
+    c.shiftK = 1;
     c.lspin = 0;
     c.squat = 0;
     c.squatV = 0;
@@ -1388,7 +1389,8 @@ export class Traffic {
     const vdMax3 = (P.vmax / 3.6) ** 3;
     const drag = (v) => (P.Pw * (v * SPEED_DISPLAY) ** 2) / vdMax3 / ACCEL_SCALE;
     // Launch Control (nur Spielerauto): optimaler Schlupf beim Start = etwas mehr Vortrieb
-    const boost = 1 + LAUNCH_GAIN * (c.launchK || 0);
+    // Schalten (nur Spielerauto, engine.js): kurze Zugpause, danach schiebt es wieder an
+    const boost = (1 + LAUNCH_GAIN * (c.launchK || 0)) * (c.shiftK ?? 1);
     // Turbo (Upgrade): beim Beschleunigen baut sich Ladedruck auf (kurzes Turboloch), mehr Schub
     // oberhalb der Traktionsgrenze; Gas weg = Druck fällt schnell ab
     let turbo = 1;

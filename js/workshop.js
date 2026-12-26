@@ -396,7 +396,9 @@ export class Workshops {
     document.body.classList.add('shop-work');
     const h = this.car.heading;
     const spray = kind === 'paint' || kind === 'glass';
-    this.focus = { yaw: h + (spray ? 0.75 : -0.95), pitch: spray ? 0.24 : 0.12, dist: spray ? 6.8 : 6, t: 2.6, k: 3.4 };
+    const rear = kind === 'exhaust' || kind === 'software';
+    if (rear) this.look('rear');
+    else this.focus = { yaw: h + (spray ? 0.75 : -0.95), pitch: spray ? 0.24 : 0.12, dist: spray ? 6.8 : 6, t: 2.6, k: 3.4 };
     const ok = this.halls.work(kind, color, apply, () => {
       this.working = false;
       document.body.classList.remove('shop-work');

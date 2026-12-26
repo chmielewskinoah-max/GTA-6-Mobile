@@ -821,6 +821,24 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
   einer eigenen Datei (`skimodels.js`), sonst gäbe es eine Import-Schleife world → ski → sportshop →
   skiing → traffic → world.
 
+### Schaltung, Motorklang, Pops & Bangs (0.53.0)
+
+- **Gangstufung statt langsamer Beschleunigung**: Die Fahrphysik rechnet weiter stufenlos, deshalb liegt das
+  „batz, batz, batz“ nur an den Gangsprüngen. Vorher war jeder Sprung gleich groß (1. Gang bis 25 % der Spitze),
+  der 3. Gang hielt bei Launch Control 0,33 s. Jetzt sinken die Sprünge nach oben (`FIRST`, `LAST_STEP` in engine.js).
+  Gemessen, Fiamma Vollgas: 2. Gang 0,43 → 0,82 s, 3. Gang 0,55 → 1,23 s; 0–100 gut 2 s wie vorher.
+- **Getriebearten** stehen als Tabelle `BOXES` in engine.js, je Auto `motor.box`. Die Zugpause wirkt über
+  `shiftK` auf den Vortrieb (traffic.physics), der Nachschub danach gleicht sie fast aus. Neue Handschalter-Autos
+  brauchen nur `box: 'manual'` (Eintrag ist angelegt, aber noch von keinem Auto benutzt).
+- **Runterschalten** richtet sich danach, wie hoch der kleinere Gang drehen würde (Bremsen bis 82 % der
+  Nenndrehzahl, Ausrollen 57 %), nicht mehr nach einer niedrigen Mindestdrehzahl. Ohne Gas wird nie hochgeschaltet.
+- **Motorklang**: Die Grundschwingung läuft auf einem Viertel der Zündfrequenz, die Zwischentöne machen den Klang
+  tief. Abgestimmt durch Messen (Offline-Rendern, Spektrum mit und ohne simulierten kleinen Lautsprecher): der
+  Schwerpunkt liegt bei Vollgas rund zwei Oktaven tiefer, auf kleinen Lautsprechern bleibt es fast gleich laut.
+- **Knaller** sind fertig gerechnete Puffer (5 kurze, 4 lange), am Verdichter vorbei; der Motor wird dabei kurz
+  leiser gestellt. Wann es knallt, entscheidet exhaust.js – Ton und Flamme kommen aus demselben Ereignis.
+- **Kein Effekt auf Fahrwerte** durch Auspuff und Software; Klangteile haben im Menü einen eigenen Bereich.
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.
