@@ -720,6 +720,7 @@ export class Effects {
 
   /** Bodenhöhe (für Partikel, die aufschlagen). */
   ground(x, z, y) {
+    if (this.gy != null && y > this.gy - 1) return this.gy; // Werkstatt-Halle hoch über der Karte (halls.js)
     return this.world.groundHeightAt(x, z, y + 1);
   }
 

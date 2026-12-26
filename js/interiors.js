@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { paint } from './geom.js';
 import * as TX from './textures.js';
 import { buildLightPlane, PLANE_LIVERIES, PLANE_BOXES } from './aircraft.js';
+import { shopFront } from './shopfronts.js';
 
 // Begehbare Gebäude: ein kleiner Bausatz (Wände mit Türen und Fenstern, Böden, Decken, Treppen,
 // Innenraum-Zonen für die Kamera, Aktionspunkte) und damit gebaut: Diner, Flugplatz-Terminal
@@ -460,8 +461,11 @@ export function createInteriorKit(renderer, ctx) {
         F.box(lx, ly - 0.05, lz, sx, 0.05, sz, '#ffffff', { mat: M.lamp });
       },
       /** Textur-Tafel; face = Blickrichtung (0 = +z, π/2 = +x, π = -z, -π/2 = -x), ly = Unterkante. */
-      panel(mat, lx, ly, lz, w, h, face) {
-        F.geo(new THREE.PlaneGeometry(w, h).rotateY(face).translate(lx, ly + h / 2, lz), mat);
+      panel(mat, lx, ly, lz, w, h, face, crop) {
+        const g = new THREE.PlaneGeometry(w, h);
+        // crop: Ausschnitt der Textur [x, y von oben, Breite, Höhe] in Anteilen
+        if (crop) { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, crop[0] + u.getX(i) * crop[2], 1 - crop[1] - (1 - u.getY(i)) * crop[3]); }
+        F.geo(g.rotateY(face).translate(lx, ly + h / 2, lz), mat);
       },
       interact(lx, lz, ly, r, label, id) {
         const [x, z] = W(lx, lz);
@@ -1082,9 +1086,14 @@ function buildWorkshop(K, A, ext) {
   S.roof(-14.2, -9.2, 14.2, 9.2, 6.3);
   S.ceiling(-13.8, -8.8, 13.8, 8.8, 5.8, '#eceae4');
   S.floor(-13.8, -8.8, 0, 8.8, 0.02, M.concrete, 3);
+  S.floor(-11.5, -9.02, -6.5, -8.8, 0.021, M.concrete, 3); // Schwelle am Rolltor
   S.floor(0, -8.8, 13.8, 8.8, 0.02, M.polish, 2);
   // Schilder
-  S.panel(ext.sign('WERKSTATT', { bg: '#1f2a36', fg: '#ffd166', glow: '#ffd98a', border: '#ffd166' }), -9, 4.75, -9.1, 4.6, 0.95, Math.PI);
+  // Werkstatt-Front (Schild, Bänder, Poller, Fenster): shopfronts.js, dort zeigt +z nach draußen und x nach rechts
+  shopFront('airfield', { DW: 5, DH: 4.2 }, (geo, kind, col) => {
+    S.geo(geo.rotateY(Math.PI).translate(-9, 0, -9.03), kind === 'board' ? ext.boards : ext.paint);
+    if (col) S.col(-9 - col[0], -9.03 - col[1], col[2], col[3], 0, col[4], FURN);
+  });
   S.box(7.5, 6.3, -8.75, 0.15, 0.6, 0.15, '#555555', { mat: prop });
   S.box(11.5, 6.3, -8.75, 0.15, 0.6, 0.15, '#555555', { mat: prop });
   S.box(9.5, 6.9, -8.75, 7.4, 1.3, 0.25, '#1b1b22', { mat: prop });
@@ -1093,11 +1102,14 @@ function buildWorkshop(K, A, ext) {
   // ---- Werkstatt
   S.box(-9, 4.25, -8.55, 5.4, 0.55, 0.55, '#8a9096', { mat: M.steel });
   S.geo(paint(new THREE.CylinderGeometry(0.22, 0.22, 5.2, 12).rotateZ(Math.PI / 2).translate(-9, 4.5, -8.55), '#6f777e'), M.steel);
-  for (const x of [-11.3, -6.7]) {
-    S.box(x, 0, 1.0, 0.35, 3.8, 0.35, '#2f6fb0', { mat: M.gloss, col: FURN });
-    S.box(x, 0, 1.0, 0.7, 0.04, 0.7, '#3d3d3d');
-    for (const dz of [-0.6, 0.6]) S.box(x + Math.sign(-9 - x) * 0.75, 0.12, 1.0 + dz, 1.3, 0.08, 0.12, '#5a6470', { mat: M.steel, ry: dz * 0.3 });
+  // Vier-Säulen-Bühne wie in der großen Halle (hallrooms.js), Auffahrschienen, blaues Band
+  for (const x of [-10.9, -7.1]) {
+    for (const z of [-1.6, 3.6]) S.box(x, 0, z, 0.24, 2.5, 0.24, '#f2c230', { mat: M.gloss, col: FURN });
+    S.box(x + Math.sign(-9 - x) * 1.05, 0.03, 1.0, 0.5, 0.08, 5.0, '#1b4f8f', { mat: M.gloss });
   }
+  S.box(-7, 3.0, 8.73, 13.4, 0.3, 0.05, '#1b4f8f');
+  S.box(-13.72, 3.0, 0, 0.05, 0.3, 17.3, '#1b4f8f');
+  S.panel(ext.boards, -9, 3.55, 8.68, 6, 1.2, Math.PI, [0, 184 / 1024, 1, 204 / 1024]);
   const peg = K.panel(256, 128, (g, w, h) => {
     g.fillStyle = '#b08a5b';
     g.fillRect(0, 0, w, h);

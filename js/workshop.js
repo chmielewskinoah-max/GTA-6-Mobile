@@ -1,21 +1,25 @@
 import * as THREE from 'three';
+import { gateTexture } from './shopfronts.js';
 
 // Werkstätten mit Rolltor (Stadt, Flugplatz, Tankstelle).
-// Langsam mit dem Auto aufs Tor zufahren: das Tor rollt hoch, das Auto fährt von selbst hinein
-// und hält auf der Hebebühne, das Tor schließt sich. Dann öffnet sich das Werkstatt-Menü
-// (tuningui.js: Reparatur, Upgrades, Verkauf). „Rausfahren“: Tor auf, das Auto setzt rückwärts
-// hinaus und schwenkt auf die Straße, das Tor geht wieder zu.
+// Langsam mit dem Auto aufs Tor zufahren: die Kamera wechselt nach draußen, das Tor rollt hoch, das Auto
+// fährt von selbst hinein, das Tor geht zu, das Bild wird kurz schwarz – und man steht in der Halle
+// (halls.js: großer eigener Raum, Mechaniker, Hebebühne). Er begrüßt einen, dann öffnet sich das Menü
+// (tuningui.js: Reparatur, Upgrades, Verkauf). „Rausfahren“: schwarz, Kamera draußen, Tor auf, das Auto
+// fährt vorwärts hinaus und biegt ab; wer will, übernimmt noch im Rollen.
 // Die Bauten liefern world.bays: { door: {x, z, y, nx, nz, w, h}, stop: {x, z}, room: {...}, col }.
 
 const DOOR_TIME = 1.6;      // s zum Öffnen / Schließen
 const TRIGGER_DIST = 14;    // so weit vor dem Tor reagiert es (m)
 const TRIGGER_SPEED = 9;    // nur langsamer als das (m/s, ≈ 49 km/h auf dem Tacho)
 const CRUISE_IN = 4.2;      // Tempo beim Hineinfahren (m/s)
-const CRUISE_OUT = 3.3;     // Tempo beim Rausfahren (rückwärts)
+const CRUISE_OUT = 4.6;     // Tempo beim Rausfahren (vorwärts)
 const DECEL = 3.2;          // sanftes Abbremsen
-const ARC_R = 5;            // Radius beim Rausschwenken
-const RIBS_PER_M = 5.5;     // Lamellen des Tors je Meter
-const ORBIT = { dist: 6.6, min: 3, max: 8.5, pitch: 0.3 };
+const GAP_WAIT = 5;         // so lange wartet das Auto am Tor höchstens auf eine Lücke im Verkehr (s)
+const APPROACH = 90;        // ab hier (m) wird die Halle im Hintergrund aufgebaut
+// Abbiegen beim Rausfahren: Radius und Abstand der Fahrspur vom Tor (m)
+const TURN = { city: { r: 4.7, a: 6.9 }, airfield: { r: 6, a: 9.4 }, gas: { r: 5.6, a: 8.6 } };
+const ORBIT = { dist: 6.6, min: 3, max: 8.5, pitch: 0.24 };
 
 const UP = new THREE.Vector3(0, 1, 0);
 const _v = new THREE.Vector3();
@@ -27,31 +31,10 @@ const _m = new THREE.Matrix4();
 const smooth = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-/** Lamellen-Textur (eine Lamelle, wiederholt). */
-function shutterTexture() {
-  const c = document.createElement('canvas');
-  c.width = 16;
-  c.height = 64;
-  const g = c.getContext('2d');
-  const gr = g.createLinearGradient(0, 0, 0, 64);
-  gr.addColorStop(0, '#7b8289');
-  gr.addColorStop(0.1, '#d2d6da');
-  gr.addColorStop(0.5, '#bfc4c9');
-  gr.addColorStop(0.82, '#a3a9af');
-  gr.addColorStop(0.92, '#5c6268');
-  gr.addColorStop(1, '#6f757b');
-  g.fillStyle = gr;
-  g.fillRect(0, 0, 16, 64);
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = THREE.RepeatWrapping;
-  t.wrapT = THREE.RepeatWrapping;
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
 export class Workshops {
-  constructor({ scene, camera, world, traffic, carCtl, controls, survival, garage, tpCam, dayNight }) {
-    this.dayNight = dayNight;
+  constructor({ scene, camera, world, traffic, carCtl, controls, survival, garage, tpCam, halls, fader }) {
+    this.halls = halls;
+    this.fader = fader;
     this.scene = scene;
     this.camera = camera;
     this.world = world;
@@ -67,28 +50,30 @@ export class Workshops {
     this.path = null;
     this.onArrive = null;  // (bay, car) – Menü öffnen
     this.onLeave = null;   // () – nach dem Rausfahren
+    this.onSound = null;   // (name) – Rolltor: 'gateUp' | 'gateDown'
     this.viewShift = 0;    // Bildverschiebung (Anteil der Breite), solange das Menü rechts offen ist
-    this.cam = { mode: null, t: 0, T: 1, from: new THREE.Vector3(), fromQ: new THREE.Quaternion(), via: null, shift0: 0 };
+    this.cam = { mode: null, t: 0, T: 1, from: new THREE.Vector3(), fromQ: new THREE.Quaternion() };
     this.orbit = { yaw: 0, pitch: ORBIT.pitch, dist: ORBIT.dist };
     this.handoff = null;
 
-    const tex = shutterTexture();
     const railMat = new THREE.MeshStandardMaterial({ color: 0x4a4f55, roughness: 0.5, metalness: 0.6 });
-    this.bays = (world.bays || []).map((b) => this.makeDoor(b, tex, railMat));
+    this.bays = (world.bays || []).map((b) => this.makeDoor(b, railMat));
     // Tippen während der Ein-/Ausfahrt: schneller
     document.getElementById('touch-layer')?.addEventListener('pointerdown', () => {
       if (this.state === 'enter' || this.state === 'exit') this.fast = true;
+      else if (this.state === 'inside') {
+        if (this.working) this.halls.skip();
+        else if (this.menuT > 0) this.menuT = 0.01; // gleich zum Menü
+      }
     });
   }
 
   // ---------- Tor ----------
 
-  makeDoor(b, tex, railMat) {
+  makeDoor(b, railMat) {
     const d = b.door;
-    const map = tex.clone();
-    map.repeat.set(1, d.h * RIBS_PER_M);
-    map.needsUpdate = true;
-    const mat = new THREE.MeshStandardMaterial({ map, roughness: 0.5, metalness: 0.35 });
+    const map = gateTexture(b.id, d.w, d.h); // eigenes Bild je Werkstatt (shopfronts.js)
+    const mat = new THREE.MeshStandardMaterial({ map, roughness: 0.55, metalness: 0.15, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.2 }); // (etwas Eigenlicht: die Tore liegen im Schatten)
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(d.w, d.h, 0.06).translate(0, -d.h / 2, 0), mat);
     const yaw = Math.atan2(d.nx, d.nz);
     mesh.position.set(d.x, d.y + d.h, d.z);
@@ -106,7 +91,7 @@ export class Workshops {
       ...b,
       nx: d.nx / n, nz: d.nz / n,
       hin: Math.atan2(-d.nx, -d.nz), // Blickrichtung beim Hineinfahren
-      mesh, rail, map, ribs: d.h * RIBS_PER_M,
+      mesh, rail, map,
       open: 0, k: 0, target: 0, solid: true, lock: false,
       colSave: b.col ? { minY: b.col.minY, maxY: b.col.maxY, cam: b.col.cam, solid: b.col.solid } : null,
     };
@@ -129,13 +114,15 @@ export class Workshops {
 
   animateDoor(b, dt) {
     const dir = b.target > b.open ? 1 : b.target < b.open ? -1 : 0;
+    if (dir && dir !== b.dir && b === this.bay) this.onSound?.(dir > 0 ? 'gateUp' : 'gateDown');
+    b.dir = dir;
     if (dir) b.open = THREE.MathUtils.clamp(b.open + (dir * dt) / DOOR_TIME, 0, 1);
     const k = smooth(b.open);
     if (k !== b.k) {
       b.k = k;
       const rest = Math.max(0.02, 1 - k);
       b.mesh.scale.y = rest;
-      b.map.repeat.y = b.ribs * rest;
+      b.map.repeat.y = rest; // unterer Teil des Bildes: das Tor läuft als Ganzes nach oben
       b.rail.position.y = b.door.y + b.door.h * k;
       b.mesh.visible = k < 0.995;
     }
@@ -154,13 +141,16 @@ export class Workshops {
   update(dt) {
     const C = this.carCtl;
     // unterbrochen (Tod, Spiel geladen, Auto weg): Werkstatt-Modus beenden
-    if (this.state && (C.state !== 'drive' || C.car !== this.car || this.survival.dead)) this.abort();
+    if (this.state && !this.sale && (C.state !== 'drive' || C.car !== this.car || this.survival.dead)) this.abort();
     if (!this.state) {
       const car = C.driving && !C.auto ? C.car : null;
       const pp = C.state === 'foot' ? C.player.position : null;
+      this.buildT = (this.buildT || 0) - 1;
       for (const b of this.bays) {
         let want = 0;
         if (car) {
+          // in der Nähe: Halle Stück für Stück vorbereiten (alle paar Bilder ein Schritt)
+          if (this.buildT <= 0 && Math.abs(car.x - b.door.x) + Math.abs(car.z - b.door.z) < APPROACH) { this.halls.approach(b); this.buildT = 5; }
           const { a, l } = this.rel(b, car.x, car.z);
           const zone = a > 0.3 && a < TRIGGER_DIST && Math.abs(l) < b.door.w / 2 + 4 && Math.abs((car.y || 0) - b.door.y) < 2.5;
           if (!zone) b.lock = b.warned = false;
@@ -183,13 +173,12 @@ export class Workshops {
       }
     }
     for (const b of this.bays) this.animateDoor(b, dt);
-    // Hallenlicht, solange die Kamera in der Halle ist
-    if (this.dayNight) {
-      const want = this.cam.mode === 'orbit' ? 1 : 0;
-      const D = this.dayNight;
-      D.studio = (D.studio || 0) + (want - (D.studio || 0)) * Math.min(1, dt * 2.2);
-      if (D.studio < 0.002 && !want) D.studio = 0;
+    if (this.state === 'enter') {
+      this.shutBehind(dt);
+      if ((this.buildT = (this.buildT || 0) - 1) <= 0) { this.halls.approach(this.bay); this.buildT = 5; } // Rest der Halle während der Einfahrt
     }
+    if (this.state === 'inside') this.stay(dt);
+    if (this.state === 'exit') this.gap(dt);
     if (this.state && this.path?.done) this.pathDone();
   }
 
@@ -200,6 +189,7 @@ export class Workshops {
     this.bay = b;
     this.car = car;
     this.fast = false;
+    this.shutT = 0;
     b.target = 1;
     this.path = this.enterPath(b, car);
     this.v = Math.max(0, car.speed);
@@ -304,7 +294,8 @@ export class Workshops {
     const t = this.traffic.types[c.type];
     const f = this.fast ? 3 : 1;
     const remain = P.len - this.s;
-    let vt = Math.min(P.cruise * f, Math.sqrt(2 * DECEL * f * Math.max(0, remain)) + 0.05);
+    let vt = P.roll ? P.cruise * f : Math.min(P.cruise * f, Math.sqrt(2 * DECEL * f * Math.max(0, remain)) + 0.05);
+    if (P.hold !== undefined && this.s < P.hold + 0.3) vt = Math.min(vt, Math.sqrt(2 * DECEL * f * Math.max(0, P.hold - this.s))); // Lücke im Verkehr abwarten
     if (P.gate !== undefined && b.k < 0.92) vt = Math.min(vt, Math.sqrt(2 * DECEL * Math.max(0, P.gate - this.s)));
     if (P.waitDoor && b.k < 0.9) vt = 0;
     const dv = vt - this.v;
@@ -326,168 +317,319 @@ export class Workshops {
     c.air = false;
     c.autoGas = dv > 0.05 && this.v > 0.1 ? 0.3 : 0;
     c.autoBrake = dv < -0.1 && this.v > 0.2;
-    if (remain < 0.01 && this.v < 0.06) {
+    if (P.roll ? P.len - this.s < 0.02 : remain < 0.01 && this.v < 0.06) {
       P.done = true;
-      c.speed = 0;
-      this.v = 0;
+      if (!P.roll) c.speed = this.v = 0;
     }
   }
 
   pathDone() {
-    const P = this.path;
     this.path = null;
-    if (this.state === 'enter') {
-      this.state = 'inside';
-      document.body.classList.remove('shop-anim');
-      // Kamera durchs Tor in die Halle, dann Tor zu und Menü auf
-      const c = this.car;
-      this.orbit.yaw = c.heading + Math.PI + 0.7;
-      this.orbit.pitch = ORBIT.pitch;
-      this.orbit.dist = ORBIT.dist;
-      this.camTo('orbit', 1.4, true);
-      this.closeT = 1.1;
-      this.onArrive?.(this.bay, c);
-    } else if (this.state === 'exit' && P) {
-      this.finish();
+    if (this.state === 'exit') this.finish();
+  }
+
+  /** Auto ist durchs Tor: Tor zu, kurz danach schwarz. */
+  shutBehind(dt) {
+    const b = this.bay;
+    const c = this.car;
+    const L2 = this.traffic.types[c.type].length / 2;
+    if (this.rel(b, c.x, c.z).a > -(L2 + 0.3)) return;
+    b.target = 0;
+    this.shutT += dt * (this.fast ? 3 : 1);
+    if (this.shutT > 0.55 && !this.arriving) {
+      this.arriving = this.fader.run(() => { this.arriving = false; if (this.state === 'enter') this.arrive(); }, { hold: 0.12, done: () => this.greet() });
     }
+  }
+
+  // ---------- In der Halle ----------
+
+  /** Hinter der Schwarzblende: Auto auf die Bühne der Halle stellen. */
+  arrive() {
+    const b = this.bay;
+    const c = this.car;
+    const L2 = this.traffic.types[c.type].length / 2;
+    this.path = null;
+    this.v = 0;
+    b.target = 0;
+    b.open = 0;
+    // hier stünde es, wenn das Spiel jetzt geschlossen würde (garage.js)
+    c.shopPos = { x: b.door.x + b.nx * (L2 + 1.6), y: b.door.y, z: b.door.z + b.nz * (L2 + 1.6), heading: b.hin };
+    c.indoor = true;
+    if (c.dmg && c.dmg.fire > 0 && !c.dmg.dead) { c.dmg.fire = 0; c.dmg.hp = Math.max(1, c.dmg.hp); } // gelöscht
+    this.state = 'inside';
+    this.carCtl.stopEngine();
+    this.halls.enter(b, c);
+    this.carCtl.player.position.set(c.x, c.y, c.z);
+    document.body.classList.remove('shop-anim');
+    // Kamera schräg von vorne: Auto und Mechaniker im Bild, langsamer Schwenk
+    const o = this.orbit;
+    o.yaw = c.heading + 0.2;
+    o.pitch = 0.16;
+    o.dist = 7.4;
+    this.focus = { yaw: c.heading + this.frontYaw, pitch: 0.2, dist: 6.3, t: 4, k: 0.9 };
+    this.cam.mode = 'orbit';
+    this.cam.t = this.cam.T = 1;
+    this.shift = 0;
+    this.menuT = 0;
+    this.greeted = false;
+  }
+
+  /** Bild wieder da: der Mechaniker begrüßt einen, kurz danach kommt das Menü. */
+  greet() {
+    if (this.state !== 'inside' || this.greeted) return;
+    this.greeted = true;
+    this.menuT = 1.5;
+    this.halls.greet(this.onGreet?.(this.bay, this.car) || 'back');
+  }
+
+  stay(dt) {
+    if (!this.greeted && !this.fader.active) this.greet();
+    if (this.menuT > 0 && (this.menuT -= dt) <= 0) this.onArrive?.(this.bay, this.car);
+    const J = this.fadeJob;
+    if (J && (J.t -= dt) <= 0 && this.fader.run(J.work, { hold: 0.15 })) this.fadeJob = null;
+  }
+
+  /** Umbau-Szene: Menü weg, Bühne hoch, Arbeit, fertig. apply() übernimmt den Kauf mittendrin. */
+  work(kind, color, apply, done) {
+    if (this.state !== 'inside' || this.working) return false;
+    this.working = true;
+    document.body.classList.add('shop-work');
+    const h = this.car.heading;
+    const spray = kind === 'paint' || kind === 'glass';
+    this.focus = { yaw: h + (spray ? 0.75 : -0.95), pitch: spray ? 0.24 : 0.12, dist: spray ? 6.8 : 6, t: 2.6, k: 3.4 };
+    const ok = this.halls.work(kind, color, apply, () => {
+      this.working = false;
+      document.body.classList.remove('shop-work');
+      done?.();
+    });
+    if (!ok) { this.working = false; document.body.classList.remove('shop-work'); }
+    return ok;
   }
 
   // ---------- Rausfahren ----------
 
-  /** Aus dem Menü: Tor auf, rückwärts hinaus. */
+  /** Aus dem Menü: Abschied, schwarz, draußen vor dem Tor weiter. */
   leave() {
-    if (this.state !== 'inside') return;
+    if (this.state !== 'inside' || this.leaving) return;
+    this.halls.say('bye');
+    this.menuT = 0;
+    this.leaving = true;
+    this.setShift(0);
+    this.fadeTo(0.5, () => { if (this.state === 'inside') this.depart(); });
+  }
+
+  /** In t Sekunden abblenden und im Schwarzen work ausführen (läuft gerade noch eine Blende: gleich danach). */
+  fadeTo(t, work) {
+    this.fadeJob = { t, work };
+  }
+
+  /** Auto zurück in das echte Gebäude, Nase zum Tor. */
+  backToBay(heading) {
     const b = this.bay;
     const c = this.car;
+    this.halls.leave();
+    c.indoor = false;
+    c.x = b.stop.x;
+    c.z = b.stop.z;
+    c.y = b.door.y;
+    c.heading = heading;
+    c.pitch = c.groll = c.steer = c.speed = c.vy = 0;
+    this.traffic.vertical(c, 0.016);
+    this.carCtl.player.position.set(c.x, c.y, c.z);
+  }
+
+  /** Hinter der Schwarzblende: Kamera draußen, Tor geht auf, vorwärts hinaus. */
+  depart() {
+    const b = this.bay;
+    const c = this.car;
+    this.leaving = false;
     this.state = 'exit';
     this.fast = false;
+    this.waitT = 0;
+    this.backToBay(b.hin + Math.PI);
+    this.carCtl.startEngine();
+    b.open = 0;
     b.target = 1;
-    this.closeT = 0;
     this.path = this.exitPath(b, c);
     this.v = 0;
     this.s = 0;
     document.body.classList.add('shop-anim');
-    this.setShift(0);
-    this.camTo('shot', 1.5, true);
+    this.camTo('shot', 0.01);
+    this.cam.t = 1;
+    this.shift = 0;
+    this.updateCamera(0, null);
+    this.settle();
   }
 
+  /** Nach dem Ortswechsel: Umgebung sofort für die neue Kamera aufbauen (noch hinter der Blende). */
+  settle() {
+    const p = this.camera.position;
+    this.world.update(0, p);
+    this.world.rooms.update(0, p, true);
+    this.traffic.updateLod(p);
+  }
+
+  /** Vorwärts durchs Tor, dann im Bogen auf die Straße (rechts, sonst links, sonst geradeaus). */
   exitPath(b, c) {
-    const t = this.traffic.types[c.type];
-    const L2 = t.length / 2;
-    const e1 = { x: b.door.x + b.nx * (L2 + 1.2), z: b.door.z + b.nz * (L2 + 1.2) };
+    const T = TURN[b.id] || TURN.city;
+    const A = T.a - T.r; // hier beginnt der Bogen (Abstand vom Tor)
+    const pt = (a, l) => ({ x: b.door.x + b.nx * a - b.nz * l, z: b.door.z + b.nz * a + b.nx * l }); // l: + = rechts
+    const a0 = this.rel(b, c.x, c.z).a;
     const pts = [];
-    const m = Math.ceil(Math.hypot(e1.x - c.x, e1.z - c.z) / 0.25);
-    for (let i = 0; i <= m; i++) pts.push({ x: c.x + ((e1.x - c.x) * i) / m, z: c.z + ((e1.z - c.z) * i) / m });
-    // Bogen: das Heck schwenkt zu einer Seite, am Ende steht das Auto quer vor dem Tor
-    let arc = null;
-    for (const sg of [this.shotSide || 1, -(this.shotSide || 1)]) {
-      const sx = -b.nz * sg;
-      const sz = b.nx * sg;
-      const ex = e1.x + (b.nx + sx) * ARC_R;
-      const ez = e1.z + (b.nz + sz) * ARC_R;
-      const he = Math.atan2(-sx, -sz);
-      const ok = !this.garage?.fits || this.garage.fits(c.type, ex, ez, he, { ignore: c });
-      if (ok) { arc = { sx, sz }; break; }
+    const n0 = Math.ceil((A - a0) / 0.25);
+    for (let i = 0; i <= n0; i++) pts.push(pt(a0 + ((A - a0) * i) / n0, 0));
+    let turn = 0;
+    const free = (a, l, h) => {
+      const q = pt(a, l);
+      const conflicts = [];
+      // (fahrende Autos stören nicht: auf die wird gewartet)
+      return !!this.garage.fits(c.type, q.x, q.z, h, { self: c, yHint: b.door.y + 3, restore: true, conflicts }) && !conflicts.some((o) => !o.ai);
+    };
+    for (const sg of [1, -1]) {
+      const h = Math.atan2(-b.nz * sg, b.nx * sg);
+      if (free(T.a, sg * T.r, h) && free(T.a, sg * (T.r + 4), h)) { turn = sg; break; }
     }
-    if (arc) {
-      const cx = e1.x + arc.sx * ARC_R;
-      const cz = e1.z + arc.sz * ARC_R;
-      const n = 24;
-      for (let i = 1; i <= n; i++) {
-        const phi = (i / n) * (Math.PI / 2);
-        pts.push({
-          x: cx - arc.sx * ARC_R * Math.cos(phi) + b.nx * ARC_R * Math.sin(phi),
-          z: cz - arc.sz * ARC_R * Math.cos(phi) + b.nz * ARC_R * Math.sin(phi),
-        });
-      }
-    } else {
-      for (let i = 1; i <= 12; i++) pts.push({ x: e1.x + b.nx * 0.3 * i, z: e1.z + b.nz * 0.3 * i });
-    }
-    const P = this.buildPath(pts, -1, c.heading);
+    if (turn) for (let i = 1; i <= 26; i++) { const f = (i / 26) * (Math.PI / 2); pts.push(pt(A + T.r * Math.sin(f), turn * T.r * (1 - Math.cos(f)))); }
+    if (turn) for (let i = 1; i <= 6; i++) pts.push(pt(T.a, turn * (T.r + i * 0.25)));
+    else for (let i = 1; i <= 12; i++) pts.push(pt(A + i * 0.25, 0));
+    this.shotSide = turn ? -turn : 1; // Kamera auf der anderen Seite
+    const P = this.buildPath(pts, 1, c.heading);
     P.cruise = CRUISE_OUT;
     P.waitDoor = true;
+    P.roll = true; // rollt am Ende weiter
+    P.hold = Math.max(0, -a0 - this.traffic.types[c.type].length / 2 + 0.6); // Nase am Tor
+    P.end = pt(T.a, turn * T.r);
     return P;
+  }
+
+  /** Vor dem Rausrollen kurz warten, wenn auf der Spur gerade jemand kommt. */
+  gap(dt) {
+    const P = this.path;
+    if (!P || P.hold === undefined || this.bay.k < 0.9) return;
+    this.waitT += dt;
+    const clear = !this.traffic.cars.some((o) => {
+      if (!o.active || o === this.car || Math.abs(o.speed) < 1 || Math.abs((o.y || 0) - this.bay.door.y) > 3) return false;
+      const dx = P.end.x - o.x;
+      const dz = P.end.z - o.z;
+      const f = dx * Math.sin(o.heading) + dz * Math.cos(o.heading);
+      const l = Math.abs(dx * Math.cos(o.heading) - dz * Math.sin(o.heading));
+      return f > -7 && f < 8 + o.speed * 2.2 && l < 3.2;
+    });
+    if (clear || this.waitT > GAP_WAIT || this.fast) P.hold = undefined;
+  }
+
+  /** Aufräumen: Steuerung zurück an den Spieler. */
+  release() {
+    const c = this.car;
+    if (c) { c.shopPos = null; c.indoor = false; c.autoGas = 0; c.autoBrake = false; }
+    this.state = null;
+    this.bay = null;
+    this.path = null;
+    this.focus = null;
+    this.working = this.leaving = this.arriving = this.sale = false;
+    this.menuT = 0;
+    this.fadeJob = null;
+    this.carCtl.auto = null;
+    this.controls.setLookAll?.(false);
+    this.controls.reset?.();
+    document.body.classList.remove('in-shop', 'shop-anim', 'shop-work');
+    this.setShift(0);
+    this.shift = 0;
+    this.applyShift(0);
+    this.cam.mode = null;
   }
 
   finish() {
     const b = this.bay;
     const c = this.car;
+    const v = this.v;
     b.target = 0;
     b.lock = true;
-    this.state = null;
-    this.bay = null;
-    this.carCtl.auto = null;
-    c.autoGas = 0;
-    c.autoBrake = false;
-    c.speed = 0;
-    this.controls.setLookAll?.(false);
-    this.controls.reset?.();
-    document.body.classList.remove('in-shop', 'shop-anim');
-    this.setShift(0);
-    this.applyShift(0);
+    this.release();
+    c.speed = v; // rollt weiter, der Spieler übernimmt
     this.carCtl.refreshTune?.();
     // Kamera: hinter das Auto, weich von der festen Einstellung überblenden
     this.tpCam.yaw = c.heading + Math.PI;
     this.tpCam.pitch = 0.26;
-    this.handoff = { t: 0, T: 0.9, from: this.camera.position.clone(), fromQ: this.camera.quaternion.clone() };
-    this.cam.mode = null;
+    this.handoff = { t: 0, T: 1.1, from: this.camera.position.clone(), fromQ: this.camera.quaternion.clone() };
     this.onLeave?.();
+    this.garage?.save?.();
   }
 
-  /** Geklautes Auto verkauft: man steigt in der Halle aus, die Kamera geht zurück zur Figur. */
-  endForSale() {
-    if (!this.state) return;
-    const c = this.car;
-    this.state = null;
-    this.bay = null;
-    this.path = null;
-    this.carCtl.auto = null;
-    c.speed = 0;
-    c.autoGas = 0;
-    c.autoBrake = false;
-    this.controls.setLookAll?.(false);
-    this.controls.reset?.();
-    document.body.classList.remove('in-shop', 'shop-anim');
+  /** Geklautes Auto verkauft: der Mechaniker bedankt sich, danach steht man zu Fuß vor dem geschlossenen Tor. */
+  endForSale(done) {
+    if (this.state !== 'inside' || this.sale) return;
+    this.sale = true;
     this.setShift(0);
-    this.applyShift(0);
-    this.tpCam.yaw = c.heading + Math.PI * 0.6;
-    this.tpCam.pitch = 0.3;
-    this.handoff = { t: 0, T: 1.1, from: this.camera.position.clone(), fromQ: this.camera.quaternion.clone() };
-    this.cam.mode = null;
+    this.halls.say('sold');
+    this.fadeTo(2, () => {
+      if (!this.sale) return;
+      const b = this.bay;
+      const c = this.car;
+      this.backToBay(b.hin);
+      b.lock = true;
+      this.release();
+      this.carCtl.forceExit(true);
+      this.traffic.removeCar(c);
+      c.sold = false;
+      // zu Fuß neben dem Tor, Blick zur Straße
+      const l = b.door.w / 2 + 0.4;
+      const x = b.door.x + b.nx * 1.9 - b.nz * l;
+      const z = b.door.z + b.nz * 1.9 + b.nx * l;
+      const P = this.carCtl.player;
+      const h = b.hin + Math.PI - 0.5;
+      P.position.set(x, this.world.groundHeightAt(x, z, b.door.y + 1.5), z);
+      P.velocity.set(0, 0, 0);
+      P.onGround = true;
+      P.heading = h;
+      P.object.rotation.set(0, h, 0);
+      this.tpCam.yaw = h + Math.PI;
+      this.tpCam.pitch = 0.2;
+      this.tpCam.initialized = false;
+      this.tpCam.update(0.016, P.position);
+      this.settle();
+      done?.();
+    });
   }
 
   /** Spiel neu gestartet / gestorben o. Ä.: Werkstatt-Modus sofort beenden. */
   abort() {
     if (!this.state) return;
     const b = this.bay;
+    const c = this.car;
     if (b) { b.target = 0; b.lock = true; }
-    this.state = null;
-    this.bay = null;
-    this.path = null;
-    this.carCtl.auto = null;
-    this.controls.setLookAll?.(false);
-    document.body.classList.remove('in-shop', 'shop-anim');
-    this.setShift(0);
-    this.applyShift(0);
-    this.cam.mode = null;
+    if (this.halls.active) {
+      this.halls.leave();
+      // das Auto steht dann vor dem Tor
+      const p = c.shopPos;
+      if (p) { c.x = p.x; c.y = p.y; c.z = p.z; c.heading = p.heading; c.speed = 0; }
+      c.indoor = false;
+      this.traffic.writeMatrices(c);
+      this.halls.voice.stop();
+    }
+    this.release();
     this.onLeave?.();
   }
 
   // ---------- Kamera ----------
 
+  /** Blick schräg von vorn; am Flugplatz steiler, sonst steht eine Säule der Hebebühne vor dem Auto. */
+  get frontYaw() {
+    return this.bay?.id === 'airfield' ? 0.32 : 0.66;
+  }
+
   get camActive() {
     return !!this.cam.mode;
   }
 
-  /** Neue Einstellung, weich vom aktuellen Bild aus (via: durch das Tor). */
-  camTo(mode, T, via = false) {
+  /** Neue Einstellung, weich vom aktuellen Bild aus. */
+  camTo(mode, T) {
     const C = this.cam;
     C.from.copy(this.camera.position);
     C.fromQ.copy(this.camera.quaternion);
     C.mode = mode;
     C.t = 0;
     C.T = T;
-    C.via = via;
   }
 
   /** Feste Einstellung draußen vor dem Tor (schräg, etwas erhöht). */
@@ -497,8 +639,8 @@ export class Workshops {
     const side = this.shotSide || 1;
     const sx = -b.nz * side;
     const sz = b.nx * side;
-    _v.set(d.x + b.nx * 2, d.y + 2.4, d.z + b.nz * 2);
-    _v2.set(b.nx * 9.5 + sx * 5.2, 1.2, b.nz * 9.5 + sz * 5.2);
+    _v.set(d.x + b.nx * 2, d.y + 2.6, d.z + b.nz * 2);
+    _v2.set(b.nx * 9.2 + sx * 5.4, 1.5, b.nz * 9.2 + sz * 5.4);
     const len = _v2.length();
     _v2.divideScalar(len);
     const hit = this.world.raycast ? this.world.raycast(_v, _v2, len) : null;
@@ -511,21 +653,12 @@ export class Workshops {
   /** Kreisende Kamera in der Halle (durch die Wände begrenzt). */
   orbitPose(pos, target) {
     const c = this.car;
-    const R = this.bay.room;
     const o = this.orbit;
     target.set(c.x, (c.y || 0) + 0.7, c.z);
     const cp = Math.cos(o.pitch);
     _v2.set(Math.sin(o.yaw) * cp, Math.sin(o.pitch), Math.cos(o.yaw) * cp);
-    // Abstand bis zur Hallenwand / Decke
-    let maxD = o.dist;
-    const lx = (target.x - R.cx) * R.ux + (target.z - R.cz) * R.uz;
-    const lz = -(target.x - R.cx) * R.uz + (target.z - R.cz) * R.ux;
-    const dx = _v2.x * R.ux + _v2.z * R.uz;
-    const dz = -_v2.x * R.uz + _v2.z * R.ux;
-    if (Math.abs(dx) > 1e-4) maxD = Math.min(maxD, ((dx > 0 ? R.hl : -R.hl) - lx) / dx);
-    if (Math.abs(dz) > 1e-4) maxD = Math.min(maxD, ((dz > 0 ? R.hw : -R.hw) - lz) / dz);
-    if (_v2.y > 1e-4) maxD = Math.min(maxD, (R.y1 - target.y) / _v2.y);
-    pos.copy(target).addScaledVector(_v2, Math.max(1.2, maxD));
+    // nur so weit weg, wie die Halle Platz lässt
+    pos.copy(target).addScaledVector(_v2, this.halls.active ? this.halls.reach(target, _v2, o.dist) : o.dist);
   }
 
   /** Kamera im Werkstatt-Modus (statt der normalen Verfolgerkamera). */
@@ -534,22 +667,19 @@ export class Workshops {
     if (this.state === 'inside' && input) {
       // Wischen: um das Auto herum; zwei Finger / Mausrad: Abstand
       const o = this.orbit;
+      if (!input.lookX && !this.focus) o.yaw += dt * 0.012; // ganz leichte Bewegung
       o.yaw -= input.lookX * 1.0;
       o.pitch = THREE.MathUtils.clamp(o.pitch + input.lookY * 0.8, 0.02, 0.95);
       if (input.zoom && input.zoom !== 1) o.dist = THREE.MathUtils.clamp(o.dist / input.zoom, ORBIT.min, ORBIT.max);
       if (this.focus) {
         // Vorgabe beim Wechsel der Kategorie (z. B. Felgen: von der Seite) – weich anfahren
         const F = this.focus;
-        const k = 1 - Math.exp(-dt * 3);
+        const k = 1 - Math.exp(-dt * (F.k || 3));
         o.yaw += wrap(F.yaw - o.yaw) * k;
         o.pitch += (F.pitch - o.pitch) * k;
         o.dist += (F.dist - o.dist) * k;
         F.t -= dt;
         if (F.t <= 0 || input.lookX || input.lookY) this.focus = null;
-      }
-      if (this.closeT > 0) {
-        this.closeT -= dt;
-        if (this.closeT <= 0) this.bay.target = 0;
       }
     }
     C.t += dt * (this.fast ? 2 : 1);
@@ -563,24 +693,13 @@ export class Workshops {
     if (e >= 1) {
       this.camera.position.copy(pos);
       this.camera.quaternion.copy(_q);
-    } else if (C.via) {
-      // quer durchs Tor: Zwischenpunkt mittig in der Toröffnung
-      const d = this.bay.door;
-      const vx = d.x + this.bay.nx * 0.2;
-      const vy = d.y + Math.min(d.h - 0.6, 2.4);
-      const vz = d.z + this.bay.nz * 0.2;
-      const u = e;
-      const a = (1 - u) * (1 - u);
-      const b2 = 2 * (1 - u) * u;
-      const c2 = u * u;
-      this.camera.position.set(a * C.from.x + b2 * vx + c2 * pos.x, a * C.from.y + b2 * vy + c2 * pos.y, a * C.from.z + b2 * vz + c2 * pos.z);
-      this.camera.quaternion.slerpQuaternions(C.fromQ, _q, e);
     } else {
       this.camera.position.lerpVectors(C.from, pos, e);
       this.camera.quaternion.slerpQuaternions(C.fromQ, _q, e);
     }
     // Menü rechts: Bild nach links schieben (Auto mittig im freien Bereich)
-    this.applyShift(C.mode === 'orbit' ? this.viewShift * e : 0);
+    this.shift = (this.shift || 0) + ((C.mode === 'orbit' && !this.working ? this.viewShift : 0) - (this.shift || 0)) * (1 - Math.exp(-dt * 5));
+    this.applyShift(this.shift);
   }
 
   /** Nach der normalen Kamera: weiche Übergabe zurück an die Verfolgerkamera. */
@@ -602,7 +721,7 @@ export class Workshops {
     const h = this.car.heading;
     const V = {
       rear: { yaw: h + Math.PI + 0.55, pitch: 0.3, dist: 6.4 },
-      front: { yaw: h + 0.65, pitch: 0.26, dist: 6.2 },
+      front: { yaw: h + this.frontYaw, pitch: 0.26, dist: 6.2 },
       side: { yaw: h + 0.72, pitch: 0.08, dist: 5.1 },
       low: { yaw: h + 0.85, pitch: 0.06, dist: 6 },
       top: { yaw: h + Math.PI + 0.9, pitch: 0.6, dist: 6.6 },

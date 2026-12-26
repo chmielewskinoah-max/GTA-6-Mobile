@@ -294,7 +294,7 @@ export class PhotoMode {
     this.hour0 = this.dayNight.hour;
     this.seen = this.player.object.visible;
     const at = this.stats.place();
-    this.placeName = this.world.rooms.inside?.detached ? 'Skyline Residenz' : at.name;
+    this.placeName = this.world.rooms.inside?.detached && !this.world.rooms.inside.hall ? 'Skyline Residenz' : at.name;
     this.keys.clear();
     this.pts.clear();
     this.resetStick();

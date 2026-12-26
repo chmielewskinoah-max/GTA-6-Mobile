@@ -92,13 +92,16 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - Das eigene Auto lässt sich **ohne Einschlagen** öffnen (Funkschlüssel: Blinker leuchten kurz, Piepton) und schließt sich nach dem Aussteigen selbst ab. Beim Einsteigen steht „Dein Fahrzeug“ unter dem Modellnamen. Zu Fuß zeigt eine blaue Markierung mit Entfernung, wo es steht. Fremde und geklaute Autos verhalten sich wie bisher und lassen sich nicht anfordern
   - **Zerstört?** Die **Versicherung** ersetzt das Auto gegen eine kleine Gebühr (1,5 % vom Neupreis, mindestens $1.000). Nach 30 Sekunden steht es repariert in der Garage. Man verliert es nie
   - **Gespeichert** im Browser (bleibt nach Neuladen/Neustart): Kontostand, gekaufte Autos mit Modell, Farbe, Kennzeichen, Schäden, Upgrades, Standort draußen und das aktive Fahrzeug
-- **Werkstatt (0.42.0)** – drei Werkstätten mit Rolltor: in der Stadt, am Flugplatz und neu an der Tankstelle (Schraubenschlüssel auf Minimap und Karte):
-  - **Reinfahren**: langsam (unter ca. 50 km/h auf dem Tacho) gerade aufs geschlossene Rolltor zufahren. Das Tor rollt hoch, das Auto fährt von selbst hinein und hält auf der Hebebühne, die Kamera fährt mit durchs Tor, dahinter schließt sich das Tor. Tippen beschleunigt die Fahrt. In der Halle ist es immer hell (auch nachts)
+- **Werkstatt (0.42.0, neu gestaltet in 0.52.0)** – drei Werkstätten mit Rolltor (Schraubenschlüssel auf Minimap und Karte), jede mit eigenem Stil und eigenem Mechaniker: **Mira Customs** in der Stadt (dunkle Tuning-Halle mit Lichtleisten), **Graham Aero & Auto Technik** am Flugplatz (große, helle Technikhalle), **Earl's Garage** an der Tankstelle (gemütliche alte Schrauberwerkstatt):
+  - **Reinfahren**: langsam (unter ca. 50 km/h auf dem Tacho) gerade aufs geschlossene Rolltor zufahren. Ab etwa 14 m fährt das Auto von selbst: die Kamera steht draußen, das Tor rollt hoch, das Auto rollt hinein, kurz wird das Bild schwarz – dann steht man in der Halle. Tippen beschleunigt die Fahrt
+  - **Begrüßung**: der Mechaniker winkt und spricht Englisch (mit Untertitel), je nach Besuch anders: beim ersten Mal, bei einem beschädigten oder fast schrottreifen Auto, bei einem geklauten Auto, nachts. Lautstärke über „Umgebungsgeräusche“
+  - **Umbau-Szene** bei Reparatur und Kauf: Hebebühne hoch, Schlagschrauber und Funken (oder Sprühnebel beim Lack), fertig – etwa 2,5 Sekunden, Tippen überspringt
+  - **Rausfahren**: kurz schwarz, Kamera draußen, Tor auf, das Auto fährt vorwärts hinaus und biegt ab; man kann sofort übernehmen
   - **Menü rechts**, das Auto bleibt links im Bild; wischen dreht die Kamera ums Auto, zwei Finger (Mausrad) zoomen. Das Spiel läuft weiter
   - **Zuerst Reparatur** (nur wenn das Auto beschädigt ist): Zustand in Prozent, Liste der Schäden, „Reparieren · $…“ – der Preis hängt vom Schaden und vom Neupreis ab (z. B. Fiamma mit 60 % Zustand $5.250). „Ohne Reparatur weiter“ geht auch. Das gilt auch für geklaute Autos
   - **Eigenes Auto – Leistung**: Motor, Turbo, Bremsen, Reifen & Fahrwerk je in drei Stufen. Der Preis ist ein Anteil vom Neupreis (Motor 4/8/14 %, Turbo 5/9/15 %, Bremsen 2/4/7 %, Reifen 3/6/10 %). Oben stehen 0–100, 0–200, Spitze, Bremskraft und Grip – beim Antippen einer Stufe mit Pfeil der neue Wert. Zurück auf eine kleinere Stufe ist kostenlos. Mit Turbo zeigt der Tacho unten eine **BOOST**-Anzeige (Ladedruck baut sich beim Vollgas auf)
   - **Eigenes Auto – Optik**: **Lack** (Farbe, Lackart Glanz/Metallic/Matt/Perleffekt, Dach in Zweitfarbe), **Felgen** (Serie + 5 Designs, 7 Farben), **Spoiler** (Abrisskante, Heckflügel, GT-Flügel), **Fahrwerk** (−3 / −6 cm tiefer), **Scheiben** (drei Tönungen), **Neon** (8 Farben, leuchtet nachts kräftig unter dem Auto). Antippen zeigt die Auswahl sofort am Auto, „Kaufen · $…“ übernimmt sie, beim Wechseln der Kategorie wird die Vorschau verworfen. Die Kamera dreht passend (z. B. Felgen von der Seite, Spoiler von hinten)
-  - **Geklautes Auto**: statt Upgrades „Verkaufen · $…“ – man steigt in der Halle aus, das Tor geht für den Weg nach draußen auf
+  - **Geklautes Auto**: statt Upgrades „Verkaufen · $…“ – der Mechaniker nimmt es, danach steht man zu Fuß vor dem Tor
   - **Rausfahren**: das Tor geht auf, das Auto setzt rückwärts hinaus und schwenkt auf die Straße, dann übernimmt man wieder, das Tor schließt sich
   - Alle Upgrades und die Optik gehören zum Fahrzeug und bleiben gespeichert
 - **Begehbare Gebäude** (in Räumen rückt die Kamera näher heran und bleibt unter der Decke; nachts sind die Räume beleuchtet):
@@ -160,6 +163,13 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Neue Werkstätten (0.52.0)**: Die drei Werkstätten sind komplett neu, innen und außen:
+  - **Neuer Ablauf**: Rolltor zu, langsam ranfahren, das Auto fährt von selbst hinein. Die Kamera bleibt draußen, bis das Bild kurz schwarz wird, dann steht man in der Halle. Raus geht es vorwärts mit eigener Szene
+  - **Drei große Hallen** mit eigenem Stil und vielen Details (Werkzeugwände, Motorständer, Reifenregale, Felgenwand, Büro mit Treppe, Kleinflugzeug, Ofen, Sofa mit Teppich, schlafender Hund …) statt der einfachen Garagen
+  - **Drei Mechaniker** – Mira, Graham und Earl – mit eigener englischer Stimme und Untertiteln. Sie winken, laufen durch die Halle, arbeiten am Auto und sagen je nach Lage etwas anderes
+  - **Umbau-Szene** mit Hebebühne, Schlagschrauber, Funken oder Sprühnebel; das Auto verändert sich mitten in der Szene. Tippen überspringt
+  - **Außen**: eigene Fassade, eigenes Schild und eigenes Rolltor je Werkstatt, nachts beleuchtet; neue Geräusche (Rolltor, Hebebühne, Schrauber, Radio in der Halle)
+  - Die Hallen werden beim Heranfahren in kleinen Schritten vorbereitet, damit nichts ruckelt; von innen wird die Stadt nicht mitgezeichnet. Auf iPhone und iPad noch nicht getestet
 - **Aufgeräumt (0.51.1)**: Der Code der alten Stadt ist komplett entfernt (rund 1.400 Zeilen weniger), Aussehen und Verhalten sind gleich geblieben. Behoben: Auf der Karte und Minimap war die Panoramastraße nicht mit der Stadt verbunden.
 - **Neue Stadt (0.51.0)**: Das alte, quadratische Straßenraster ist weg. Die Stadt wurde komplett neu geplant und gebaut:
   - **Straßennetz**: 48 Straßen mit Kurven, Alleen, Ringen und Gassen statt Schachbrett, dazu eine Ringstraße um den Sternplatz; Ampeln stehen nur an großen Kreuzungen. Es geht spürbar bergauf und bergab – vom Hafen auf Meereshöhe bis zum Nordhang (gut 20 m) und weiter auf den Villenhügel (rund 80 m)
@@ -380,7 +390,7 @@ Noch nicht umgesetzt – kommt in den nächsten Updates:
 | Auto-Knopf oben rechts: eigene Fahrzeuge, Händler | V |
 | Handy-Knopf oben rechts: Nachrichten, Statistik, Erfolge, Fotos | H (Esc zurück) |
 | Fotomodus (Handy → Kamera): Joystick links fliegen, ▲▼ hoch/runter, wischen = umsehen, zwei Finger = Zoom | O; WASD fliegen, E/Q hoch/runter, Shift schneller, Maus ziehen, Mausrad Zoom, Leertaste Auslöser, H Knöpfe ausblenden, Esc Ende |
-| Werkstatt: langsam aufs Rolltor zufahren (fährt dann von selbst hinein); im Menü antippen = Vorschau, „Kaufen“, „Rausfahren“; wischen = um das Auto drehen, zwei Finger = zoomen; Tippen bei der Ein-/Ausfahrt = schneller | genauso, Maus ziehen / Mausrad |
+| Werkstatt: langsam aufs Rolltor zufahren (fährt dann von selbst hinein); im Menü antippen = Vorschau, „Kaufen“ (Umbau-Szene, Tippen = überspringen), „Rausfahren“; wischen = um das Auto drehen, zwei Finger = zoomen; Tippen bei der Ein-/Ausfahrt = schneller | genauso, Maus ziehen / Mausrad |
 | Minimap antippen: große Karte (ziehen, zwei Finger zoomen, doppelt tippen); Stelle antippen → „Ziel hierhin“ oder „Spawnpunkt hier“ | M (Maus ziehen, Mausrad, +/−, klicken) |
 | Waffenladen: an der Theke „Waffen kaufen“ antippen | E (Esc schließt) |
 | Sporthaus Firngrat: an der Kasse „Ski kaufen“ antippen; Ski anschnallen: im Skigebiet draußen auf dem Schnee im Waffenrad wählen | E (Esc schließt); Tab Waffenrad |
@@ -502,7 +512,14 @@ js/dots.js          Ein gemeinsames Objekt für alle beweglichen Lichtpunkte
 js/damage.js        Schadensmodell der Autos: Beulen, lose Teile, Scheiben, Feuer, Explosion; eigenes Modell auch für getunte Autos (Werkstatt-Optik)
 js/tuning.js        Werkstatt-Daten: Leistungsteile und Preise, Wirkung auf die Fahrphysik, Optik-Auswahl, Sprintzeiten, Reparaturpreis
 js/carlook.js       Werkstatt-Optik am Modell: Zweifarb-Dach, Felgen-Stile, Spoiler, Tieferlegung, Neon
-js/workshop.js      Werkstätten: Rolltore, automatische Ein- und Ausfahrt, Kamera (feste Einstellung, um das Auto drehen), Hallenlicht
+js/workshop.js      Werkstätten: Ablauf (Rolltor, Einfahrt, Blende, Halle, Ausfahrt), Kamera außen und um das Auto
+js/shopfronts.js    Werkstätten von außen: Fassaden, Schilder, Rolltor-Bilder, schlichter Raum hinter dem Tor
+js/halls.js         Werkstatt-Hallen: Aufbau in Schritten, Licht, Hebebühne, Umbau-Szene, Untertitel
+js/hallrooms.js     Die drei Hallen (Stadt, Flugplatz, Tankstelle): Raum, Lampen, Einrichtung
+js/hallprops.js     Werkstatt-Einrichtung als Bausteine (Werkzeugwand, Reifenregal, Motorständer, Kompressor …)
+js/mechanic.js      Mechaniker: Aussehen, Laufen, Winken, Arbeiten mit Schlagschrauber
+js/shopvoice.js     Stimmen der Mechaniker: Sätze, Abspielen, passende Auswahl
+audio/shop-*.mp3    Gesprochene Sätze je Werkstatt (mit freier Sprachsynthese „Kokoro“ erzeugt, Apache-2.0)
 js/tuningui.js      Werkstatt-Menü: Reparatur, Leistung mit Werten, Optik mit Vorschau, Verkaufen, Rausfahren
 js/effects.js       Partikel (Rauch, Feuer, Funken, Wasser, Trümmer), Lichtblitze, Trümmerteile
 js/survival.js      Leben, Unfallschaden, Tod, Todesbildschirm, Wiedereinstieg (Stadt, Unfallort, Spawnpunkt), Start am Spawnpunkt

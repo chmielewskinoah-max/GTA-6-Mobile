@@ -75,7 +75,7 @@ export class Rooms {
   /**
    * Gebäude anmelden. b: { name, inner: [{ mat, geo, shadow }], shell: [...], boxes (Innenraum-Kästen),
    * seals (Kästen, in denen die Kamera sicher drinnen ist), openings ([[Vector3 × 4], Normale nach außen]),
-   * show (Meter), y0 }.
+   * show (Meter), y0 }. detached: Raum für sich hoch über der Karte (Wohnung, Werkstatt-Hallen).
    */
   add(b) {
     const box = new THREE.Box3();
@@ -171,7 +171,8 @@ export class Rooms {
     if (now || this.timer <= 0) {
       this.timer = 0.2;
       for (const B of this.list) {
-        const d = B.box.distanceToPoint(cam);
+        // (Werkstatt-Hallen sind ganz aus, solange man nicht drin ist – sie liegen genau über der echten Werkstatt)
+        const d = B.off ? Infinity : B.box.distanceToPoint(cam);
         const show = B.show * Math.min(1.4, Math.max(0.75, this.detail));
         if (d < show + PREP) this.prepare(B);
         const want = d < show + (B.want ? 12 : 0) && this.facing(B, cam);
@@ -199,7 +200,7 @@ export class Rooms {
   /** Gebäude, in dessen Raum die Kamera sicher steht. */
   sealAt(p) {
     for (const B of this.list) {
-      if (!B.seals.length || B.state !== 'ready' || !B.box.containsPoint(p)) continue;
+      if (B.off || !B.seals.length || B.state !== 'ready' || !B.box.containsPoint(p)) continue;
       for (const s of B.seals) if (inBox(s, p.x, p.y, p.z)) return B;
     }
     return null;
@@ -326,8 +327,9 @@ export class Rooms {
       if (B.detached) {
         // Raum für sich (Wohnung): nur er selbst, Lichter und was darin ist – die Karte bleibt ganz weg
         if (o.isLight || o.userData.roomKeep || this.lit(o)) continue;
+        if (B.vehicles?.(o)) continue; // Halle: Autos (ein Mesh für alle) und das eigene, verformbare Modell
         const c = this.sphere(o).center;
-        if (!B.box.containsPoint(c)) { o.visible = false; this.hidden.push(o); }
+        if ((B.hall && o.userData.outdoor) || !B.box.containsPoint(c)) { o.visible = false; this.hidden.push(o); }
         continue;
       }
       if (this.always(o)) continue;

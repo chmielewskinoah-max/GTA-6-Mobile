@@ -184,6 +184,45 @@ export function buildTemplate(spec) {
     add(box(0.07, 0.2, 0.22), ex.handbag, upper, -(B.torsoW / 2 + 0.04), 0.1, 0);
   }
 
+  if (ex.overall) {
+    // Latzhose: Latz mit Tasche, Träger vorne und hinten gekreuzt, Schnallen
+    const c = ex.overall;
+    const d = darker(c, 0.72);
+    const f = B.torsoD / 2;
+    const w = B.torsoW;
+    add(box(w + 0.012, 0.16, B.torsoD + 0.014), c, upper, 0, 0.2, 0);
+    add(box(w * 0.66, 0.34, 0.016), c, upper, 0, 0.42, f + 0.008);
+    add(box(w * 0.66, 0.018, 0.02), d, upper, 0, 0.585, f + 0.01);
+    add(box(w * 0.34, 0.12, 0.012), d, upper, 0, 0.47, f + 0.019);
+    add(box(0.012, 0.09, 0.014), '#c9ced4', upper, 0.035, 0.5, f + 0.027);
+    add(box(w * 0.6, 0.2, 0.014), c, upper, 0, 0.34, -f - 0.007);
+    for (const s of [1, -1]) {
+      add(box(0.045, 0.12, 0.014), c, upper, s * w * 0.27, 0.645, f + 0.007);
+      add(box(0.045, 0.014, B.torsoD + 0.02), c, upper, s * w * 0.27, 0.706, 0);
+      add(box(0.045, 0.34, 0.012), c, upper, s * w * 0.16, 0.56, -f - 0.007, 0, 0, s * 0.42);
+      add(box(0.05, 0.035, 0.012), '#c9a24a', upper, s * w * 0.27, 0.59, f + 0.018);
+      add(box(0.012, 0.13, 0.15), d, hips, s * (B.hipW / 2 + 0.004), -0.02, 0.02);
+    }
+  }
+  if (ex.tied) {
+    // Overall, Ärmel um die Hüfte geknotet
+    const c = ex.tied;
+    add(box(B.hipW + 0.07, 0.1, 0.32), c, hips, 0, 0.13, -0.005);
+    add(box(B.hipW + 0.03, 0.12, 0.09), darker(c, 0.85), hips, 0, 0.09, -0.15);
+    add(box(0.09, 0.075, 0.06), darker(c, 0.8), hips, 0.02, 0.12, 0.165);
+    for (const s of [1, -1]) add(box(0.065, 0.24, 0.035), c, hips, 0.02 + s * 0.055, -0.02, 0.172, -0.08, 0, s * 0.2);
+  }
+  if (ex.vest) {
+    // Weste mit Reflexstreifen
+    const c = ex.vest;
+    const f = B.torsoD / 2 + 0.012;
+    for (const s of [1, -1]) { add(box(B.torsoW * 0.42, 0.52, 0.02), c, upper, s * B.torsoW * 0.29, 0.43, f); add(box(0.02, 0.5, B.torsoD + 0.02), c, upper, s * (B.torsoW / 2 + 0.01), 0.41, 0); }
+    add(box(B.torsoW + 0.02, 0.54, 0.02), c, upper, 0, 0.43, -f);
+    for (const y of [0.3, 0.42]) { for (const s of [1, -1]) add(box(B.torsoW * 0.42, 0.04, 0.024), '#e8edf0', upper, s * B.torsoW * 0.29, y, f); add(box(B.torsoW + 0.022, 0.04, 0.024), '#e8edf0', upper, 0, y, -f); }
+    add(box(0.07, 0.1, 0.012), '#f4f4f0', upper, 0.12, 0.56, f + 0.014); add(box(0.05, 0.02, 0.014), '#12395f', upper, 0.12, 0.59, f + 0.015);
+  }
+  if (ex.rag) add(box(0.09, 0.2, 0.03), ex.rag, hips, -(B.hipW / 2 - 0.03), -0.06, -0.14, 0.1, 0, 0.08);
+
   add(cyl(0.062, 0.072, 0.1), skin, upper, 0, 0.77, 0);
 
   // ---------- Kopf ----------
@@ -271,6 +310,27 @@ export function buildTemplate(spec) {
     add(box(hw - 0.02, 0.025, 0.15), darker(ex.cap, 0.7), head, 0, hh / 2 - 0.01, fz + 0.065);
   }
 
+  if (ex.glasses) {
+    // Schutzbrille: klare Gläser mit Rahmen
+    for (const sx of [1, -1]) {
+      const gx = 0.06 * sx * (hw / 0.27);
+      for (const y of [0.02, 0.072]) add(box(0.085, 0.009, 0.012), ex.glasses, head, gx, y, fz + 0.022);
+      for (const k of [-0.042, 0.042]) add(box(0.009, 0.06, 0.012), ex.glasses, head, gx + k, 0.046, fz + 0.022);
+      add(box(0.01, 0.012, hd * 0.75), ex.glasses, head, sx * (hw / 2 + 0.012), 0.055, 0.04);
+    }
+    add(box(0.03, 0.01, 0.012), ex.glasses, head, 0, 0.055, fz + 0.024);
+  }
+  if (ex.goggles) {
+    // Schweißerbrille, auf die Stirn geschoben
+    add(box(hw + 0.035, 0.035, hd + 0.035), '#1b1c1f', head, 0, hh / 2 - 0.03, 0);
+    for (const sx of [1, -1]) { add(cyl(0.045, 0.05, 0.05, 12), ex.goggles, head, 0.062 * sx, hh / 2 - 0.02, fz + 0.03, Math.PI / 2 - 0.25); add(cyl(0.036, 0.036, 0.054, 12), '#20303a', head, 0.062 * sx, hh / 2 - 0.02, fz + 0.032, Math.PI / 2 - 0.25); }
+  }
+  if (ex.muffs) {
+    // Gehörschutz um den Hals
+    add(new THREE.TorusGeometry(0.115, 0.014, 6, 16, Math.PI), '#1b1c1f', upper, 0, 0.735, -0.01, -Math.PI / 2 - 0.2);
+    for (const sx of [1, -1]) add(cyl(0.05, 0.055, 0.05, 12), ex.muffs, upper, 0.115 * sx, 0.735, 0.03, 0, 0, Math.PI / 2);
+  }
+
   // ---------- Arme ----------
   const arms = {};
   const longSleeve = ['longsleeve', 'hoodie', 'blouse'].includes(top.type);
@@ -296,7 +356,8 @@ export function buildTemplate(spec) {
     } else {
       add(capsule(B.foreR, 0.2), skin, elbow, 0, -0.13, 0);
     }
-    add(box(B.hand, 0.1, B.hand * 0.78), skin, elbow, 0, -0.31, 0.005);
+    add(box(B.hand, 0.1, B.hand * 0.78), ex.gloves || skin, elbow, 0, -0.31, 0.005);
+    if (ex.gloves) add(cyl(B.foreR + 0.012, B.foreR + 0.016, 0.05), ex.gloves, elbow, 0, -0.245, 0);
     if (ex.watch && side === 1) {
       add(cyl(0.064, 0.064, 0.035), '#4a3020', elbow, 0, -0.245, 0);
       add(box(0.05, 0.045, 0.02), '#9a9a9a', elbow, 0, -0.245, 0.065);

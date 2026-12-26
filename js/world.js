@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { wetSurface } from './wet.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { shopBoards, shopFloor, shopFront, shopPaint } from './shopfronts.js';
 import * as TX from './textures.js';
 import { AIRFIELD, ALPS, TURBINES, POND, PLAY } from './layout.js';
 import { Terrain, baseHeight, carveWater, waterLevelAt, vnoise, fbm, smooth, snowCover, pisteMask } from './terrain.js';
@@ -175,19 +176,10 @@ export function buildWorld(scene, renderer) {
   // ---------- Werkstatt (offene Halle, Einfahrt zur Straße) ----------
   let workshop = null;
   const bays = []; // Werkstätten mit Rolltor (workshop.js): Stadt hier, Flugplatz/Tankstelle aus outskirts.js
-  const workshopSign = (() => {
-    const t = TX.signTexture(renderer, 'WERKSTATT', { bg: '#1f2a36', fg: '#ffd166', glow: '#ffd98a', border: '#ffd166' });
-    const m = new THREE.MeshStandardMaterial({ map: t.map, emissive: 0xffffff, emissiveMap: t.emit, emissiveIntensity: 0, roughness: 0.6 });
-    nightLights.windows.push(m);
-    return m;
-  })();
-  const workshopLight = new THREE.MeshStandardMaterial({ color: 0xf4f1e6, emissive: 0xfff2d0, emissiveIntensity: 0, roughness: 0.5 });
-  nightLights.windows.push(workshopLight);
-  // Innenraum der Werkstatt: leicht warm "beleuchtet", sonst wirkt er im Schatten blau und leer
-  const workshopInner = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, emissive: 0x2a251d });
   /** site: { x, z (Mitte der offenen Vorderseite), y, rot (lokal +z zeigt zur Straße) } */
   function addWorkshop(site) {
     // gebaut wird um den Ursprung (Tor bei z = 0, Straße in +z), dann an die Stelle gedreht
+    const workshopInner = outer.kit.M.int; // Material der Innenräume (mit Grundhelligkeit)
     const cx = 0;
     const fz = 0;
     const oz = 1;
@@ -212,13 +204,13 @@ export function buildWorld(scene, renderer) {
     const bz = fz - oz * D;           // Rückwand
     const cz = (fz + bz) / 2;
     const y = site.y;
-    const wall = '#d9d3c4';
-    const dark = '#55595e';
+    const wall = '#34373d';
+    const dark = '#23262b';
     // Wände (hinten, links, rechts), Dach, Torkasten über der Öffnung
     put('wsInner', workshopInner, propBox(W, H, T, wall).translate(cx, y, bz + oz * T / 2));
     put('wsInner', workshopInner, propBox(T, H, D, wall).translate(cx - W / 2 + T / 2, y, cz));
     put('wsInner', workshopInner, propBox(T, H, D, wall).translate(cx + W / 2 - T / 2, y, cz));
-    put('props', propMat, propBox(W + 0.6, 0.35, D + 0.6, dark).translate(cx, y + H, cz));
+    put('props', propMat, propBox(W + 0.3, 0.35, D + 0.3, dark).translate(cx, y + H, cz - 0.15));
     // Front: Wand mit Rolltor (das Tor selbst baut und bewegt workshop.js)
     const DW = 5.2;
     const DH = 4.3;
@@ -228,35 +220,18 @@ export function buildWorld(scene, renderer) {
       const scx = cx + sx * (DW / 2 + segW / 2);
       put('wsInner', workshopInner, propBox(segW, H, T, wall).translate(scx, y, fzW));
       colliders.push({ minX: scx - segW / 2, maxX: scx + segW / 2, minZ: fzW - T / 2, maxZ: fzW + T / 2, maxY: y + H + 0.4, cam: true });
-      // Führungsschienen des Tors
-      put('props', propMat, propBox(0.14, DH, 0.16, '#7f868d').translate(cx + sx * (DW / 2 + 0.05), y, fz + oz * 0.08));
     }
     put('wsInner', workshopInner, propBox(DW, H - DH, T, wall).translate(cx, y + DH, fzW));
     solid({ minX: cx - DW / 2, maxX: cx + DW / 2, minZ: fzW - T / 2, maxZ: fzW + T / 2, minY: y + DH, maxY: y + H + 0.4, cam: true });
-    // Torkasten außen über der Öffnung
-    put('props', propMat, propBox(DW + 0.5, 0.62, 0.5, '#9aa1a8').translate(cx, y + DH, fz + oz * 0.25));
-    put('props', propMat, propBox(DW + 0.52, 0.05, 0.52, '#7f868d').translate(cx, y + DH + 0.62, fz + oz * 0.25));
     const doorCol = solid({ minX: cx - DW / 2, maxX: cx + DW / 2, minZ: fzW - T / 2 - 0.05, maxZ: fzW + T / 2 + 0.05, maxY: y + DH, cam: true });
-    // Schild über dem Tor
-    const signGeo = new THREE.PlaneGeometry(5.2, 1.3);
-    if (oz > 0) signGeo.rotateY(0); else signGeo.rotateY(Math.PI);
-    put('wsSign', workshopSign, signGeo.translate(cx, y + H + 0.95, fz + oz * 0.02));
-    put('props', propMat, propBox(5.5, 1.5, 0.12, '#1f2a36').translate(cx, y + H + 0.2, fz - oz * 0.06));
-    // Boden mit Markierung, Hebebühne, Werkbank, Reifenstapel, Lampen
-    put('wsInner', workshopInner, propBox(W - 2 * T, 0.02, D - T, '#66686a').translate(cx, y, cz));
-    for (const sx of [-1, 1]) {
-      put('props', propMat, propBox(0.1, 0.03, D - 3, '#e8b93a').translate(cx + sx * 2.1, y + 0.01, cz));
-      put('props', propMat, propBox(0.35, 2.2, 0.35, '#c8302c').translate(cx + sx * 1.6, y, cz - oz * 1.2));
-      put('props', propMat, propBox(0.9, 0.08, 1.6, '#c8302c').translate(cx + sx * 1.6, y + 0.02, cz - oz * 1.2));
-    }
-    put('props', propMat, propBox(3.2, 0.9, 0.7, '#6d4c33').translate(cx - 2.6, y, bz + oz * (T + 0.4)));
-    put('props', propMat, propBox(3.2, 1.4, 0.06, '#9aa1a8').translate(cx - 2.6, y + 1.2, bz + oz * (T + 0.05)));
-    for (let k = 0; k < 4; k++) {
-      const tire = new THREE.CylinderGeometry(0.34, 0.34, 0.24, 14);
-      put('props', propMat, colored(tire, '#1d1d1f').translate(cx + 4.4, y + 0.12 + k * 0.25, bz + oz * (T + 0.6)));
-    }
-    put('props', propMat, colored(new THREE.CylinderGeometry(0.3, 0.3, 0.9, 12), '#2c5d8f').translate(cx + 3.2, y + 0.45, bz + oz * (T + 0.5)));
-    for (const sx of [-2.5, 2.5]) put('wsLight', workshopLight, propBox(0.25, 0.06, D - 3, '#f4f1e6').translate(cx + sx, y + H - 0.08, cz));
+    // Fassade (Schild, Schaufenster, Leisten, Lampen) und schlichter Raum hinter dem Tor: shopfronts.js
+    const boards = shopBoards(renderer, nightLights);
+    const paintM = shopPaint(outer.kit, nightLights);
+    shopFront('city', { W, H, D, DW, DH }, (geo, kind, col) => {
+      geo.translate(0, y, 0);
+      put(...{ board: ['shopBoard', boards], paint: ['shopPaint', paintM], room: ['wsInner', workshopInner], floor: ['shopFloor', shopFloor(outer.kit)] }[kind], geo);
+      if (col) solid({ minX: col[0] - col[2], maxX: col[0] + col[2], minZ: col[1] - col[3], maxZ: col[1] + col[3], maxY: y + col[4], cam: false });
+    });
     // Kollision: Wände (die Öffnung bleibt frei)
     const z0 = Math.min(fz, bz);
     const z1 = Math.max(fz, bz);

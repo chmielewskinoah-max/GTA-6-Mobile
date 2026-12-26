@@ -360,6 +360,21 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - **Leben 8: Abschluss** – Vergleich 0.43.0 → 0.49.0 (Software-Renderer, 844 × 390, 12 Orte Tag/Nacht): 6167 → 5687 ms in
   Summe (−8 %), JS-Median 0,2–0,6 ms je Bild vorher wie nachher. Der Gewinn kommt aus Leben 1 (Räume nur in der Nähe) und
   trägt alles, was danach dazukam.
+- **Neue Werkstätten 0.52.0** (Wunsch: Rolltor zu, automatisch rein, Kamera außen, kurz schwarz, Begrüßung auf Englisch, innen viel
+  detaillierter; Antworten auf Rückfragen: drei eigene Stile, sichtbarer Mechaniker mit Stimme, kurze Umbau-Szene, vorwärts raus mit Szene)
+  - Ablauf in `workshop.js`: Zustände `enter` → `inside` → `exit`. `fadeTo(t, work)` blendet ab und führt `work` im Schwarzen aus.
+    `exitPath` prüft mit `garage.fits`, ob rechts, sonst links, sonst geradeaus frei ist; fahrende Autos zählen nicht, auf die wartet `gap`.
+  - Hallen (`halls.js`, `hallrooms.js`) sind losgelöste Räume genau über der echten Werkstatt (y 520/540, gleiche x/z), also wie die
+    Wohnung: gleicher Bausatz, gleiche Lampen-Uniforms, **keine neuen Shader** (geprüft: Zahl der Programme bleibt 102).
+    `approach()` baut ab 90 m alle 5 Bilder einen Schritt (10–12 Schritte je Halle), der Rest passiert notfalls hinter der Blende.
+  - Licht: `halls.light()` überschreibt nach `dayNight.follow` jedes Bild Sonne, Himmel, Nebel und Belichtung; nach dem Verlassen stellt
+    `dayNight` alles selbst wieder her. `halls.beforeDraw` rechnet die Lampen in Kamerakoordinaten um.
+  - `c.indoor` (kein Rauch, keine Scheinwerfer-Lichtkegel, kein Einsinken) und `c.shopPos` (Speicherort = echte Werkstatt).
+  - Umbau: `shop.work(kind, farbe, apply, done)`; gekauft wird erst in `apply` (mitten in der Szene), vorher wird die Vorschau zurückgenommen.
+  - Außen (`shopfronts.js`): eine gemeinsame Schildertextur (1024²) mit Leuchtbild, Fassade mit etwas Eigenlicht (Fronten liegen im
+    Schatten), Tore mit eigenem Bild – beim Öffnen wandert der untere Teil des Bildes nach oben (`map.repeat.y`).
+  - Stimmen: mit der freien Sprachsynthese Kokoro (Apache-2.0) erzeugt, je Werkstatt eine mp3 mit allen Sätzen und Zeitmarken in
+    `shopvoice.js`. Lautstärke hängt an „Umgebungsgeräusche“; ohne Ton bleiben die Untertitel.
 - **Aufgeräumt 0.51.1**: altes Straßenraster (`BLOCK`, `HALF_BLOCKS`, Schalter `NEU`/`city/flag.js`) aus allen Modulen entfernt, dazu die
   Fassaden- und Ladentexturen der alten Stadt. `windows.js` enthält nur noch Zimmer, Lichtzeiten und das Material der Vorstadthäuser.
   - Geprüft: 9 Bilder vorher/nachher praktisch gleich (höchstens 0,1 % abweichende Bildpunkte); Bodenhöhen, Parkplätze, Navi-Netz und

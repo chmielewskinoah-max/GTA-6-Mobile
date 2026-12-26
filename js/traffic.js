@@ -302,6 +302,7 @@ export class Traffic {
       m.castShadow = shadow;
       m.receiveShadow = true;
       m.frustumCulled = false; // Instanzen bewegen sich – Hülle wäre sonst veraltet
+      m.userData.vehicle = true; // auch in den Werkstatt-Hallen zeichnen (rooms.js)
       m.matrixAutoUpdate = false; // das Objekt selbst bleibt im Ursprung
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       scene.add(m);
@@ -539,7 +540,7 @@ export class Traffic {
       _mb.multiply(_r.makeTranslation(0, t.wheelR, zp)).multiply(_r.makeRotationX(-c.squat)).multiply(_r.makeTranslation(0, -t.wheelR, -zp));
     }
     // Licht an, wenn jemand fährt (Verkehr oder Spieler) – nicht bei zerstörten Scheinwerfern / Wracks
-    const lit = (c.player || (c.active && c.driver)) && !(D && (D.dead || (D.light[0] && D.light[1])));
+    const lit = !c.indoor && (c.player || (c.active && c.driver)) && !(D && (D.dead || (D.light[0] && D.light[1])));
     this.beams.setMatrixAt(c.beamSlot, lit ? _w.copy(_m).setPosition(c.x + Math.sin(c.heading) * (t.length / 2 - 0.1), (c.y || 0) + Math.sin(c.pitch || 0) * (t.length / 2), c.z + Math.cos(c.heading) * (t.length / 2 - 0.1)) : HIDDEN);
     if (c.vis) {
       // beschädigt in der Nähe: eigenes, verformtes Modell statt der Instanzen
@@ -672,7 +673,7 @@ export class Traffic {
           const o = s * 16;
           _sph.center.set(S.src[o + 12], S.src[o + 13] + 0.7, S.src[o + 14]);
           const f = S.hidden[s] ? 0 : F.intersectsSphere(_sph) ? 2
-            : Math.hypot(_sph.center.x - cx, _sph.center.z - cz) < this.shadowRange ? 1 : 0;
+            : Math.hypot(_sph.center.x - cx, _sph.center.z - cz) < this.shadowRange && Math.abs(_sph.center.y - camera.position.y) < 250 ? 1 : 0;
           _flags.push(f);
         }
         for (let pass = 2; pass > 0; pass--) {

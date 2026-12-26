@@ -9,6 +9,7 @@ import { PROP_GEOS } from './breakables.js';
 import { paint, box, cyl, place, flatQuad } from './geom.js';
 import { createInteriorKit, buildDiner, buildAirfieldBuildings } from './interiors.js';
 import { planSki, buildSki } from './ski.js';
+import { shopBoards, shopFloor, shopFront, shopPaint } from './shopfronts.js';
 import { buildGunShop } from './gunshops.js';
 
 // Markierungen der Abstellplätze je Flugzeugtyp: [Bugrad vor dem Ursprung, Flügelspitzen-Linie, halbe Linienlänge]
@@ -497,7 +498,7 @@ export function buildOutskirts(scene, renderer, ctx) {
       const T = 0.3;
       const DW = 4.6;
       const DH = 3.9;
-      const wallC = '#dedad0';
+      const wallC = '#b9a67e';
       const bx = (lx, ly, lz, sx, sy, sz, col, mat = propMat, key = 'props') => {
         const [x, z] = P(lx, lz);
         put(x, z, key, mat, place(box(sx, sy, sz, col), x, y + ly, z, rot));
@@ -510,8 +511,8 @@ export function buildOutskirts(scene, renderer, ctx) {
       bx(WX, 0, Z0 + D - T / 2, W, H, T, wallC);
       bx(WX - W / 2 + T / 2, 0, Z0 + D / 2, T, H, D, wallC);
       bx(WX + W / 2 - T / 2, 0, Z0 + D / 2, T, H, D, wallC);
-      bx(WX, H, Z0 + D / 2, W + 0.4, 0.3, D + 0.4, '#e6e2d8');
-      bx(WX, H + 0.3, Z0 + D / 2, W + 0.5, 0.35, D + 0.5, '#c8302c');
+      bx(WX, H, Z0 + D / 2 + 0.15, W + 0.4, 0.3, D + 0.3, '#5a3a24');
+      bx(WX, H + 0.3, Z0 + D / 2 + 0.15, W + 0.1, 0.12, D, '#6f7378');
       wcol(WX, Z0 + D - T / 2, W / 2, T / 2);
       wcol(WX - W / 2 + T / 2, Z0 + D / 2, T / 2, D / 2);
       wcol(WX + W / 2 - T / 2, Z0 + D / 2, T / 2, D / 2);
@@ -520,35 +521,20 @@ export function buildOutskirts(scene, renderer, ctx) {
       for (const sx of [-1, 1]) {
         bx(WX + sx * (DW / 2 + seg / 2), 0, Z0 + T / 2, seg, H, T, wallC);
         wcol(WX + sx * (DW / 2 + seg / 2), Z0 + T / 2, seg / 2, T / 2);
-        bx(WX + sx * (DW / 2 + 0.05), 0, Z0 - 0.08, 0.14, DH, 0.16, '#7f868d');
       }
       bx(WX, DH, Z0 + T / 2, DW, H - DH, T, wallC);
       wcol(WX, Z0 + T / 2, DW / 2, T / 2, H, DH);
-      bx(WX, DH, Z0 - 0.25, DW + 0.5, 0.6, 0.5, '#9aa1a8');
       const doorCol = wcol(WX, Z0 + 0.12, DW / 2, 0.25, DH);
-      // Schild über dem Tor (auf der Dachkante)
-      const [gx, gz] = P(WX, Z0 - 0.3);
-      put(gx, gz, 'props', propMat, place(box(4.8, 1.1, 0.14, '#1f2a36'), gx, y + H + 0.62, gz, rot));
-      put(gx, gz, 'signGasWs', sign('WERKSTATT', { bg: '#1f2a36', fg: '#ffd166', glow: '#ffd98a', border: '#ffd166' }),
-        place(new THREE.PlaneGeometry(4.6, 1.0).rotateY(Math.PI).translate(0, H + 1.17, -0.08), gx, y, gz, rot));
-      // innen: Boden, Hebebühne, Reifenstapel, Werkbank mit Werkzeugwand, Lichtleisten
-      bx(WX, 0, Z0 + D / 2, W - 2 * T, 0.02, D - 2 * T, '#5e6062');
-      for (const sx of [-1, 1]) {
-        bx(WX + sx * 1.55, 0, Z0 + 6.1, 0.32, 2.1, 0.32, '#2f6fb0');
-        bx(WX + sx * 1.55, 0.02, Z0 + 6.1, 0.8, 0.07, 1.5, '#3d3d3d');
-        bx(WX + sx * 2.1, 0.01, Z0 + 5.5, 0.1, 0.02, 7, '#e8b93a');
-      }
-      for (let k = 0; k < 4; k++) {
-        const [tx, tz] = P(WX + 3.6, Z0 + D - 1.0);
-        put(tx, tz, 'props', propMat, place(cyl(0.33, 0.33, 0.23, 14, '#1d1d1f'), tx, y + k * 0.24, tz, rot));
-      }
-      bx(WX - 2.4, 0, Z0 + D - T - 0.4, 3.0, 0.9, 0.7, '#6d4c33');
-      bx(WX - 2.4, 1.2, Z0 + D - T - 0.05, 3.0, 1.3, 0.06, '#9aa1a8');
-      bx(WX + 3.7, 0, Z0 + 2.2, 0.6, 1.0, 1.1, '#c0392b');
-      for (const sx of [-1.8, 1.8]) {
-        const [lx, lz] = P(WX + sx, Z0 + D / 2);
-        put(lx, lz, 'canopyLight', under, place(paint(new THREE.PlaneGeometry(0.3, D - 3).rotateX(Math.PI / 2), '#ffffff'), lx, y + H - 0.04, lz, rot));
-      }
+      // Bretterfront, Schild, Kleinkram und schlichter Raum hinter dem Tor: shopfronts.js (dort zeigt +z nach draußen)
+      const boards = shopBoards(renderer, nightLights);
+      const [fx0, fz0] = P(WX, Z0);
+      shopFront('gas', { W, H, D, DW, DH }, (geo, kind, col) => {
+        put(fx0, fz0, ...{ board: ['shopBoard', boards], paint: ['shopPaint', shopPaint(K, nightLights)], room: ['shopRoom', K.M.int], floor: ['shopFloor', shopFloor(K)] }[kind], place(geo, fx0, y, fz0, rot + Math.PI));
+        if (col) {
+          const [px, pz] = P(WX - col[0], Z0 - col[1]);
+          obb(px, pz, s.ux, s.uz, col[2], col[3], y - 1, y + col[4], false);
+        }
+      });
       const [dx0, dz0] = P(WX, Z0 + 0.12);
       const [sx0, sz0] = P(WX, Z0 + D / 2 + 0.6);
       const [rx0, rz0] = P(WX, Z0 + D / 2);
@@ -762,7 +748,7 @@ export function buildOutskirts(scene, renderer, ctx) {
     const ap = A.apron;
     put((ap.x0 + ap.x1) / 2, 0, 'apron', mats.apron, flatQuad((ap.x0 + ap.x1) / 2, 0, 0, 1, (ap.z1 - ap.z0) / 2, (ap.x1 - ap.x0) / 2, y + 0.05, 4));
     // Begehbar: Terminal (Café, Flugschule), Werkstatt + Autohaus, Tower mit Flugleitung, vier Hangars
-    buildAirfieldBuildings(K, A, { propMat, metalMat, concrete: mats.concrete, lot: mats.lot, sign, parking });
+    buildAirfieldBuildings(K, A, { propMat, metalMat, concrete: mats.concrete, lot: mats.lot, sign, parking, boards: shopBoards(renderer, nightLights), paint: shopPaint(K, nightLights) });
     put(-989, 10, 'signAir', sign('FLUGPLATZ', { bg: '#20456b', glow: '#bfe4ff', font: 'bold 64px sans-serif' }), new THREE.PlaneGeometry(12, 2.2).rotateY(Math.PI / 2).translate(-989 + 8.1, y + 5.6, 10));
     // Parkplatz am Ende der Westallee
     put(-964, 7, 'lot', mats.lot, flatQuad(-964, 7, 0, 1, 25, 13, y + 0.03, 8));

@@ -441,6 +441,7 @@ class DamageVisual {
     }
     this.neon = look && look.neon ? neonGroup(t, look.neon) : null;
     if (this.neon) this.wheelGroup.add(this.neon.group);
+    this.group.userData.vehicle = this.wheelGroup.userData.vehicle = c; // (Werkstatt-Halle: bleibt sichtbar)
     mgr.scene.add(this.group, this.wheelGroup);
     // bisherigen Schaden aufbauen
     for (const d of D.dents) this.addDent(d, false);
@@ -1459,7 +1460,7 @@ export class CarDamage {
           }
           this.fx.fireGlow(e.x, e.y + 0.6, e.z, 0.4 + k * 0.8);
           if (D.fire >= FIRE_TIME) this.explode(c);
-        } else if (D.hp < 60 || D.eng < 0.6) {
+        } else if ((D.hp < 60 || D.eng < 0.6) && !c.indoor) {
           // weißer → grauer → schwarzer Rauch
           const sev = Math.max(1 - D.hp / 60, (0.6 - D.eng) / 0.6);
           D.smokeAcc += dt * (1.5 + sev * 9);

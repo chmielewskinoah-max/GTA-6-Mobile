@@ -41,6 +41,7 @@ import { SkiLocker, SkiShopMenu, skiIcon } from './skishop.js';
 import { measureViewport, viewW, viewH, viewInfo } from './viewport.js';
 import { SpawnPoint } from './spawnpoint.js';
 import { Workshops } from './workshop.js';
+import { Halls } from './halls.js';
 import { TuningMenu } from './tuningui.js';
 import { Fader } from './fader.js';
 import { Ambience } from './ambience.js';
@@ -60,7 +61,7 @@ import { Festive } from './festive.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.51.1 · Neue Stadt';
+const VERSION = '0.52.0 · Neue Werkstätten';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 
@@ -543,7 +544,13 @@ const garageMenu = new GarageMenu({
   },
 });
 // Werkstätten: Rolltor, automatisches Ein-/Ausfahren, Menü (Reparatur, Upgrades, Verkauf) – das Spiel läuft weiter
-const shop = new Workshops({ scene, camera, world, traffic, carCtl, controls, survival, garage, tpCam, dayNight });
+// (die Hallen selbst sind eigene Räume über der Karte: halls.js – mit demselben Bausatz wie die Wohnung)
+const halls = new Halls({
+  renderer, scene, camera, world, traffic, dayNight, fx, sun, hemi, kit: apartment.K, lamps: apartment.lamps,
+  audio: engineAudio, voiceVolume: () => settings.get('ambience') / 100, onSound: (name) => ambience.event(name),
+});
+const shop = new Workshops({ scene, camera, world, traffic, carCtl, controls, survival, garage, tpCam, halls, fader });
+shop.onSound = (name) => ambience.event(name);
 const tuningMenu = new TuningMenu({ garage, traffic, shop, carCtl, survival });
 // Waffenladen: Kaufmenü (pausiert ebenfalls)
 const gunMenu = new GunShopMenu({
@@ -769,7 +776,10 @@ function plowBanks() {
 function drawScene() {
   const narrow = world.preRender(camera);
   apartment.beforeDraw(camera);
-  if (!world.rooms.inside?.detached) traffic.cull(camera, narrow); // in der Wohnung ist die Karte ganz weg
+  halls.beforeDraw(camera);
+  const own = world.rooms.inside;
+  if (own?.hall) traffic.cull(camera, halls.frustum(camera)); // Werkstatt-Halle: nur das Auto auf der Bühne
+  else if (!own?.detached) traffic.cull(camera, narrow); // in der Wohnung ist die Karte ganz weg
   renderer.render(scene, camera);
   world.postRender();
 }
@@ -811,6 +821,7 @@ function frame(now) {
   skiFx.update(dt);
   skiScore.update(dt);
   shop.update(dt);
+  halls.update(dt);
   rides.update(dt, camera.position);
   planes.update(dt, camera.position);
   const busy = carCtl.state !== 'foot';
@@ -825,7 +836,7 @@ function frame(now) {
   const roomDist = world.interiorAt(player.position.x, player.position.z, player.position.y);
   tpCam.indoor = roomDist ? (carCtl.driving ? roomDist + 2.5 : roomDist) : 0;
   // Raumlicht für Figuren (sonst wären sie nachts in hellen Räumen fast schwarz)
-  const roomT = apartment.inside ? apartment.roomLight : roomDist ? 0.1 + (dayNight.night ?? 0) * 0.4 : 0;
+  const roomT = apartment.inside ? apartment.roomLight : halls.active ? halls.roomLight : roomDist ? 0.1 + (dayNight.night ?? 0) * 0.4 : 0;
   roomLightV += (roomT - roomLightV) * Math.min(1, dt * 3);
   setRoomLight(roomLightV);
   if (shop.camActive) {
@@ -932,12 +943,13 @@ function frame(now) {
   // Tageszeit, Licht und Schattenkamera (folgt dem Spieler)
   dayNight.update(dt, player.position);
   dayNight.follow(camera.position);
+  halls.light(); // in der Werkstatt-Halle: deren Licht statt Sonne und Himmel
   preparePoints();
   navi.update(dt, player.position.x, player.position.z, carCtl.state !== 'foot');
   updateNaviHud();
   minimap.update(realDt);
   // Erkundung: rund um die Figur aufdecken (in der Luft weiter)
-  explore.update(realDt, player.position.x, player.position.z, () => player.position.y - world.map.heightFn(player.position.x, player.position.z) - 4);
+  explore.update(realDt, player.position.x, player.position.z, () => (halls.active ? 0 : player.position.y - world.map.heightFn(player.position.x, player.position.z) - 4));
   const clockText = dayNight.clock;
   if (clockText !== lastClock) {
     lastClock = clockText;
@@ -1007,4 +1019,4 @@ overlay.classList.add('ready');
 overlay.addEventListener('pointerdown', startGame, { once: true });
 
 // für Debugging / Tests
-window.__game = { drawScene, player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, boarding, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls, skiFx, skiScore, updateSkiResume, skiLocker, skiMenu, strapOn, inSkiArea, fader, apartment, outfits, ambience, nature, dots, daily, airTraffic, scenes, weather, stats, messages, phone, photo, festive, preparePoints };
+window.__game = { drawScene, player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, boarding, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, halls, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls, skiFx, skiScore, updateSkiResume, skiLocker, skiMenu, strapOn, inSkiArea, fader, apartment, outfits, ambience, nature, dots, daily, airTraffic, scenes, weather, stats, messages, phone, photo, festive, preparePoints };

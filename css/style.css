@@ -1314,7 +1314,7 @@ body.dying #btn-garage, body.dying #hud-money, body.dying #pv-marker { opacity: 
 body.in-shop #drive-ui, body.in-shop #drive-sliders, body.in-shop #btn-launch, body.in-shop #btn-action,
 body.in-shop #speedo, body.in-shop #car-name, body.in-shop #minimap, body.in-shop #hud-bars, body.in-shop #clock,
 body.in-shop #btn-garage, body.in-shop #btn-zoom, body.in-shop #enter-pair, body.in-shop #hud-toast,
-body.in-shop .hb-hint, body.in-shop #pv-marker { display: none !important; }
+body.in-shop .hb-hint, body.in-shop #hint, body.in-shop #pv-marker { display: none !important; }
 body.in-shop #hud-money { opacity: 0; }
 #shop-hint {
   position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%);
@@ -1323,6 +1323,24 @@ body.in-shop #hud-money { opacity: 0; }
 }
 body.shop-anim #shop-hint { display: block; animation: shop-fade .6s ease-out; }
 @keyframes shop-fade { from { opacity: 0; } }
+/* Umbau-Szene: Menü kurz weg, Tippen überspringt */
+body.shop-work #shop { opacity: 0; pointer-events: none; transform: translateX(26px); }
+body.shop-work #shop-hint { display: block; }
+body.in-shop #fade { z-index: 30; }
+/* Untertitel des Mechanikers */
+#shop-sub {
+  position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translate(-50%, 8px);
+  max-width: min(560px, 84vw); padding: 8px 16px 9px; border-radius: 13px; z-index: 7;
+  background: rgba(10,12,18,.66); color: #fff; text-align: center; pointer-events: none;
+  font: 600 15px/1.32 system-ui, -apple-system, sans-serif; opacity: 0; transition: opacity .25s, transform .25s, left .35s;
+}
+#shop-sub b { display: block; font-size: 10.5px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: #ffd166; margin-bottom: 1px; }
+#shop-sub.on { opacity: 1; transform: translate(-50%, 0); }
+body.shop-menu:not(.shop-work) #shop-sub { left: calc((100vw - min(370px, 46vw)) / 2); max-width: min(480px, calc(100vw - min(370px, 46vw) - 40px)); }
+body.shop-anim #shop-hint, body.shop-work #shop-hint { bottom: auto; top: calc(14px + env(safe-area-inset-top)); }
+@media (orientation: portrait) {
+  body.shop-menu:not(.shop-work) #shop-sub { left: 50%; bottom: calc(52vh + 20px); max-width: 92vw; }
+}
 #shop {
   position: fixed;
   top: calc(8px + env(safe-area-inset-top));
@@ -1333,6 +1351,7 @@ body.shop-anim #shop-hint { display: block; animation: shop-fade .6s ease-out; }
   z-index: 8;
   color: #fff;
   animation: shop-in .35s ease-out;
+  transition: opacity .25s, transform .25s;
 }
 @keyframes shop-in { from { opacity: 0; transform: translateX(30px); } }
 #shop.hidden { display: none; }

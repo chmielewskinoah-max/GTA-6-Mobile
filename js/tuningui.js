@@ -59,6 +59,7 @@ export class TuningMenu {
     shop.onArrive = (bay, car) => this.open(bay, car);
     window.addEventListener('resize', () => this.updateShift());
     shop.onLeave = () => this.close();
+    shop.onGreet = (bay, car) => this.greeting(bay, car);
   }
 
   // ---------- Öffnen / Schließen ----------
@@ -71,6 +72,31 @@ export class TuningMenu {
     return this.g.vehicleOfCar(this.car);
   }
 
+  /** Womit der Mechaniker einen begrüßt (Art des Satzes, shopvoice.js). */
+  greeting(bay, car) {
+    const seen = (this.g.data.shops ||= {});
+    const v = this.g.vehicleOfCar(car);
+    this.brokeSaid = false;
+    if (!seen[bay.id]) { seen[bay.id] = 1; this.g.save(); return 'first'; }
+    if (!v) return 'stolen';
+    const hp = car.dmg ? car.dmg.hp : 100;
+    if (hp < 35) return 'wreck';
+    if (needsRepair(car.dmg)) return 'damaged';
+    if (this.shop.halls.dayNight.isNight && Math.random() < 0.5) return 'night';
+    return 'back';
+  }
+
+  /** Umbau-Szene (Hebebühne, Mechaniker); do_() übernimmt den Kauf mittendrin, after() danach. */
+  scene(kind, color, do_, line) {
+    let r = null;
+    const run = () => { r = do_(); };
+    const after = () => {
+      if (r?.ok) this.shop.halls.say(line);
+      if (this.isOpen) this.render();
+    };
+    if (!this.shop.work(kind, color, run, after)) { run(); after(); }
+  }
+
   open(bay, car) {
     this.bay = bay;
     this.isOpen = true;
@@ -79,6 +105,7 @@ export class TuningMenu {
     this.look = 'paint';
     this.tab = needsRepair(car.dmg) ? 'repair' : this.vehicle ? 'perf' : 'sale';
     this.el.classList.remove('hidden');
+    document.body.classList.add('shop-menu');
     this.render();
     // Bild so verschieben, dass das Auto mittig im freien Bereich steht
     this.updateShift();
@@ -89,6 +116,7 @@ export class TuningMenu {
     this.cancelPreview();
     this.isOpen = false;
     this.el.classList.add('hidden');
+    document.body.classList.remove('shop-menu');
     this.shop.setShift(0);
   }
 
@@ -185,20 +213,22 @@ export class TuningMenu {
     const t = this.traffic.types[c.type];
     const cost = repairCost(c.dmg, this.g.listPrice(t.name));
     if (!cost) return;
-    if (!this.g.spend(cost)) { this.setMsg(`Nicht genug Geld – die Reparatur kostet ${formatMoney(cost)}.`, false); return; }
-    this.traffic.damage.repair(c);
-    c.dmg = null;
-    const v = this.vehicle;
-    if (v) {
-      v.damage = null;
-      v.health = 100;
-      this.g.refreshCar(v);
-      this.g.save();
-    }
-    this.survival?.flash?.('✓ Auto repariert');
-    this.setMsg(`Repariert für ${formatMoney(cost)}`, true);
-    this.tab = v ? 'perf' : 'sale';
-    this.render();
+    if (cost > this.g.money) { this.setMsg(`Nicht genug Geld – die Reparatur kostet ${formatMoney(cost)}.`, false); this.renderFoot(); return; }
+    this.scene('repair', null, () => {
+      if (!this.g.spend(cost)) return null;
+      this.traffic.damage.repair(c);
+      c.dmg = null;
+      const v = this.vehicle;
+      if (v) {
+        v.damage = null;
+        v.health = 100;
+        this.g.refreshCar(v);
+        this.g.save();
+      }
+      this.setMsg(`✓ Repariert für ${formatMoney(cost)}`, true);
+      this.tab = v ? 'perf' : 'sale';
+      return { ok: true };
+    }, 'repaired');
   }
 
   // ----- Verkaufen (geklaut)
@@ -217,11 +247,10 @@ export class TuningMenu {
     const car = this.car;
     const o = this.g.saleOffer(car);
     if (!o || !o.value || o.wait > 0) { this.setMsg(o?.reason || 'Gerade nicht möglich.', false); this.renderFoot(); return; }
-    // erst den Werkstatt-Modus beenden (Aussteigen braucht die normale Steuerung)
+    const r = this.g.sellCar(car, { stay: true });
+    if (!r.ok) { this.setMsg(r.msg, false); this.renderFoot(); return; }
     this.close();
-    this.shop.endForSale();
-    const r = this.g.sellCar(car);
-    this.survival?.flash?.(r.ok ? `💵 ${r.msg}` : r.msg, 3);
+    this.shop.endForSale(() => this.survival?.flash?.(`💵 ${r.msg}`, 3));
   }
 
   // ----- Leistung
@@ -288,6 +317,7 @@ export class TuningMenu {
       kind: 'perf', part, value: lvl, price,
       verb: lvl > up[part] ? `${P.levels[lvl]} einbauen` : lvl ? `Auf ${P.levels[lvl]} zurück` : 'Zurück auf Serie',
     };
+    this.broke(price);
     this.render();
   }
 
@@ -363,6 +393,7 @@ export class TuningMenu {
     else if (part === 'neon') { price = value ? NEON_COST : 0; label = value ? `Neon ${NEON_COLORS.find((c) => c.hex === value)?.name || ''}` : 'Neon aus'; }
     this.sel = { kind: 'look', part, value, price, label, verb: price ? 'Kaufen' : 'Übernehmen' };
     this.preview();
+    this.broke(price);
     this.render();
   }
 
@@ -386,19 +417,31 @@ export class TuningMenu {
   buy() {
     const s = this.sel;
     const v = this.vehicle;
-    if (!s || !v) return;
-    let r;
-    if (s.kind === 'perf') r = this.g.buyPerf(v, s.part, s.value);
-    else r = this.g.buyLook(v, s.part === 'color' ? { color: s.value } : { [s.part]: s.value }, s.price, s.label);
-    if (!r.ok) {
-      this.setMsg(r.msg, false);
-      this.renderFoot();
-      return;
-    }
-    this.sel = null;
-    if (s.kind === 'perf') this.carCtl.refreshTune?.();
-    this.setMsg(`✓ ${r.msg}`, true);
-    this.render();
+    if (!s || !v || s.price > this.g.money) return;
+    const run = () => {
+      const r = s.kind === 'perf' ? this.g.buyPerf(v, s.part, s.value)
+        : this.g.buyLook(v, s.part === 'color' ? { color: s.value } : { [s.part]: s.value }, s.price, s.label);
+      if (r.ok) {
+        this.sel = null;
+        if (s.kind === 'perf') this.carCtl.refreshTune?.();
+      }
+      this.setMsg(r.ok ? `✓ ${r.msg}` : r.msg, r.ok);
+      return r;
+    };
+    // kostenlos (zurück auf Serie): ohne Szene
+    if (!s.price) { run(); this.render(); return; }
+    // die Vorschau erst zurücknehmen: der Umbau erscheint mitten in der Szene
+    this.cancelPreview();
+    const kind = s.kind === 'perf' ? (s.part === 'engine' || s.part === 'turbo' ? 'engine' : 'wheels')
+      : { color: 'paint', finish: 'paint', roof: 'paint', tint: 'glass', rims: 'wheels', rimColor: 'wheels', lower: 'wheels' }[s.part] || 'body';
+    this.scene(kind, s.part === 'color' || s.part === 'roof' ? s.value : v.color, run, s.kind === 'perf' ? 'power' : 'style');
+  }
+
+  /** Zu teuer: der Mechaniker sagt es einmal je Besuch. */
+  broke(price) {
+    if (price <= this.g.money || this.brokeSaid) return;
+    this.brokeSaid = true;
+    this.shop.halls.say('broke');
   }
 
   // ---------- Bedienung ----------

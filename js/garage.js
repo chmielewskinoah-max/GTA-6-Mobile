@@ -170,7 +170,8 @@ export class Garage {
       if (v.status !== 'out') continue;
       const c = this.carOf(v);
       if (!c || !c.parked) continue;
-      v.pos = { x: +c.x.toFixed(2), y: +(c.y || 0).toFixed(2), z: +c.z.toFixed(2), heading: +c.heading.toFixed(4) };
+      const p = c.shopPos || c; // in der Werkstatt-Halle: der Platz vor dem Tor
+      v.pos = { x: +p.x.toFixed(2), y: +(p.y || 0).toFixed(2), z: +p.z.toFixed(2), heading: +p.heading.toFixed(4) };
       if (c.player) v.pos.drive = 1; // gerade gefahren (steht vermutlich mitten auf der Straße)
       v.damage = packDamage(c.dmg);
       v.health = c.dmg ? Math.round(c.dmg.hp) : 100;
@@ -863,8 +864,8 @@ export class Garage {
     return { value: this.saleValue(car), wait: this.saleCooldown() };
   }
 
-  /** Geklautes Auto in der Werkstatt verkaufen: aussteigen, Geld bekommen, der Wagen wird abgeholt. */
-  sellCar(car) {
+  /** Geklautes Auto in der Werkstatt verkaufen: Geld bekommen, der Wagen bleibt dort (weg ist er mit workshop.js endForSale). */
+  sellCar(car, { stay = false } = {}) {
     const o = this.saleOffer(car);
     if (!o || !o.value) return { ok: false, msg: o?.reason || 'Hier kannst du nichts verkaufen.' };
     if (o.wait > 0) return { ok: false, msg: `Der Ankäufer hat gerade keine Zeit – noch ${o.wait} s.` };
@@ -875,8 +876,10 @@ export class Garage {
     this.addMoney(o.value);
     this.onSale?.(o.value);
     this.audio?.chime();
-    this.carCtl.startExit();
-    this.pendingSale = { car, t: 1.4 };
+    if (!stay) {
+      this.carCtl.startExit();
+      this.pendingSale = { car, t: 1.4 };
+    }
     const t = this.traffic.types[car.type];
     return { ok: true, msg: `${t.name} verkauft für ${formatMoney(o.value)}` };
   }

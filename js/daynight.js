@@ -153,8 +153,6 @@ function smooth(t) {
 
 const FLASH = new THREE.Color(0.85, 0.9, 1);
 const _grey = new THREE.Color();
-const STUDIO_SKY = new THREE.Color('#fff6ea');
-const STUDIO_GROUND = new THREE.Color('#8c8478');
 
 export class DayNight {
   constructor({ renderer, scene, sun, hemi, world, traffic }) {
@@ -310,14 +308,6 @@ export class DayNight {
     this.renderer.toneMappingExposure = s.exposure;
     this.scene.environmentIntensity = s.env;
     if (wx && wx.flash > 0.004) { this.hemi.intensity += wx.flash * 5; this.hemi.color.lerp(FLASH, Math.min(1, wx.flash)); }
-    // Werkstatt-Licht (workshop.js): in der Halle hell und neutral, unabhängig von der Tageszeit
-    const st = this.studio || 0;
-    if (st > 0.001) {
-      this.hemi.color.lerp(STUDIO_SKY, st);
-      this.hemi.groundColor.lerp(STUDIO_GROUND, st);
-      this.hemi.intensity = s.hemiI + (1.7 / s.exposure - s.hemiI) * st;
-      this.scene.environmentIntensity = s.env + (0.9 - s.env) * st;
-    }
     this.envGround.material.color.copy(s.ground).multiplyScalar(1.2);
 
     // Stadtbeleuchtung

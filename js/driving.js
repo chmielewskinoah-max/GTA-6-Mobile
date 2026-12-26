@@ -550,11 +550,7 @@ export class CarController {
     this.speedo.classList.remove('hidden');
     // Modellname kurz einblenden
     const t = this.traffic.types[car.type];
-    // Motor an
-    const motor = t.motor || MOTOR_DEFAULT;
-    this.engine.start(motor, (car.perfT || t.perf).vmax); // (getunte Höchstgeschwindigkeit: Gänge passen sich an)
-    this.speedo.classList.toggle('turbo', !!car.turbo);
-    this.audio?.start(motor);
+    this.startEngine();
     this.lc.state = 'off';
     this.kick = 0;
     this.aF = 0;
@@ -598,7 +594,7 @@ export class CarController {
     // Werkstatt (workshop.js): das Auto fährt von selbst hinein/hinaus – keine Eingaben
     const auto = this.auto;
     if (auto) input = AUTO_INPUT;
-    if (this.sink(dt)) return;
+    if (!this.car.indoor && this.sink(dt)) return;
     const c = this.car;
     const t = this.traffic.types[c.type];
     const dead = !!(c.dmg && c.dmg.dead);
@@ -798,6 +794,16 @@ export class CarController {
     b.toggle('lc-ready', mode === 'ready');
     this.lcTitle.textContent = mode === 'ready' ? 'BEREIT' : 'LAUNCH';
     this.lcSub.textContent = mode === 'ready' ? 'loslassen = Start' : mode === 'armed' ? 'Gas geben' : 'halten + Gas';
+  }
+
+  /** Motor an. */
+  startEngine() {
+    const car = this.car;
+    const t = this.traffic.types[car.type];
+    const motor = t.motor || MOTOR_DEFAULT;
+    this.engine.start(motor, (car.perfT || t.perf).vmax); // (getunte Höchstgeschwindigkeit: Gänge passen sich an)
+    this.speedo.classList.toggle('turbo', !!car.turbo);
+    this.audio?.start(motor);
   }
 
   /** Motor aus, Launch Control zurück (beim Aussteigen). */

@@ -318,6 +318,12 @@ export class Ambience {
     if (s.near > 0.01) this.shot('pigeon', Math.sqrt(s.near) * 0.8, false, s.pan);
   }
 
+  /** Metall auf Metall. */
+  clank(G, to, t, v) {
+    for (const [f, k] of [[1130, 1], [1870, 0.7], [2950, 0.5], [4310, 0.3]]) SHOTS.tone(G, to, t, { f: f * rnd(0.97, 1.03), v: v * k, len: 0.16, a: 0.002, r: 0.14 });
+    SHOTS.noise(G, to, t, { f: 3200, v: v * 1.6, len: 0.02, q: 0.8 });
+  }
+
   /** Laute direkt beim Spieler (Wohnung, Menüs). */
   event(name) {
     if (!this.ready()) return;
@@ -345,7 +351,30 @@ export class Ambience {
       SHOTS.noise(G, to, t, { f: 900, f2: name === 'stairDown' ? 600 : 1200, v: 0.07, len: 1.4, a: 0.12, q: 1.4, buf: 'pink' });
     } else if (name === 'stairStop') { SHOTS.noise(G, to, t, { f: 260, v: 0.3, len: 0.09, type: 'lowpass', buf: 'brown' }); SHOTS.noise(G, to, t, { f: 1700, v: 0.07, len: 0.03, q: 2 }); }
     else if (name === 'tread') { SHOTS.noise(G, to, t, { f: rnd(480, 620), v: L.STEP * 0.9, len: 0.06, q: 1.4 }); SHOTS.tone(G, to, t, { f: rnd(150, 180), f2: 95, v: L.STEP * 0.5, len: 0.08 }); }
-    else if (name === 'stepOut') SHOTS.noise(G, to, t, { f: rnd(1000, 1400), v: L.STEP * 0.6, len: 0.045, q: 0.9 });
+    // ---- Werkstatt (halls.js)
+    else if (name === 'wrench' || name === 'wrenchFar') { // Schlagschrauber: Rattern mit Druckluft
+      const v = name === 'wrench' ? 1 : 0.12;
+      const n = 9 + ((Math.random() * 7) | 0);
+      for (let i = 0; i < n; i++) { SHOTS.noise(G, to, t + i * 0.034, { f: 2400 + (i % 3) * 500, v: 0.34 * v, len: 0.022, q: 1.6 }); SHOTS.tone(G, to, t + i * 0.034, { f: 190 + i * 5, v: 0.07 * v, len: 0.024, type: 'square', a: 0.002, r: 0.01 }); }
+      SHOTS.noise(G, to, t, { f: 5200, v: 0.1 * v, len: n * 0.034 + 0.12, a: 0.02, q: 0.5 });
+    } else if (name === 'hammer') for (let i = 0; i < 3; i++) this.clank(G, to, t + i * 0.2, 0.085);
+    else if (name === 'gateUp' || name === 'gateDown') { // Rolltor: Motor, klappernde Lamellen, Anschlag
+      const up = name === 'gateUp';
+      const len = 1.6;
+      SHOTS.tone(G, to, t, { f: up ? 72 : 84, f2: up ? 88 : 66, v: 0.035, len, type: 'sawtooth', a: 0.06, r: 0.12 });
+      SHOTS.noise(G, to, t, { f: 520, f2: up ? 760 : 420, v: 0.07, len, a: 0.08, q: 0.8, buf: 'pink' });
+      for (let i = 0; i < 17; i++) SHOTS.noise(G, to, t + 0.06 + i * 0.088 + rnd(-0.012, 0.012), { f: rnd(1500, 2300), v: 0.075, len: 0.032, q: 1.4 });
+      SHOTS.noise(G, to, t + len, { f: 240, v: up ? 0.2 : 0.34, len: 0.13, type: 'lowpass', buf: 'brown' });
+      this.clank(G, to, t + len, up ? 0.012 : 0.022);
+    } else if (name === 'clank') this.clank(G, to, t, 0.014);
+    else if (name === 'air') SHOTS.noise(G, to, t, { f: 4600, f2: 2600, v: 0.016, len: 0.5, a: 0.02, q: 0.5 });
+    else if (name === 'spray') { for (const [d, l] of [[0, 0.55], [0.62, 0.8]]) SHOTS.noise(G, to, t + d, { f: 5600, f2: 4800, v: 0.1, len: l, a: 0.04, q: 0.45 }); }
+    else if (name === 'liftUp' || name === 'liftDown') {
+      const up = name === 'liftUp';
+      SHOTS.tone(G, to, t, { f: up ? 96 : 150, f2: up ? 150 : 88, v: 0.045, len: 0.62, type: 'sawtooth', a: 0.05, r: 0.12 });
+      SHOTS.noise(G, to, t, { f: up ? 700 : 2600, f2: up ? 1100 : 900, v: up ? 0.05 : 0.09, len: 0.62, a: 0.04, q: 0.9, buf: 'pink' });
+      SHOTS.noise(G, to, t + 0.6, { f: 300, v: 0.26, len: 0.08, type: 'lowpass', buf: 'brown' });
+    } else if (name === 'stepOut') SHOTS.noise(G, to, t, { f: rnd(1000, 1400), v: L.STEP * 0.6, len: 0.045, q: 0.9 });
     else if (name === 'message') { SHOTS.tone(G, to, t, { f: 1175, v: 0.045, len: 0.12, r: 0.1 }); SHOTS.tone(G, to, t + 0.12, { f: 1568, v: 0.045, len: 0.25, r: 0.2 }); }
     else if (name === 'award') [523, 659, 784, 1047].forEach((f, i) => SHOTS.tone(G, to, t + i * 0.09, { f, v: 0.05, len: i === 3 ? 0.6 : 0.16, r: i === 3 ? 0.5 : 0.08, type: 'triangle' }));
     else if (name === 'firework') { SHOTS.noise(G, G.far, t, { f: 500, f2: 120, v: 0.5, len: 0.7, type: 'lowpass', buf: 'brown' }); for (let i = 0; i < 6; i++) SHOTS.noise(G, G.far, t + 0.2 + rnd(0, 0.7), { f: rnd(2500, 5000), v: 0.05, len: 0.03, q: 2 }); }
@@ -382,6 +411,7 @@ export class Ambience {
     const night = this.dayNight.night ?? 0;
     const W = this.weather;
     const home = !!this.world.rooms.inside?.detached;
+    const hall = home && this.world.rooms.inside.hall ? this.world.rooms.inside.name : ''; // Werkstatt-Halle (halls.js)
     const room = home || this.world.interiorAt(P.x, P.z, P.y) > 0;
     this.indoor = room ? 1 : 0;
 
@@ -428,10 +458,32 @@ export class Ambience {
     if (bell && !home) this.ring();
 
     // ---- drinnen
-    const name = home ? 'wohnung' : room ? this.world.rooms.inside?.name || '' : '';
+    const name = hall || (home ? 'wohnung' : room ? this.world.rooms.inside?.name || '' : '');
     if (due('gong', 32, 70, name.startsWith('terminal'))) SHOTS.gong(G, G.inside, now + 0.05, 0.028);
-    if (due('crackle', 0.25, 1.1, home)) SHOTS.crackle(G, G.inside, now + 0.05, 0.2 * clamp(1.3 - Math.hypot(P.x - 125.8, P.z - 20.4) / 9, 0.1, 1));
+    if (due('crackle', 0.25, 1.1, home && !hall)) SHOTS.crackle(G, G.inside, now + 0.05, 0.2 * clamp(1.3 - Math.hypot(P.x - 125.8, P.z - 20.4) / 9, 0.1, 1));
+    if (hall) this.workshop(G, now, hall, due);
     if (name.startsWith('diner') || name.startsWith('gipfel') || name.startsWith('huette')) this.music(G, now, name.startsWith('diner'));
+  }
+
+  /** Werkstatt-Hallen: Radio (Tankstelle), Beat (Stadt), Druckluft und Klappern (Flugplatz). */
+  workshop(G, now, hall, due) {
+    if (hall === 'halle-gas') {
+      this.music(G, now, true, 0.6);
+      if (due('crackle', 0.25, 1.1, true)) SHOTS.crackle(G, G.inside, now + 0.05, 0.07);
+    } else if (hall === 'halle-city') {
+      // leiser, gedämpfter Beat aus den Boxen
+      if (!(this.beatT > now)) this.beatT = now + 0.1;
+      while (this.beatT < now + 0.35) {
+        const n = (this.beatN = ((this.beatN || 0) + 1) % 32);
+        const t = this.beatT;
+        if (n % 4 === 0) SHOTS.tone(G, G.inside, t, { f: 92, f2: 44, v: 0.05, len: 0.16, a: 0.004, r: 0.12 });
+        if (n % 8 === 4) SHOTS.noise(G, G.inside, t, { f: 1900, v: 0.012, len: 0.09, q: 0.8 });
+        if (n % 2 === 0) SHOTS.noise(G, G.inside, t, { f: 7200, v: 0.005, len: 0.03, q: 1.2 });
+        if (n % 4 === 2 || n % 16 === 15) SHOTS.tone(G, G.inside, t, { f: NOTE([33, 33, 36, 31][(n / 8) | 0]), v: 0.022, len: 0.17, type: 'triangle', a: 0.01, r: 0.08 });
+        if (n % 16 === 1) for (const k of [[57, 60, 64], [53, 57, 60]][n >> 4]) SHOTS.tone(G, G.inside, t, { f: NOTE(k), v: 0.006, len: 1.5, type: 'triangle', a: 0.3, r: 0.8 });
+        this.beatT += 0.155;
+      }
+    } else if (due('crackle', 5, 13, true)) this.event(pick(['clank', 'clank', 'air', 'wrenchFar']));
   }
 
   /** Uhr hat gerade 12 oder 18 Uhr überschritten. */
@@ -521,13 +573,13 @@ export class Ambience {
   }
 
   /** Leise Hintergrundmusik in Lokalen: kleine Akkordfolge mit gezupfter Melodie, jeder Takt neu. */
-  music(G, now, swing) {
+  music(G, now, swing, k = 1) {
     if (this.barEnd > now + 0.35) return;
     const t = Math.max(now + 0.12, this.barEnd || 0);
     const beat = swing ? 0.46 : 0.62;
     const prog = swing ? [[48, 64, 67, 70], [53, 63, 69, 72], [48, 64, 67, 70], [55, 65, 71, 74]] : [[45, 60, 64, 69], [41, 60, 65, 69], [48, 64, 67, 72], [43, 62, 67, 71]];
     const ch = prog[this.bar++ % 4];
-    const v = L.MUSIC;
+    const v = L.MUSIC * k;
     for (const b of [0, 2]) SHOTS.tone(G, G.inside, t + b * beat, { f: NOTE(ch[0] - (b ? 5 : 0)), v: v * 1.4, len: beat * 1.5, type: 'triangle', r: 0.4 });
     for (const b of swing ? [1, 2.66, 3] : [0.5, 1.5, 2.5, 3.5]) for (const n of ch.slice(1)) SHOTS.tone(G, G.inside, t + b * beat, { f: NOTE(n), v: v * 0.35, len: 0.22, r: 0.18 });
     for (let b = 0; b < 4; b += swing ? 0.66 : 1) if (Math.random() < 0.5) SHOTS.key(G, G.inside, t + b * beat, v * 0.9, NOTE(pick(ch.slice(1)) + 12 + pick([0, 0, 2, -2])));
