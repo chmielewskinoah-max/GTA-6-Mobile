@@ -1353,6 +1353,7 @@ export function buildWorld(scene, renderer) {
       instPools.cull(cam, narrow, rooms.sealed);
       return narrow;
     },
+    cityGuard: outer.city.guard, // Fassadenbilder nach einem Grafik-Neustart (city/facade.js)
     postRender: () => rooms.postRender(),
     setViewDistance,
     setDetail,

@@ -360,6 +360,12 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - **Leben 8: Abschluss** – Vergleich 0.43.0 → 0.49.0 (Software-Renderer, 844 × 390, 12 Orte Tag/Nacht): 6167 → 5687 ms in
   Summe (−8 %), JS-Median 0,2–0,6 ms je Bild vorher wie nachher. Der Gewinn kommt aus Leben 1 (Räume nur in der Nähe) und
   trägt alles, was danach dazukam.
+- **Schwarze Häuser 0.52.1** (Bildschirmfotos vom iPhone: alle Stadthäuser schwarz): Die Bilddaten der Fassaden wurden
+  nach dem Hochladen freigegeben (38 MB). Verliert der Browser den Grafikspeicher (`webglcontextlost`, auf iOS beim
+  App-Wechsel oder bei wenig Speicher), lud three.js danach leere Texturen. Nachgestellt mit `WEBGL_lose_context`.
+  - `FacadeGuard` in `city/facade.js`: malt nach `webglcontextrestored` neu, liest beim Start und bei jeder Rückkehr je
+    einen Bildpunkt zurück und lädt bei Bedarf neu hoch. Das Umgebungslicht (PMREM) entsteht ebenfalls neu.
+  - Notbehelf `wPlain` im Shader: ohne Bild gibt es Putz mit gerechneten Fenstern statt Schwarz.
 - **Neue Werkstätten 0.52.0** (Wunsch: Rolltor zu, automatisch rein, Kamera außen, kurz schwarz, Begrüßung auf Englisch, innen viel
   detaillierter; Antworten auf Rückfragen: drei eigene Stile, sichtbarer Mechaniker mit Stimme, kurze Umbau-Szene, vorwärts raus mit Szene)
   - Ablauf in `workshop.js`: Zustände `enter` → `inside` → `exit`. `fadeTo(t, work)` blendet ab und führt `work` im Schwarzen aus.

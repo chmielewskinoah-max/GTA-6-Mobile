@@ -61,7 +61,7 @@ import { Festive } from './festive.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.52.0 · Neue Werkstätten';
+const VERSION = '0.52.1 · Neue Werkstätten';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 
@@ -653,6 +653,13 @@ document.addEventListener('visibilitychange', () => {
   const started = overlay.classList.contains('hidden');
   if (document.hidden && started && !garageMenu.isOpen && !bigMap.isOpen && !shopOpen() && !phone.isOpen && !photo.isOpen) menu.open();
 });
+// Grafik-Neustart: iOS wirft den Grafikspeicher manchmal weg (App-Wechsel, wenig Speicher). three.js lädt
+// danach fast alles selbst neu; die gemalten Fassaden und das Umgebungslicht müssen neu entstehen.
+canvas.addEventListener('webglcontextrestored', () => {
+  world.cityGuard.repaint();
+  dayNight.updateEnv();
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => world.cityGuard.check(), 700); });
 window.addEventListener('keydown', (e) => {
   if (bigMap.isOpen && !menu.isOpen) {
     if (e.code === 'Escape' || e.code === 'KeyM') { if (!e.repeat) bigMap.close(); }
@@ -1006,6 +1013,7 @@ primeAround();
 // Die Aufwärm-Dreiecke (unsichtbar, nur damit die Shader schon übersetzt sind) haben ihren Zweck
 // erfüllt – ab jetzt nicht mehr jedes Bild zeichnen
 scene.traverse((o) => { if (o.userData.warmUp) o.visible = false; });
+world.cityGuard.check(); // Fassadenbilder angekommen?
 // Schadensmodell: jedes Automodell schon jetzt in Teile zerlegen (sonst hakt der erste Unfall je Modell)
 for (const t of traffic.types) analyseType(t);
 await loadStage(0.9, 'Letzte Vorbereitungen …');

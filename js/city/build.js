@@ -36,7 +36,8 @@ export function buildCity({ scene, renderer, put, mats, colliders, terrain, nigh
   const M = cityMaterials(renderer, mats);
   const bag = new Bag(H);
   buildGround({ bag, colliders });
-  const houses = buildHouses({ bag, colliders, H, put, mats: houseMaterials(renderer, nightLights), beacons: nightLights.beacons, villas });
+  const houseMats = houseMaterials(renderer, nightLights);
+  const houses = buildHouses({ bag, colliders, H, put, mats: houseMats, beacons: nightLights.beacons, villas });
   bag.flush(put, M);
   // Wasser: ein eigenes Netz für alles
   const wet = new Bag(H);
@@ -52,7 +53,7 @@ export function buildCity({ scene, renderer, put, mats, colliders, terrain, nigh
   scene.add(sea);
   /** Gehweg, Platz oder Hof (nicht Fahrbahn, Fluss, Gelände)? */
   const walkable = (x, z) => { const w = whatAt(x, z); return w === 3 || w >= 10; };
-  return { net: NET, blocks: BLOCKS, H, waterMat, houses, lanes, walks, walkable };
+  return { net: NET, blocks: BLOCKS, H, waterMat, houses, lanes, walks, walkable, guard: houseMats.hF.userData.guard };
 }
 
 function houseMaterials(renderer, nightLights) {

@@ -390,6 +390,18 @@ vec4 wCard(float i, vec2 u, float lod) {
   return i > 15.5 ? textureLod(tShop, c, lod) : textureLod(tRooms, c, lod);
 }
 ${ROOM_GLSL.replaceAll('back == 12.0 ? 12.0 : 0.0', 'back')}
+// Notbehelf ohne Fassadenbilder: Putz, Fensterrahmen, Scheibe – nur gerechnet
+void wPlain(inout vec4 col, inout vec4 aux, float floorH) {
+  bool blank = vW2.x > 15.5 || (vW2.x > 14.5 && vW2.w > -0.5);
+  vec2 q = vec2(mod(vWm.x, 3.0), mod(vWm.y, floorH));
+  vec2 lo = uKind > 0.5 ? vec2(0.12, 0.45) : vec2(0.85, 0.85), hi = vec2(3.0 - lo.x, floorH - (uKind > 0.5 ? 0.3 : 0.5));
+  float frame = step(lo.x, q.x) * step(q.x, hi.x) * step(lo.y, q.y) * step(q.y, hi.y);
+  lo += 0.09; hi -= 0.09;
+  float glass = step(lo.x, q.x) * step(q.x, hi.x) * step(lo.y, q.y) * step(q.y, hi.y) * step(0.04, abs(q.x - 1.5));
+  if (blank) { frame = 0.0; glass = 0.0; }
+  col = vec4(mix(mix(vec3(0.82, 0.80, 0.76), vec3(0.72, 0.70, 0.66), frame), vec3(0.16, 0.22, 0.27), glass), 1.0);
+  aux = vec4(glass, 0.0, 1.0 - frame, mix(0.9, 0.08, glass));
+}
 // Eckraum: p = Lage im Raum (a: weg von der Ecke an der einen Straße, b: an der anderen), beide Außenwände sind Fenster
 vec3 wCorner(vec3 p, vec3 d, float W, float Hh, vec4 h, float back, float mid, vec3 lamp, float day, float lod) {
   vec3 inv = 1.0 / max(abs(d), vec3(0.001));
@@ -441,6 +453,7 @@ float facRough = 0.9, facMetal = 0.0;
   vec2 tuv = vec2((vWm.x + (uKind == 2.0 ? 0.0 : vW2.z * 3.0)) / 12.0, (vWm.y + max(vW2.w, 0.0)) / 12.0);
   vec4 col = texture(tCol, vec3(tuv, vW2.x));
   vec4 aux = texture(tAux, vec3(tuv, vW2.x));
+  if (col.a < 0.5) wPlain(col, aux, floorH); // Bilder fehlen (Grafik-Neustart): einfache Wand mit Fenstern statt Schwarz
   vec4 mask = vec4(aux.r, aux.g * (1.0 - step(0.5, aux.b) * step(0.5, aux.g)), 0.0, 0.0);
   float signM = min(aux.g, aux.b);
   float tintM = aux.b * (1.0 - signM);
@@ -532,8 +545,8 @@ float facRough = 0.9, facMetal = 0.0;
   }
 }`;
 
-/** Alle Schichten malen → zwei Texturstapel (Farbe; Maske + Rauheit). */
-function buildLayers(renderer) {
+/** Alle Schichten malen: Bilddaten für Farbe und für Maske + Rauheit. */
+function paintLayers() {
   const col = new Uint8Array(LAYERS * SZ * SZ * 4);
   const aux = new Uint8Array(LAYERS * SZ * SZ * 4);
   const K = kit();
@@ -557,6 +570,11 @@ function buildLayers(renderer) {
     for (const [name, [layer, off]] of Object.entries(G)) if (layer === n) BASE[name](K, SZ - off * M - 192, mulberry32(7 + n * 13 + off));
     store(n);
   }
+  return [col, aux];
+}
+
+/** Zwei Texturstapel (Farbe; Maske + Rauheit). Die Bilddaten (38 MB) bleiben nicht im Arbeitsspeicher. */
+function buildLayers(renderer) {
   const tex = (data, srgb) => {
     const t = new THREE.DataArrayTexture(data, SZ, SZ, LAYERS);
     t.format = THREE.RGBAFormat;
@@ -567,11 +585,70 @@ function buildLayers(renderer) {
     t.magFilter = THREE.LinearFilter;
     t.generateMipmaps = true;
     t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
-    t.needsUpdate = true;
-    t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; // Kopie im Arbeitsspeicher freigeben
     return t;
   };
-  return [tex(col, true), tex(aux, false)];
+  const [col, aux] = paintLayers();
+  const T = [tex(col, true), tex(aux, false)];
+  T.forEach(send);
+  return T;
+}
+
+/** Zum Hochladen vormerken; danach die Kopie im Arbeitsspeicher freigeben. */
+function send(t) {
+  t.needsUpdate = true;
+  t.onUpdate = () => { t.image.data = null; t.onUpdate = null; };
+}
+
+/**
+ * Wacht darüber, dass die Fassadenbilder wirklich in der Grafikkarte liegen. iOS wirft beim App-Wechsel
+ * manchmal den ganzen Grafikspeicher weg; ohne neues Malen wären danach alle Häuser schwarz.
+ */
+export class FacadeGuard {
+  constructor(renderer, textures) {
+    this.renderer = renderer;
+    this.textures = textures;
+    this.tries = 0;
+  }
+
+  /** Neu malen und hochladen (beim nächsten Bild). */
+  repaint() {
+    const data = paintLayers();
+    this.textures.forEach((t, i) => { t.image.data = data[i]; send(t); });
+  }
+
+  /** Liegt in jeder Textur etwas? Je einen Bildpunkt der ersten und letzten Schicht zurücklesen. */
+  filled() {
+    const { renderer } = this;
+    const gl = renderer.getContext();
+    const px = new Uint8Array(4);
+    const before = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING);
+    const fb = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fb);
+    let ok = true;
+    for (const t of this.textures) {
+      const h = renderer.properties.get(t).__webglTexture;
+      if (!h) { ok = t.image.data !== null && ok; continue; } // noch nicht hochgeladen: gut, solange die Daten da sind
+      for (const layer of [0, LAYERS - 1]) {
+        gl.framebufferTextureLayer(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, h, 0, layer);
+        if (gl.checkFramebufferStatus(gl.READ_FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) continue; // nicht lesbar: nichts behaupten
+        px.fill(0);
+        gl.readPixels(8, 8, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        if (px[3] === 0) ok = false; // Deckkraft und Rauheit sind in echten Bildern nie 0
+      }
+    }
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, before);
+    gl.deleteFramebuffer(fb);
+    return ok;
+  }
+
+  /** Prüfen und bei Bedarf neu malen (höchstens dreimal, sonst übernimmt der Notbehelf im Shader). */
+  check() {
+    if (this.renderer.getContext().isContextLost() || this.tries >= 3 || this.filled()) return true;
+    this.tries++;
+    for (const t of this.textures) t.dispose(); // ganz neu anlegen
+    this.repaint();
+    return false;
+  }
 }
 
 /** Das eine Fassaden-Material der Stadt. city = CityWindows (Uhrzeit, Zimmer). */
@@ -596,6 +673,7 @@ export function facadeMaterial(renderer, city) {
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += winGlow + diffuseColor.rgb * uAvg.z * (1.0 - facMetal) * vec3(0.20, 0.175, 0.14);');
   };
   mat.customProgramCacheKey = () => 'stadtFassade';
+  mat.userData.guard = new FacadeGuard(renderer, [tCol, tAux]);
   return mat;
 }
 
