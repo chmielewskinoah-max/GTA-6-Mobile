@@ -860,10 +860,10 @@ export function buildWorld(scene, renderer) {
   trunkGeo.translate(0, 1.3, 0);
   const trunkLo = new THREE.CylinderGeometry(0.14, 0.24, 2.6, 5, 1, true).translate(0, 1.3, 0);
   const treePool = instPools.add({
-    n: treeSpots.length, cy: 2.7, r: 3.3, lod: 95,
+    n: treeSpots.length, cy: 2.7, r: 3.3, lod: 85, lod2: 175,
     parts: [
-      { hi: trunkGeo, lo: trunkLo, mat: sway(new THREE.MeshStandardMaterial({ color: 0x5e4630, roughness: 1 }), { height: 4.5, amp: 0.13, flutter: 0 }), shadow: true },
-      { hi: bushyCrownGeometry(), lo: bushyCrownGeometry(1), mat: sway(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 }), { height: 4.5, amp: 0.13, flutter: 0.045 }), shadow: true, colored: true },
+      { hi: trunkGeo, lo: trunkLo, xs: new THREE.CylinderGeometry(0.14, 0.24, 2.6, 3, 1, true).translate(0, 1.3, 0), mat: sway(new THREE.MeshStandardMaterial({ color: 0x5e4630, roughness: 1 }), { height: 4.5, amp: 0.13, flutter: 0 }), shadow: true },
+      { hi: bushyCrownGeometry(), lo: bushyCrownGeometry(1), xs: bushyCrownGeometry(0), mat: sway(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 }), { height: 4.5, amp: 0.13, flutter: 0.045 }), shadow: true, colored: true },
     ],
   });
   const leafColor = new THREE.Color();
@@ -885,15 +885,16 @@ export function buildWorld(scene, renderer) {
   // Palmen
   const palm = palmGeometry();
   const palmLo = palmGeometry(4, 5, 4, 2);
+  const palmXs = palmGeometry(2, 3, 2, 1);
   const frondMat = new THREE.MeshStandardMaterial({
     map: TX.frondTexture(renderer), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85,
   });
   sway(frondMat, { height: 7, amp: 0.26, flutter: 0.05, center: [0.9, 7, 0] });
   const palmPool = instPools.add({
-    n: palmSpots.length, cy: 4.2, r: 5.6, lod: 75,
+    n: palmSpots.length, cy: 4.2, r: 5.6, lod: 75, lod2: 200,
     parts: [
-      { hi: palm.trunk, lo: palmLo.trunk, mat: sway(new THREE.MeshStandardMaterial({ map: TX.palmBarkTexture(renderer), roughness: 0.95 }), { height: 7, amp: 0.26, flutter: 0 }), shadow: true },
-      { hi: palm.fronds, lo: palmLo.fronds, mat: frondMat, shadow: true, colored: true },
+      { hi: palm.trunk, lo: palmLo.trunk, xs: palmXs.trunk, mat: sway(new THREE.MeshStandardMaterial({ map: TX.palmBarkTexture(renderer), roughness: 0.95 }), { height: 7, amp: 0.26, flutter: 0 }), shadow: true },
+      { hi: palm.fronds, lo: palmLo.fronds, xs: palmXs.fronds, mat: frondMat, shadow: true, colored: true },
     ],
   });
   palmSpots.forEach(([x, z, s = 0.8 + rand() * 0.45, py = CURB], i) => {
@@ -952,10 +953,12 @@ export function buildWorld(scene, renderer) {
   const lantern = lanternGeometry();
   const lampH = NEU ? outer.city.H : null;
   let poolN = 0;
+  const thin = (r0, r1, h, y) => new THREE.CylinderGeometry(r0, r1, h, 4, 1, true).translate(0, y, 0);
+  const lampFar = [mergeGeometries([thin(0.05, 0.09, 5.9, 2.95), new THREE.BoxGeometry(0.3, 0.12, 1.55).translate(0, 5.85, 0.8)]), mergeGeometries([thin(0.05, 0.1, 3.6, 1.8), thin(0.04, 0.24, 0.22, 4.2)])];
   for (const [kind, geo, headGeo2, height, out] of [[0, lampGeo, new THREE.BoxGeometry(0.26, 0.04, 0.5).translate(0, 5.78, 1.3), 6, 1.3], [1, lantern.pole, lantern.head, 4.3, 0]]) {
     const list = lampSpots.filter((q) => (q[4] || 0) === kind);
     if (!list.length) continue;
-    const poles = instPools.add({ n: list.length, cy: height / 2, r: height * 0.58, receive: false, parts: [{ hi: geo, mat: poleMat, shadow: true }] });
+    const poles = instPools.add({ n: list.length, cy: height / 2, r: height * 0.58, lod: 78, receive: false, parts: [{ hi: geo, lo: lampFar[kind], mat: poleMat, shadow: true }] });
     const heads = new THREE.InstancedMesh(headGeo2, headMat, list.length); // leuchtende Köpfe
     scene.add(heads);
     const piece = paintGeo(geo.clone(), '#3a3d42'); // Laternen brechen ab, wenn ein Auto schnell genug dagegen fährt

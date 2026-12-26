@@ -36,11 +36,11 @@ export class InstPools {
   }
 
   /**
-   * parts: [{ hi, lo (sonst = hi), mat, shadow, colored }], n = Anzahl, cy/r = Hüllkugel (Mitte über dem Fuß, Radius)
-   * bei Maßstab 1, lod = ab hier vereinfacht (0 = keine Stufen), far = ab hier gar nicht mehr.
+   * parts: [{ hi, lo (sonst = hi), xs (dritte Stufe), mat, shadow, colored }], n = Anzahl, cy/r = Hüllkugel (Mitte über dem Fuß, Radius)
+   * bei Maßstab 1, lod = ab hier vereinfacht (0 = keine Stufen), lod2 = ab hier dritte Stufe, far = ab hier gar nicht mehr.
    */
-  add({ parts, n, cy = 0, r = 1, lod = 0, far = Infinity, receive = true }) {
-    const P = new Pool(this, parts, n, cy, r, lod, far, receive);
+  add({ parts, n, cy = 0, r = 1, lod = 0, lod2 = 0, far = Infinity, receive = true }) {
+    const P = new Pool(this, parts, n, cy, r, lod, lod2, far, receive);
     this.list.push(P);
     return P;
   }
@@ -70,7 +70,7 @@ export class InstPools {
 }
 
 class Pool {
-  constructor(owner, parts, n, cy, r, lod, far, receive) {
+  constructor(owner, parts, n, cy, r, lod, lod2, far, receive) {
     this.n = n;
     this.src = new Float32Array(n * 16);
     this.on = new Uint8Array(n);
@@ -79,6 +79,7 @@ class Pool {
     this.cy = cy;
     this.r = r;
     this.lod = lod;
+    this.lod2 = lod2;
     this.far = far;
     this.dirty = true;
     this.cast = parts.some((p) => p.shadow);
@@ -98,7 +99,8 @@ class Pool {
     };
     this.hi = parts.map((p) => passCount(mk(p.hi, p, !!p.shadow)));
     this.lo = lod ? parts.map((p) => mk(p.lo || p.hi, p, false)) : [];
-    for (const set of [this.hi, this.lo]) {
+    this.xs = lod2 ? parts.map((p) => mk(p.xs || p.lo || p.hi, p, false)) : [];
+    for (const set of [this.hi, this.lo, this.xs]) {
       if (!set.length) continue;
       set[0].instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       for (const m of set) m.instanceMatrix = set[0].instanceMatrix;
@@ -140,16 +142,20 @@ class Pool {
   /** Sichtbare Instanzen nach vorne packen. */
   pack(O, narrow) {
     this.dirty = false;
-    const { src, on, sph, n, hi, lo } = this;
+    const { src, on, sph, n, hi, lo, xs } = this;
     const pl = _F.planes;
     const cx = O.pos.x;
     const cy = O.pos.y;
     const cz = O.pos.z;
     const lod = this.lod ? this.lod * Math.min(1.6, Math.max(0.6, O.detail)) : Infinity;
+    const lod2 = this.lod2 ? this.lod2 * Math.min(1.6, Math.max(0.6, O.detail)) : Infinity;
     const far = this.far;
     const sr = this.cast ? O.shadowRange : 0;
     const A = hi[0].instanceMatrix;
     const B = lo.length ? lo[0].instanceMatrix : null;
+    const C = xs.length ? xs[0].instanceMatrix : null;
+    const cc = xs.color;
+    let kx = 0;
     const ca = hi.color;
     const cb = lo.color;
     let kh = 0;
@@ -171,7 +177,8 @@ class Pool {
       }
       if (vis) {
         if (d < lod) copy(src, i, A.array, kh, this.col, ca, kh++);
-        else copy(src, i, B.array, kl, this.col, cb, kl++);
+        else if (d < lod2) copy(src, i, B.array, kl, this.col, cb, kl++);
+        else copy(src, i, C.array, kx, this.col, cc, kx++);
       } else if (d < sr) _late[later++] = i;
     }
     const seen = kh;
@@ -186,6 +193,11 @@ class Pool {
       m.count = kl;
       m.visible = kl > 0;
     }
+    for (const m of xs) {
+      m.count = kx;
+      m.visible = kx > 0;
+    }
+    if (C) upload(C, cc, kx);
     upload(A, ca, kh);
     if (B) upload(B, cb, kl);
   }

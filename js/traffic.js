@@ -28,6 +28,7 @@ const HI_CAP = 12;         // detaillierte Autos pro Modell gleichzeitig
 const HI_CAP_MAX = 20;     // ... beim Detailgrad Ultra
 const LOD_IN = 45;         // ab dieser Entfernung zur Kamera detailliert ...
 const LOD_OUT = 52;        // ... und erst ab dieser wieder vereinfacht (kein Flackern)
+const LOD_FAR = 120;       // ab hier nur noch eine einfache Hülle
 const LOD_STEP = 0.2;      // Sekunden zwischen zwei Prüfungen
 const PARTS = ['paint', 'glass', 'trim', 'lights'];
 // Gelände und Highway
@@ -88,6 +89,84 @@ function topProfile(t) {
   }
   for (let q = last + 1; q < n; q++) prof[q] = last >= 0 ? prof[last] : 1.2;
   return prof;
+}
+
+/**
+ * Drittes Automodell für die Ferne (~130 Dreiecke statt ~900): Querschnitte durch das vereinfachte Modell,
+ * zu einer Hülle verbunden. Vertexfarbe: hell = Lack (× Wagenfarbe), dunkel = Glas, Schweller, Räder.
+ */
+function farGeometry(t) {
+  const K = 13;
+  const L = t.length - 0.06;
+  const S = Array.from({ length: K }, () => ({ b: [], g: [] }));
+  for (const part of ['paint', 'trim', 'glass']) {
+    const geo = t.lo[part];
+    const pos = geo?.attributes.position;
+    if (!pos) continue;
+    const ix = geo.index;
+    const n = ix ? ix.count : pos.count;
+    const v = (i) => { const k = ix ? ix.getX(i) : i; return [pos.getX(k), pos.getY(k), pos.getZ(k)]; };
+    for (let i = 0; i < n; i += 3) {
+      const T = [v(i), v(i + 1), v(i + 2)];
+      const z0 = Math.min(T[0][2], T[1][2], T[2][2]);
+      const z1 = Math.max(T[0][2], T[1][2], T[2][2]);
+      for (let k = Math.max(0, Math.ceil(((z0 + L / 2) / L) * (K - 1))); k < K; k++) {
+        const z = -L / 2 + (k / (K - 1)) * L;
+        if (z > z1) break;
+        for (let e = 0; e < 3; e++) {
+          const a = T[e];
+          const b = T[(e + 1) % 3];
+          if ((a[2] - z) * (b[2] - z) > 0 || a[2] === b[2]) continue;
+          const u = (z - a[2]) / (b[2] - a[2]);
+          S[k][part === 'glass' ? 'g' : 'b'].push([Math.abs(a[0] + (b[0] - a[0]) * u), a[1] + (b[1] - a[1]) * u]);
+        }
+      }
+    }
+  }
+  // Querschnitt: Schweller, Gürtellinie (Glasunterkante) und Dach
+  const Q = [];
+  S.forEach((s, k) => {
+    if (!s.b.length) return;
+    const all = [...s.b, ...s.g];
+    const mid = all.filter((p) => p[0] < t.width * 0.22);
+    const yt = Math.max(...(mid.length ? mid : all).map((p) => p[1]));
+    const yb = Math.max(0.2, Math.min(...s.b.map((p) => p[1])));
+    const gy = s.g.length ? Math.min(...s.g.map((p) => p[1])) : Infinity;
+    const cabin = yt - gy > 0.16;
+    const y1 = cabin ? Math.max(gy, yb + 0.2) : yb + (yt - yb) * 0.72;
+    const w1 = Math.max(0.3, ...s.b.filter((p) => p[1] <= y1 + 0.05).map((p) => p[0]));
+    const wt = Math.min(w1, Math.max(0.25, ...all.filter((p) => p[1] > yt - 0.12).map((p) => p[0])));
+    const top = s.g.length && Math.max(...s.g.map((p) => p[1])) > yt - 0.03;
+    Q.push({ z: -L / 2 + (k / (K - 1)) * L, yb, y1: Math.min(y1, yt - 0.01), yt, w1, wt, cabin, top });
+  });
+  const pos = [];
+  const col = [];
+  const LACK = [1, 1, 1];
+  const GLAS = [0.05, 0.06, 0.08];
+  const DARK = [0.06, 0.06, 0.07];
+  const quad = (a, b, c, d, f) => { pos.push(...a, ...b, ...c, ...a, ...c, ...d); for (let i = 0; i < 6; i++) col.push(...f); };
+  const ring = (q) => [[-q.w1, q.yb, q.z], [-q.w1, q.y1, q.z], [-q.wt, q.yt, q.z], [q.wt, q.yt, q.z], [q.w1, q.y1, q.z], [q.w1, q.yb, q.z]];
+  for (let i = 0; i + 1 < Q.length; i++) {
+    const a = ring(Q[i]);
+    const b = ring(Q[i + 1]);
+    const side = Q[i].cabin && Q[i + 1].cabin ? GLAS : LACK;
+    const roof = Q[i].cabin !== Q[i + 1].cabin || (Q[i].top && Q[i + 1].top) ? GLAS : LACK;
+    for (let e = 0; e < 5; e++) quad(a[e], b[e], b[e + 1], a[e + 1], e === 2 ? roof : e === 1 || e === 3 ? side : LACK);
+  }
+  for (const [q, s] of [[Q[0], 0], [Q[Q.length - 1], 1]]) {
+    const r = ring(q);
+    for (const [a, b, c, d] of [[0, 1, 4, 5], [1, 2, 3, 4]]) s ? quad(r[a], r[d], r[c], r[b], LACK) : quad(r[a], r[b], r[c], r[d], LACK);
+  }
+  const w = t.width / 2 + 0.01;
+  for (const z of [-0.29, 0.31]) for (const s of [-1, 1]) {
+    const p = [[s * w, 0.02, z * L - 0.32], [s * w, 0.66, z * L - 0.32], [s * w, 0.66, z * L + 0.32], [s * w, 0.02, z * L + 0.32]];
+    s > 0 ? quad(p[0], p[1], p[2], p[3], DARK) : quad(p[3], p[2], p[1], p[0], DARK);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  return g;
 }
 
 const _m = new THREE.Matrix4();
@@ -288,6 +367,8 @@ export class Traffic {
       return m;
     };
     const white = new THREE.Color(1, 1, 1);
+    const farMat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.35, roughness: 0.42, side: THREE.DoubleSide });
+    this.lodFar = LOD_FAR;
     this.types.forEach((t, ti) => {
       t.top = topProfile(t);
       t.topMax = Math.max(...t.top);
@@ -302,6 +383,10 @@ export class Traffic {
       }
       t.loMesh[0].setColorAt(0, white);
       t.loMesh[0].instanceColor.setUsage(THREE.DynamicDrawUsage);
+      t.farMesh = mk(farGeometry(t), farMat, n, false, true);
+      t.farMesh.count = 0;
+      t.farMesh.setColorAt(0, white);
+      t.farMesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
       t.loStore = matrixStore(n);
       t.loCol = new Float32Array(n * 3).fill(1);
       t.loCars = [];
@@ -577,6 +662,7 @@ export class Traffic {
   setLodScale(f) {
     this.lodIn = LOD_IN * f;
     this.lodOut = LOD_OUT * f;
+    this.lodFar = LOD_FAR * f;
     this.hiCap = f > 1 ? HI_CAP_MAX : HI_CAP;
     this.lodTimer = 0;
   }
@@ -732,14 +818,24 @@ export class Traffic {
       const cdst = ic.array;
       const { src, hidden } = t.loStore;
       const col = t.loCol;
+      const fm = t.farMesh.instanceMatrix;
+      const fc = t.farMesh.instanceColor;
+      const far2 = this.lodFar * this.lodFar;
       _sph.radius = t.length * 0.6 + 1.5;
       let k = 0;
+      let kf = 0;
       for (const c of t.loCars) {
         const s = c.slot;
         if (hidden[s]) continue;
         const o = s * 16;
         _sph.center.set(src[o + 12], src[o + 13] + 0.7, src[o + 14]);
         if (!F.intersectsSphere(_sph)) continue;
+        if (_sph.center.distanceToSquared(camera.position) > far2) {
+          for (let i = 0; i < 16; i++) fm.array[kf * 16 + i] = src[o + i];
+          for (let i = 0; i < 3; i++) fc.array[kf * 3 + i] = col[s * 3 + i];
+          kf++;
+          continue;
+        }
         const d = k * 16;
         for (let i = 0; i < 16; i++) dst[d + i] = src[o + i];
         cdst[k * 3] = col[s * 3];
@@ -756,6 +852,16 @@ export class Traffic {
       }
       // ohne Auto im Bild gar keinen Draw-Call absetzen
       for (const m of t.loMesh) { m.count = k; m.visible = k > 0; }
+      t.farMesh.count = kf;
+      t.farMesh.visible = kf > 0;
+      if (kf) {
+        fm.clearUpdateRanges();
+        fm.addUpdateRange(0, kf * 16);
+        fm.needsUpdate = true;
+        fc.clearUpdateRanges();
+        fc.addUpdateRange(0, kf * 3);
+        fc.needsUpdate = true;
+      }
       if (k) {
         im.clearUpdateRanges();
         im.addUpdateRange(0, k * 16);
