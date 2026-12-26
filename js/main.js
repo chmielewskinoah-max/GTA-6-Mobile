@@ -30,6 +30,7 @@ import { SkiFx } from './skifx.js';
 import { SkiScore } from './skitricks.js';
 import * as Rag from './ragdoll.js';
 import { Planes, PlaneCam } from './planes.js';
+import { Boarding } from './boarding.js';
 import { FlightUI } from './flightui.js';
 import { Arsenal } from './weapons.js';
 import { Combat } from './combat.js';
@@ -59,7 +60,7 @@ import { Festive } from './festive.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.49.0 · Handy & Feste';
+const VERSION = '0.50.0 · Jets';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 
@@ -353,6 +354,8 @@ const fader = new Fader();
 const outfits = new Outfits(player);
 const apartment = new Apartment({ renderer, scene, camera, world, player, tpCam, dayNight, traffic, survival, fader });
 const ambience = new Ambience({ audio: engineAudio, world, traffic, dayNight, player, camera, carCtl });
+const boarding = new Boarding({ carCtl, player, world, planes, tpCam, camera, fader, sound: (name) => ambience.event(name) });
+carCtl.boarding = boarding;
 settings.watch('ambience', (v) => ambience.setVolume(v / 100));
 apartment.onSound = (name) => ambience.event(name);
 // Wind, Vögel, Fahnen, Kaminrauch, Atemwolken
@@ -869,6 +872,7 @@ function frame(now) {
     planeCam.update(dt, carCtl.plane, input.lookX, input.lookY);
   } else {
     tpCam.update(dt, survival.focus());
+    boarding.updateCamera(dt); // Ein-/Aussteigen am Jet
     // Kamera direkt am Kopf (enge Ecke): Figur ausblenden statt hineinzuschauen
     if (carCtl.state === 'foot') player.object.visible = !tpCam.tooClose || survival.ragdolled;
   }
@@ -1001,4 +1005,4 @@ overlay.classList.add('ready');
 overlay.addEventListener('pointerdown', startGame, { once: true });
 
 // für Debugging / Tests
-window.__game = { drawScene, player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls, skiFx, skiScore, updateSkiResume, skiLocker, skiMenu, strapOn, inSkiArea, fader, apartment, outfits, ambience, nature, dots, daily, airTraffic, scenes, weather, stats, messages, phone, photo, festive, preparePoints };
+window.__game = { drawScene, player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, boarding, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls, skiFx, skiScore, updateSkiResume, skiLocker, skiMenu, strapOn, inSkiArea, fader, apartment, outfits, ambience, nature, dots, daily, airTraffic, scenes, weather, stats, messages, phone, photo, festive, preparePoints };

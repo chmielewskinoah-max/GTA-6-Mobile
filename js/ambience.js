@@ -338,6 +338,13 @@ export class Ambience {
       for (let k = 0; k < 11; k++) { if (Math.random() < 0.8) SHOTS.key(G, to, t + k * beat, rnd(0.06, 0.1), NOTE(scale[i])); i = clamp(i + pick([-2, -1, -1, 1, 1, 2, 3]), 0, scale.length - 1); if (k === 5) SHOTS.key(G, to, t + k * beat, 0.065, NOTE(scale[2] - 12)); }
       SHOTS.key(G, to, t + 11 * beat, 0.09, NOTE(scale[4])); SHOTS.key(G, to, t + 11 * beat, 0.07, NOTE(scale[0]));
     } else if (name === 'camera') { SHOTS.noise(G, to, t, { f: 3200, v: 0.16, len: 0.03, q: 1 }); SHOTS.noise(G, to, t + 0.07, { f: 2100, v: 0.12, len: 0.04, q: 1 }); }
+    else if (name === 'stairDown' || name === 'stairUp') { // Hydraulik der Jet-Treppe
+      const [f, f2] = name === 'stairDown' ? [210, 150] : [150, 225];
+      SHOTS.tone(G, to, t, { f, f2, v: 0.028, len: 1.35, type: 'sawtooth', a: 0.12, r: 0.25 });
+      SHOTS.noise(G, to, t, { f: 900, f2: name === 'stairDown' ? 600 : 1200, v: 0.07, len: 1.4, a: 0.12, q: 1.4, buf: 'pink' });
+    } else if (name === 'stairStop') { SHOTS.noise(G, to, t, { f: 260, v: 0.3, len: 0.09, type: 'lowpass', buf: 'brown' }); SHOTS.noise(G, to, t, { f: 1700, v: 0.07, len: 0.03, q: 2 }); }
+    else if (name === 'tread') { SHOTS.noise(G, to, t, { f: rnd(480, 620), v: L.STEP * 0.9, len: 0.06, q: 1.4 }); SHOTS.tone(G, to, t, { f: rnd(150, 180), f2: 95, v: L.STEP * 0.5, len: 0.08 }); }
+    else if (name === 'stepOut') SHOTS.noise(G, to, t, { f: rnd(1000, 1400), v: L.STEP * 0.6, len: 0.045, q: 0.9 });
     else if (name === 'message') { SHOTS.tone(G, to, t, { f: 1175, v: 0.045, len: 0.12, r: 0.1 }); SHOTS.tone(G, to, t + 0.12, { f: 1568, v: 0.045, len: 0.25, r: 0.2 }); }
     else if (name === 'award') [523, 659, 784, 1047].forEach((f, i) => SHOTS.tone(G, to, t + i * 0.09, { f, v: 0.05, len: i === 3 ? 0.6 : 0.16, r: i === 3 ? 0.5 : 0.08, type: 'triangle' }));
     else if (name === 'firework') { SHOTS.noise(G, G.far, t, { f: 500, f2: 120, v: 0.5, len: 0.7, type: 'lowpass', buf: 'brown' }); for (let i = 0; i < 6; i++) SHOTS.noise(G, G.far, t + 0.2 + rnd(0, 0.7), { f: rnd(2500, 5000), v: 0.05, len: 0.03, q: 2 }); }

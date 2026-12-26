@@ -360,6 +360,16 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - **Leben 8: Abschluss** – Vergleich 0.43.0 → 0.49.0 (Software-Renderer, 844 × 390, 12 Orte Tag/Nacht): 6167 → 5687 ms in
   Summe (−8 %), JS-Median 0,2–0,6 ms je Bild vorher wie nachher. Der Gewinn kommt aus Leben 1 (Räume nur in der Nähe) und
   trägt alles, was danach dazukam.
+- **Jets 0.50.0** (`js/jets.js`, `js/boarding.js`)
+  - Querschnitte werden monoton interpoliert (`tangents`, Fritsch–Carlson); Stützstellen dürfen ungleich weit auseinanderliegen.
+  - Innenteile müssen im Rumpf bleiben: Schotts entstehen aus `sectionAt`/`secPt` (Shape + Extrude), nie als Kasten. Prüfung: jeder
+    Punkt der Kabine gegen die Superellipse des Querschnitts (0 Punkte außerhalb).
+  - Tür = Treppe: `buildStairs` liefert zwei Teile in Türkoordinaten (Schwelle = Ursprung). `Plane.setStair(t)`: 1 = unten, 0 = zu.
+    Steht die Treppe still, steckt sie im geparkten Gesamtnetz (`geoPark`, Treppe ganz am Ende); nur während der Bewegung wird das Ende
+    per `setDrawRange` weggelassen und durch zwei bewegliche Meshes ersetzt – kein zusätzlicher Draw-Call im Stand.
+  - Zustand `board` in driving.js. `forceExit()` bricht die Animation ab (Tod, Explosion). Die Figur ist 2,2 m hoch, die Tür 1,58 m:
+    `duck()` rechnet die nötige Neigung aus; Kniebeugung vor jedem `animate()` zurücknehmen, sonst hängt sie von der Bildrate ab.
+  - Der kleine Jet steht am Anfang mit geschlossener Tür da (`stand.stairDown`), damit man auch das Herunterfahren sieht.
 
 ## Nicht geschafft
 

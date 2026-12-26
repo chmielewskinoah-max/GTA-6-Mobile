@@ -147,8 +147,16 @@ export class Plane {
     // Objekt – spart Draw-Calls auf dem Vorfeld (Jets: Tür offen, Treppe ausgeklappt)
     const parkParts = [built.bodyPark || built.body, ...built.gear.map((gp) => gp.geo.clone())];
     if (built.prop) parkParts.push(built.prop.clone().translate(...built.propAxis));
+    // Treppe zuletzt: solange sie sich bewegt, wird dieses Ende weggelassen und durch die
+    // beweglichen Teile ersetzt (setStair)
+    const ST = built.stairs;
+    if (ST) parkParts.push(...ST.down);
     this.geoFly = built.body;
     this.geoPark = mergeGeometries(parkParts, false);
+    this.stairVerts = ST ? ST.down.reduce((n, g) => n + g.attributes.position.count, 0) : 0;
+    this.stairs = ST || null;
+    this.stairObj = null; // bewegliche Teile (erst beim ersten Bewegen angelegt)
+    this.stairT = 1; // 1 = unten, 0 = eingeklappt (Tür zu)
     for (const g of parkParts.slice(1)) g.dispose();
     if (built.bodyPark) built.bodyPark.dispose();
     this.parked = false;
@@ -227,6 +235,9 @@ export class Plane {
     this.wreckT = 0;
     this.load = 1;
     this.driven = false;
+    this.boarding = false;
+    // der zweite Jet steht mit geschlossener Tür da (beim Einsteigen kommt die Treppe erst herunter)
+    this.stairT = this.stairs && !this.stand.stairDown ? 0 : 1;
     this.body.material = this.paint;
     this.glass.material = this.tint;
     for (const g of this.gearParts) g.pivot.children[0].material = this.paint;
@@ -237,6 +248,7 @@ export class Plane {
     if (this.prop) this.prop.visible = true;
     this.placeOnGround(s.x, s.z);
     this.place();
+    this.setStair(this.stairT);
     this.updateColliders();
   }
 
@@ -784,6 +796,7 @@ export class Plane {
     this.body.material = M.wreck;
     this.body.geometry = this.geoFly;
     this.parked = false;
+    if (this.stairObj) this.stairObj.visible = false;
     this.glass.visible = false;
     if (this.cabin) this.cabin.visible = false;
     for (const g of this.gearParts) g.pivot.visible = false;
@@ -833,7 +846,8 @@ export class Plane {
   place() {
     this.root.position.copy(this.pos);
     this.root.quaternion.copy(this.quat);
-    const parked = !!this.geoPark && !this.driven && !this.destroyed && this.gearT >= 1 && this.rpm < 0.02;
+    // Jets: hängt nur an der Tür (kein Propeller) – offen, solange die Treppe nicht ganz oben ist
+    const parked = !!this.geoPark && !this.driven && !this.destroyed && this.gearT >= 1 && (this.stairs ? this.stairT > 0 : this.rpm < 0.02);
     if (parked !== this.parked) {
       this.parked = parked;
       this.body.geometry = parked ? this.geoPark : this.geoFly;
@@ -858,6 +872,43 @@ export class Plane {
       this.prop.visible = !fast || this.rpm < 0.5;
       mats().disc.opacity = 0.22;
     }
+  }
+
+  /** Treppe stellen: 1 = unten, 0 = oben (Tür zu). Erst schiebt sich der untere Teil zusammen, dann klappt sie hoch. */
+  setStair(t) {
+    const S = this.stairs;
+    if (!S || this.destroyed) return;
+    this.stairT = t;
+    const moving = t > 0 && t < 1;
+    if (moving && !this.stairObj) {
+      const o = new THREE.Group();
+      o.position.set(S.x, S.y, S.z);
+      const up = new THREE.Mesh(S.upper, this.paint);
+      const low = new THREE.Mesh(S.lower, this.paint);
+      up.castShadow = true;
+      low.castShadow = true;
+      o.add(up, low);
+      this.root.add(o);
+      this.stairObj = o;
+    }
+    if (this.stairObj) {
+      this.stairObj.visible = moving;
+      if (moving) {
+        const ease = (v) => v * v * (3 - 2 * v);
+        const slide = ease(THREE.MathUtils.clamp((1 - t) / 0.32, 0, 1));
+        const fold = ease(THREE.MathUtils.clamp((0.72 - t) / 0.72, 0, 1));
+        this.stairObj.children[1].position.x = -S.slide * slide;
+        this.stairObj.rotation.z = S.open + (S.closed - S.open) * fold;
+      }
+    }
+    const n = this.geoPark.attributes.position.count;
+    this.geoPark.setDrawRange(0, moving ? n - this.stairVerts : n);
+    this.place();
+  }
+
+  /** Punkt in Flugzeug-Koordinaten → Welt (Flugzeug steht am Boden). */
+  toWorld(x, y, z, out = new THREE.Vector3()) {
+    return out.set(x, y, z).applyQuaternion(this.quat).add(this.pos);
   }
 
   /** Kollisionskästen mitführen (nur am Boden fest – in der Luft hindern sie nichts). */
@@ -971,6 +1022,7 @@ export class Planes {
       const livery = PLANE_TYPES[st.type].lux ? JET_LIVERY[st.type] : PLANE_LIVERIES[kp++ % PLANE_LIVERIES.length];
       // Abstellplatz = Ursprung des Modells; gespeichert wird die Mitte des Hauptfahrwerks davor
       const T = PLANE_TYPES[st.type];
+      stand.stairDown = st.type !== 'jetS';
       stand.x = st.x + Math.sin(stand.heading) * T.mainZ;
       stand.z = st.z + Math.cos(stand.heading) * T.mainZ;
       this.list.push(new Plane(st.type, stand, livery, { scene, world, fx }));
@@ -1006,12 +1058,12 @@ export class Planes {
             p.reset();
           }
         }
-      } else if (p !== this.active && (!p.onGround || p.vel.lengthSq() > 0.01)) {
+      } else if (p !== this.active && !p.boarding && (!p.onGround || p.vel.lengthSq() > 0.01)) {
         // ohne Pilot: Gas weg, Ruder los – rollt aus bzw. gleitet zu Boden
         p.fly(dt, { pitch: 0, roll: 0, throttle: 0, brake: true });
       } else if (p !== this.active) {
         // Motor läuft nach dem Aussteigen aus (danach: Tür auf, Treppe draußen)
-        if (p.rpm > 0 || !p.parked) {
+        if (p.rpm > 0 || (!p.parked && !p.stairs)) {
           p.thr = 0;
           p.rpm = p.rpm < 0.015 ? 0 : p.rpm * Math.exp(-dt * p.T.spool);
           p.propAng += p.rpm * dt * 60;
@@ -1020,7 +1072,7 @@ export class Planes {
         // irgendwo abgestellt: nach 2 Minuten zurück auf den Platz (wenn niemand hinschaut)
         const s = p.stand;
         const away = Math.hypot(p.pos.x - s.x, p.pos.z - s.z) > 15;
-        p.idleT = away ? p.idleT + dt : 0;
+        p.idleT = away && !p.boarding ? p.idleT + dt : 0;
         if (p.idleT > 120) {
           const seen = (x, z) => Math.hypot(camPos.x - x, camPos.z - z) < 180;
           if (!seen(p.pos.x, p.pos.z) && !seen(s.x, s.z) && !this.occupied(s, p)) p.reset();

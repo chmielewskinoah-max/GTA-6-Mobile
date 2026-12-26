@@ -160,6 +160,10 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Jets überarbeitet (0.50.0)**:
+  - Neue Form beider Privatjets: Die Nase ist länger, läuft spitz zu und liegt vorne tief, die Frontscheibe hat Rahmen wie bei echten Jets. Die Haut um die Fenster spiegelt jetzt glatt.
+  - Behoben: Trennwände, Schränke und Cockpitboden schauten aus dem Rumpf heraus. Der ganze Innenraum ist jetzt nach dem Rumpf geschnitten.
+  - **Einsteigen mit Animation**: Die Tür ist gleichzeitig die Treppe (goldene Stufenkanten und Handläufe). Lucas geht hin, eine geschlossene Treppe fährt erst herunter, er steigt hoch und bückt sich durch die Tür, die Treppe klappt hoch, kurze Schwarzblende, dann die Außenansicht. **Aussteigen läuft umgekehrt.** Der Aktionsknopf („Überspringen“, E) kürzt beides ab. Am Kleinflugzeug gibt es nur die kurze Schwarzblende.
 - **„Mehr Leben“ ist komplett (0.44.0 bis 0.49.0)** – Leistungsvergleich mit dem Stand davor (0.43.0), gemessen an 15 festen Orten, inklusive Adventsschmuck:
   - 25 % weniger Zeichenaufrufe (3484 → 2621) und 40 % weniger Dreiecke (15,2 → 9,1 Mio.)
   - Bildzeit im Schnitt 8 % kürzer (Stadt −7 bis −10 %, Vorstadt −13 %, Skidorf unverändert), Rechenzeit je Bild unverändert
@@ -414,7 +418,8 @@ js/outfits.js       Kleiderschrank: Farb-Outfits der Figur (gespeichert)
 js/fader.js         Kurze Schwarzblende beim Betreten großer Innenräume
 js/geom.js          Kleine Geometrie-Helfer (Vertexfarben, Kästen, Zylinder, flache Rechtecke)
 js/aircraft.js      Kleinflugzeug (Rumpf/Flügel als glatte Profile, Lackierungen, bewegliches Fahrwerk, Cockpit), Kollisionskästen und Bausteine (Loft, Profile) für die Jets
-js/jets.js          Privatjets „Empyra 12“ und „Velura S“: Rumpf mit echten Fensteröffnungen, Luxus-Kabine, Cockpit, Winglets, Treppe; Maße und Kollisionskästen aus dem Bauplan
+js/jets.js          Privatjets „Empyra 12“ und „Velura S“: Rumpf mit echten Fensteröffnungen, Luxus-Kabine, Cockpit, Winglets, Tür mit beweglicher Treppe; Maße und Kollisionskästen aus dem Bauplan
+js/boarding.js     Ein- und Aussteigen am Flugzeug: Weg über die Treppe, Bücken an der Tür, Treppe auf/zu, ruhige Kamera, Überspringen
 js/planes.js        Fliegbare Flugzeuge: Flugmodell (Auftrieb, Widerstand, Schub, Strömungsabriss), Rollen am Boden, Landung und Absturz, Wrack und neues Flugzeug, Verfolger- und Cockpitkamera
 js/flightui.js      Bedienung im Flugzeug (Gas-Schieber, Bremse, Fahrwerk, Kamera, Tastatur), Flug-HUD, Warnungen und Cockpit-Instrumente
 js/textures.js      Prozedurale Canvas-Texturen (Fassaden, Boden, Palmen)

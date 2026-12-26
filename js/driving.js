@@ -223,6 +223,7 @@ export class CarController {
     this.plane = null;           // gerade geflogenes Flugzeug
     this.flight = null;          // FlightUI (Gas-Schieber, Tasten, HUD)
     this.planeCam = null;        // Verfolger-/Cockpitkamera
+    this.boarding = null;        // Ein-/Aussteigen mit Treppe (boarding.js), Zustand 'board'
     this.onPlaneEvent = null;    // (Ereignis, Flugzeug) – Landung/Absturz (survival.js)
     this.planeWarn = null;       // (Flugzeug) → Warntext (z. B. Kartenrand), setzt main.js
     // Skifahren (skiing.js): Zustand 'ski'
@@ -330,7 +331,7 @@ export class CarController {
         if (rn && (!e || rn.d < e.d) && !(it && Math.hypot(pp.x - it.x, pp.z - it.z) < rn.d)) {
           this.setButton('Einsteigen');
           if (pressed || pick >= 0) {
-            if (rn.plane) this.enterPlane(rn.plane);
+            if (rn.plane) this.boarding.enter(rn.plane);
             else this.enterRide(rn.ride);
           }
         } else {
@@ -371,7 +372,11 @@ export class CarController {
       const can = this.plane.canExit;
       this.setButton(can ? 'Aussteigen' : '');
       this.updateFly(dt, input);
-      if (pressed && can && this.state === 'fly') this.exitPlane();
+      if (pressed && can && this.state === 'fly') this.boarding.exit(this.plane);
+    } else if (this.state === 'board') {
+      // Animation am Flugzeug (boarding.js) – der Knopf überspringt sie
+      this.setButton(this.boarding.fader.active ? '' : 'Überspringen', true);
+      this.boarding.update(dt, pressed && !this.boarding.fader.active);
     } else if (this.state === 'lift') {
       // kein Aussteigen während der Fahrt
       this.setButton('');
@@ -905,6 +910,7 @@ export class CarController {
     this.planes.active = pl;
     this.action = null;
     pl.driven = true;
+    pl.setStair(0); // Tür zu
     const p = this.player;
     p.velocity.set(0, 0, 0);
     p.standCar = null;
@@ -953,6 +959,7 @@ export class CarController {
     if (!pl.destroyed) {
       pl.brake = true;
       pl.thr = 0;
+      if (!keepPos) pl.setStair(1);
     }
     this.planes.active = null;
     this.plane = null;
@@ -1050,6 +1057,13 @@ export class CarController {
   forceExit(keepPos = false) {
     if (this.state === 'fly') {
       this.exitPlane(keepPos);
+      return;
+    }
+    if (this.state === 'board') {
+      this.boarding.abort();
+      this.state = 'foot';
+      this.action = null;
+      this.tpCam.setMode('foot');
       return;
     }
     if (this.state === 'ride') {

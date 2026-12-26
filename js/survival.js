@@ -339,7 +339,7 @@ export class Survival {
     document.body.classList.add('dying');
     this.carCtl.frozen = true;
     // im Lift: loslassen (Figur fällt vom Sitz)
-    if (this.carCtl.state === 'lift') this.carCtl.forceExit(true);
+    if (this.carCtl.state === 'lift' || this.carCtl.state === 'board') this.carCtl.forceExit(true);
     // im Flugzeug: aus dem Wrack geschleudert; weiter geht es am Flughafen
     this.planeDeath = cause === 'plane';
     if (this.carCtl.state === 'fly') {

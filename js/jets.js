@@ -4,6 +4,8 @@ import { makeSink, sinkGeometry, addGeo, loft, cap, rod, airfoil, GLASS, SKIP } 
 // Zwei Privatjets (frei erfunden), Nase +z, Räder auf y = 0, +x = linke Seite (Tür):
 //   „Aurex Empyra 12“ – großer Langstrecken-Luxusjet: lang und schlank, 8 ovale Fenster je Seite
 //   „Aurex Velura S“  – sportlicher Midsize-Jet: kürzer, spitzere Nase, 5 Fenster je Seite
+// Nase wie bei echten Privatjets: lang und schlank, die Spitze liegt tief (unteres Drittel), oben
+// fällt die Linie von der Frontscheibe sanft ab, unten steigt sie nur leicht an.
 // Lackierung dunkel metallic mit Gold. Die Fenster sind echte Öffnungen (Glas getönt, aber
 // durchsichtig) mit Laibung und Goldrahmen, dahinter eine Luxus-Kabine (Ledersessel, Tische aus
 // Nussholz, Teppich, Sofa) und ein Cockpit mit Bildschirmen und Steuerhörnern.
@@ -37,13 +39,18 @@ const SPECS = {
   jet: {
     // Rumpf: (z, halbe Breite, Oberkante, Unterkante, Rundung); zwischen 5,5 und −3,2 gleich
     keys: [
-      [10.6, 0.04, 2.02, 1.86, 2.0],
-      [10.35, 0.3, 2.14, 1.58, 2.1],
-      [9.8, 0.6, 2.34, 1.27, 2.2],
-      [9.1, 0.86, 2.68, 1.08, 2.3],
-      [8.3, 1.04, 3.0, 0.98, 2.4],
-      [7.4, 1.15, 3.22, 0.93, 2.5],
-      [6.5, 1.2, 3.3, 0.92, 2.6],
+      [11.35, 0.03, 1.62, 1.56, 2.0],
+      [11.29, 0.123, 1.737, 1.486, 2.0],
+      [11.15, 0.248, 1.855, 1.41, 2.02],
+      [10.85, 0.422, 2.02, 1.306, 2.06],
+      [10.35, 0.631, 2.217, 1.18, 2.12],
+      [9.85, 0.798, 2.375, 1.08, 2.2],
+      [9.4, 0.925, 2.505, 1.01, 2.28],
+      [8.9, 1.01, 2.735, 0.965, 2.36],
+      [8.4, 1.07, 2.925, 0.94, 2.42],
+      [7.85, 1.12, 3.085, 0.925, 2.5],
+      [7.2, 1.165, 3.21, 0.92, 2.56],
+      [6.5, 1.19, 3.287, 0.92, 2.6],
       [5.5, 1.2, 3.3, 0.92, 2.6],
       [-3.2, 1.2, 3.3, 0.92, 2.6],
       [-4.2, 1.2, 3.3, 0.92, 2.6],
@@ -53,11 +60,11 @@ const SPECS = {
       [-9.9, 0.24, 3.08, 2.36, 2.1],
       [-10.6, 0.05, 3.04, 2.67, 2.0],
     ],
-    stations: [10.6, 10.5, 10.35, 10.1, 9.8, 9.45, 9.1, 8.7, 8.3, 7.85, 7.4, 7.0, 6.5, 6.1, 5.935, 5.9, 5.0, 4.965, 4.85,
+    stations: [11.35, 11.32, 11.29, 11.23, 11.15, 11.02, 10.85, 10.62, 10.35, 10.1, 9.85, 9.62, 9.4, 9.15, 8.9, 8.65, 8.4, 8.12, 7.85, 7.77, 7.4, 7.0, 6.5, 6.1, 5.935, 5.9, 5.0, 4.965, 4.85,
       3.9, 2.8, 1.7, 0.6, -0.5, -1.6, -2.7, -3.75, -3.95, -4.6, -5.3, -6.0, -6.7, -7.4, -8.1, -8.8, -9.4, -9.9, -10.25, -10.5, -10.6],
-    noseCone: 9.95,
-    shield: { z0: 9.45, z1: 7.85, ang: 60, post: 2.5 },
-    side: { z0: 7.85, z1: 7.0, a0: 60, a1: 76 },
+    noseCone: 10.35,
+    shield: { z0: 9.4, z1: 7.85, ang: 62, post: 2.2, frame: [35, 36.9] },
+    side: { z0: 7.77, z1: 7.0, a0: 50, a1: 73 },
     floor: 1.32,
     cabin: { z0: 6.1, z1: -4.35 },
     win: { z0: 4.85, z1: -3.95, zs: [4.32, 3.2, 2.08, 0.96, -0.16, -1.28, -2.4, -3.52], y: 2.36, a: 0.27, b: 0.21, frame: 0.035, band: [2.8, 1.9] },
@@ -79,13 +86,18 @@ const SPECS = {
   },
   jetS: {
     keys: [
-      [8.4, 0.03, 1.95, 1.82, 2.0],
-      [8.15, 0.26, 2.06, 1.56, 2.1],
-      [7.6, 0.52, 2.3, 1.24, 2.2],
-      [6.9, 0.76, 2.58, 1.06, 2.3],
-      [6.1, 0.94, 2.87, 0.98, 2.4],
-      [5.3, 1.03, 3.0, 0.94, 2.5],
-      [4.6, 1.06, 3.05, 0.93, 2.6],
+      [9.0, 0.025, 1.57, 1.51, 2.0],
+      [8.94, 0.105, 1.668, 1.445, 2.0],
+      [8.8, 0.216, 1.773, 1.376, 2.02],
+      [8.5, 0.374, 1.921, 1.277, 2.06],
+      [8.0, 0.567, 2.1, 1.157, 2.12],
+      [7.55, 0.709, 2.236, 1.069, 2.2],
+      [7.15, 0.82, 2.345, 1.01, 2.28],
+      [6.7, 0.895, 2.545, 0.98, 2.36],
+      [6.2, 0.955, 2.72, 0.96, 2.42],
+      [5.7, 1.0, 2.865, 0.945, 2.5],
+      [5.2, 1.032, 2.97, 0.935, 2.56],
+      [4.6, 1.053, 3.037, 0.93, 2.6],
       [3.8, 1.06, 3.05, 0.93, 2.6],
       [-2.0, 1.06, 3.05, 0.93, 2.6],
       [-2.9, 1.06, 3.05, 0.93, 2.6],
@@ -95,11 +107,11 @@ const SPECS = {
       [-8.0, 0.18, 2.86, 2.32, 2.1],
       [-8.55, 0.04, 2.83, 2.56, 2.0],
     ],
-    stations: [8.4, 8.3, 8.15, 7.9, 7.6, 7.25, 6.9, 6.5, 6.1, 5.7, 5.3, 4.95, 4.6, 4.3, 4.135, 4.1, 3.3, 3.265, 3.15,
+    stations: [9.0, 8.97, 8.94, 8.88, 8.8, 8.67, 8.5, 8.27, 8.0, 7.77, 7.55, 7.35, 7.15, 6.92, 6.7, 6.45, 6.2, 5.95, 5.7, 5.63, 5.3, 4.95, 4.6, 4.3, 4.135, 4.1, 3.3, 3.265, 3.15,
       2.25, 1.35, 0.45, -0.45, -1.35, -2.25, -2.45, -3.1, -3.7, -4.3, -4.9, -5.5, -6.1, -6.7, -7.3, -7.8, -8.2, -8.45, -8.55],
-    noseCone: 7.75,
-    shield: { z0: 7.25, z1: 5.7, ang: 60, post: 2.5 },
-    side: { z0: 5.7, z1: 4.95, a0: 60, a1: 76 },
+    noseCone: 8.0,
+    shield: { z0: 7.15, z1: 5.7, ang: 62, post: 2.2, frame: [35, 36.9] },
+    side: { z0: 5.63, z1: 4.95, a0: 50, a1: 73 },
     floor: 1.3,
     cabin: { z0: 4.4, z1: -2.85 },
     win: { z0: 3.15, z1: -2.45, zs: [2.62, 1.52, 0.42, -0.68, -1.78], y: 2.24, a: 0.26, b: 0.2, frame: 0.035, band: [2.64, 1.84] },
@@ -123,18 +135,44 @@ const SPECS = {
 
 // ---------------------------------------------------------------- Querschnitte
 
+const TAN = new WeakMap();
+/** Steigungen an den Stützstellen (monoton, Fritsch–Carlson): keine Dellen und Beulen im Verlauf. */
+function tangents(K) {
+  let M = TAN.get(K);
+  if (M) return M;
+  const n = K.length;
+  M = K.map(() => [0, 0, 0, 0, 0]);
+  for (let q = 1; q < 5; q++) {
+    const d = [];
+    for (let k = 0; k < n - 1; k++) d.push((K[k + 1][q] - K[k][q]) / (K[k + 1][0] - K[k][0]));
+    for (let k = 0; k < n; k++) {
+      if (k === 0) M[k][q] = d[0];
+      else if (k === n - 1) M[k][q] = d[n - 2];
+      else if (d[k - 1] * d[k] <= 0) M[k][q] = 0;
+      else {
+        const h0 = K[k - 1][0] - K[k][0];
+        const h1 = K[k][0] - K[k + 1][0];
+        const w0 = 2 * h1 + h0;
+        const w1 = h1 + 2 * h0;
+        M[k][q] = (w0 + w1) / (w0 / d[k - 1] + w1 / d[k]);
+      }
+    }
+  }
+  TAN.set(K, M);
+  return M;
+}
+
 function sectionAt(K, z) {
   let k = 0;
   while (k < K.length - 2 && z < K[k + 1][0]) k++;
-  const t = clamp((K[k][0] - z) / (K[k][0] - K[k + 1][0]), 0, 1);
-  const p0 = K[Math.max(0, k - 1)];
-  const p1 = K[k];
-  const p2 = K[k + 1];
-  const p3 = K[Math.min(K.length - 1, k + 2)];
+  const M = tangents(K);
+  const h = K[k + 1][0] - K[k][0];
+  const t = clamp((z - K[k][0]) / h, 0, 1);
+  const t2 = t * t;
+  const t3 = t2 * t;
   const out = [];
   for (let q = 1; q < 5; q++) {
-    const a = p0[q]; const b = p1[q]; const c = p2[q]; const d = p3[q];
-    out.push(0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t * t * t));
+    out.push((2 * t3 - 3 * t2 + 1) * K[k][q] + (t3 - 2 * t2 + t) * h * M[k][q] + (3 * t2 - 2 * t3) * K[k + 1][q] + (t3 - t2) * h * M[k + 1][q]);
   }
   return out; // [hw, top, bot, n]
 }
@@ -206,6 +244,21 @@ function tri(s, a, b, c, hex, flipTo) {
   }
 }
 
+/** Dreieck mit eigener Normale je Ecke (glatte Fläche); Ecken = { p, n }. */
+function triN(s, A, B, C, hex) {
+  const [a, b, c] = [A.p, B.p, C.p];
+  const nx = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]);
+  const ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
+  const nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  const back = nx * A.n[0] + ny * A.n[1] + nz * A.n[2] < 0;
+  const col = new THREE.Color(hex);
+  for (const v of back ? [A, C, B] : [A, B, C]) {
+    s.pos.push(v.p[0], v.p[1], v.p[2]);
+    s.nor.push(v.n[0], v.n[1], v.n[2]);
+    s.col.push(col.r, col.g, col.b);
+  }
+}
+
 /** Rotationskörper längs z in Abschnitten mit eigener Farbe (keine überlappenden Flächen). */
 function lathe(s, cx, cy, prof, colors, seg = 20) {
   for (let k = 0; k < prof.length - 1; k++) {
@@ -245,7 +298,7 @@ function buildFuselage(S, L, sinks, park) {
   const bel = A(S.bellyY);
   const fl = A(S.floor + 0.02);
   const SEAM = 1.4;
-  const half = [...new Set([0, S.shield.post, 12, 24, 36, S.shield.ang, S.side.a1, dT - SEAM, dT, thA, (thA + thW) / 2, thW, (thW + thB) / 2, thB,
+  const half = [...new Set([0, S.shield.post, 12, 24, ...S.shield.frame, S.side.a0, S.shield.ang, S.side.a1, dT - SEAM, dT, thA, (thA + thW) / 2, thW, (thW + thB) / 2, thB,
     s1, s2, s3, s4, dB, dB + SEAM, fl, bel, 150, 166, 180].map((a) => Math.round(a * 1000) / 1000))].sort((a, b) => a - b);
   const FA = [...half, ...half.slice(1, -1).reverse().map((a) => 360 - a)];
   const Z = S.stations;
@@ -263,25 +316,26 @@ function buildFuselage(S, L, sinks, park) {
   const inA = (sg, a0, a1) => sg.lo >= a0 - e && sg.hi <= a1 + e;
   const inBand = (zf, zr, sg) => inZ(zf, zr, W.z0, W.z1) && inA(sg, thA, thB);
   const DS = Z.includes(D.z0 + 0.035) ? 0.035 : 0.035;
+  const isDoor = (zf, zr, sg) => sg.side > 0 && inZ(zf, zr, D.z0, D.z1) && inA(sg, dT, dB);
+  const paintAt = (sg) => {
+    if (inA(sg, s1, s2)) return L.accent;
+    if (inA(sg, s3, s4)) return L.accent2;
+    if (sg.lo >= bel - e) return L.belly;
+    return L.main;
+  };
   loft(rings, (i, j) => {
     const zf = Z[i];
     const zr = Z[i + 1];
     const sg = segInfo[j];
     if (inBand(zf, zr, sg)) return SKIP;
-    // Cockpitscheiben
-    if (inZ(zf, zr, S.shield.z0, S.shield.z1) && sg.hi <= S.shield.ang + e) return sg.hi <= S.shield.post + e ? DARK : GLASS;
+    // Cockpitscheiben: vorne zwei, daneben je eine (dunkle Rahmen dazwischen), dahinter das Seitenfenster
+    if (inZ(zf, zr, S.shield.z0, S.shield.z1) && sg.hi <= S.shield.ang + e) return sg.hi <= S.shield.post + e || inA(sg, ...S.shield.frame) ? DARK : GLASS;
     if (inZ(zf, zr, S.side.z0, S.side.z1) && inA(sg, S.side.a0, S.side.a1)) return GLASS;
     if (zf > S.noseCone + e) return L.nose;
-    // Tür (links vorne): Fugen dunkel, geparkt offen (dunkle Öffnung)
-    if (sg.side > 0 && inZ(zf, zr, D.z0 + DS, D.z1 - DS) && inA(sg, dT - SEAM, dB + SEAM)) {
-      const doorCell = inZ(zf, zr, D.z0, D.z1) && inA(sg, dT, dB);
-      if (!doorCell) return '#08090a';
-      if (park) return '#0a0a0b';
-    }
-    if (inA(sg, s1, s2)) return L.accent;
-    if (inA(sg, s3, s4)) return L.accent2;
-    if (sg.lo >= bel - e) return L.belly;
-    return L.main;
+    // Tür (links vorne): Fugen dunkel, geparkt eine echte Öffnung (die Tür ist dann die Treppe)
+    if (isDoor(zf, zr, sg)) return park ? SKIP : paintAt(sg);
+    if (sg.side > 0 && inZ(zf, zr, D.z0 + DS, D.z1 - DS) && inA(sg, dT - SEAM, dB + SEAM)) return '#08090a';
+    return paintAt(sg);
   }, body, glass);
   cap(rings[0], L.nose, body, [0, 0, 1]);
   cap(rings[rings.length - 1], L.main, body, [0, 0, -1]);
@@ -334,32 +388,70 @@ function buildFuselage(S, L, sinks, park) {
     }
     return pts;
   };
-  // Umriss des Bandes: alle Stationen und Ringwinkel auf dem Rand (passt nahtlos an den Loft)
-  const zIn = Z.filter((z) => z <= W.z0 + e && z >= W.z1 - e);
-  const vIn = half.filter((a) => a > thA + e && a < thB - e).map(vOf);
-  const contour = [];
-  for (const z of zIn) contour.push([z, 0]);
-  for (const v of vIn) contour.push([W.z1, v]);
-  for (const z of [...zIn].reverse()) contour.push([z, S0]);
-  for (const v of [...vIn].reverse()) contour.push([W.z0, v]);
+  // Haut und Innenverkleidung des Bandes: je Fenster ein Feld, dessen Punkte strahlenförmig vom
+  // Fensterrand zum Feldrand laufen – folgt so der Rundung und spiegelt glatt (keine Knicke).
   const F = W.frame;
-  for (const side of [1, -1]) {
-    for (const inner of [false, true]) {
-      const holes = W.zs.map((zc) => (inner ? ell(zc, W.a, W.b) : ell(zc, W.a + F, W.b + F)));
-      const c2 = contour.map(([u, v]) => new THREE.Vector2(u, v));
-      const h2 = holes.map((h) => h.map(([u, v]) => new THREE.Vector2(u, v)));
-      const tris = THREE.ShapeUtils.triangulateShape(c2, h2);
-      const all = [...contour, ...holes.flat()];
-      const mp = all.map(([u, v]) => map(u, v, side, 0, inner));
-      const sink = inner ? cabin : body;
-      for (const [a, b, c] of tris) {
-        const want = inner ? [-mp[a].n[0], -mp[a].n[1], 0] : mp[a].n;
-        tri(sink, mp[a].p, mp[b].p, mp[c].p, inner ? HEADLINER : L.main, want);
+  const nw = W.zs.length;
+  const field = (sink, side, inner, hex) => {
+    for (let w = 0; w < nw; w++) {
+      const zc = W.zs[w];
+      const uF = w === 0 ? W.z0 : (W.zs[w - 1] + zc) / 2;
+      const uR = w === nw - 1 ? W.z1 : (W.zs[w + 1] + zc) / 2;
+      const a = W.a + (inner ? 0 : F);
+      const b = W.b + (inner ? 0 : F);
+      const ts = [];
+      for (let k = 0; k < 28; k++) ts.push((k / 28) * Math.PI * 2);
+      // Strahlen genau in die vier Ecken (t so, dass die Ellipse in Richtung der Ecke liegt)
+      for (const [u, v] of [[uF, 0], [uF, S0], [uR, 0], [uR, S0]]) {
+        const t = Math.atan2(v - vW, u - zc);
+        ts.push((t + Math.PI * 2) % (Math.PI * 2));
+      }
+      ts.sort((x, y) => x - y);
+      const LV = inner ? [0, 1] : [0, 0.45, 1];
+      const g = ts.map((t) => {
+        const c = Math.cos(t);
+        const s = Math.sin(t);
+        const r0 = 1 / Math.hypot(c / a, s / b); // Fensterrand in dieser Richtung
+        const r1 = Math.min(c > 1e-9 ? (uF - zc) / c : c < -1e-9 ? (uR - zc) / c : Infinity, s > 1e-9 ? (S0 - vW) / s : s < -1e-9 ? -vW / s : Infinity);
+        return LV.map((f) => {
+          const r = lerp(r0, r1, f);
+          const m = map(zc + c * r, clamp(vW + s * r, 0, S0), side, 0, inner);
+          return inner ? { p: m.p, n: [-m.n[0], -m.n[1], 0] } : m;
+        });
+      });
+      for (let k = 0; k < g.length; k++) {
+        const A = g[k];
+        const B = g[(k + 1) % g.length];
+        for (let l = 0; l < LV.length - 1; l++) {
+          triN(sink, A[l], A[l + 1], B[l + 1], hex);
+          triN(sink, A[l], B[l + 1], B[l], hex);
+        }
       }
     }
+  };
+  // schmale Streifen knapp unter den Nähten des Bandes: dort treffen verschieden feine Netze
+  // aufeinander, ohne Unterlage blitzen einzelne helle Bildpunkte durch
+  const under = (side, za, zb, a0, a1, n) => {
+    const at = (z, deg) => {
+      const nn = secNormal(C, deg);
+      const q = secPt(C, deg);
+      return { p: [side * (q[0] - nn[0] * 0.006), q[1] - nn[1] * 0.006, z], n: [side * nn[0], nn[1], 0] };
+    };
+    for (let k = 0; k < n; k++) {
+      const d0 = lerp(a0, a1, k / n);
+      const d1 = lerp(a0, a1, (k + 1) / n);
+      triN(body, at(za, d0), at(zb, d0), at(zb, d1), L.main);
+      triN(body, at(za, d0), at(zb, d1), at(za, d1), L.main);
+    }
+  };
+  for (const side of [1, -1]) {
+    field(body, side, false, L.main);
+    for (const a of [thA, thB]) under(side, W.z0, W.z1, a - 0.7, a + 0.7, 1);
+    for (const z of [W.z0, W.z1]) under(side, z + 0.02, z - 0.02, thA, thB, 8);
+    field(cabin, side, true, HEADLINER);
     for (const zc of W.zs) {
-      const out = ell(zc, W.a + F, W.b + F);
       const rim = ell(zc, W.a, W.b);
+      const out = ell(zc, W.a + F, W.b + F);
       const m = rim.length;
       for (let k = 0; k < m; k++) {
         const k2 = (k + 1) % m;
@@ -403,6 +495,7 @@ function buildFuselage(S, L, sinks, park) {
   loft(innerRings, (i, j) => {
     const sg = segInfo[j];
     if (inBand(CZ[i], CZ[i + 1], sg)) return SKIP;
+    if (isDoor(CZ[i], CZ[i + 1], sg)) return SKIP; // Türfeld: Innenseite gehört zur Tür
     if (sg.lo >= fl - e) return SKIP; // unter dem Boden
     if (sg.hi <= 12 + e) return '#fbf3e2'; // Lichtband an der Decke
     if (sg.lo >= thB - e && sg.hi <= s2 + e) return WOOD_L; // Holzleiste unter den Fenstern
@@ -410,8 +503,38 @@ function buildFuselage(S, L, sinks, park) {
     return HEADLINER;
   }, cabin, cabin, true);
 
+  // --- Tür: Innenseite und Rand. Zu: sitzt im Rumpf. Offen: Laibung im Rumpf, die Tür selbst liegt
+  // als eigenes Teil (sinks.door) unter der Treppe.
+  const doorInside = (s) => loft(innerRings, (i, j) => (isDoor(CZ[i], CZ[i + 1], segInfo[j]) ? '#6d645a' : SKIP), s, s, true);
+  const doorRim = (s, hex, out) => {
+    const zs = Z.filter((z) => z <= D.z0 + e && z >= D.z1 - e);
+    const as = half.filter((a) => a >= dT - 2e-3 && a <= dB + 2e-3);
+    const cx = (D.z0 + D.z1) / 2;
+    const at = (z, a, k) => {
+      const sec = sectionAt(K, z);
+      const p = secPt(sec, a);
+      const cy = (sec[1] + sec[2]) / 2;
+      return [p[0] * k, cy + (p[1] - cy) * k, z];
+    };
+    const quad = (z1, a1, z2, a2, n) => {
+      const q = [at(z1, a1, 1), at(z2, a2, 1), at(z2, a2, KIN), at(z1, a1, KIN)];
+      tri(s, q[0], q[1], q[2], hex, n);
+      tri(s, q[0], q[2], q[3], hex, n);
+    };
+    for (let k = 0; k < as.length - 1; k++) for (const z of [D.z0, D.z1]) quad(z, as[k], z, as[k + 1], [0, 0, Math.sign(z - cx) * out]);
+    for (let k = 0; k < zs.length - 1; k++) for (const [a, d] of [[as[0], 1], [as[as.length - 1], -1]]) quad(zs[k], a, zs[k + 1], a, [0, d * out, 0]);
+  };
+  if (park) {
+    doorRim(body, '#2b2724', -1);
+    if (sinks.door) {
+      loft(rings, (i, j) => (isDoor(Z[i], Z[i + 1], segInfo[j]) ? paintAt(segInfo[j]) : SKIP), sinks.door, sinks.door);
+      doorInside(sinks.door);
+      doorRim(sinks.door, '#2b2724', 1);
+    }
+  } else doorInside(body);
+
   // --- Cockpit-Verkleidung (innen, hell oben, dunkel unten; Scheiben frei) bis in die Nasenspitze
-  const PZ = Z.filter((z) => z >= S.cabin.z0 - e);
+  const PZ = Z.filter((z) => z >= S.cabin.z0 - e && sectionAt(K, z)[0] > 0.3);
   if (PZ[PZ.length - 1] > S.cabin.z0 + e) PZ.push(S.cabin.z0);
   const flC = A(S.cockpitFloor + 0.02);
   const pitRings = PZ.map((z) => {
@@ -437,23 +560,43 @@ function buildFuselage(S, L, sinks, park) {
 
   // Boden (Teppich mit hellem Läufer) und Schotts
   const fy = S.floor;
-  const fx = secPt(C, fl)[0] * KIN + 0.02;
+  const fx = secPt(C, A(fy))[0] * 0.965; // bis zwischen Innenverkleidung und Haut
   const zA = S.cabin.z0;
   const zB = S.cabin.z1;
-  box(cabin, 0, fy - 0.03, (zA + zB) / 2, fx * 2, 0.06, zA - zB, CARPET);
+  tri(cabin, [-fx, fy, zA], [fx, fy, zA], [fx, fy, zB], CARPET, [0, 1, 0]);
+  tri(cabin, [-fx, fy, zA], [fx, fy, zB], [-fx, fy, zB], CARPET, [0, 1, 0]);
   box(cabin, 0, fy + 0.001, (zA + zB) / 2, 0.55, 0.004, zA - zB - 0.2, '#6a5a4c');
   const topY = cyC + (C[1] - cyC) * KIN;
   for (const [z, dir] of [[zA, -1], [zB, 1]]) {
-    // Schott mit Durchgang (Holz, Rahmen gold)
+    // Schott mit Durchgang (Holz, Rahmen gold): genau nach dem Rumpfquerschnitt geschnitten, der Rand
+    // steckt zwischen Innenverkleidung und Außenhaut – nichts schaut heraus
+    const sec = sectionAt(K, zB < z ? zA : zB);
+    const cy = (sec[1] + sec[2]) / 2;
+    const k = 1 - 0.055 / sec[0];
+    const doorH = topY - 0.5;
+    const pts = [];
+    for (let i = half.length - 1; i >= 0; i--) {
+      const p = secPt(sec, half[i]);
+      const y = cy + (p[1] - cy) * k;
+      if (y < fy) continue;
+      if (!pts.length) {
+        // Schnittpunkt mit dem Boden
+        const q = secPt(sec, half[i + 1]);
+        const yq = cy + (q[1] - cy) * k;
+        const f = (fy - yq) / (y - yq);
+        pts.push([lerp(q[0], p[0], f) * k, fy]);
+      }
+      pts.push([p[0] * k, y]);
+    }
+    const outline = [[0.28, fy], ...pts, ...pts.slice(0, -1).reverse().map(([x, y]) => [-x, y]), [-0.28, fy], [-0.28, doorH], [0.28, doorH]];
+    const g = new THREE.ExtrudeGeometry(new THREE.Shape(outline.map(([x, y]) => new THREE.Vector2(x, y))), { depth: 0.08, bevelEnabled: false });
+    addGeo(cabin, g.translate(0, 0, dir > 0 ? z : z - 0.08), WOOD);
     const wz = z + dir * 0.04;
-    box(cabin, 0.72, (fy + topY) / 2, wz, 0.9, topY - fy, 0.08, WOOD);
-    box(cabin, -0.72, (fy + topY) / 2, wz, 0.9, topY - fy, 0.08, WOOD);
-    box(cabin, 0, topY - 0.25, wz, 0.56, 0.5, 0.08, WOOD);
-    box(cabin, 0.29, (fy + topY - 0.5) / 2, wz + dir * 0.045, 0.03, topY - fy - 0.5, 0.02, GOLD_M);
-    box(cabin, -0.29, (fy + topY - 0.5) / 2, wz + dir * 0.045, 0.03, topY - fy - 0.5, 0.02, GOLD_M);
+    for (const x of [0.29, -0.29]) box(cabin, x, (fy + doorH) / 2, wz + dir * 0.045, 0.03, doorH - fy, 0.02, GOLD_M);
+    box(cabin, 0, doorH + 0.01, wz + dir * 0.045, 0.61, 0.03, 0.02, GOLD_M);
   }
   // hinten: Tür zum Waschraum (zu)
-  box(cabin, 0, fy + 0.98, zB + 0.03, 0.56, 1.96, 0.04, WOOD_L);
+  box(cabin, 0, (fy + topY - 0.5) / 2, zB + 0.03, 0.56, topY - 0.5 - fy, 0.04, WOOD_L);
   box(cabin, 0.2, fy + 1.0, zB + 0.06, 0.04, 0.12, 0.04, GOLD_M);
 }
 
@@ -501,8 +644,8 @@ function furnish(kind, S, s) {
   const sx = 0.56;
   if (kind === 'jet') {
     // vorne: Bordküche rechts (gegenüber der Tür)
-    cabinet(s, -0.8, fy, 5.95, 4.95, 1.0);
-    box(s, -0.8, fy + 1.55, 5.45, 0.42, 0.5, 0.95, WOOD); // Hängeschrank
+    cabinet(s, -0.7, fy, 5.95, 4.95, 1.0);
+    box(s, -0.63, fy + 1.4, 5.45, 0.38, 0.4, 0.95, WOOD); // Hängeschrank (unter der Deckenrundung)
     // Club 1 (Fenster 1–2) und Club 2 (Fenster 3–4), je mit Tischen
     for (const [za, zb] of [[4.25, 2.95], [2.0, 0.7]]) {
       for (const x of [sx, -sx]) {
@@ -513,12 +656,12 @@ function furnish(kind, S, s) {
     }
     // hinten: Sofa links, Sideboard mit Bildschirm rechts, zwei Sessel
     sofa(s, 0.66, fy, -0.4, -3.1, 1);
-    cabinet(s, -0.82, fy, -0.5, -1.9, 0.7);
-    box(s, -0.92, fy + 1.15, -1.2, 0.04, 0.5, 0.85, '#101418');
+    cabinet(s, -0.7, fy, -0.5, -1.9, 0.7);
+    box(s, -0.88, fy + 1.0, -1.2, 0.04, 0.5, 0.85, '#101418');
     seat(s, -sx, fy, -2.55, 1);
     seat(s, -sx, fy, -3.65, 1);
   } else {
-    cabinet(s, -0.72, fy, 4.15, 3.35, 0.95);
+    cabinet(s, -0.6, fy, 4.15, 3.35, 0.95);
     for (const x of [sx * 0.95, -sx * 0.95]) {
       seat(s, x, fy, 2.55, -1);
       seat(s, x, fy, 1.25, 1);
@@ -547,7 +690,15 @@ function cockpit(S, s) {
   // Boden
   const fz0 = S.cabin.z0;
   const fz1 = zp + 0.1;
-  box(s, 0, f - 0.03, (fz0 + fz1) / 2, innerX((fz0 + fz1) / 2, f) * 2 + 0.1, 0.06, fz1 - fz0, '#2a2b2e');
+  for (let k = 0; k < 6; k++) {
+    // folgt der Rumpfbreite (ein gerader Kasten schaute vorne unten heraus)
+    const z0 = lerp(fz0, fz1, k / 6);
+    const z1 = lerp(fz0, fz1, (k + 1) / 6);
+    const w0 = innerX(z0, f) + 0.02;
+    const w1 = innerX(z1, f) + 0.02;
+    tri(s, [-w0, f, z0], [w0, f, z0], [w1, f, z1], '#2a2b2e', [0, 1, 0]);
+    tri(s, [-w0, f, z0], [w1, f, z1], [-w1, f, z1], '#2a2b2e', [0, 1, 0]);
+  }
   for (const x of [0.45, -0.45]) {
     box(s, x, f + 0.2, zc, 0.5, 0.4, 0.5, '#1c1d20');
     box(s, x, f + 0.48, zc + 0.02, 0.5, 0.14, 0.52, LEATHER);
@@ -719,39 +870,82 @@ function buildGear(S, L) {
   ];
 }
 
-/** Ausgeklappte Treppe an der Tür (nur geparkt). */
-function airstair(S, L, s) {
+/** Maße der Treppe an der Tür: Schwelle, Stufen, Winkel offen/zu (Drehung um die Schwelle). */
+function stairDims(S) {
   const D = S.door;
-  const C = sectionAt(S.keys, (D.z0 + D.z1) / 2);
-  const sill = secPt(C, angForY(C, D.yBot));
-  const x0 = sill[0];
-  const y0 = D.yBot;
-  const n = 6;
-  const run = 0.3;
-  const w = (D.z0 - D.z1) - 0.12;
   const zc = (D.z0 + D.z1) / 2;
-  const len = Math.hypot(n * run, y0);
-  const ang = Math.atan2(y0, n * run) / D2R;
-  for (let k = 0; k < n; k++) {
-    const x = x0 + (k + 0.5) * run;
-    const y = y0 * (1 - (k + 1) / (n + 0.6));
-    box(s, x, y, zc, run + 0.02, 0.05, w - 0.08, '#2e2622');
-    box(s, x - run / 2 + 0.01, y + 0.03, zc, 0.02, 0.012, w - 0.1, L.accent);
+  const C = sectionAt(S.keys, zc);
+  const sill = secPt(C, angForY(C, D.yBot));
+  const top = secPt(C, angForY(C, D.yTop));
+  const n = 6;
+  const run = 0.28;
+  const rise = D.yBot / (n + 1);
+  return {
+    x: sill[0], y: D.yBot, z: zc, w: D.z0 - D.z1, n, run, rise,
+    pitch: Math.hypot(run, rise), open: -Math.atan2(rise, run), closed: Math.atan2(top[1] - sill[1], top[0] - sill[0]),
+    floor: S.floor,
+  };
+}
+
+/**
+ * Treppe = heruntergeklappte Tür. Zwei Teile in Türkoordinaten (Schwelle = Ursprung, +x die Treppe
+ * hinab, +y nach oben von der Treppe weg): oben Türblatt mit vier Stufen, unten zwei Stufen, die sich
+ * beim Schließen hineinschieben.
+ */
+function buildStairs(S, L, door) {
+  const M = stairDims(S);
+  const upper = makeSink();
+  const lower = makeSink();
+  // Türblatt aus der geschlossenen Lage in Türkoordinaten drehen
+  const c = Math.cos(-M.closed);
+  const s = Math.sin(-M.closed);
+  for (let k = 0; k < door.pos.length; k += 3) {
+    const x = door.pos[k] - M.x;
+    const y = door.pos[k + 1] - M.y;
+    upper.pos.push(x * c - y * s, x * s + y * c, door.pos[k + 2] - M.z);
+    const nx = door.nor[k];
+    const ny = door.nor[k + 1];
+    upper.nor.push(nx * c - ny * s, nx * s + ny * c, door.nor[k + 2]);
+    upper.col.push(door.col[k], door.col[k + 1], door.col[k + 2]);
   }
+  const tilt = -M.open / D2R;
+  const P = M.pitch;
+  const split = 4;
+  const hw = M.w / 2 - 0.07;
+  const step = (sink, k, w) => {
+    // Stufe k (0 = oben): Mitte auf der Treppenlinie, waagerecht wenn die Treppe unten ist
+    const x = (k + 1) * P;
+    box(sink, x, 0.05, 0, 0.27, 0.035, w * 2, '#35302c', 0, 0, tilt);
+    const nx = Math.cos(tilt * D2R);
+    const ny = Math.sin(tilt * D2R);
+    box(sink, x + nx * 0.135, 0.05 + ny * 0.135, 0, 0.018, 0.045, w * 2, L.accent, 0, 0, tilt); // Goldkante
+  };
+  for (let k = 0; k < split; k++) step(upper, k, hw - 0.02);
+  for (let k = split; k < M.n; k++) step(lower, k, hw - 0.055);
+  const u1 = split * P + 0.16;
+  const l0 = (split - 0.6) * P;
+  const l1 = M.n * P + 0.2;
   for (const o of [-1, 1]) {
-    const z = zc + o * (w / 2 - 0.02);
-    box(s, x0 + (n * run) / 2, y0 / 2, z, len, 0.2, 0.04, L.main, 0, 0, -ang);
-    rod(s, [x0 + 0.05, y0 + 0.95, z], [x0 + n * run - 0.05, 0.85, z], 0.018, 0.018, '#d2d4d7');
-    rod(s, [x0 + n * run - 0.05, 0.85, z], [x0 + n * run - 0.05, 0.05, z], 0.018, 0.018, '#d2d4d7');
+    box(upper, u1 / 2 + 0.03, 0.03, o * hw, u1 - 0.06, 0.15, 0.03, L.main);
+    box(lower, (l0 + l1) / 2, 0.03, o * (hw - 0.034), l1 - l0, 0.11, 0.026, '#8d9095');
+    box(lower, l1 - 0.02, -0.02, o * (hw - 0.034), 0.08, 0.05, 0.07, '#1b1b1c', 0, 0, tilt); // Gummifuß
+    // Geländer: Stützen und Handlauf, der untere Teil schiebt sich mit
+    const h = 0.74;
+    for (const x of [0.14, u1 - 0.12]) rod(upper, [x, 0.06, o * hw], [x + 0.1, h, o * hw], 0.013, 0.013, '#d2d4d7', 6);
+    rod(upper, [0.2, h, o * hw], [u1 + 0.02, h, o * hw], 0.018, 0.018, '#e0c07a', 7);
+    rod(lower, [l0 + 0.1, h - 0.03, o * (hw - 0.03)], [l1 - 0.22, h - 0.03, o * (hw - 0.03)], 0.014, 0.014, '#e0c07a', 7);
+    rod(lower, [l1 - 0.22, h - 0.03, o * (hw - 0.03)], [l1 - 0.3, 0.05, o * (hw - 0.03)], 0.013, 0.013, '#d2d4d7', 6);
   }
+  return { ...M, slide: 2 * P, upper: sinkGeometry(upper), lower: sinkGeometry(lower) };
 }
 
 // ---------------------------------------------------------------- Zusammenbau
 
 /**
  * Baut einen Privatjet. kind: 'jet' (groß) | 'jetS' (sportlich).
- * @returns {{ body, bodyPark, glass, cabin, gear, prop: null }}
- *   body/bodyPark: lackierte Teile (Flug: Tür zu; geparkt: Tür offen mit Treppe)
+ * @returns {{ body, bodyPark, glass, cabin, gear, stairs, prop: null }}
+ *   body/bodyPark: lackierte Teile (Flug: Tür zu; geparkt: Tür offen)
+ *   stairs: Treppe (= Türblatt) in zwei beweglichen Teilen samt Maßen, stairs.down = heruntergeklappt
  *   glass: alle Scheiben (getönt, durchsichtig); cabin: Innenraum (matt)
  */
 export function buildLuxuryJet(kind, livery) {
@@ -762,7 +956,8 @@ export function buildLuxuryJet(kind, livery) {
     const body = makeSink();
     const glass = makeSink();
     const cabin = makeSink();
-    buildFuselage(S, L, { body, glass, cabin }, park);
+    const door = park && S.stair ? makeSink() : null;
+    buildFuselage(S, L, { body, glass, cabin, door }, park);
     if (!park) {
       furnish(kind, S, cabin);
       cockpit(S, cabin);
@@ -772,7 +967,12 @@ export function buildLuxuryJet(kind, livery) {
     buildWings(S, L, body);
     buildTail(S, L, body);
     buildEngines(S, L, body);
-    if (park && S.stair) airstair(S, L, body);
+    if (door) {
+      const st = buildStairs(S, L, door);
+      const M = new THREE.Matrix4().makeRotationZ(st.open).setPosition(st.x, st.y, st.z);
+      st.down = [st.upper.clone().applyMatrix4(M), st.lower.clone().applyMatrix4(M)];
+      out.stairs = st;
+    }
     out[park ? 'bodyPark' : 'body'] = sinkGeometry(body);
   }
   out.gear = buildGear(S, L);
@@ -831,7 +1031,8 @@ export function jetLayout(kind) {
   return {
     mainZ: G.mainZ, noseZ: G.noseZ, track: G.mainX * 2, wheelBase: G.noseZ - G.mainZ,
     seat: [0.45, f + 0.55, zc], eye: [0.45, f + S.eyeUp, zc + 0.05], camTilt: 0.1,
-    doors: [{ x: sill + 1.3, z: (D.z0 + D.z1) / 2 }],
+    doors: [{ x: sill + 1.75, z: (D.z0 + D.z1) / 2 }],
+    stair: S.stair ? stairDims(S) : null, stairTop: D.yTop, stairCeil: (C[1] + C[2]) / 2 + ((C[1] - C[2]) / 2) * (1 - 0.1 / C[0]),
     boxes, hl: (nose - tail) / 2, hw: Wg.tipX + 0.15,
     belly: [[0, sectionAt(K, nose - 2)[2] + 0.02, nose - 2], [0, C[2] + 0.02, 0.5], [0, tailBot(tail * 0.5) + 0.02, tail * 0.5]],
     strikes: [[Wg.tipX, tipY, tipZ], [-Wg.tipX, tipY, tipZ], [0, tailBot(tail + 0.7), tail + 0.7], [0, tailBot(tail * 0.82), tail * 0.82],
