@@ -644,6 +644,7 @@ export function buildSki(scene, renderer, ctx) {
     gaps[1].push([(sq0 + sq1) / 2, (sq1 - sq0) / 2 + 1]);
     gaps[1].push([0, sOf(P.cx + P.hw, P.cz + P.hd) + 4]);
     gaps['-1'].push([0, 12]);
+    ski.streetGaps = gaps; // (Lichterketten über der Straße: festive.js)
     buildSnowBanks(D, gaps);
 
     // ---------- Laternen entlang der Straße ----------
@@ -979,6 +980,7 @@ export function buildSki(scene, renderer, ctx) {
     const cx = (sq.x0 + sq.x1) / 2 + 1;
     const cz = (sq.z0 + sq.z1) / 2;
     ski.fountain = { x: cx, z: cz };
+    ski.xmasTree = { x: sq.x0 + 9, z: sq.z1 - 9 };
     {
       const y = heightFn(cx, cz);
       const g = [

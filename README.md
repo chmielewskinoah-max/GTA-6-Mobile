@@ -160,6 +160,16 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Handy & Feste (0.49.0)** – siebter Teil von „Mehr Leben“:
+  - **Handy** (Knopf oben rechts, PC: **H**): Nachrichten, Kamera, Fotos, Statistik, Erfolge, Wetter, Kalender, Karte und Fahrzeuge. Das Spiel ist dabei pausiert.
+  - **Nachrichten, die auf dich reagieren**: Nach einem weiten Sprung, einer Raserei, einem Totalschaden oder einem Rekord im Funpark melden sich der Nachrichtensender, die Polizei, der Werkstattmeister oder Bekannte. Auf manche kann man antworten, manche enthalten eine Route. Dazu kommen Wetterwarnungen. In den Einstellungen abschaltbar („Handy-Nachrichten“).
+  - **Statistik**: gefahrene, geflogene und gelaufene Strecke, Höchsttempo mit Ort, weitester Sprung, längster Drift und vieles mehr – bleibt gespeichert.
+  - **38 Erfolge** mit Geldprämien, zwei davon geheim.
+  - **Fotomodus** (im Handy unter „Kamera“, PC: **O**): Das Spiel steht still, die Kamera fliegt frei. 10 Filter, Zoom, Neigung, Helligkeit, Vignette, Uhrzeit, Kino- und Sofortbild-Rahmen, 8 Haltungen für die Figur. Fotos lassen sich sichern oder teilen; die letzten 12 liegen im Handy, eins kann Hintergrundbild werden.
+  - **Eigene Fotos in der Wohnung**: Die drei neuesten hängen dort eingerahmt an der Wand.
+  - **Feste nach Datum**: Vom 1. Dezember bis 6. Januar leuchten im Skidorf Lichterketten an allen Häusern und über der Straße, dazu ein geschmückter Baum mit Geschenken, Schneemänner und drei Marktstände (Glühpunsch und Lebkuchen geben Leben zurück). Auch in der Innenstadt hängen Lichterketten.
+  - **Feuerwerk**: An Silvester und Neujahr steigt um Mitternacht (Spielzeit) nach einem Countdown ein Feuerwerk mit sieben Formen und Finale. In den Einstellungen („Feste“) oder im Kalender lässt sich beides auch außer der Reihe einschalten oder ganz abschalten.
+  - **Leistung**: Gemessen kein Unterschied in der Stadt; im geschmückten Skidorf 2–6 % mehr Bildzeit und 4–8 zusätzliche Zeichenaufrufe, ohne Schmuck kein Unterschied zu vorher.
 - **Wetter (0.48.0)** – sechster Teil von „Mehr Leben“:
   - **Wechselndes Wetter**: Sonne, Wolken, Nieselregen, Regen, Gewitter und Nebel lösen sich alle paar Minuten ab – überwiegend bleibt es schön. Im Skigebiet läuft das Wetter eigenständig: leichter Schneefall, Schneefall oder Schneesturm mit schlechter Sicht. In den Einstellungen („Wetter“) abschaltbar oder fest wählbar: Klar, Wechselnd, Regen, Unwetter, Nebel.
   - **Himmel und Licht** ziehen mit: graue Wolkendecke, weiches Licht, Dunst; bei Unwetter gehen Scheinwerfer und Laternen schon tagsüber an. Nach dem Regen steht bei tiefer Sonne manchmal ein **Regenbogen** am Himmel.
@@ -345,6 +355,8 @@ Noch nicht umgesetzt – kommt in den nächsten Updates:
 | Lift: im Einstieg „Einsteigen“ antippen; während der Fahrt überall wischen zum Umsehen, zwei Finger zoomen, TEMPO (1× / 2× / 4× / 8×) und ÜBERSPRINGEN unten rechts, Aussteigen automatisch | E einsteigen, Maus ziehen, Mausrad zoomen, T Tempo, N überspringen |
 | Flugzeug: Joystick links nicken/rollen (am Boden: Bugrad lenken), rechts Gas-Schieber, BREMSE halten, FAHRWERK, KAMERA; wischen zum Umsehen | W/S nicken, A/D rollen, Shift/R mehr Gas, Strg/Q weniger Gas, Leertaste/B Bremse, G Fahrwerk, C Kamera, E ein-/aussteigen |
 | Auto-Knopf oben rechts: eigene Fahrzeuge, Händler | V |
+| Handy-Knopf oben rechts: Nachrichten, Statistik, Erfolge, Fotos | H (Esc zurück) |
+| Fotomodus (Handy → Kamera): Joystick links fliegen, ▲▼ hoch/runter, wischen = umsehen, zwei Finger = Zoom | O; WASD fliegen, E/Q hoch/runter, Shift schneller, Maus ziehen, Mausrad Zoom, Leertaste Auslöser, H Knöpfe ausblenden, Esc Ende |
 | Werkstatt: langsam aufs Rolltor zufahren (fährt dann von selbst hinein); im Menü antippen = Vorschau, „Kaufen“, „Rausfahren“; wischen = um das Auto drehen, zwei Finger = zoomen; Tippen bei der Ein-/Ausfahrt = schneller | genauso, Maus ziehen / Mausrad |
 | Minimap antippen: große Karte (ziehen, zwei Finger zoomen, doppelt tippen); Stelle antippen → „Ziel hierhin“ oder „Spawnpunkt hier“ | M (Maus ziehen, Mausrad, +/−, klicken) |
 | Waffenladen: an der Theke „Waffen kaufen“ antippen | E (Esc schließt) |
@@ -375,6 +387,7 @@ manifest.json       App-Manifest (Name, Icons, Vollbild, Querformat) für „Als
 sw.js               Service Worker: installierbar auf Android, offline startbar (eigene Dateien zuerst aus dem Netz)
 icons/              App-Icons (192/512 px, normal und „maskable“ für Android, Apple-Touch-Icon)
 css/style.css       HUD, Joystick, Buttons, Ladebildschirm
+css/phone.css       Handy, Einblendungen und Fotomodus
 img/                Bilder für den Ladebildschirm (Aufnahmen aus dem Spiel)
 js/main.js          Renderer, Licht, Laden in Etappen + Aufwärmen, Game Loop
 js/viewport.js      Bildfläche in der iPad-/iPhone-App: Seite so hoch wie der Bildschirm (Umgehung des iOS-Fehlers mit dem zu kurzen Fenster), Anzeige „Bild · Bildschirm“ im Pause-Menü
@@ -438,6 +451,12 @@ js/stops.js         Bushaltestellen
 js/scenes.js        Kleine Szenen am Straßenrand (Lieferwagen, Panne, Polizeikontrolle)
 js/weather.js       Wetterlagen, Regen/Schnee-Teilchenfeld, Blitze, Regenbogen, Gischt
 js/wet.js           Nasse Fahrbahnen und Pfützen (Zusatz im Straßen-Shader)
+js/places.js        Ortsnamen zu Koordinaten (für Statistik, Nachrichten und Fotos)
+js/stats.js         Statistik, Ereignisse (Sprung, Raserei, Drift …) und Erfolge
+js/messages.js      Kontakte und Nachrichten, Reaktionen auf Ereignisse
+js/phone.js         Handy: Startbildschirm, Apps, Einblendungen, Fotospeicher
+js/photo.js         Fotomodus: freie Kamera, Filter, Rahmen, Haltungen, Aufnahme
+js/festive.js       Schmuck im Advent, Marktstände, Feuerwerk an Silvester
 js/airtraffic.js    Linienflugzeug (Landung, Rollen, Start) und Kondensstreifen
 js/dots.js          Ein gemeinsames Objekt für alle beweglichen Lichtpunkte
 js/damage.js        Schadensmodell der Autos: Beulen, lose Teile, Scheiben, Feuer, Explosion; eigenes Modell auch für getunte Autos (Werkstatt-Optik)

@@ -60,6 +60,26 @@ export const SETTINGS = [
     default: 'auto',
   },
   {
+    id: 'phoneNotes',
+    label: 'Handy-Nachrichten',
+    hint: 'Bekannte, Nachrichtensender und Wetterdienst schreiben dir und reagieren auf das, was du tust. Erfolge werden immer gemeldet.',
+    type: 'toggle',
+    default: true,
+  },
+  {
+    id: 'festive',
+    label: 'Feste',
+    hint: 'Nach Datum: vom 1. Dezember bis 6. Januar leuchten Lichterketten im Skidorf und in der Innenstadt, an Silvester und Neujahr steigt um Mitternacht (Spielzeit) ein Feuerwerk. Advent und Silvester lassen sich auch dauerhaft einschalten.',
+    type: 'choice',
+    options: [
+      { value: 'auto', label: 'Nach Datum' },
+      { value: 'xmas', label: 'Advent' },
+      { value: 'newyear', label: 'Silvester' },
+      { value: 'off', label: 'Aus' },
+    ],
+    default: 'auto',
+  },
+  {
     id: 'damageLevel',
     label: 'Schaden',
     hint: 'Wie viel Autos (und du darin) aushalten. Robust: steckt sehr viel weg. Mittel: etwa 6–7 schwere Unfälle; frontal mit über 170 km/h ist tödlich.',

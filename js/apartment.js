@@ -745,6 +745,7 @@ export class Apartment {
     t.minFilter = THREE.LinearFilter;
     this.tvMat = new THREE.MeshBasicMaterial({ map: t, color: 0x000000 });
     const atlas = K.panel(1024, 512, drawAtlas);
+    this.atlas = atlas.map;
     const F = K.frame(HOME.x, HOME.z, 0, Y0, 'wohnung', 40);
     furnish(F, K, { view: this.view.mat, fire: this.fire, tv: this.tvMat, atlas });
     const flat = new Set([K.M.glass, K.M.lamp, K.M.glow, this.view.mat, this.fire, this.tvMat, atlas]);
@@ -759,6 +760,38 @@ export class Apartment {
     world.interiors.interactions.push(...K.interactions);
     this.labels = Object.fromEntries(K.interactions.map((i) => [i.id, i]));
     this.applyLight(1);
+  }
+
+  /** Eigene Fotos (photo.js) in die Bilderrahmen hängen: Schreibtisch, Schlafzimmer, Flur – neuestes zuerst. */
+  hang() {
+    const tex = this.atlas;
+    if (!tex) return;
+    const list = this.photos?.() || [];
+    const cv = tex.image;
+    const g = cv.getContext('2d');
+    this.art ||= (() => { const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; c.getContext('2d').drawImage(cv, 0, 0); return c; })();
+    this.hung ||= [];
+    [[3, 1.1 / 0.7], [0, 1.6 / 0.95], [1, 1]].forEach(([cell, ratio], i) => {
+      const p = list[i];
+      if ((this.hung[i] || null) === (p?.id || null)) return;
+      this.hung[i] = p?.id || null;
+      const x = (cell % 4) * 256;
+      const y = Math.floor(cell / 4) * 256;
+      if (!p) { g.drawImage(this.art, x, y, 256, 256, x, y, 256, 256); tex.needsUpdate = true; return; }
+      const im = new Image();
+      im.onload = () => {
+        if (this.hung[i] !== p.id) return;
+        // Ausschnitt im Seitenverhältnis des Rahmens, schmaler heller Rand
+        const w = Math.min(im.width, im.height * ratio);
+        const h = w / ratio;
+        g.fillStyle = '#f4f1ea';
+        g.fillRect(x, y, 256, 256);
+        const b = 9;
+        g.drawImage(im, (im.width - w) / 2, (im.height - h) / 2, w, h, x + b, y + b * ratio, 256 - 2 * b, 256 - 2 * b * ratio);
+        tex.needsUpdate = true;
+      };
+      im.src = p.src;
+    });
   }
 
   /** Alles, was beim Aufnehmen des Fensterblicks nicht im Bild sein darf. */
@@ -781,6 +814,7 @@ export class Apartment {
     if (!this.at || this.inside) return;
     this.fader.run(() => {
       this.build();
+      this.hang();
       this.inside = true;
       this.solid(true);
       this.lightOn = true;

@@ -589,6 +589,7 @@ export class Guns {
     if (this.heatT <= 0) {
       this.heatT = 2.5;
       this.combat.heat.report('shots', P.x, P.z);
+      this.onShots?.();
     }
   }
 

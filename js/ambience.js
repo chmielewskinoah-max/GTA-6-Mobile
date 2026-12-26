@@ -343,6 +343,19 @@ export class Ambience {
     else if (name === 'firework') { SHOTS.noise(G, G.far, t, { f: 500, f2: 120, v: 0.5, len: 0.7, type: 'lowpass', buf: 'brown' }); for (let i = 0; i < 6; i++) SHOTS.noise(G, G.far, t + 0.2 + rnd(0, 0.7), { f: rnd(2500, 5000), v: 0.05, len: 0.03, q: 2 }); }
   }
 
+  /** Feuerwerk (festive.js): Pfeifen beim Aufstieg, Knall mit Nachhall, Prasseln. v = Lautstärke nach Entfernung. */
+  firework(kind, v = 1) {
+    if (!this.ready()) return;
+    const G = this.G;
+    const t = G.ctx.currentTime + 0.01;
+    const p = G.pan(G.far);
+    if (p.pan) p.pan.value = rnd(-0.7, 0.7);
+    if (kind === 'whistle') { if (Math.random() < 0.6) SHOTS.tone(G, p, t, { f: rnd(900, 1300), f2: rnd(2300, 3200), v: 0.018 * v, len: 0.95, a: 0.1, r: 0.2 }); SHOTS.noise(G, p, t, { f: 1800, f2: 3200, v: 0.05 * v, len: 0.9, a: 0.15 }); }
+    else if (kind === 'crackle') for (let i = 0; i < 26; i++) SHOTS.noise(G, p, t + rnd(0, 1.2), { f: rnd(2600, 6000), v: rnd(0.03, 0.09) * v, len: 0.02, q: 2 });
+    else { SHOTS.noise(G, p, t, { f: 620, f2: 90, v: 0.75 * v, len: 0.55, type: 'lowpass', buf: 'brown' }); SHOTS.noise(G, p, t, { f: 1500, v: 0.12 * v, len: 0.05, q: 0.7 }); }
+    setTimeout(() => p.disconnect(), 5000);
+  }
+
   update(dt) {
     this.t += dt;
     this.steps();

@@ -889,6 +889,7 @@ export class Garage {
     this.data.earned = (this.data.earned || 0) + o.value;
     this.data.sold = (this.data.sold || 0) + 1;
     this.addMoney(o.value);
+    this.onSale?.(o.value);
     this.audio?.chime();
     this.carCtl.startExit();
     this.pendingSale = { car, t: 1.4 };

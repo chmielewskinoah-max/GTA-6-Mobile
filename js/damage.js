@@ -1256,6 +1256,7 @@ export class CarDamage {
     const D = c.dmg;
     if (D.dead) return;
     D.dead = true;
+    this.onExplode?.(c); // (Statistik, Handy)
     D.fire = 0;
     D.wreckT = 0;
     D.burn = 1;

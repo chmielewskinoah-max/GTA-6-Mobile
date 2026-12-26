@@ -318,6 +318,7 @@ export class Survival {
   die(cause, detail) {
     if (this.dead) return;
     this.dead = true;
+    this.onDie?.(cause);
     this.deathT = 0;
     this.autoT = AUTO_RESPAWN;
     this.lastCause = cause;

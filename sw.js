@@ -11,6 +11,7 @@ const SHELL = [
   'index.html',
   'manifest.json',
   'css/style.css',
+  'css/phone.css',
   'js/main.js',
   'js/pwa.js',
   'icons/icon-192.png',

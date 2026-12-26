@@ -13,7 +13,7 @@ import { Effects } from './effects.js';
 import { Survival } from './survival.js';
 import { setRoomLight } from './character.js';
 import { EngineAudio } from './audio.js';
-import { Garage } from './garage.js';
+import { Garage, formatMoney } from './garage.js';
 import { GarageMenu } from './garageui.js';
 import { CarThumbs } from './carthumbs.js';
 import { Minimap } from './minimap.js';
@@ -51,10 +51,15 @@ import { AirTraffic } from './airtraffic.js';
 import { Scenes } from './scenes.js';
 import { Apartment } from './apartment.js';
 import { Outfits } from './outfits.js';
+import { Stats } from './stats.js';
+import { Messages, SPOTS } from './messages.js';
+import { Phone } from './phone.js';
+import { PhotoMode } from './photo.js';
+import { Festive } from './festive.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.48.0 · Wetter';
+const VERSION = '0.49.0 · Handy & Feste';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 
@@ -321,7 +326,10 @@ survival.spawnPoint = spawnPoint;
 survival.placeAtSpawn();
 // Aktionspunkte in Gebäuden: Essen im Diner, Kaffee im Terminal-Café
 carCtl.onInteract = (id) => {
+  if (id === 'coffee' || id === 'home:coffee') stats.count('coffee');
+  else if (id === 'home:sleep') stats.count('sleeps');
   if (id.startsWith('home:')) return apartment.action(id);
+  if (id.startsWith('fest:')) return festive.action(id);
   if (id === 'eat' || id === 'coffee') {
     const full = survival.hp >= 100;
     survival.hp = 100;
@@ -412,6 +420,38 @@ const fpsMeter = new FpsMeter();
 settings.watch('fpsCounter', (v) => fpsMeter.setMode(v));
 // Erkundung (für die große Karte; bleibt beim Neuladen erhalten)
 const explore = new Exploration();
+// Statistik und Erfolge, Handy-Nachrichten (phone.js kommt nach den Menüs), Schmuck und Feuerwerk nach Datum
+const stats = new Stats({ world, player, carCtl, garage, skiing, skiScore, explore, weather, dayNight, survival });
+const messages = new Messages({ stats, weather, dayNight, garage, skiScore, player, world });
+settings.watch('phoneNotes', (v) => { messages.enabled = v; });
+apartment.news = () => messages.news();
+{
+  const spot = (type, name) => { const b = minimap.blips.find((q) => q.type === type); return b ? { x: b.x, z: b.z, name: name || b.name } : null; };
+  SPOTS.home = spot('home', 'Deine Wohnung');
+  SPOTS.diner = spot('food', 'Diner');
+  SPOTS.workshop = spot('repair', 'Werkstatt');
+  const v = world.ski?.view;
+  if (v) SPOTS.viewpoint = { x: v.cx, z: v.cz, name: 'Aussichtspunkt' };
+}
+traffic.damage.onExplode = (c) => {
+  const p = player.position;
+  if (c !== carCtl.car && c !== stats.car && Math.hypot(c.x - p.x, c.z - p.z) > 40) return;
+  stats.count('wrecks');
+  stats.emit('wreck', { at: stats.place(c.x, c.z) });
+};
+survival.onDie = (cause) => { stats.count('deaths'); if (cause !== 'plane') stats.emit('death', { cause }); };
+garage.onSale = (value) => stats.emit('sale', { value, text: formatMoney(value) });
+guns.onShots = () => messages.shot();
+const festive = new Festive({
+  scene, renderer, world, player, camera, dayNight, ambience, survival, stats, messages, weather,
+  heal(text, cost) {
+    if (!garage.spend(cost)) { survival.flash('Dafür reicht das Kleingeld nicht'); return; }
+    survival.hp = Math.min(100, survival.hp + 60);
+    survival.sinceHurt = 999;
+    survival.flash(text);
+  },
+});
+settings.watch('festive', (v) => festive.setMode(v));
 // Sichtweite: Kamera-Fernebene, Nebel, Himmelskugel und Detailstufen des Umlands
 settings.watch('viewDistance', (v) => {
   world.setViewDistance(v);
@@ -449,7 +489,7 @@ const bigMap = new BigMap({
     fpsMeter.reset();
   },
 });
-const canOpenMap = () => overlay.classList.contains('hidden') && !survival.dead && !menu.isOpen && !garageMenu.isOpen && !shopOpen();
+const canOpenMap = () => overlay.classList.contains('hidden') && !survival.dead && !menu.isOpen && !garageMenu.isOpen && !shopOpen() && !phone.isOpen && !photo.isOpen;
 {
   // Antippen der Minimap (Tippen, nicht Wischen)
   const mmEl = document.getElementById('minimap');
@@ -472,7 +512,7 @@ const menu = new Menu(settings, {
     document.getElementById('hint').classList.add('hidden');
   },
   onClose() {
-    if (bigMap.isOpen || shopOpen()) return; // die große Karte bzw. ein Laden bleibt offen und pausiert weiter
+    if (bigMap.isOpen || shopOpen() || phone.isOpen || photo.isOpen) return; // die große Karte bzw. ein Laden bleibt offen und pausiert weiter
     paused = false;
     engineAudio.setPaused(false);
     clock.getDelta(); // Pausenzeit nicht als Zeitsprung werten
@@ -538,6 +578,40 @@ const skiMenu = new SkiShopMenu({
 function shopOpen() {
   return gunMenu.isOpen || skiMenu.isOpen;
 }
+// Punktgrößen von Lichtern hängen an der Bildhöhe (Fotos werden größer gezeichnet als das Spiel)
+const preparePoints = () => {
+  const h = renderer.domElement.height;
+  dots.update(h, dayNight.lightDist);
+  festive.prepare(h, dayNight.lightDist);
+};
+// Handy und Fotomodus (pausieren ebenfalls)
+const pauseGame = () => {
+  paused = true;
+  engineAudio.setPaused(true);
+  controls.reset();
+  document.getElementById('hint').classList.add('hidden');
+};
+const resumeGame = () => {
+  if (menu.isOpen || bigMap.isOpen) return;
+  paused = false;
+  engineAudio.setPaused(false);
+  clock.getDelta();
+  fpsMeter.reset();
+};
+const canUsePhone = () => canOpenMap() && !fader.active && !document.body.classList.contains('in-shop');
+const photo = new PhotoMode({
+  renderer, camera, world, player, carCtl, dayNight, weather, gfx, stats, survival,
+  prepare: preparePoints, draw: () => drawScene(), canOpen: canUsePhone, onOpen: pauseGame, onClose: resumeGame,
+  sound: (name) => phone.sound.play(name),
+});
+const phone = new Phone({
+  messages, stats, weather, dayNight, navi, photo, garage, player, settings, ambience,
+  canOpen: canUsePhone, onOpen: pauseGame, onClose: resumeGame,
+  openMap: () => bigMap.open(), openCars: () => garageMenu.open(),
+});
+photo.onPhoto = (p) => { phone.addPhoto(p); if (apartment.inside) apartment.hang(); };
+apartment.photos = () => phone.photos; // die neuesten drei hängen in der Wohnung
+stats.on((ev) => { if (ev.type === 'award') phone.award(ev.award); });
 // Im Skigebiet sind die gekauften Ski immer dabei: im Waffenrad wählen = anschnallen (auf Schnee, draußen)
 const skiArea = { x: NaN, z: NaN, on: false };
 function inSkiArea() {
@@ -564,8 +638,8 @@ carCtl.skiCarry = () => (inSkiArea() ? skiLocker.active : null);
 liftRider.gear = skiing.gear;
 // App im Hintergrund -> automatisch pausieren
 document.addEventListener('visibilitychange', () => {
-  const started = document.getElementById('overlay').classList.contains('hidden');
-  if (document.hidden && started && !garageMenu.isOpen && !bigMap.isOpen && !shopOpen()) menu.open();
+  const started = overlay.classList.contains('hidden');
+  if (document.hidden && started && !garageMenu.isOpen && !bigMap.isOpen && !shopOpen() && !phone.isOpen && !photo.isOpen) menu.open();
 });
 window.addEventListener('keydown', (e) => {
   if (bigMap.isOpen && !menu.isOpen) {
@@ -574,6 +648,7 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (e.repeat) return;
+  if (phone.isOpen && !menu.isOpen) { phone.key(e.code); return; }
   if (garageMenu.isOpen) {
     if (e.code === 'Escape' || e.code === 'KeyV') garageMenu.close();
     return;
@@ -589,6 +664,8 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape' || e.code === 'KeyP') (menu.isOpen ? menu.close() : menu.open());
   else if (e.code === 'KeyV' && !menu.isOpen && overlay.classList.contains('hidden') && !survival.dead) garageMenu.open();
   else if (e.code === 'KeyM' && canOpenMap()) bigMap.open();
+  else if (e.code === 'KeyH') phone.open();
+  else if (e.code === 'KeyO') photo.open();
 });
 
 // ---------- Resize ----------
@@ -699,6 +776,7 @@ function frame(now) {
   if (gfx.skip(now)) return;
   const realDt = Math.min(clock.getDelta(), 0.05);
   // pausiert: nichts berechnen und nichts zeichnen (das letzte Bild bleibt stehen)
+  if (photo.isOpen) { photo.frame(realDt); return; } // (das Spiel steht, nur die Kamera bewegt sich)
   if (paused) return;
   const frameStart = performance.now();
   // beim Tod kurz Zeitlupe
@@ -799,6 +877,10 @@ function frame(now) {
   apartment.update(dt);
   nature.update(dt);
   weather.update(dt);
+  festive.update(dt);
+  stats.update(dt);
+  messages.update(dt, stats.air || skiing.skier.air || survival.ragdolled || survival.dead || fader.active);
+  phone.update(realDt);
   daily.update(dt);
   airTraffic.update(dt);
   scenes.update(dt);
@@ -844,7 +926,7 @@ function frame(now) {
   // Tageszeit, Licht und Schattenkamera (folgt dem Spieler)
   dayNight.update(dt, player.position);
   dayNight.follow(camera.position);
-  dots.update(renderer.domElement.height, dayNight.lightDist);
+  preparePoints();
   navi.update(dt, player.position.x, player.position.z, carCtl.state !== 'foot');
   updateNaviHud();
   minimap.update(realDt);
@@ -919,4 +1001,4 @@ overlay.classList.add('ready');
 overlay.addEventListener('pointerdown', startGame, { once: true });
 
 // für Debugging / Tests
-window.__game = { drawScene, player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls, skiFx, skiScore, updateSkiResume, skiLocker, skiMenu, strapOn, inSkiArea, fader, apartment, outfits, ambience, nature, dots, daily, airTraffic, scenes, weather };
+window.__game = { drawScene, player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls, skiFx, skiScore, updateSkiResume, skiLocker, skiMenu, strapOn, inSkiArea, fader, apartment, outfits, ambience, nature, dots, daily, airTraffic, scenes, weather, stats, messages, phone, photo, festive, preparePoints };

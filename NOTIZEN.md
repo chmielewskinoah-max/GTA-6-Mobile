@@ -345,6 +345,18 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
   - `js/wet.js` hängt sich in den Shader von Asphalt und Gehwegen; trocken nur eine Abfrage. Hallenböden nutzen
     eigene Materialien, das Vorfeld bekam deshalb `mats.apron` statt `mats.concrete`.
   - `dayNight.overcast()` tönt die Tageszeit-Farben ab; `dayNight.lightDist` = Sichtweite für Lichtpunkte im Nebel.
+- **Leben 7: Handy, Statistik, Fotomodus, Feste** (0.49.0)
+  - `js/stats.js` ist die Quelle: misst je Bild Strecke/Tempo, erkennt Sprünge, Raserei, Drifts und meldet sie über
+    `stats.on(fn)`. `js/messages.js` und `js/phone.js` hören nur zu. Einzelne Zähler kommen über kleine Haken
+    (`damage.onExplode`, `survival.onDie`, `garage.onSale`, `guns.onShots`).
+  - Speicher: `opencity.stats.v1`, `opencity.messages.v1`, `opencity.photos.v1` (höchstens 12 kleine JPEGs, bei vollem
+    Speicher fallen die ältesten weg).
+  - Fotomodus: `photo.frame()` ersetzt in `main.js` das normale Bild, die Spielzeit steht. Gezeichnet wird nur, wenn sich
+    etwas geändert hat (schont den Akku). Aufnahme in höherer Auflösung, danach wird die alte wiederhergestellt.
+  - `js/festive.js`: alle Lichterketten sind zwei Punktwolken (Dorf, Stadt), das Feuerwerk eine dritte. Die Funken bekommen
+    nur Startwerte, die Bewegung rechnet der Vertex-Shader. Neue Bereiche werden nachgeladen und sammeln sich an, solange nicht
+    gezeichnet wird (sonst fehlten Raketen nach dem Verlassen eines Raums).
+  - Baut erst, wenn ein Fest gilt; ausgeschaltet bleiben nur ein paar Abfragen je Sekunde.
 
 ## Nicht geschafft
 
