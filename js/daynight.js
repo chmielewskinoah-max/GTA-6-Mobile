@@ -77,7 +77,7 @@ const SKY_FRAG = /* glsl */ `
 varying vec3 vDir;
 uniform vec3 uZenith, uHorizon, uGround, uFog, uGlow, uSunColor, uCloudLit, uCloudShade;
 uniform vec3 uSunDir, uMoonDir;
-uniform float uSunVis, uMoonVis, uStars, uCover, uTime, uBright;
+uniform float uSunVis, uMoonVis, uStars, uCover, uTime, uBright, uBow, uOver;
 
 float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -124,12 +124,22 @@ void main() {
     vec2 uv = d.xz / (h + 0.12) * 0.55 + vec2(uTime * 0.006, uTime * 0.0025);
     float n = fbm(uv);
     float detail = fbm(uv * 3.1 + 4.0);
-    float dens = smoothstep(uCover, uCover + 0.22, n * 0.8 + detail * 0.25) * smoothstep(0.0, 0.18, h);
+    float dens = smoothstep(uCover, uCover + 0.22, n * 0.8 + detail * 0.25) * smoothstep(0.0, mix(0.18, 0.05, uOver), h);
+    dens = max(dens, uOver * smoothstep(0.0, 0.1, h));
     float light = clamp(0.3 + (n - uCover) * 1.4 + pow(sd, 3.0) * 0.8, 0.0, 1.0);
     vec3 cc = mix(uCloudShade, uCloudLit, light);
     // Ränder in Sonnennähe leuchten (Silberrand)
     cc += uGlow * pow(sd, 8.0) * (1.0 - dens) * 0.8;
     col = mix(col, cc, dens * 0.9);
+  }
+
+  // Regenbogen: 42° um den Gegenpunkt der Sonne, außen rot
+  if (uBow > 0.01 && h > -0.02) {
+    float t = (acos(clamp(dot(d, -uSunDir), -1.0, 1.0)) - 0.690) / 0.052;
+    if (t > 0.0 && t < 1.0) {
+      vec3 bow = clamp(vec3(1.5 - abs(t - 0.95) * 3.2, 1.35 - abs(t - 0.55) * 3.4, 1.4 - abs(t - 0.12) * 3.4), 0.0, 1.0);
+      col += bow * uBow * 0.22 * smoothstep(0.0, 0.2, t) * smoothstep(1.0, 0.8, t) * smoothstep(-0.02, 0.12, h);
+    }
   }
 
   gl_FragColor = vec4(col * uBright, 1.0);
@@ -141,6 +151,8 @@ function smooth(t) {
   return t * t * (3 - 2 * t);
 }
 
+const FLASH = new THREE.Color(0.85, 0.9, 1);
+const _grey = new THREE.Color();
 const STUDIO_SKY = new THREE.Color('#fff6ea');
 const STUDIO_GROUND = new THREE.Color('#8c8478');
 
@@ -156,6 +168,7 @@ export class DayNight {
     this.running = true;
     this.fogScale = 1;
     this.fogMul = 1; // zusätzlicher Dunst (z. B. beim Fliegen in der Höhe)
+    this.wx = null;  // Wetter: { cloud, dark, fog, flash, bow } (weather.js)
     this.time = 0;
 
     this.uniforms = {
@@ -175,6 +188,8 @@ export class DayNight {
       uCover: { value: 0.55 },
       uTime: { value: 0 },
       uBright: { value: 1.6 },
+      uBow: { value: 0 },
+      uOver: { value: 0 },
     };
     this.skyMat = new THREE.ShaderMaterial({
       uniforms: this.uniforms, vertexShader: SKY_VERT, fragmentShader: SKY_FRAG,
@@ -245,6 +260,9 @@ export class DayNight {
       else s[k] = a[k] + (b[k] - a[k]) * t;
     }
 
+    const wx = this.wx;
+    if (wx) this.overcast(s, wx);
+
     // Sonnenstand: Aufgang Osten, Mittag Süden, Untergang Westen
     const phase = ((h - SUNRISE) / (SUNSET - SUNRISE)) * Math.PI;
     const elev = Math.sin(phase) * THREE.MathUtils.degToRad(68);
@@ -265,6 +283,9 @@ export class DayNight {
     u.uMoonVis.value = s.moonI > 0.05 ? Math.min(1, s.moonI * 1.2) : 0;
     u.uStars.value = s.stars;
     u.uCover.value = s.cover;
+    u.uOver.value = wx ? Math.max(0, wx.cloud - 0.45) / 0.55 * 0.92 : 0;
+    u.uBow.value = wx ? wx.bow : 0;
+    if (wx) u.uSunVis.value *= Math.max(0, 1 - wx.cloud * 1.25 - wx.fog * 0.2);
 
     // Licht: Sonne, bei Nacht der Mond (gleiches Licht, damit Schatten bleiben)
     const sunI = s.sunI * sunUp;
@@ -288,6 +309,7 @@ export class DayNight {
     this.scene.fog.density = s.fogD * this.fogScale * this.fogMul;
     this.renderer.toneMappingExposure = s.exposure;
     this.scene.environmentIntensity = s.env;
+    if (wx && wx.flash > 0.004) { this.hemi.intensity += wx.flash * 5; this.hemi.color.lerp(FLASH, Math.min(1, wx.flash)); }
     // Werkstatt-Licht (workshop.js): in der Halle hell und neutral, unabhängig von der Tageszeit
     const st = this.studio || 0;
     if (st > 0.001) {
@@ -301,23 +323,67 @@ export class DayNight {
     // Stadtbeleuchtung
     const n = s.night;
     this.night = n;
+    // bei Unwetter gehen Scheinwerfer und Laternen schon tagsüber an
+    const lit = wx ? Math.max(n, Math.min(0.6, Math.max(wx.dark - 0.3, (wx.fog - 1.2) * 0.2) * 0.9)) : n;
     const nl = this.world.nightLights;
     for (const m of nl.windows) m.emissiveIntensity = n * 0.75;
-    nl.beaconLights.update(this.time || 0, n, this.renderer.domElement.height, 600 / this.fogScale);
+    nl.beaconLights.update(this.time || 0, n, this.renderer.domElement.height, this.lightDist);
     nl.city.update(this.time || 0, h, n, (1 - n) * 0.24);
-    nl.lampHeads.color.setRGB(0.2 + n * 2.6, 0.2 + n * 2.1, 0.2 + n * 1.5);
-    nl.pools.material.opacity = n * 0.75;
-    nl.pools.visible = n > 0.02;
+    nl.lampHeads.color.setRGB(0.2 + lit * 2.6, 0.2 + lit * 2.1, 0.2 + lit * 1.5);
+    nl.pools.material.opacity = lit * 0.75;
+    nl.pools.visible = lit > 0.02;
     for (const p of nl.points || []) {
       p.material.opacity = n;
       p.visible = n > 0.04;
     }
-    this.traffic?.setNight(n);
+    this.traffic?.setNight(lit);
 
     // Spiegelungen erneuern, wenn sich die Zeit merklich geändert hat (~ alle 15 Spielminuten)
     let dh = Math.abs(h - this.envHour);
     dh = Math.min(dh, 24 - dh);
-    if (force || dh > 0.25) this.updateEnv();
+    // … oder das Wetter
+    const gloom = wx ? wx.cloud + wx.dark + wx.fog * 0.3 : 0;
+    if (force || dh > 0.25 || Math.abs(gloom - (this.envGloom || 0)) > 0.12) { this.envGloom = gloom; this.updateEnv(); }
+  }
+
+  /** Bis zu dieser Entfernung sind Lichtpunkte zu sehen (Nebel schluckt sie früher). */
+  get lightDist() { return 600 / this.fogScale / (1 + (this.wx ? this.wx.fog * 0.55 : 0)); }
+
+  /** Farben und Licht der Uhrzeit nach dem Wetter abtönen: grauer Himmel, weiches Licht, Dunst. */
+  overcast(s, w) {
+    const c = w.cloud;
+    const lum = (k) => k.r * 0.3 + k.g * 0.59 + k.b * 0.11;
+    if (c > 0.002) {
+      const day = 1 - s.night;
+      const L = lum(s.cloudLit) * (0.52 - 0.3 * w.dark * day);
+      // nachts bleiben die Wolken violett angeleuchtet (Stadtlicht)
+      const grey = (col, k, f) => { _grey.setRGB(L * f * 0.97, L * f, L * f * 1.05); col.lerp(_grey, k * (0.45 + 0.55 * day)); };
+      grey(s.cloudLit, c, 1);
+      grey(s.cloudShade, c, 0.62);
+      grey(s.zenith, c * 0.9, 0.72);
+      grey(s.horizon, c * 0.92, 1.02);
+      grey(s.fog, c * 0.92, 0.95);
+      s.glow.multiplyScalar(1 - 0.85 * c);
+      s.stars *= Math.max(0, 1 - c * 1.2);
+      s.sunI *= 1 - 0.93 * c;
+      s.moonI *= 1 - 0.25 * c;
+      s.hemiI *= 1 + c * day * (1.9 - 1.5 * w.dark);
+      s.env *= 1 + c * day * (0.5 - 0.5 * w.dark);
+      s.hemiSky.lerp(_grey.setRGB(0.72, 0.78, 0.86).multiplyScalar(day * 0.6 + 0.4 * lum(s.hemiSky)), c * 0.6 * day);
+      s.hemiGround.lerp(_grey.setRGB(0.34, 0.35, 0.37), c * 0.7 * day);
+      s.exposure *= 1 + 0.12 * c;
+    }
+    // Nebel: Himmel und Horizont gehen im Dunst auf
+    const f = Math.min(1, w.fog / 3.2);
+    if (f > 0.002) {
+      s.horizon.lerp(s.fog, f);
+      s.zenith.lerp(s.fog, f * 0.82);
+      s.cloudLit.lerp(s.fog, f * 0.85);
+      s.cloudShade.lerp(s.fog, f * 0.85);
+      s.stars *= 1 - f;
+      s.sunI *= 1 - 0.6 * f;
+    }
+    s.fogD *= 1 + w.fog;
   }
 
   updateEnv() {

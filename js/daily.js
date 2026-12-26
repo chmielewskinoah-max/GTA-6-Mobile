@@ -116,7 +116,7 @@ export class Daily {
   apply(first = false) {
     const h = this.dayNight.hour;
     const cars = Math.round((0.22 + 1.02 * carsAt(h)) * 20) / 20;
-    const people = Math.round((0.16 + 0.9 * peopleAt(h)) * 20) / 20;
+    const people = Math.round((0.16 + 0.9 * peopleAt(h)) * (1 - 0.35 * (this.npcs.acts.rain || 0)) * 20) / 20;
     this.traffic.setScale(cars);
     this.npcs.setScale(people);
     if (first) { this.traffic.soft = false; this.npcs.soft = false; }

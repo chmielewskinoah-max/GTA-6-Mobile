@@ -160,6 +160,14 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Wetter (0.48.0)** – sechster Teil von „Mehr Leben“:
+  - **Wechselndes Wetter**: Sonne, Wolken, Nieselregen, Regen, Gewitter und Nebel lösen sich alle paar Minuten ab – überwiegend bleibt es schön. Im Skigebiet läuft das Wetter eigenständig: leichter Schneefall, Schneefall oder Schneesturm mit schlechter Sicht. In den Einstellungen („Wetter“) abschaltbar oder fest wählbar: Klar, Wechselnd, Regen, Unwetter, Nebel.
+  - **Himmel und Licht** ziehen mit: graue Wolkendecke, weiches Licht, Dunst; bei Unwetter gehen Scheinwerfer und Laternen schon tagsüber an. Nach dem Regen steht bei tiefer Sonne manchmal ein **Regenbogen** am Himmel.
+  - **Nasse Straßen**: Asphalt und Gehwege werden dunkler und glänzen, in Senken stehen Pfützen mit Tropfenkringeln, schnelle Autos ziehen Gischt hinter sich her. Nass ist es etwas rutschiger, danach trocknet es langsam ab.
+  - **Gewitter** mit sichtbaren Blitzen; der Donner kommt je nach Entfernung später.
+  - **Passanten** spannen Schirme auf oder eilen ohne Schirm weiter, nasse Bänke bleiben leer, unter Dächern, Brücken und im Wartehäuschen bleibt es trocken.
+  - Das Symbol neben der Uhr und die Wetterkarte im Fernseher zeigen das aktuelle Wetter.
+  - **Leistung**: ein einziges Teilchenfeld, das die Grafikkarte bewegt. Gemessen: abgeschaltet kein Unterschied zu vorher, bei Unwetter 1–6 % mehr Bildzeit.
 - **Tagesablauf (0.47.0)** – fünfter Teil von „Mehr Leben“:
   - **Berufsverkehr und ruhige Nächte**: Morgens und am späten Nachmittag sind mehr Autos und Fußgänger unterwegs, mittags etwas weniger, nachts sind die Straßen fast leer. Neue tauchen nur außer Sicht auf.
   - **Passanten mit etwas zu tun**: Sie sitzen auf Bänken, warten an einer der 14 neuen Bushaltestellen (Glashäuschen, Fahrplan, beleuchtete Plakate, gelbe Busbucht), unterhalten sich zu zweit oder schauen aufs Handy. Wer erschrickt, springt auf und läuft weg.
@@ -428,6 +436,8 @@ js/daily.js         Wendet den Tagesablauf an: Verkehrsdichte, Lifte nachts, Pis
 js/npcacts.js       Tätigkeiten der Passanten (sitzen, warten, reden, Handy, Pakete tragen)
 js/stops.js         Bushaltestellen
 js/scenes.js        Kleine Szenen am Straßenrand (Lieferwagen, Panne, Polizeikontrolle)
+js/weather.js       Wetterlagen, Regen/Schnee-Teilchenfeld, Blitze, Regenbogen, Gischt
+js/wet.js           Nasse Fahrbahnen und Pfützen (Zusatz im Straßen-Shader)
 js/airtraffic.js    Linienflugzeug (Landung, Rollen, Start) und Kondensstreifen
 js/dots.js          Ein gemeinsames Objekt für alle beweglichen Lichtpunkte
 js/damage.js        Schadensmodell der Autos: Beulen, lose Teile, Scheiben, Feuer, Explosion; eigenes Modell auch für getunte Autos (Werkstatt-Optik)

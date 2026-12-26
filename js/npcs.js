@@ -756,6 +756,7 @@ export class NpcManager {
           else this.onCornerReached(npc);
         } else {
           wantSpeed = npc.state === 'cross' ? npc.speed * 1.15 : npc.speed;
+          if (this.acts.rain > 0.3 && !npc.umb) wantSpeed *= 1.5; // ohne Schirm schnell weiter
           const desired = Math.atan2(dx, dz);
           let diff = desired - npc.heading;
           diff = Math.atan2(Math.sin(diff), Math.cos(diff));
@@ -801,6 +802,7 @@ export class NpcManager {
       }
     }
     if (gone) for (const npc of gone) this.remove(npc);
+    this.acts.shade(dt, this.npcs, pp);
   }
 
   /** Liegt / fliegt / steht auf. Gibt true zurück, wenn der Passant (tot) entfernt werden soll. */

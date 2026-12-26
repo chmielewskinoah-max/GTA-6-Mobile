@@ -46,6 +46,7 @@ import { Ambience } from './ambience.js';
 import { Nature } from './nature.js';
 import { Dots } from './dots.js';
 import { Daily } from './daily.js';
+import { Weather } from './weather.js';
 import { AirTraffic } from './airtraffic.js';
 import { Scenes } from './scenes.js';
 import { Apartment } from './apartment.js';
@@ -53,7 +54,7 @@ import { Outfits } from './outfits.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.47.0 · Tagesablauf';
+const VERSION = '0.48.0 · Wetter';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 
@@ -354,6 +355,17 @@ const dots = new Dots(scene);
 const daily = new Daily({ scene, world, dayNight, traffic, npcs, rides, ambience, carCtl, player, camera, dots, survival });
 const airTraffic = new AirTraffic({ scene, world, planes, carCtl, player, camera, dayNight, dots, ambience });
 const scenes = new Scenes({ scene, renderer, world, traffic, npcs, player, camera, dayNight, dots, fx, carCtl });
+// Wetter: ein Teilchenfeld für Regen und Schnee, dazu Himmel, Dunst, nasse Straßen, Blitze
+const weather = new Weather({ scene, world, camera, dayNight, player, nature, ambience, traffic, npcs, carCtl, fx });
+{
+  let first = true;
+  settings.watch('weather', (v) => { weather.setMode(v, first); first = false; });
+  const quality = () => weather.setQuality(settings.get('effects'), settings.get('detail'));
+  settings.watch('effects', quality);
+  settings.watch('detail', quality);
+  SETTINGS.find((d) => d.id === 'weather').status = () => (settings.get('weather') === 'off' ? '' : weather.label(weather.mix > 0.5 ? 'ski' : 'city'));
+}
+apartment.weather = () => weather.codes();
 apartment.onOutfit = () => survival.flash(`Outfit: ${outfits.next()}`);
 // Eigene Fahrzeuge, Geld, Händler
 const garage = new Garage({ traffic, world, player, carCtl, npcs, survival, audio: engineAudio });
@@ -624,6 +636,7 @@ async function startGame() {
 const clock = new THREE.Clock();
 const clockEl = document.getElementById('clock');
 let lastClock = '';
+let lastWx = '';
 
 let camFollow = 0; // 0..1, wie stark die Kamera im Auto mitschwenkt
 const rideFocus = new THREE.Vector3();
@@ -785,6 +798,7 @@ function frame(now) {
   tuningMenu.update();
   apartment.update(dt);
   nature.update(dt);
+  weather.update(dt);
   daily.update(dt);
   airTraffic.update(dt);
   scenes.update(dt);
@@ -830,7 +844,7 @@ function frame(now) {
   // Tageszeit, Licht und Schattenkamera (folgt dem Spieler)
   dayNight.update(dt, player.position);
   dayNight.follow(camera.position);
-  dots.update(renderer.domElement.height, 600 / dayNight.fogScale);
+  dots.update(renderer.domElement.height, dayNight.lightDist);
   navi.update(dt, player.position.x, player.position.z, carCtl.state !== 'foot');
   updateNaviHud();
   minimap.update(realDt);
@@ -842,6 +856,7 @@ function frame(now) {
     clockEl.textContent = clockText;
     clockEl.classList.toggle('night', dayNight.isNight);
   }
+  if (weather.icon !== lastWx) { lastWx = weather.icon; clockEl.dataset.wx = lastWx; }
 
   drawScene();
   fpsMeter.frame(frameStart);
@@ -904,4 +919,4 @@ overlay.classList.add('ready');
 overlay.addEventListener('pointerdown', startGame, { once: true });
 
 // für Debugging / Tests
-window.__game = { drawScene, player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls, skiFx, skiScore, updateSkiResume, skiLocker, skiMenu, strapOn, inSkiArea, fader, apartment, outfits, ambience, nature, dots, daily, airTraffic, scenes };
+window.__game = { drawScene, player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls, skiFx, skiScore, updateSkiResume, skiLocker, skiMenu, strapOn, inSkiArea, fader, apartment, outfits, ambience, nature, dots, daily, airTraffic, scenes, weather };

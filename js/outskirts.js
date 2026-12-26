@@ -378,7 +378,7 @@ export function buildOutskirts(scene, renderer, ctx) {
     const len = h.setback + 0.4;
     const dcx = x + lx * driveOff + h.fx * (d / 2 + len / 2);
     const dcz = z + lz * driveOff + h.fz * (d / 2 + len / 2);
-    put(dcx, dcz, 'concrete', mats.concrete, flatQuad(dcx, dcz, h.fx, h.fz, len / 2, 1.6, y + 0.04, 3));
+    put(dcx, dcz, 'apron', mats.apron, flatQuad(dcx, dcz, h.fx, h.fz, len / 2, 1.6, y + 0.04, 3));
     if (h.car) parking.push({ x: dcx, z: dcz, heading: Math.atan2(h.fx, h.fz) + (rand() < 0.5 ? Math.PI : 0) });
     // Hecke am Grundstücksrand, Bäume im Garten
     const hs = rand() < 0.5 ? -1 : 1;
@@ -746,7 +746,7 @@ export function buildOutskirts(scene, renderer, ctx) {
       yellow(cx + 4, z, 1, 0, (A.taxiX - rx) / 2 - 6, 0.15);
     }
     const ap = A.apron;
-    put((ap.x0 + ap.x1) / 2, 0, 'concrete', mats.concrete, flatQuad((ap.x0 + ap.x1) / 2, 0, 0, 1, (ap.z1 - ap.z0) / 2, (ap.x1 - ap.x0) / 2, y + 0.05, 4));
+    put((ap.x0 + ap.x1) / 2, 0, 'apron', mats.apron, flatQuad((ap.x0 + ap.x1) / 2, 0, 0, 1, (ap.z1 - ap.z0) / 2, (ap.x1 - ap.x0) / 2, y + 0.05, 4));
     // Begehbar: Terminal (Café, Flugschule), Werkstatt + Autohaus, Tower mit Flugleitung, vier Hangars
     buildAirfieldBuildings(K, A, { propMat, metalMat, concrete: mats.concrete, lot: mats.lot, sign, parking });
     put(-989, 10, 'signAir', sign('FLUGPLATZ', { bg: '#20456b', glow: '#bfe4ff', font: 'bold 64px sans-serif' }), new THREE.PlaneGeometry(12, 2.2).rotateY(Math.PI / 2).translate(-989 + 8.1, y + 5.6, 10));
@@ -792,7 +792,7 @@ export function buildOutskirts(scene, renderer, ctx) {
       const F = A.fuel;
       const fx = (F.x0 + F.x1) / 2;
       const fz = (F.z0 + F.z1) / 2;
-      put(fx, fz, 'concrete', mats.concrete, flatQuad(fx, fz, 0, 1, (F.z1 - F.z0) / 2, (F.x1 - F.x0) / 2, y + 0.05, 4));
+      put(fx, fz, 'apron', mats.apron, flatQuad(fx, fz, 0, 1, (F.z1 - F.z0) / 2, (F.x1 - F.x0) / 2, y + 0.05, 4));
       for (const s of [-1, 1]) yellow(fx + s * ((F.x1 - F.x0) / 2 - 0.5), fz, 0, 1, (F.z1 - F.z0) / 2 - 0.5, 0.15);
       for (const zz of [F.z0 + 0.5, F.z1 - 0.5]) yellow(fx, zz, 1, 0, (F.x1 - F.x0) / 2 - 0.5, 0.15);
       yellow(fx - 2, fz - 2, 1, 0, 6, 0.15); // Halteposition für Flugzeuge

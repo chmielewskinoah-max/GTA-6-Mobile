@@ -46,6 +46,20 @@ export const SETTINGS = [
     default: 'evening',
   },
   {
+    id: 'weather',
+    label: 'Wetter',
+    hint: 'Wechselnd: Sonne, Wolken, Regen, Gewitter und Nebel lösen sich alle paar Minuten ab. Im Skigebiet fällt Schnee statt Regen. Klar: Wetter abgeschaltet, immer schön. Nasse Straßen sind etwas rutschiger.',
+    type: 'choice',
+    options: [
+      { value: 'off', label: 'Klar' },
+      { value: 'auto', label: 'Wechselnd' },
+      { value: 'rain', label: 'Regen' },
+      { value: 'storm', label: 'Unwetter' },
+      { value: 'fog', label: 'Nebel' },
+    ],
+    default: 'auto',
+  },
+  {
     id: 'damageLevel',
     label: 'Schaden',
     hint: 'Wie viel Autos (und du darin) aushalten. Robust: steckt sehr viel weg. Mittel: etwa 6–7 schwere Unfälle; frontal mit über 170 km/h ist tödlich.',

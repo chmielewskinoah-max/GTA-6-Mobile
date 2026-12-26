@@ -102,7 +102,10 @@ function weather(g, t, o) {
   const icon = (x, y, k) => {
     if (k === 0) { g.fillStyle = '#ffd24a'; g.beginPath(); g.arc(x, y, 11, 0, 7); g.fill(); g.strokeStyle = '#ffd24a'; g.lineWidth = 3; for (let i = 0; i < 8; i++) { const a = i * 0.785 + t * 0.4; g.beginPath(); g.moveTo(x + Math.cos(a) * 15, y + Math.sin(a) * 15); g.lineTo(x + Math.cos(a) * 20, y + Math.sin(a) * 20); g.stroke(); } return; }
     g.fillStyle = '#eef2f6'; for (const [a, b, r] of [[-10, 2, 8], [0, -4, 11], [11, 2, 8]]) { g.beginPath(); g.arc(x + a, y + b, r, 0, 7); g.fill(); }
-    for (let i = 0; i < 4; i++) { const d = (t * 1.4 + i * 0.27) % 1; g.fillStyle = k === 1 ? '#5ab4ff' : '#ffffff'; g.fillRect(x - 10 + i * 7, y + 12 + d * 12, k === 1 ? 2 : 3, k === 1 ? 6 : 3); }
+    if (k === 3) return;
+    if (k === 4) { g.fillStyle = 'rgba(238,242,246,.75)'; for (let i = 0; i < 3; i++) g.fillRect(x - 17 + Math.sin(t + i) * 3, y + 14 + i * 5, 34, 2.5); return; }
+    if (k === 5 && t % 1.6 < 0.9) { g.fillStyle = '#ffd24a'; g.beginPath(); g.moveTo(x + 2, y + 6); g.lineTo(x - 6, y + 20); g.lineTo(x, y + 19); g.lineTo(x - 4, y + 32); g.lineTo(x + 8, y + 15); g.lineTo(x + 2, y + 16); g.fill(); return; }
+    for (let i = 0; i < 4; i++) { const d = (t * 1.4 + i * 0.27) % 1; g.fillStyle = k !== 2 ? '#5ab4ff' : '#ffffff'; g.fillRect(x - 10 + i * 7, y + 12 + d * 12, k !== 2 ? 2 : 3, k !== 2 ? 6 : 3); }
   };
   const now = o.weather || { city: 0, ski: 2, land: 0 };
   icon(158, 84, now.ski); icon(300, 112, now.city); icon(232, 146, now.land);

@@ -1379,6 +1379,7 @@ export class Traffic {
         c.snowDeep = sn.snow > 0.35 && !sn.plowed;
         // (bessere Reifen: weniger Haftungsverlust – c.snowK aus tuning.js)
         c.snowTarget = 1 - sn.snow * (1 - (sn.plowed ? SNOW_GRIP_ROAD : SNOW_GRIP)) * (c.snowK ?? 1);
+        if (this.wet) c.snowTarget *= 1 - 0.09 * this.wet * (1 - sn.snow); // nasse Straße (weather.js)
       }
       c.snowG = c.snowG === undefined ? c.snowTarget : c.snowG + (c.snowTarget - c.snowG) * Math.min(1, dt * 5);
       snowG = c.snowG;

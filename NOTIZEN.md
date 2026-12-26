@@ -336,6 +336,15 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
     Start nach Norden. Der umgekehrte Weg führte durch die Berge (im Test gefunden: 41 m unter dem Boden).
   - `js/dots.js`: alle beweglichen Lichter (Raupen, Flugzeug, Blaulicht) in einem Zeichenaufruf; keine neuen Lichtquellen.
   - Lifte: `L.run` (0–1) bremst das Seil; nachts leer (`L.empty`), Neustart im Umkreis von 38 m um eine Station.
+- **Leben 6: Wetter** (0.48.0)
+  - `js/weather.js`: zwei unabhängige Wetterlagen (`city`, `ski`), dazwischen Überblendung nach x (−1100 … −1420).
+    `KINDS` = Zielwerte, Dauer, Folgewetter. Ausgegeben wird an: `dayNight.wx`, `WIND.storm`, `nature.weather`,
+    `ambience.weather`, `npcs.acts.rain`, `traffic.wet`, `WET` (Straßen), `apartment.weather()` (Fernseher).
+  - Teilchen: Lage = `fract(Saat + Drift − Kamera/Kasten)` im Vertex-Shader, dadurch in der Welt verankert, ohne je
+    ein Teilchen auf der CPU zu bewegen. `world.coverGrid` liefert Dachhöhen (32 × 32 m), darunter bleibt es trocken.
+  - `js/wet.js` hängt sich in den Shader von Asphalt und Gehwegen; trocken nur eine Abfrage. Hallenböden nutzen
+    eigene Materialien, das Vorfeld bekam deshalb `mats.apron` statt `mats.concrete`.
+  - `dayNight.overcast()` tönt die Tageszeit-Farben ab; `dayNight.lightDist` = Sichtweite für Lichtpunkte im Nebel.
 
 ## Nicht geschafft
 

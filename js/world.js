@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { wetSurface } from './wet.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as TX from './textures.js';
 import { CITY_EDGE, AIRFIELD, ALPS, TURBINES, POND, PLAY } from './layout.js';
@@ -183,7 +184,7 @@ export function buildWorld(scene, renderer) {
   const asphalt = new THREE.Mesh(
     new THREE.PlaneGeometry(roadSize, roadSize),
     // polygonOffset verhindert Z-Fighting mit dem Gras darunter bei flachem Blickwinkel
-    new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })
+    wetSurface(new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }))
   );
   asphalt.rotation.x = -Math.PI / 2;
   asphalt.receiveShadow = true;
@@ -256,7 +257,7 @@ export function buildWorld(scene, renderer) {
   sidewalkTex.repeat.set(LOT / 3, LOT / 3);
   const sidewalkMesh = new THREE.InstancedMesh(
     new THREE.BoxGeometry(LOT, CURB, LOT),
-    new THREE.MeshStandardMaterial({ map: sidewalkTex, roughness: 0.95 }),
+    wetSurface(new THREE.MeshStandardMaterial({ map: sidewalkTex, roughness: 0.95 }), { puddles: 0.7, dark: 0.62, gloss: 0.45 }),
     (HALF_BLOCKS * 2) ** 2
   );
   sidewalkMesh.receiveShadow = true;
@@ -670,11 +671,13 @@ export function buildWorld(scene, renderer) {
     const sideTex = TX.sidewalkTexture(renderer);
     const po = (units) => ({ polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: units });
     const mats = {
-      asphalt: [0, 1, 2, 3, 4].map((l) => new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.92, ...po(-2 - l) })),
+      asphalt: [0, 1, 2, 3, 4].map((l) => wetSurface(new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.92, ...po(-2 - l) }))),
       dirt: new THREE.MeshStandardMaterial({ map: TX.dirtTexture(renderer), roughness: 1, ...po(-2) }),
-      lot: new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.92, ...po(-3) }),
+      lot: wetSurface(new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.92, ...po(-3) })),
       concrete: new THREE.MeshStandardMaterial({ map: sideTex, roughness: 0.95, side: THREE.DoubleSide }),
-      sidewalk: new THREE.MeshStandardMaterial({ map: sideTex, roughness: 0.95, ...po(-8) }),
+      // offene Betonflächen (Vorfeld, Einfahrten): werden nass; „concrete“ steckt auch in Hallen und Brücken
+      apron: wetSurface(new THREE.MeshStandardMaterial({ map: sideTex, roughness: 0.95, side: THREE.DoubleSide }), { puddles: 0.8, dark: 0.6, gloss: 0.42 }),
+      sidewalk: wetSurface(new THREE.MeshStandardMaterial({ map: sideTex, roughness: 0.95, ...po(-8) }), { puddles: 0.7, dark: 0.62, gloss: 0.45 }),
       curb: new THREE.MeshStandardMaterial({ color: 0xc9c6bf, roughness: 0.9, ...po(-9) }),
       markWhite: new THREE.MeshStandardMaterial({ color: 0xe6e6e0, roughness: 0.7, ...po(-10) }),
       markYellow: new THREE.MeshStandardMaterial({ color: 0xe8b93a, roughness: 0.7, ...po(-10) }),
@@ -1292,6 +1295,55 @@ export function buildWorld(scene, renderer) {
   }
 
   /**
+   * Dachhöhen rund um einen Punkt als Raster (n × n Felder zu 1 m ab x0/z0): Höhe der obersten
+   * Fläche, unter der es trocken bleibt (−1000 = freier Himmel). Für Regen und Schnee (weather.js).
+   */
+  let coverStamp = 0;
+  function coverGrid(x0, z0, n, out) {
+    out.fill(-1000);
+    coverStamp++;
+    const mark = (minX, maxX, minZ, maxZ, h, test) => {
+      const i0 = Math.max(0, Math.floor(minX - x0 + 0.5));
+      const i1 = Math.min(n - 1, Math.ceil(maxX - x0 - 0.5));
+      const j0 = Math.max(0, Math.floor(minZ - z0 + 0.5));
+      const j1 = Math.min(n - 1, Math.ceil(maxZ - z0 - 0.5));
+      for (let j = j0; j <= j1; j++) {
+        for (let i = i0; i <= i1; i++) {
+          const y = test ? test(x0 + i + 0.5, z0 + j + 0.5) : h;
+          if (y !== null && y > out[j * n + i]) out[j * n + i] = y;
+        }
+      }
+    };
+    for (let i = Math.floor(x0 / CELL); i <= Math.floor((x0 + n) / CELL); i++) {
+      for (let j = Math.floor(z0 / CELL); j <= Math.floor((z0 + n) / CELL); j++) {
+        for (const c of grid.get(key(i, j)) || EMPTY) {
+          if (c.coverStamp === coverStamp) continue;
+          c.coverStamp = coverStamp;
+          if (c.soft || c.maxX - c.minX < 1.4 || c.maxZ - c.minZ < 1.4) continue;
+          if (c.obb && Math.min(c.hl, c.hw) < 0.7) continue;
+          const fn = typeof c.roof === 'function' ? c.roof : null;
+          const top = fn ? 0 : c.ceil ? c.minY + 0.1 : typeof c.roof === 'number' ? c.roof : c.maxY;
+          mark(c.minX, c.maxX, c.minZ, c.maxZ, top, fn || c.obb ? (x, z) => {
+            if (c.obb) {
+              const dx = x - c.cx;
+              const dz = z - c.cz;
+              if (Math.abs(dx * c.ux + dz * c.uz) > c.hl || Math.abs(-dx * c.uz + dz * c.ux) > c.hw) return null;
+            }
+            return fn ? fn(x, z) : top;
+          } : null);
+        }
+      }
+    }
+    for (const s of busStops.list) {
+      if (s.x < x0 - 2 || s.x > x0 + n + 2 || s.z < z0 - 2 || s.z > z0 + n + 2) continue;
+      const wide = Math.abs(Math.cos(s.rot)) > 0.5;
+      mark(s.x - (wide ? 1.8 : 0.6), s.x + (wide ? 1.8 : 0.6), s.z - (wide ? 0.6 : 1.8), s.z + (wide ? 0.6 : 1.8), CURB + 2.35, null);
+    }
+    const mid = n / 2;
+    if (net.bridgeDist(x0 + mid, z0 + mid) < n) mark(x0, x0 + n, z0, z0 + n, 0, (x, z) => { const d = net.deckAt(x, z); return d === null ? null : d - 0.3; });
+  }
+
+  /**
    * Steckt der Punkt in einem "weichen" Hindernis (Wendeltreppen-Stufe), das für den Körper
    * zu hoch ist? foot = Fußhöhe + Steighöhe, top = Kopfhöhe. Solche Hindernisse schieben nicht
    * heraus, man darf nur nicht hineinlaufen.
@@ -1592,6 +1644,7 @@ export function buildWorld(scene, renderer) {
     blockedAt,
     supportAt,
     ceilingAt,
+    coverGrid,
     carSupport: null, // (x, z, yMax) → { y, car } – Autodächer (setzt main.js)
     pushCamera,
     raycast,

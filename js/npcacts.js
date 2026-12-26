@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { animateRig } from './character.js';
 
 // Was Passanten außer Gehen tun: auf Bänken sitzen, an der Haltestelle warten, zu zweit plaudern,
@@ -6,12 +7,27 @@ import { animateRig } from './character.js';
 // gerade nicht im Bild ist. Gerechnet werden je Figur nur ein paar Winkel.
 
 const MAX_PHONES = 4;     // Handys mit eigenem Modell (nur die nächsten Figuren)
+const MAX_UMBRELLAS = 12;
+const UMBRELLA_COLORS = [0x23262c, 0xb3262e, 0x1f4f8a, 0x23262c, 0xe0b23a, 0x2f6b4a, 0x6b3f7a, 0x8a8f96];
 const TALK_DIST = 0.95;   // Abstand beim Plaudern
 const SHARE = 0.4;        // höchstens dieser Anteil der Passanten sitzt oder steht
 
 const rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const damp = (c, t, rate, dt) => c + (t - c) * (1 - Math.exp(-rate * dt));
+
+/** Schirm: Ursprung an der Hand, Bespannung oben (Farbe je Figur), Stock dunkel. */
+function umbrellaGeometry() {
+  const dome = new THREE.SphereGeometry(0.74, 8, 3, 0, Math.PI * 2, 0, 1.02).scale(1, 0.62, 1).translate(0, 0.52, 0).toNonIndexed();
+  const stick = new THREE.BoxGeometry(0.022, 1.08, 0.022).translate(0, 0.48, 0).toNonIndexed();
+  const grip = new THREE.BoxGeometry(0.035, 0.13, 0.035).translate(0, -0.05, 0).toNonIndexed();
+  for (const [g, l] of [[dome, 1], [stick, 0.35], [grip, 0.12]]) {
+    g.deleteAttribute('uv');
+    g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(l), 3));
+  }
+  dome.computeVertexNormals();
+  return mergeGeometries([dome, stick, grip]);
+}
 
 export class Acts {
   constructor(npcs, world, scene) {
@@ -21,6 +37,15 @@ export class Acts {
     this.near = [];
     this.t = 0;
     this.time = 0;
+    this.rain = 0; // setzt weather.js
+    const U = this.umbrellas = new THREE.InstancedMesh(umbrellaGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, side: THREE.DoubleSide }), MAX_UMBRELLAS);
+    U.setColorAt(0, new THREE.Color(1, 1, 1));
+    U.count = 0;
+    U.visible = false;
+    U.castShadow = true;
+    U.frustumCulled = false;
+    U.userData.outdoor = true;
+    scene.add(U);
     const geo = new THREE.BoxGeometry(0.075, 0.15, 0.012);
     this.phoneMat = new THREE.MeshBasicMaterial({ color: 0x9fc4e8 });
     this.phones = [];
@@ -45,6 +70,7 @@ export class Acts {
     for (let k = 0; k < 5; k++) {
       const s = this.near[(Math.random() * this.near.length) | 0];
       if (this.taken(s) || (s.it && s.it.broken)) continue;
+      if (this.rain > 0.2 && s.stop === undefined) continue; // nasse Bank
       const d = Math.hypot(s.x - pp.x, s.z - pp.z);
       if (d < min || d > max) continue;
       if (Math.abs(s.y - pp.y) > 40) continue;
@@ -107,7 +133,7 @@ export class Acts {
       this.t = 0.6;
       this.near.length = 0;
       for (const s of this.seats) if (Math.abs(s.x - pp.x) < 95 && Math.abs(s.z - pp.z) < 95) this.near.push(s);
-      this.meet(list, pp);
+      if (this.rain < 0.3) this.meet(list, pp);
       this.phoneUsers(list, camera);
     }
     for (const p of this.phones) {
@@ -122,6 +148,51 @@ export class Acts {
       p.matrix.copy(hand.matrixWorld).multiply(_hand);
       p.matrixWorldNeedsUpdate = true;
     }
+  }
+
+  /** Hat die Figur gerade einen Schirm auf? (rund 60 % haben einen dabei) */
+  holds(n) {
+    if (n.umb === undefined) n.umb = n.staff ? 0 : Math.random() < 0.62 ? 1 + ((Math.random() * UMBRELLA_COLORS.length) | 0) : 0;
+    if (!n.umb || this.rain < 0.12 || n.dead) return false;
+    if (n.state === 'act') return n.act.kind === 'talk' || (n.act.kind === 'stand' && n.act.seat?.stop === undefined && !n.act.pose);
+    return n.state === 'walk' || n.state === 'idle' || n.state === 'cross';
+  }
+
+  /** Schirme an die Hände setzen (nur bei Regen oder solange sie zugehen). */
+  shade(dt, list, pp) {
+    const U = this.umbrellas;
+    if (this.rain < 0.02 && !U.visible) return;
+    let k = 0;
+    for (const n of list) {
+      const on = this.holds(n);
+      n.umbK = damp(n.umbK || 0, on ? 1 : 0, on ? 4 : 7, dt);
+      if (n.umbK < 0.06 || n.state === 'rag' || k >= MAX_UMBRELLAS) continue;
+      const q = n.obj.position;
+      if (Math.abs(q.x - pp.x) > 70 || Math.abs(q.z - pp.z) > 70) continue;
+      const e = n.rig.armL.elbow;
+      e.updateWorldMatrix(true, false);
+      _v.set(0, -0.3, 0.02).applyMatrix4(e.matrixWorld);
+      _q.setFromEuler(_e.set(0.1 + Math.sin(this.time * 2.1 + q.x) * 0.02, n.heading, 0.05, 'YXZ'));
+      const o = 0.12 + 0.88 * n.umbK;
+      U.setMatrixAt(k, _m.compose(_v, _q, _s.set(o, 1, o)));
+      U.setColorAt(k, _c.set(UMBRELLA_COLORS[n.umb - 1]));
+      k++;
+    }
+    U.count = k;
+    U.visible = k > 0;
+    if (!k) return;
+    U.instanceMatrix.needsUpdate = true;
+    U.instanceColor.needsUpdate = true;
+  }
+
+  /** Linker Arm hält den Schirm. */
+  holdArm(npc) {
+    const k = npc.umbK || 0;
+    if (k < 0.01) return;
+    const a = npc.rig.armL;
+    a.shoulder.rotation.x += (-0.55 - a.shoulder.rotation.x) * k;
+    a.shoulder.rotation.z += (0.02 - a.shoulder.rotation.z) * k;
+    a.elbow.rotation.x += (-1.75 - a.elbow.rotation.x) * k;
   }
 
   onPhone(n) {
@@ -223,7 +294,7 @@ export class Acts {
       p.x += (dx / d) * k;
       p.z += (dz / d) * k;
     } else {
-      if (A.t <= 0 || A.seat?.it?.broken) {
+      if (A.t <= 0 || A.seat?.it?.broken || (this.rain > 0.25 && A.seat && A.seat.stop === undefined && Math.random() < dt * 0.4)) {
         this.leave(npc);
         return;
       }
@@ -317,11 +388,13 @@ export class Acts {
     L(rig.armR.elbow.rotation, 'x', eR);
     L(rig.head.rotation, 'x', headX);
     L(rig.head.rotation, 'y', headY, snap ? 1e3 : 3);
+    this.holdArm(npc);
   }
 
   /** Nach animateRig beim Gehen/Stehen: Handy vor dem Gesicht bzw. Kopf wieder gerade. */
   overlay(npc, dt) {
     const { rig } = npc;
+    this.holdArm(npc);
     const on = this.onPhone(npc);
     npc.phoneK = damp(npc.phoneK || 0, on ? 1 : 0, 5, dt);
     const k = npc.phoneK;
@@ -337,5 +410,10 @@ export class Acts {
 }
 
 const _v = new THREE.Vector3();
+const _s = new THREE.Vector3();
+const _q = new THREE.Quaternion();
+const _e = new THREE.Euler();
+const _m = new THREE.Matrix4();
+const _c = new THREE.Color();
 // Lage des Handys in der rechten Hand (am Unterarm)
 const _hand = new THREE.Matrix4().compose(new THREE.Vector3(0.01, -0.33, 0.075), new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.5, 0, 0)), new THREE.Vector3(1, 1, 1));

@@ -408,6 +408,12 @@ body.hb-on .hb-hint { color: #ff5a5a; transform: scale(1.12); }
 }
 #clock::before { content: '☀'; margin-right: 6px; color: #ffc400; font-style: normal; }
 #clock.night::before { content: '☾'; color: #c9b8ff; }
+/* Wetter (\FE0E: als Schriftzeichen, nicht als buntes Emoji) */
+#clock[data-wx="cloud"]::before { content: '☁\FE0E'; color: #c6d0dc; }
+#clock[data-wx="rain"]::before { content: '☂\FE0E'; color: #6fb7ff; }
+#clock[data-wx="storm"]::before { content: '⚡\FE0E'; color: #ffd84a; }
+#clock[data-wx="snow"]::before { content: '❄\FE0E'; color: #d9eeff; }
+#clock[data-wx="fog"]::before { content: '≋'; color: #c6d0dc; }
 
 /* ---------- FPS-Anzeige (rechts unter dem Kontostand) ---------- */
 #fps {
