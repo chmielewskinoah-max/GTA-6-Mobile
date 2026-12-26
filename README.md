@@ -9,18 +9,18 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 - Lauf-, Renn-, Idle- und Sprunganimation
 - Physikalischer Himmel mit Umgebungslicht (IBL), Spiegelungen in Glasfassaden, Dunst
 - Prozedurale Texturen: Asphalt, Gehwegplatten, Rasen, Kiesdächer, 4 Fassadentypen (Putz, Backstein, Glas, Beton)
-- Stadt mit Ladenzeilen, Markisen, Dachaufbauten, Türmen auf Sockelbauten, Palmen und Laubbäumen
-- Gebäude werden pro Material zu wenigen Meshes zusammengeführt (~100 Draw-Calls)
+- **Stadt mit eigenen Vierteln** (seit 0.51.0, etwa viermal so groß wie die alte): Hochhausviertel, Innenstadt, Altstadt, Weststadt, Fabrikviertel, Hafen, Strandviertel, Nordhang und Villenhügel – gebogene Straßen, Hügel, Fluss mit Brücken, Küste und Parks
+- Gebäude werden je 200-m-Kachel zu wenigen Netzen zusammengeführt; Autos, Bäume und Laternen haben drei Detailstufen je nach Entfernung
 - Passanten (Männer und Frauen, zufällige Outfits) laufen auf Gehwegen und queren an Zebrastreifen
 - Pause-/Optionsmenü (Button oben rechts, Esc/P am PC) in vier Abschnitten (Ton & Spiel, Grafik / Performance, Steuerung, Anzeige) mit Sprungknöpfen oben; Minimap antippen öffnet die große Karte
 - Autos knacken & fahren: an der Fahrertür eines parkenden Autos die Scheibe einschlagen, Fahrer aus Autos ziehen, einsteigen und fahren – an der Fahrer- oder an der Beifahrertür (man rutscht dann hinüber; ist die Fahrertür zugestellt, steigt man auch auf der Beifahrerseite wieder aus). Steht man zwischen zwei Autos, erscheinen zwei kleinere Buttons: der linke für das linke, der rechte für das rechte Auto (links Gas/Bremse, rechts Lenkpfeile; Bremse im Stand = rückwärts). Lenkung reagiert sofort und wird bei hohem Tempo feiner (Lenkwinkel durch Reifenhaftung begrenzt; wie stark, lässt sich unter „Lenkbegrenzung bei Tempo“ einstellen). In den Einstellungen lassen sich **Gas und Bremse tauschen** („Gas rechts“: Bremse außen links, Gas daneben – wie im echten Auto). Alternativ Schieberegler: links vertikal Gas/Bremse, rechts horizontal lenken. Handbremse (Drift, Bremsspuren): Finger auf der Lenkung nach oben ziehen, am PC Leertaste. **Burnout / Donut**: im Stand Handbremse ziehen und Gas geben – die Hinterräder drehen durch und qualmen; zusätzlich lenken, und das Auto dreht sich in diese Richtung im Kreis. Handbremse loslassen = Start. Die Bremse greift seit 0.40.0 um die Hälfte kräftiger (aus 100 km/h ca. 0,9 s bis zum Stand)
 - **Launch Control**: Im Stand erscheint rechts über „Aussteigen“ die Taste **LAUNCH**. Halten (rechter Daumen) und mit links Gas geben: das Auto steht auf der Bremse (Bremslichter an), der Motor hängt am Launch-Drehzahlbegrenzer und stottert, das Heck geht etwas runter und die Nase leicht hoch. Nach einer knappen halben Sekunde wird die Taste grün („BEREIT“) – loslassen, Gas weiter halten: das Auto schießt mit spürbarer Wucht los (kurzer Ruck, die Kamera wird nach hinten gedrückt, das Heck taucht tiefer ein), die Hinterräder drehen kurz durch (Qualm, Spuren), das Sichtfeld weitet sich. Damit ist man etwa 28 % schneller auf 100 als bei einem normalen Start; der Vorteil hält bis ca. 150 km/h voll an und läuft bis 210 km/h aus. Geht auch mit Bremse + Gas gleichzeitig (PC: S + W, dann S loslassen; oder L halten)
 - **Drehzahl und Gänge**: Automatik mit 7 Gängen (SUV 8) – schaltet bei Vollgas spät und bei wenig Gas früh hoch, Kickdown bei Vollgas, beim Bremsen schaltet sie mit Zwischengas runter. Im Tacho oben ein Drehzahlband (rechts der rote Bereich, blinkt am Begrenzer) und daneben der Gang (R = rückwärts). Die Karosserie neigt sich mit: beim Gasgeben geht das Heck runter, beim Bremsen taucht die Nase ein (beim SUV deutlicher)
 - **Motorsound** (synthetisch erzeugt, keine Sounddateien): jedes Modell klingt anders – V8 (Fiamma, Apex R), V12 (Saetta), Sechszylinder-Boxer (Sprint RS), 16 Zylinder (Orage), blubbernder V8 (Vulcano). Leerlauf, Hochdrehen unter Last, kurze Schaltpausen, Begrenzer-Stottern bei der Launch Control und Patschen im Auspuff beim Gaswegnehmen. Lautstärke im Menü einstellbar (0 = aus); auf iPhone/iPad ist der Ton erst nach dem ersten Tippen zu hören (und nicht im Stumm-Modus). Im Menü/Pause ist der Ton aus. Nur das eigene Auto ist zu hören, nicht der Verkehr
-- Tag-Nacht-Zyklus (24 h = 10 min, abschaltbar, 4 Tageszeiten wählbar): Wolkenhimmel, pink-lila Sonnenuntergang, Sterne, beleuchtete Fenster, Neonschilder, Laternen und echte Scheinwerfer bei Nacht (Lichtkegel beleuchtet Straße und Umgebung, Rücklichter, Bremslichter)
+- Tag-Nacht-Zyklus (24 h = 10 min, abschaltbar, 4 Tageszeiten wählbar): Wolkenhimmel, pink-lila Sonnenuntergang, Sterne, beleuchtete Fenster, Laternen und echte Scheinwerfer bei Nacht (Lichtkegel beleuchtet Straße und Umgebung, Rücklichter, Bremslichter)
 - Autos: parkende Wagen am Straßenrand und fließender Verkehr (Rechtsverkehr, Abbiegen an Kreuzungen, Bremsen vor Hindernissen)
 - Sechs eigene Sportwagen (frei erfundene Marken, jedes Modell mit eigener Karosserie und eigenen Erkennungsmerkmalen): Valtora Fiamma (Mittelmotor, S-Kanal in der Haube, runde Doppel-Rückleuchten), Ardenza Saetta (V12-Keil, Y-Leuchten, großer Flügel), Vossberg Sprint RS (Heckmotor, ovale Scheinwerfer, Leuchtband, Schwanenhals-Flügel), Ashcombe Apex R (Track-Hypercar, Tropfen-Kanzel, Glas in den Türen, Carbon-Flügel), Lamarque Orage (Hypercar, Hufeisen-Grill, Mittelgrat auf der Haube, Chrom-C-Linie, zweifarbig, fester Heckflügel), Ardenza Vulcano (Sport-SUV, hohe Front mit Trapez-Grill und Y-Scheinwerfern, abfallendes Dach mit Spoiler, kantige Radlauf-Verkleidungen). Gewölbte Hauben, spiegelnde Scheiben. Leistung, Höchstgeschwindigkeit und Fahrverhalten orientieren sich an echten Fahrzeugklassen; der Modellname erscheint beim Einsteigen
-- Detailstufen: Autos in der Nähe der Kamera (bis ca. 45 m) werden mit vollem Modell (Innenraum, Felgen mit Bremssätteln, Lüftungsgitter, Schatten) gezeichnet, weiter entfernte vereinfacht
+- Detailstufen: Autos in der Nähe der Kamera (bis ca. 45 m) werden mit vollem Modell (Innenraum, Felgen mit Bremssätteln, Lüftungsgitter, Schatten) gezeichnet, weiter entfernte vereinfacht, ab etwa 120 m als schlichte Hülle
 - Tacho: zeigt das 1,5-Fache der Geschwindigkeit in der Spielwelt (300 km/h auf dem Tacho = 200 km/h in der Stadt). Beschleunigungszeiten liegen bei etwa 70 % der echten Werte; Teilgas begrenzt die Geschwindigkeit
 - Figuren sind SkinnedMeshes: ein Draw-Call pro Figur
 - Kollision mit Gebäuden, Bäumen und Laternen; Kamera clippt nicht in Wände
@@ -160,6 +160,18 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Neue Stadt (0.51.0)**: Das alte, quadratische Straßenraster ist weg. Die Stadt wurde komplett neu geplant und gebaut:
+  - **Straßennetz**: 48 Straßen mit Kurven, Alleen, Ringen und Gassen statt Schachbrett, dazu eine Ringstraße um den Sternplatz; Ampeln stehen nur an großen Kreuzungen. Es geht spürbar bergauf und bergab – vom Hafen auf Meereshöhe bis zum Nordhang (gut 20 m) und weiter auf den Villenhügel (rund 80 m)
+  - **Viertel** mit eigenen Baustilen, Höhen und Straßenbildern: Hochhausviertel mit sechs verschiedenen Turmformen (bis 190 m), Innenstadt, **Altstadt** mit Gassen, Kopfsteinpflaster und Ziegeldächern, Weststadt, Fabrikviertel mit Backsteinlofts, **Hafen**, Strandviertel mit runden Ecken und Balkonbändern, Wohnhäuser am Nordhang
+  - **Villenhügel**: Die Panoramastraße schlängelt sich nach oben, vorbei an 14 Villen in vier Stilen mit Pool, Garage, Hecken und befahrbarer Einfahrt. Oben gibt es einen Aussichtsplatz mit Fernrohren und Blick über die ganze Stadt und eine Sternwarte
+  - **Fluss** mit Kaimauern, Treppen, Uferwegen und Brücken; **Küste** mit Stadtstrand, Strandbars, Seebrücke, Riesenrad, Leuchtturm und Hafen mit Kränen, Containern und Schiffen. Im Meer und im Fluss kann man schwimmen
+  - **Besondere Orte**: Sternplatz, Rathaus, Oper, Stadtkirche und Marktplatz in der Altstadt, Klinik, Stadion, Stadtpark mit See. Sie erscheinen mit Symbol auf der großen Karte, sobald man dort war
+  - **Hausecken passen zusammen**: je nach Haus sieht man durch beide Fenster **denselben Raum**, die Ecke ist abgeschrägt mit Ladeneingang, oder sie ist gemauert
+  - **Nur noch 29 kleine Läden** in der ganzen Stadt, mit unbeleuchtetem Schild und passender Auslage (Fahrräder im „Radwerk“, Pizzaöfen in der „Trattoria Tornado“). Keine flackernden Leuchtreklamen mehr
+  - Verkehr, Navi, Ampeln, Fußgänger, kleine Szenen, Adventsschmuck, Minimap und große Karte arbeiten mit dem neuen Straßennetz. Werkstatt, Waffenläden und die eigene Wohnung stehen an neuen Plätzen in der Stadt
+  - **Alte Spielstände** bleiben gültig: Geld, Autos und Karte bleiben, Spawnpunkt und abgestellte Autos rutschen auf einen freien Platz
+  - **Leistung**: ähnlich viel zu zeichnen wie vorher (460.000–800.000 statt 640.000–1.000.000 Dreiecke je Bild), dafür mehr Zeichenaufrufe (210–345 statt 160–225) und rund 130 MB mehr Speicher; Rechenzeit je Bild unverändert. Gemessen ohne Grafikkarte, auf iPhone und iPad noch nicht geprüft
+  - Neue Bilder im Ladebildschirm
 - **Korrektur (0.50.1)**: Der Reiter „Leistung“ im Werkstatt-Menü öffnet sich wieder (stürzte seit den Optik-Upgrades ab).
 - **Jets überarbeitet (0.50.0)**:
   - Neue Form beider Privatjets: Die Nase ist länger, läuft spitz zu und liegt vorne tief, die Frontscheibe hat Rahmen wie bei echten Jets. Die Haut um die Fenster spiegelt jetzt glatt.
@@ -202,7 +214,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 - **Lebendige Fenster und Geräusche (0.45.0)** – zweiter und dritter Teil von „Mehr Leben“:
   - **Echte Tiefe in den Fenstern**: Hinter den Scheiben der Häuser liegen Wohnzimmer, Büros, Küchen und Läden mit Möbeln, Vorhängen und Lampen, die sich beim Vorbeigehen perspektivisch verschieben – ganz ohne zusätzliche Bauteile.
   - **Licht nach Uhrzeit**: Abends gehen die Fenster nach und nach an, manche flackern vom Fernseher, nach Mitternacht sind die meisten dunkel, frühmorgens leuchten einzelne wieder. In Büros brennt spät nur noch stockwerkweise Licht (Putzkolonne).
-  - **Läden mit Öffnungszeiten**: 27 erfundene Geschäfte mit passender Auslage; nachts fahren die Rollläden herunter („Geschlossen“), einzelne Leuchtschilder flackern.
+  - **Läden mit Öffnungszeiten**: 27 erfundene Geschäfte mit passender Auslage; nachts fahren die Rollläden herunter („Geschlossen“). (Seit 0.51.0 nur noch wenige Läden, ohne Leuchtschilder.)
   - **Warnlichter** blinken rot auf Hochhäusern, Funkturm, Tower, Windrädern und Liftstützen.
   - **Umgebungsgeräusche** (eigener Regler in den Einstellungen): Stadtrauschen mit Berufsverkehr, ferne Hupen und Sirenen, vorbeifahrende Autos, Vögel am Morgen, Grillen und Eule in der Nacht, Wind am Berg, Windräder und Lifte, Mittags- und Abendläuten der Kapelle, Musik im Diner und in den Hütten, Durchsage-Gong im Terminal, Kaminknistern, Klavier, Kaffeemaschine und Dusche in der Wohnung, Schritte je nach Untergrund (Pflaster, Wiese, Schnee, Zimmer). Drinnen klingt alles von draußen dumpf.
 - **Eigene Wohnung und leichtere Innenräume (0.44.0)** – erster Teil des Updates „Mehr Leben“:
@@ -276,7 +288,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - Mit getretener Bremse bleibt das Flugzeug auch bei Vollgas stehen (Triebwerke vor dem Start hochfahren)
   - **Kartenrand**: Statt Countdown und Auseinanderbrechen erst „KEHRE UM!“, dann übernimmt der **Autopilot** (Gas weg, Luftbremsen, enge Kurve zur Kartenmitte) und gibt die Steuerung danach wieder ab. Der Abstand wächst mit dem Tempo. Über 950 m Höhe sinkt das Flugzeug losgelassen langsam wieder
 - **Waffenläden (0.35.0)** – drei begehbare Läden mit Neonschild (frei erfundene Namen):
-  - **„Kaliber“** in der Innenstadt (Ost) und **„Zielwerk“** (West): dunkle Fassade, Gitter vor den Schaufenstern, rotes bzw. türkisfarbenes Neonschild mit Pistole und ein leuchtendes Ausleger-Schild an der Ecke
+  - **„Kaliber“** im Strandviertel und **„Zielwerk“** in der Weststadt: dunkle Fassade, Gitter vor den Schaufenstern, rotes bzw. türkisfarbenes Neonschild mit Pistole und ein leuchtendes Ausleger-Schild an der Ecke
   - **„Jagdhaus Firnwald“** im Skidorf hinter Café und Bäckerei (Fußweg vom Parkplatz): Holzfassade, Fensterläden, Schnee auf dem Dach, grünes Neonschild
   - Drinnen: Theke mit Glasvitrine und Kasse, Lochwand mit allen Waffen, Munitionsregal, Gewehrständer, Auslage hinter den Schaufenstern. Nachts leuchten die Schilder
   - Auf **Minimap und großer Karte** mit eigenem Symbol (Legende „Waffenladen“); antippen setzt das Navi-Ziel
@@ -402,16 +414,32 @@ img/                Bilder für den Ladebildschirm (Aufnahmen aus dem Spiel)
 js/main.js          Renderer, Licht, Laden in Etappen + Aufwärmen, Game Loop
 js/viewport.js      Bildfläche in der iPad-/iPhone-App: Seite so hoch wie der Bildschirm (Umgehung des iOS-Fehlers mit dem zu kurzen Fenster), Anzeige „Bild · Bildschirm“ im Pause-Menü
 js/pwa.js           Service Worker anmelden, „App installieren“-Knopf (Android/Chrome)
-js/world.js         Stadtgenerierung, Bodenhöhe, Kollision, Kamera-Raycast, Umland zusammensetzen
+js/world.js         Welt zusammensetzen: Bodenhöhe, Kollision, Kamera-Raycast, Bäume, Laternen und Straßenmöbel
+js/city/streets.js  Lageplan der Stadt: Straßen, Fluss, Viertel, Panoramastraße (hier Straßen ändern oder ergänzen)
+js/city/graph.js    Straßennetz als Graph: Kreuzungen, Fahrbahnränder und Häuserblöcke aus den Kurven
+js/city/plan.js     Stadtplan zum Rechnen: Blöcke, Viertel, Höhen und „was ist hier?“
+js/city/build.js    Setzt Boden, Häuser und besondere Orte zusammen
+js/city/ground.js   Boden: Asphalt, Gehwege, Höfe, Flusskanal mit Kaimauern, Brücken, Markierungen
+js/city/builder.js  Baukasten für Häuser: Wände, Dächer, Gesimse, Balkone, Aufbauten
+js/city/facade.js   Fassaden-Material: alle Baustile in einer Textur, unechte Räume hinter den Fenstern
+js/city/houses.js   Häuser je Viertel: Baustile, Höhen, Eckhäuser, Hochhäuser, wenige Läden
+js/city/lots.js, plots.js  Grundstücke entlang der Straßen, freigehaltene Plätze (Werkstatt, Waffenläden)
+js/city/villas.js   Villenhügel: Grundstücke, Villen, Aussichtsplatz, Sternwarte
+js/city/sights.js, parks.js, coast.js  Besondere Orte, Parks, Strand und Hafen
+js/city/sightslive.js  Bewegliches daran: Riesenrad, Turmuhren, Brunnen, Boote, Leuchtfeuer
+js/city/street.js, props.js  Laternen, Bäume, Ampeln, Haltestellen, Stadtmöbel
+js/city/lanes.js, drivers.js  Fahrspuren mit Abbiegewegen und Vorfahrt, Fahrer in der Stadt
+js/city/walk.js     Laufwege der Fußgänger
+js/city/where.js    „Bin ich in der Stadt?“ für alle Module
 js/layout.js        Karte des Umlands: Straßenverläufe, Flugplatz, Hof, Schlucht, Teich, Berge, Pisten und Lifte (hier neue Gebiete eintragen)
 js/terrain.js       Höhenfeld (Hügel, Schlucht, Wasser, Berge, Schneedecke) und Gelände-Kacheln mit Detailstufen
-js/roads.js         Straßen außerhalb des Rasters: Kurven, Höhenprofil, Brücken, Markierungen, Leitplanken
+js/roads.js         Landstraßen, Highway und Panoramastraße: Kurven, Höhenprofil, Brücken, Markierungen, Leitplanken
 js/outskirts.js     Vorstadt, Tankstelle, Diner, Bauernhof, Felder, Flugplatz, Windräder, Wälder
 js/lifts.js         Lifte: Seilführung, Stützen, Tal-/Bergstationen (Warteschlange, Drehkreuze, Kasse, Schilder), Kuppel-Fahrprofil, fahrende Kabinen/Sessel/Bügel, Reifenförderer, Türen und Bügel
 js/ski.js           Skigebiet: Planung der Lifte und Pisten, Pistenmarkierung, Skidorf (Häuser an der Dorfstraße, Gärten, Dorfplatz, Kapelle, Läden, Fußwege, Schneewälle), Almhütte, Gipfelrestaurant, Funpark, Aussichtspunkt, Abstellplätze der Pistenraupen und Schneemobile
 js/interiors.js     Begehbare Gebäude: Bausatz (Wände mit Türen/Fenstern, Decken, Treppen, Raum-Zonen, Aktionspunkte) und Diner, Terminal, Werkstatt/Autohaus, Tower, Hangars
 js/rooms.js         Innenräume in Stufen: beim Annähern aufbauen, drinnen verdeckte Außenwelt weglassen, abgeschlossene Räume (Wohnung)
-js/instpool.js      Sammel-Instanzen (Bäume, Palmen, Laternen, Straßenmöbel): nur Sichtbares zeichnen, zwei Detailstufen
+js/instpool.js      Sammel-Instanzen (Bäume, Palmen, Laternen, Straßenmöbel): nur Sichtbares zeichnen, bis zu drei Detailstufen
 js/apartment.js     Eigene Wohnung: Eingang, Einrichtung, Fensterblick als Bild der Stadt, Lampenlicht, Aktionen
 js/tv.js            Fernsehprogramm in der Wohnung (gezeichnete Kanäle)
 js/windows.js       Lebendige Fenster: unechte Räume, Licht nach Uhrzeit, Ladenschilder, Rollläden, Warnlichter
@@ -430,7 +458,7 @@ js/camera.js        Third-Person-Kamera (im Lift: fest mitgeführt, zoombar)
 js/controls.js      Touch-Joystick, Umsehen, Buttons, Tastatur, im Lift: ganzer Bildschirm zum Umsehen + Zwei-Finger-/Mausrad-Zoom
 js/npcs.js          Passanten: Spawnen, Laufwege, Dichte, Treffer (Taumeln, Fliehen, Tod)
 js/weapons.js       Waffendaten (Schaden, Feuerrate, Reichweite, Streuung, Magazin) und Inventar mit Munition (gespeichert)
-js/navi.js          Navi: Straßengraph (Stadtraster + Landstraßen), kürzeste Route, Fortschritt, Ankunft, Wegpunkt-Symbol
+js/navi.js          Navi: Straßengraph (Stadt + Landstraßen), kürzeste Route, Fortschritt, Ankunft, Wegpunkt-Symbol
 js/snowbanks.js     Verformbare Schneewälle: Fahrzeuge schieben den Schnee beiseite
 js/combat.js        Treffer-System: Trefferziele (Passanten, Autos, Spieler), Schussbahn gegen Hindernisse/Gelände, Straftaten-Zähler (für später)
 js/gunplay.js       Schießen: Waffe in der Hand (Arm-IK), Zielkamera, Zielhilfe, Feuern/Nachladen, Zielfernrohr, Waffenrad, Munitionsanzeige

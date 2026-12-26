@@ -360,6 +360,21 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - **Leben 8: Abschluss** – Vergleich 0.43.0 → 0.49.0 (Software-Renderer, 844 × 390, 12 Orte Tag/Nacht): 6167 → 5687 ms in
   Summe (−8 %), JS-Median 0,2–0,6 ms je Bild vorher wie nachher. Der Gewinn kommt aus Leben 1 (Räume nur in der Nähe) und
   trägt alles, was danach dazukam.
+- **Neue Stadt 0.51.0** (`js/city/`)
+  - Rückfragen beantwortet: alles neu und größer, viel Höhenunterschied, gebogene Straßen, Ecken gemischt, nur ganz wenige Läden,
+    Küste, Altstadt, Park, Fluss, Villengegend.
+  - Ablauf: `streets.js` (Kurven) → `graph.js` (ebener Graph, Fahrbahnränder, Blöcke) → `plan.js` (1-m-Raster `whatAt`, Höhen `cityHeight`)
+    → `ground.js`/`houses.js`/`sights.js` … bauen. Straßen ändern heißt nur Kontrollpunkte ändern, der Rest folgt.
+  - Höhen: `landHeight` (Hügel) → `levelled` (Straßen quer eben) → `levelPlots` → `carveCity` (Fluss, See, Meer). Häuser setzen ihr Erdgeschoss
+    auf die Straßenfront, darunter ein Sockel.
+  - Fassaden: eine Textur mit Schichten für alle Stile, Räume rechnet der Shader (Interior Mapping). Eckräume teilen sich eine Raumnummer
+    (`cr`/`cl`), dadurch ist es hinter beiden Scheiben derselbe Raum.
+  - Zufall je Block eigen (`1000 + id · 77`): Änderungen an einem Block verschieben die anderen nicht.
+  - Fahrspuren (`lanes.js`) kennen Abbiegewege, Kurventempo und Vorfahrt; Ampeln nur an großen Knoten.
+  - Leistung: Autos ab 120 m als Hülle aus Querschnitten (136 statt rund 1.700 Dreiecke, `farGeometry`), `InstPools` mit dritter Stufe
+    (`xs`, `lod2`). Ausblick vom Hügel dadurch 1,87 → 0,70 Mio. Dreiecke. Teuer wären sonst 649 Autos und 400+ Bäume im Bild.
+  - Spielstand: `garage.city = 2` merkt sich die Umstellung; Autos aus der alten Stadt kommen einmalig an den Straßenrand.
+  - Testkameras nie in Häuser stellen: Wände sind einseitig, von innen sieht man Reste (Dachkanten, Türme), die wie Fehler wirken.
 - **Korrektur 0.50.1**: `tuningui.js` – ohne gewählte Stufe war der Vergleichswert `undefined`, `toFixed` brach das Menü ab.
 - **Jets 0.50.0** (`js/jets.js`, `js/boarding.js`)
   - Querschnitte werden monoton interpoliert (`tangents`, Fritsch–Carlson); Stützstellen dürfen ungleich weit auseinanderliegen.
