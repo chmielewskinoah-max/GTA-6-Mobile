@@ -839,6 +839,15 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
   leiser gestellt. Wann es knallt, entscheidet exhaust.js – Ton und Flamme kommen aus demselben Ereignis.
 - **Kein Effekt auf Fahrwerte** durch Auspuff und Software; Klangteile haben im Menü einen eigenen Bereich.
 
+### Vollkasko und Karosserieschutz (0.54.0)
+
+- **Vollkasko** ist ein Vertrag, kein Upgrade: `v.kasko` am Fahrzeug (garage.js), nicht in `v.up`. Einmalig 12 % vom
+  Listenpreis, rechnet sich also ab dem achten Totalschaden. Nicht kündbar, damit man sie nicht aus Versehen verliert.
+- **Karosserieschutz** ist ein normales Stufenteil (`armor`, `tab: 'guard'` in tuning.js). `applyTune` legt den Anteil,
+  der noch durchkommt, als `c.guard` ans Auto; damage.js rechnet ihn in `impact()` und `shot()` in den Schadensfaktor ein.
+  Geprüft: Der Verlust sinkt genau um 25/45/65 % (Aufprall und Beschuss). Der Schaden am Fahrer bleibt gleich.
+- **Neue Sätze** (`armor`, `insured`) sind hinten an die drei mp3-Dateien angehängt; die alten Zeitmarken stimmen weiter.
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

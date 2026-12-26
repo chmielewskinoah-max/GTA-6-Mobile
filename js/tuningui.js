@@ -7,7 +7,7 @@ import {
 
 // Werkstatt-Menü (rechts, das Spiel läuft weiter und die Kamera zeigt das Auto):
 // 1. Reparatur (nur wenn beschädigt), 2. Upgrades (eigenes Auto: Leistung / Optik) bzw.
-// Klang mit Probehören, Verkaufen (geklautes Auto), immer „Rausfahren“.
+// Klang mit Probehören, Schutz (Karosserieschutz, Vollkasko), Verkaufen (geklautes Auto), immer „Rausfahren“.
 // Auswahl = Vorschau am Auto, „Kaufen“ übernimmt sie.
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -150,7 +150,7 @@ export class TuningMenu {
   renderTabs() {
     const tabs = [];
     if (needsRepair(this.car.dmg) || this.tab === 'repair') tabs.push(['repair', 'Reparatur']);
-    if (this.vehicle) tabs.push(['perf', 'Leistung'], ['sound', 'Klang'], ['look', 'Optik']);
+    if (this.vehicle) tabs.push(['perf', 'Leistung'], ['sound', 'Klang'], ['guard', 'Schutz'], ['look', 'Optik']);
     else tabs.push(['sale', 'Verkaufen']);
     this.q('.sh-tabs').innerHTML = tabs.map(([k, n]) => `<button data-tab="${k}" class="${k === this.tab ? 'on' : ''}">${n}</button>`).join('');
   }
@@ -161,6 +161,7 @@ export class TuningMenu {
     if (this.tab === 'repair') body.innerHTML = this.repairHtml();
     else if (this.tab === 'perf') body.innerHTML = this.perfHtml();
     else if (this.tab === 'sound') body.innerHTML = this.soundHtml();
+    else if (this.tab === 'guard') body.innerHTML = this.guardHtml();
     else if (this.tab === 'look') body.innerHTML = this.lookHtml();
     else body.innerHTML = this.saleHtml();
     body.scrollTop = st;
@@ -279,7 +280,7 @@ export class TuningMenu {
       ${row('Bremskraft', cur.brake, next?.brake, '%')}
       ${row('Grip', cur.grip, next?.grip, '%')}
     </div>`;
-    for (const P of PERF_PARTS) if (!P.sound) html += this.partHtml(P, up, list);
+    for (const P of PERF_PARTS) if (!P.tab) html += this.partHtml(P, up, list);
     return html;
   }
 
@@ -287,7 +288,7 @@ export class TuningMenu {
   partHtml(P, up, list) {
     const have = up[P.key];
     const pick = this.sel?.kind === 'perf' && this.sel.part === P.key ? this.sel.value : null;
-    const none = P.software ? 'Ohne' : 'Serie';
+    const none = P.tab ? P.levels[0] : 'Serie';
     return `<div class="sh-part">
         <div class="sh-part-head"><span class="sh-ico">${P.icon}</span><b>${esc(P.name)}</b><small>${have ? esc(P.levels[have]) : none}</small></div>
         <div class="sh-seg n${P.levels.length}">${P.levels.map((name, i) => {
@@ -316,13 +317,40 @@ export class TuningMenu {
     const mute = !(this.carCtl.audio?.volume > 0);
     return `<button class="sh-btn wide sh-listen" data-act="listen"${mute ? ' disabled' : ''}>▶ Probehören
         <small>${mute ? 'Motorsound ist aus (Einstellungen)' : `${esc(ex)} · Pops ${esc(po)}${S.turbo ? ' · Turbo' : ''}`}</small></button>
-      ${PERF_PARTS.filter((P) => P.sound).map((P) => this.partHtml(P, up, list)).join('')}`;
+      ${PERF_PARTS.filter((P) => P.tab === 'sound').map((P) => this.partHtml(P, up, list)).join('')}`;
   }
 
   listen() {
     const up = this.soundUp();
     this.shop.look('rear');
     this.carCtl.startDemo({ sys: up.exhaust, pops: up.pops, turbo: turboOf(up) });
+  }
+
+  // ----- Schutz (Vollkasko, Karosserieschutz)
+
+  guardHtml() {
+    const v = this.vehicle;
+    const list = this.g.listPrice(v.model);
+    const fee = formatMoney(this.g.baseFee(v));
+    const pick = this.sel?.kind === 'kasko';
+    const head = `<div class="sh-part-head"><span class="sh-ico">📄</span><b>Vollkasko</b><small>${v.kasko ? '✓ aktiv' : 'nicht abgeschlossen'}</small></div>`;
+    const kasko = v.kasko
+      ? '<div class="sh-info">Jeder Ersatz nach einem Totalschaden ist kostenlos – anfordern im Fahrzeug-Menü</div>'
+      : `<div class="sh-seg n2">
+          <button data-act="kasko-off" class="have"><b>Basis</b><small>✓</small></button>
+          <button data-act="kasko" class="${pick ? 'pick' : ''}"><b>Vollkasko</b><small>${formatMoney(this.g.kaskoPrice(v))}</small></button></div>
+        <div class="sh-info">${pick
+          ? 'Einmal zahlen, gilt dauerhaft für dieses Auto: Jeder Ersatz nach einem Totalschaden ist kostenlos'
+          : `Ein Totalschaden kostet dich jedes Mal ${fee}`}</div>`;
+    return `<div class="sh-part">${head}${kasko}</div>
+      ${PERF_PARTS.filter((P) => P.tab === 'guard').map((P) => this.partHtml(P, normUp(v.up), list)).join('')}`;
+  }
+
+  pickKasko() {
+    const price = this.g.kaskoPrice(this.vehicle);
+    this.sel = { kind: 'kasko', price, verb: 'Abschließen' };
+    this.broke(price);
+    this.render();
   }
 
   stats(t, up) {
@@ -347,7 +375,7 @@ export class TuningMenu {
     this.sel = {
       kind: 'perf', part, value: lvl, price,
       verb: lvl > up[part] ? `${P.levels[lvl]} ${P.software ? 'aufspielen' : 'einbauen'}`
-        : lvl ? `Auf ${P.levels[lvl]} zurück` : P.software ? 'Software entfernen' : 'Zurück auf Serie',
+        : lvl ? `Auf ${P.levels[lvl]} zurück` : P.software ? 'Software entfernen' : P.tab === 'guard' ? 'Schutz ausbauen' : 'Zurück auf Serie',
     };
     this.broke(price);
     this.render();
@@ -451,23 +479,25 @@ export class TuningMenu {
     const v = this.vehicle;
     if (!s || !v || s.price > this.g.money) return;
     const run = () => {
-      const r = s.kind === 'perf' ? this.g.buyPerf(v, s.part, s.value)
+      const r = s.kind === 'kasko' ? this.g.buyKasko(v)
+        : s.kind === 'perf' ? this.g.buyPerf(v, s.part, s.value)
         : this.g.buyLook(v, s.part === 'color' ? { color: s.value } : { [s.part]: s.value }, s.price, s.label);
       if (r.ok) {
         this.sel = null;
         if (s.kind === 'perf') this.carCtl.refreshTune?.();
       }
+      if (r.ok && s.kind === 'kasko') this.shop.halls.say('insured');
       this.setMsg(r.ok ? `✓ ${r.msg}` : r.msg, r.ok);
       return r;
     };
-    // kostenlos (zurück auf Serie): ohne Szene
-    if (!s.price) { run(); this.render(); return; }
+    // kostenlos (zurück auf Serie) oder nur ein Vertrag (Vollkasko): ohne Szene
+    if (!s.price || s.kind === 'kasko') { run(); this.render(); return; }
     this.carCtl.stopDemo();
     // die Vorschau erst zurücknehmen: der Umbau erscheint mitten in der Szene
     this.cancelPreview();
-    const kind = s.kind === 'perf' ? ({ engine: 'engine', turbo: 'engine', exhaust: 'exhaust', pops: 'software' }[s.part] || 'wheels')
+    const kind = s.kind === 'perf' ? ({ engine: 'engine', turbo: 'engine', exhaust: 'exhaust', pops: 'software', armor: 'body' }[s.part] || 'wheels')
       : { color: 'paint', finish: 'paint', roof: 'paint', tint: 'glass', rims: 'wheels', rimColor: 'wheels', lower: 'wheels' }[s.part] || 'body';
-    this.scene(kind, s.part === 'color' || s.part === 'roof' ? s.value : v.color, run, s.kind === 'perf' ? 'power' : 'style');
+    this.scene(kind, s.part === 'color' || s.part === 'roof' ? s.value : v.color, run, s.part === 'armor' ? 'armor' : s.kind === 'perf' ? 'power' : 'style');
   }
 
   /** Zu teuer: der Mechaniker sagt es einmal je Besuch. */
@@ -490,6 +520,7 @@ export class TuningMenu {
         this.tab = d.tab;
         this.carCtl.stopDemo();
         if (d.tab === 'sound') this.shop.look('rear');
+        if (d.tab === 'guard') this.shop.look('front');
         if (d.tab === 'look') this.shop.look(LOOK_TABS.find((l) => l.key === this.look).view);
         this.render();
       }
@@ -512,6 +543,8 @@ export class TuningMenu {
         break;
       case 'buy': this.buy(); break;
       case 'listen': this.listen(); break;
+      case 'kasko': this.pickKasko(); break;
+      case 'kasko-off': this.sel = null; this.render(); break;
       case 'repair': this.doRepair(); break;
       case 'sell': this.doSell(); break;
       case 'next':

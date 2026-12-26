@@ -9,7 +9,8 @@ import { normUp, applyTune, perfPrice, PERF_PARTS } from './tuning.js';
 //    Geklaute Autos und Verkehr bleiben fremd – man kann sie aber in einer Werkstatt verkaufen.
 //  - In der Welt steckt jedes Privatfahrzeug in einem festen Datensatz von traffic.js
 //    (traffic.personal, je Modell einer). Es ist höchstens eines gleichzeitig draußen.
-//  - Wird es zerstört, ersetzt die Versicherung es gegen eine Gebühr nach kurzer Wartezeit.
+//  - Wird es zerstört, ersetzt die Versicherung es gegen eine Gebühr nach kurzer Wartezeit –
+//    mit Vollkasko (Werkstatt, einmalig je Auto, v.kasko) kostenlos.
 
 const STORAGE_KEY = 'opencity.garage.v1';
 export const START_MONEY = 50000;
@@ -26,6 +27,7 @@ const SALE_SHARE = 0.1;         // geklautes Auto bringt bis zu 10 % vom Listenp
 const SALE_COOLDOWN = 60;       // Sekunden zwischen zwei Verkäufen
 const INSURANCE_SHARE = 0.015;  // Versicherung: 1,5 % vom Listenpreis …
 const INSURANCE_MIN = 1000;     // … mindestens so viel
+const KASKO_SHARE = 0.12;       // Vollkasko: einmalig 12 % vom Listenpreis, gilt dauerhaft
 const CLAIM_TIME = 30;          // Sekunden, bis das Ersatzfahrzeug bereitsteht
 export const REPAINT_COST = 2500;
 const NEAR = 60;                // so nah: „steht bereits in der Nähe“
@@ -307,8 +309,32 @@ export class Garage {
     return list.slice(0, 12);
   }
 
-  insuranceFee(v) {
+  /** Was ein Totalschaden kostet, ohne Vollkasko. */
+  baseFee(v) {
     return Math.max(INSURANCE_MIN, Math.round((PRICES[v.model] * INSURANCE_SHARE) / 100) * 100);
+  }
+
+  /** Was der Ersatz für dieses Auto kostet (mit Vollkasko nichts). */
+  insuranceFee(v) {
+    return v.kasko ? 0 : this.baseFee(v);
+  }
+
+  /** Einmaliger Preis der Vollkasko. */
+  kaskoPrice(v) {
+    return Math.round((this.listPrice(v.model) * KASKO_SHARE) / 100) * 100;
+  }
+
+  /** Vollkasko abschließen (Werkstatt): ab jetzt ist jeder Ersatz nach einem Totalschaden kostenlos. */
+  buyKasko(v) {
+    if (!v) return { ok: false, msg: 'Kein Fahrzeug.' };
+    if (v.kasko) return { ok: false, msg: 'Dieses Auto hat schon Vollkasko.' };
+    const price = this.kaskoPrice(v);
+    if (!this.spend(price)) return { ok: false, msg: `Nicht genug Geld – die Vollkasko kostet ${formatMoney(price)}.` };
+    v.kasko = true;
+    this.save();
+    this.changed();
+    this.audio?.chime();
+    return { ok: true, msg: `Vollkasko für deinen ${v.name} ist aktiv`, price };
   }
 
   select(id) {
@@ -355,7 +381,7 @@ export class Garage {
     } else if (v.status === 'destroyed') {
       info.health = 0;
       info.label = 'Zerstört';
-      info.detail = `Versicherung: ${formatMoney(this.insuranceFee(v))}`;
+      info.detail = v.kasko ? 'Vollkasko: Ersatz kostenlos' : `Versicherung: ${formatMoney(this.insuranceFee(v))}`;
     } else if (v.status === 'claim') {
       const left = Math.max(0, Math.ceil(((v.claimUntil || 0) - Date.now()) / 1000));
       info.label = 'Versicherung bereitet es vor';
@@ -469,7 +495,7 @@ export class Garage {
   }
 
   /**
-   * Leistungs- oder Klangteil einbauen (Stufe 0 bis höchstens 3). Höhere Stufe kostet ihren Preis, eine niedrigere
+   * Leistungs-, Klang- oder Schutzteil einbauen (Stufe 0 bis höchstens 3). Höhere Stufe kostet ihren Preis, eine niedrigere
    * (oder zurück auf Serie) ist kostenlos. Gilt sofort für das Auto in der Welt.
    */
   buyPerf(v, part, level) {
@@ -485,7 +511,7 @@ export class Garage {
     this.save();
     this.changed();
     const done = P.software ? 'aufgespielt' : 'eingebaut';
-    return { ok: true, msg: level ? `${P.name}: ${P.levels[level]} ${done}` : P.software ? `${P.name}: Software entfernt` : `${P.name}: zurück auf Serie`, price };
+    return { ok: true, msg: level ? `${P.name}: ${P.levels[level]} ${done}` : P.software ? `${P.name}: Software entfernt` : P.tab === 'guard' ? `${P.name} ausgebaut` : `${P.name}: zurück auf Serie`, price };
   }
 
   /** Optik ändern (patch = Felder von v.up, price = Gesamtpreis). Neue Farbe: patch.color. */
@@ -614,7 +640,7 @@ export class Garage {
     if (this.busyWith(c)) return { ok: false, msg: 'Steig zuerst aus dem Wrack aus.' };
     const fee = this.insuranceFee(v);
     if (this.data.money < fee) return { ok: false, msg: `Die Versicherung kostet ${formatMoney(fee)} – dir fehlen ${formatMoney(fee - this.data.money)}.` };
-    this.addMoney(-fee);
+    if (fee) this.addMoney(-fee);
     // Wrack abschleppen
     if (c && c.pvId === v.id && c.parked) this.traffic.removeCar(c);
     if (c) c.pvId = null;
@@ -625,7 +651,7 @@ export class Garage {
     v.pos = null;
     this.save();
     this.changed();
-    return { ok: true, msg: `Versicherung bezahlt (${formatMoney(fee)}). Dein ${v.name} ist in ${CLAIM_TIME} s wieder bereit.` };
+    return { ok: true, msg: `${fee ? `Versicherung bezahlt (${formatMoney(fee)})` : 'Die Vollkasko übernimmt alles'}. Dein ${v.name} ist in ${CLAIM_TIME} s wieder bereit.` };
   }
 
   finishClaim(v, notify = true) {
@@ -922,7 +948,7 @@ export class Garage {
           v.health = 0;
           v.pos = null;
           dirty = true;
-          this.survival?.flash(`💥 Dein ${v.name} wurde zerstört – Versicherung im Fahrzeug-Menü`);
+          this.survival?.flash(`💥 Dein ${v.name} wurde zerstört – ${v.kasko ? 'Vollkasko: kostenloser Ersatz' : 'Versicherung'} im Fahrzeug-Menü`);
         }
       } else if (v.status === 'claim' && (v.claimUntil || 0) <= Date.now()) {
         this.finishClaim(v);

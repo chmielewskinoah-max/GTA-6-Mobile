@@ -946,7 +946,8 @@ export class CarDamage {
     if (D.dead && ev.source !== 'blast') return 0;
     const t = this.traffic.types[c.type];
     const info = analyseType(t);
-    const mult = this.level.mult;
+    const guard = c.guard ?? 1; // Karosserieschutz aus der Werkstatt (tuning.js)
+    const mult = this.level.mult * guard;
     // Schwellen für Reifen, Spiegel, Lichter und Scheiben: auf robusten Stufen braucht es mehr Tempo
     const tough = 1 / Math.sqrt(mult);
     const L = t.length;
@@ -977,7 +978,7 @@ export class CarDamage {
     // Delle(n)
     if (ev.source !== 'ground' && (v > 2.5 || scrape > 4.5)) {
       const vv = Math.max(v, scrape * 0.35);
-      const depth = Math.min(0.42, 0.012 * Math.pow(vv, 1.35)) * (0.75 + 0.25 * Math.sqrt(mult));
+      const depth = Math.min(0.42, 0.012 * Math.pow(vv, 1.35)) * (0.75 + 0.25 * Math.sqrt(this.level.mult)) * (0.4 + 0.6 * guard);
       const r = Math.min(1.25, 0.42 + 0.035 * vv + (ev.source === 'blast' ? 0.5 : 0));
       const scr = scrape > 3 ? Math.min(1.5, scrape / 10) : v > 4 ? 0.35 : 0;
       const dent = { x: lx, y: ly, z: lz, dx: fnx, dz: fnz, depth, r, scr, seed: (rnd() * 50) | 0 };
@@ -1223,6 +1224,7 @@ export class CarDamage {
   shot(c, x, y, z, dmg) {
     const D = this.state(c);
     if (D.dead) return;
+    dmg *= c.guard ?? 1;
     const t = this.traffic.types[c.type];
     const b = t.body;
     const loc = this.toLocal(c, x, z, {});

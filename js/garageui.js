@@ -2,6 +2,7 @@ import { BOXES } from './engine.js';
 import * as THREE from 'three';
 import { viewW, viewH } from './viewport.js';
 import { PRICES, REPAINT_COST, formatMoney, colorName } from './garage.js';
+import { PERF_PARTS } from './tuning.js';
 
 // Fahrzeug-Menü (Taste V oder Auto-Knopf oben rechts):
 //   Mein Fahrzeug – Bild, Name, Zustand, Anfordern / Zurückrufen / Einparken / Versicherung / Lackieren
@@ -299,6 +300,7 @@ export class GarageMenu {
     const t = this.g.type(v);
     const s = this.g.status(v);
     const color = this.paint || v.color;
+    const armor = v.up?.armor ? PERF_PARTS.find((p) => p.key === 'armor').levels[v.up.armor] : '';
     const hp = Math.max(0, Math.min(100, s.health));
     const hpCls = hp > 70 ? 'good' : hp > 30 ? 'mid' : 'bad';
     let actions = '';
@@ -312,8 +314,10 @@ export class GarageMenu {
         </div>`;
     } else if (s.code === 'destroyed') {
       const fee = this.g.insuranceFee(v);
-      actions = `<p class="gm-note">Dein Fahrzeug ist zerstört. Die Versicherung ersetzt es gegen eine kleine Gebühr – nach kurzer Wartezeit steht es repariert in deiner Garage.</p>
-        <div class="gm-actions"><button class="gm-btn primary wide" data-act="insure" ${this.g.money < fee ? 'disabled' : ''}>Versicherung anrufen · ${formatMoney(fee)}</button></div>`;
+      actions = `<p class="gm-note">Dein Fahrzeug ist zerstört. ${v.kasko
+        ? 'Die Vollkasko ersetzt es kostenlos – gleich steht es repariert in deiner Garage.'
+        : 'Die Versicherung ersetzt es gegen eine Gebühr. Mit Vollkasko aus der Werkstatt wäre das kostenlos.'}</p>
+        <div class="gm-actions"><button class="gm-btn primary wide" data-act="insure" ${this.g.money < fee ? 'disabled' : ''}>${v.kasko ? 'Kostenlos ersetzen lassen' : `Versicherung anrufen · ${formatMoney(fee)}`}</button></div>`;
     } else if (s.code === 'claim') {
       actions = `<p class="gm-note">Die Versicherung bereitet dein Fahrzeug vor. Danach kannst du es wieder anfordern.</p>
         <div class="gm-actions"><button class="gm-btn wide" disabled>Wird vorbereitet …</button></div>`;
@@ -340,6 +344,7 @@ export class GarageMenu {
           <div class="gm-row"><span>Zustand</span><div class="gm-hp ${hpCls}"><b style="width:${hp}%"></b></div><em>${s.condition}</em></div>
           <div class="gm-row"><span>Farbe</span><i class="sw-dot" style="--c:${color}"></i><em>${colorName(color)}</em></div>
           <div class="gm-row"><span>Gekauft</span><em>${formatMoney(v.price)} · ${v.source === 'dealer' ? 'Autohaus' : 'online'}</em></div>
+          ${s.code === 'destroyed' ? '' : `<div class="gm-row"><span>Schutz</span><em>${v.kasko ? 'Vollkasko' : 'Basis-Versicherung'}${armor ? ` · ${armor}` : ''}</em></div>`}
         </div>
         ${actions}
         ${this.msgHtml()}

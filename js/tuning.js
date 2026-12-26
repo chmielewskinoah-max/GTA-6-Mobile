@@ -5,7 +5,10 @@ import { ACCEL_SCALE, SPEED_DISPLAY } from './traffic.js';
 // Leistungsteile kosten einen Anteil vom Listenpreis des Autos, Optik hat feste Preise.
 // Gespeichert wird je eigenem Fahrzeug in garage.js (v.up).
 
-/** Leistung und Klang: je Teil Stufe 0 (Serie) bis 3. share = Anteil vom Listenpreis je Stufe. */
+/**
+ * Teile mit Stufen: 0 (Serie) bis höchstens 3. share = Anteil vom Listenpreis je Stufe.
+ * tab: Bereich im Werkstatt-Menü ('sound' | 'guard', ohne = Leistung).
+ */
 export const PERF_PARTS = [
   {
     key: 'engine', name: 'Motor', icon: '⚙️', share: [0, 0.04, 0.08, 0.14],
@@ -29,18 +32,29 @@ export const PERF_PARTS = [
   },
   // --- Klang (eigener Bereich im Menü, keine Wirkung auf die Fahrwerte)
   {
-    key: 'exhaust', sound: true, name: 'Auspuffanlage', icon: '🔊', share: [0, 0.025, 0.055],
+    key: 'exhaust', tab: 'sound', name: 'Auspuffanlage', icon: '🔊', share: [0, 0.025, 0.055],
     levels: ['Serie', 'Sport', 'Rennanlage'],
     info: ['Werkszustand', 'Tiefer und lauter, Pops kräftiger', 'Offen und brachial, Pops am kräftigsten'],
   },
   {
-    key: 'pops', sound: true, name: 'Pops & Bangs', icon: '💥', share: [0, 0.008, 0.016, 0.03], software: true,
+    key: 'pops', tab: 'sound', name: 'Pops & Bangs', icon: '💥', share: [0, 0.008, 0.016, 0.03], software: true,
     levels: ['Ohne', 'Dezent', 'Sport', 'Brachial'],
     info: [
       'Keine Software – der Auspuff bleibt beim Gaswegnehmen ruhig',
       'Leises Blubbern beim Gaswegnehmen und Runterschalten',
       'Kräftiges Knattern, Schlag beim Hochschalten, ab und zu eine Flamme',
       'Tiefe, laute Knaller mit Flammen – auch am Launch-Begrenzer',
+    ],
+  },
+  // --- Schutz (eigener Bereich, zusammen mit der Vollkasko; Wirkung in damage.js über c.guard)
+  {
+    key: 'armor', tab: 'guard', name: 'Karosserieschutz', icon: '🛡️', share: [0, 0.04, 0.08, 0.14],
+    levels: ['Ohne', 'Verstärkt', 'Rallye', 'Panzerung'],
+    info: [
+      'Kein Schutz – das Auto nimmt normalen Schaden',
+      '25 % weniger Schaden, kleinere Dellen',
+      '45 % weniger Schaden, Teile halten länger',
+      '65 % weniger Schaden, auch bei Beschuss und Explosionen',
     ],
   },
 ];
@@ -55,6 +69,7 @@ const TIRE_T = [1, 1.04, 1.08, 1.12];     // Traktion beim Anfahren
 const TIRE_SNOW = [1, 0.85, 0.72, 0.6];   // so viel vom Haftungsverlust auf Schnee bleibt
 const TIRE_ROLL = [1, 0.8, 0.65, 0.5];    // Seitenneigung (straffer)
 const TIRE_CATCH = [1, 1.1, 1.2, 1.3];    // Drift fängt sich schneller
+const GUARD = [1, 0.75, 0.55, 0.35];      // so viel vom Schaden kommt noch durch (Karosserieschutz)
 
 /** Lackarten (Preis fest). */
 export const FINISHES = [
@@ -126,6 +141,7 @@ export function normUp(u) {
     tires: lvl(o.tires, 3),
     exhaust: lvl(o.exhaust, 2),
     pops: lvl(o.pops, 3),
+    armor: lvl(o.armor, 3),
     finish: FINISHES.some((f) => f.key === o.finish) ? o.finish : 'gloss',
     roof: hex(o.roof),
     rims: lvl(o.rims, RIMS.length - 1),
@@ -167,7 +183,7 @@ export function turboOf(up) {
   return TURBO[up.turbo];
 }
 
-/** Upgrades (Fahrwerte und Klang) an einen Welt-Datensatz hängen bzw. entfernen. */
+/** Upgrades (Fahrwerte, Klang und Schutz) an einen Welt-Datensatz hängen bzw. entfernen. */
 export function applyTune(c, t, up) {
   const T = tuneFor(t, up);
   c.perfT = T ? T.perf : null;
@@ -177,6 +193,7 @@ export function applyTune(c, t, up) {
   if (!c.turbo) c.boost = 0;
   c.sys = up?.exhaust || 0;
   c.pops = up?.pops || 0;
+  c.guard = GUARD[up?.armor || 0];
 }
 
 /**
