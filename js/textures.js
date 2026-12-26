@@ -147,14 +147,11 @@ export function roofTexture(renderer) {
 // (G = Rauheit, B = Metallizität), damit Glas spiegelt und Putz matt bleibt.
 // 512 px = 12 m breit/hoch = 4 Achsen x 4 Etagen à 3 m.
 
-// Warme und kühle Zimmerlichter für beleuchtete Fenster bei Nacht
-const WINDOW_LIGHTS = ['#ffcf8a', '#ffc070', '#ffd9a6', '#ffe6c2', '#bfe0ff', '#ffb36b', '#f7a8d8', '#9fe8ff'];
-
 /**
- * mode: 'color' (Farbe), 'orm' (Rauheit/Metall) oder 'emit' (Leuchtkarte für die Nacht:
- * schwarz, nur beleuchtete Fenster und Schilder sind hell).
+ * mode: 'color' (Farbe), 'orm' (Rauheit/Metall) oder 'mask' (für windows.js: rot = Glas,
+ * grün = Jalousie, blau = Ladenschild, sonst schwarz).
  */
-function painter(g, mode, E = Math.random) {
+function painter(g, mode) {
   return {
     mode,
     rect(x, y, w, h, color, rough, metal, glow = null) {
@@ -163,7 +160,7 @@ function painter(g, mode, E = Math.random) {
       else g.fillStyle = glow || '#000';
       g.fillRect(x, y, w, h);
     },
-    glass(x, y, w, h, top, bottom, rough = 0.06, metal = 0.75, litChance = 0.45) {
+    glass(x, y, w, h, top, bottom, rough = 0.06, metal = 0.75) {
       if (mode === 'color') {
         const grad = g.createLinearGradient(0, y, 0, y + h);
         grad.addColorStop(0, top);
@@ -171,25 +168,14 @@ function painter(g, mode, E = Math.random) {
         g.fillStyle = grad;
       } else if (mode === 'orm') {
         g.fillStyle = `rgb(255,${Math.round(rough * 255)},${Math.round(metal * 255)})`;
-      } else if (E() < litChance) {
-        // Zimmerlicht: oben etwas dunkler (Decke), unten heller
-        const c = new THREE.Color(WINDOW_LIGHTS[(E() * WINDOW_LIGHTS.length) | 0]).multiplyScalar(0.55 + E() * 0.45);
-        const grad = g.createLinearGradient(0, y, 0, y + h);
-        grad.addColorStop(0, `#${c.clone().multiplyScalar(0.6).getHexString()}`);
-        grad.addColorStop(1, `#${c.getHexString()}`);
-        g.fillStyle = grad;
       } else {
-        g.fillStyle = '#000';
+        g.fillStyle = '#f00';
       }
       g.fillRect(x, y, w, h);
     },
     // nur in der Farbtextur
     paint(fn) {
       if (mode === 'color') fn(g);
-    },
-    // nur in der Leuchtkarte
-    emit(fn) {
-      if (mode === 'emit') fn(g);
     },
   };
 }
@@ -212,7 +198,7 @@ const STYLES = {
         p.glass(x + 31, y + 23, 66, 76, '#8ea3b5', '#3f5163');
         if (L() < 0.35) {
           const h = 76 * (0.2 + L() * 0.7);
-          p.rect(x + 31, y + 23, 66, h, '#e6ddc9', 0.9, 0);
+          p.rect(x + 31, y + 23, 66, h, '#e6ddc9', 0.9, 0, '#0f0');
           p.paint((g) => {
             g.fillStyle = 'rgba(0,0,0,0.08)';
             for (let s = y + 25; s < y + 23 + h; s += 4) g.fillRect(x + 31, s, 66, 1);
@@ -264,7 +250,7 @@ const STYLES = {
         const y = row * 128;
         const t = new THREE.Color(pal.glassTop).offsetHSL(0, 0, (L() - 0.5) * 0.06);
         const b = new THREE.Color(pal.glassBottom).offsetHSL(0, 0, (L() - 0.5) * 0.05);
-        p.glass(x, y, 64, 100, `#${t.getHexString()}`, `#${b.getHexString()}`, 0.04, 0.9, 0.35);
+        p.glass(x, y, 64, 100, `#${t.getHexString()}`, `#${b.getHexString()}`, 0.04, 0.9);
       }
       p.rect(0, row * 128 + 100, 512, 28, pal.spandrel, 0.45, 0.5);
       p.rect(0, row * 128 + 98, 512, 4, '#a3a9ae', 0.35, 0.9);
@@ -311,6 +297,7 @@ export const FACADES = [
 /** Erzeugt alle Fassaden. ORM-Texturen werden pro Stil geteilt (gleiches Layout). */
 export function facadeTextures(renderer) {
   const orms = {};
+  const masks = {};
   return FACADES.map(({ style, pal }) => {
     const draw = (mode) => {
       const [c, g] = makeCanvas(512, 512);
@@ -319,65 +306,37 @@ export function facadeTextures(renderer) {
       return c;
     };
     if (!orms[style]) orms[style] = toTexture(draw('orm'), renderer, false);
-    return { style, map: toTexture(draw('color'), renderer), orm: orms[style], emit: toTexture(draw('emit'), renderer) };
+    masks[style] ||= toTexture(draw('mask'), renderer, false);
+    return { style, map: toTexture(draw('color'), renderer), orm: orms[style], mask: masks[style] };
   });
 }
 
-/** Ladenzeile fürs Erdgeschoss: 512 x 192 px = 12 m x 4,5 m (2 Läden). */
+/**
+ * Ladenzeile fürs Erdgeschoss: 512 x 192 px = 12 m x 4,5 m (2 Läden). Namen auf den Schildern,
+ * Auslagen und Rollläden kommen aus windows.js.
+ */
 export function storefrontTextures(renderer) {
-  const signColors = ['#b8322c', '#1f5e8c', '#2f7d4a', '#d79a22', '#6a3d8f', '#232323', '#0f7d8c', '#c2185b'];
-  const draw = (mode, seed) => {
+  const draw = (mode) => {
     const [c, g] = makeCanvas(512, 192);
     const p = painter(g, mode);
-    const L = mulberry32(seed);
-    const N = mulberry32(seed * 7 + 1);
+    const N = mulberry32(8);
     p.rect(0, 0, 512, 192, '#d5cdbd', 0.85, 0);
     p.paint((gg) => speckle(gg, 512, 192, N, 2500, ['rgba(0,0,0,0.06)', 'rgba(255,255,255,0.08)'], 1.4));
     for (let s = 0; s < 2; s++) {
       const x = s * 256;
-      const sign = signColors[(L() * signColors.length) | 0];
-      // Leuchtschild: bei Nacht neonfarben
-      const neon = `#${new THREE.Color(sign).offsetHSL(0, 0.2, 0.12).getHexString()}`;
-      p.rect(x + 8, 8, 240, 34, sign, 0.45, 0.2, neon);
-      p.emit((gg) => { gg.strokeStyle = '#fff'; gg.lineWidth = 2; gg.strokeRect(x + 10, 10, 236, 30); });
-      const letters = (gg, R) => {
-        gg.fillStyle = 'rgba(255,255,255,0.9)';
-        let lx = x + 30 + R() * 30;
-        const n = 4 + ((R() * 6) | 0);
-        for (let k = 0; k < n; k++) {
-          const w = 8 + R() * 10;
-          gg.fillRect(lx, 17, w, 16);
-          lx += w + 5;
-        }
-      };
-      // gleiche Buchstaben in Farbe und Leuchtkarte
-      const seedL = L();
-      p.paint((gg) => { const L2 = mulberry32(seedL * 1e9); letters(gg, L2); });
-      p.emit((gg) => { const L2 = mulberry32(seedL * 1e9); letters(gg, L2); });
+      p.rect(x + 8, 8, 240, 34, '#3a3f44', 0.45, 0.2, '#00f');
       // Schaufenster
       p.rect(x + 12, 52, 160, 134, '#26282b', 0.4, 0.6);
-      p.glass(x + 16, 56, 152, 126, '#7f93a4', '#20292f', 0.05, 0.55, 0.85);
-      p.paint((gg) => {
-        for (let k = 0; k < 7; k++) {
-          gg.fillStyle = `hsla(${N() * 360},40%,${40 + N() * 30}%,0.35)`;
-          gg.fillRect(x + 22 + N() * 120, 110 + N() * 50, 14 + N() * 20, 10 + N() * 25);
-        }
-        gg.fillStyle = 'rgba(255,240,200,0.12)';
-        gg.fillRect(x + 16, 56, 152, 20);
-      });
+      p.glass(x + 16, 56, 152, 126, '#7f93a4', '#20292f', 0.05, 0.55);
       // Tür
       p.rect(x + 184, 52, 62, 140, '#26282b', 0.4, 0.6);
-      p.glass(x + 190, 58, 50, 134, '#8195a6', '#252e35', 0.05, 0.55, 0.6);
+      p.glass(x + 190, 58, 50, 134, '#8195a6', '#252e35', 0.05, 0.55);
       p.rect(x + 230, 115, 4, 22, '#c0c0c0', 0.3, 1);
       p.rect(x, 184, 256, 8, '#8c867c', 0.9, 0);
     }
     return c;
   };
-  return [1, 2, 3].map((seed) => ({
-    map: toTexture(draw('color', seed), renderer),
-    orm: toTexture(draw('orm', seed), renderer, false),
-    emit: toTexture(draw('emit', seed), renderer),
-  }));
+  return { map: toTexture(draw('color'), renderer), orm: toTexture(draw('orm'), renderer, false), mask: toTexture(draw('mask'), renderer, false) };
 }
 
 // ---------------------------------------------------------------- Vegetation
@@ -545,7 +504,7 @@ export function roofTileTexture(renderer) {
 
 /**
  * Hauswände als Atlas: 6 Farben untereinander, je 128 px hoch (= ein Stockwerk, 3 m),
- * 512 px breit (= 8 m) mit zwei Fenstern. emit = Fensterlicht für die Nacht.
+ * 512 px breit (= 8 m) mit zwei Fenstern. mask = Glas (rot) für windows.js.
  */
 export const HOUSE_COLORS = ['#efe4cc', '#bcd0dd', '#c9d3b5', '#ebc4ab', '#f3f2ec', '#efdca2'];
 export function houseAtlas(renderer) {
@@ -585,16 +544,14 @@ export function houseAtlas(renderer) {
       g.fillStyle = 'rgba(60,70,80,0.55)';
       g.fillRect(wx - 22, wy - 3, 14, wh + 6);
       g.fillRect(wx + ww + 8, wy - 3, 14, wh + 6);
-      if (rand() < 0.45) {
-        ge.fillStyle = WINDOW_LIGHTS[(rand() * 4) | 0];
-        ge.fillRect(wx, wy, ww, wh);
-        ge.fillStyle = '#000';
-        ge.fillRect(wx + ww / 2 - 2, wy, 4, wh);
-        ge.fillRect(wx, wy + wh / 2 - 2, ww, 4);
-      }
+      ge.fillStyle = '#f00';
+      ge.fillRect(wx, wy, ww, wh);
+      ge.fillStyle = '#000';
+      ge.fillRect(wx + ww / 2 - 2, wy, 4, wh);
+      ge.fillRect(wx, wy + wh / 2 - 2, ww, 4);
     }
   });
-  return { map: toTexture(c, renderer), emit: toTexture(ce, renderer) };
+  return { map: toTexture(c, renderer), mask: toTexture(ce, renderer, false) };
 }
 
 /** Felder: Weizen, Gemüsereihen, gepflügt, Mais. 256 px = 8 m, Reihen entlang v. */

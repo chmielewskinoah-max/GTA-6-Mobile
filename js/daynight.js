@@ -303,7 +303,8 @@ export class DayNight {
     this.night = n;
     const nl = this.world.nightLights;
     for (const m of nl.windows) m.emissiveIntensity = n * 0.75;
-    for (const m of nl.shops) m.emissiveIntensity = n * 0.85;
+    nl.beaconLights.update(this.time || 0, n, this.renderer.domElement.height, 600 / this.fogScale);
+    nl.city.update(this.time || 0, h, n, (1 - n) * 0.24);
     nl.lampHeads.color.setRGB(0.2 + n * 2.6, 0.2 + n * 2.1, 0.2 + n * 1.5);
     nl.pools.material.opacity = n * 0.75;
     nl.pools.visible = n > 0.02;

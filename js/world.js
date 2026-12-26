@@ -12,6 +12,7 @@ import { TrafficSignals } from './signals.js';
 import { Rooms } from './rooms.js';
 import { InstPools } from './instpool.js';
 import { buildEntrance, HOME } from './apartment.js';
+import { CityWindows, Beacons } from './windows.js';
 
 // Stadt (flaches Straßenraster mit Blöcken) in der Mitte, rundherum Gelände mit Hügeln,
 // Straßen und dem Umland (terrain.js, roads.js, outskirts.js).
@@ -238,17 +239,14 @@ export function buildWorld(scene, renderer) {
 
   // ---------- Materialien ----------
   const facades = TX.facadeTextures(renderer);
-  // emissiveMap = beleuchtete Fenster / Neonschilder, Stärke steuert der Tag-Nacht-Zyklus
-  const facadeMats = facades.map((f) => new THREE.MeshStandardMaterial({
-    map: f.map, roughnessMap: f.orm, metalnessMap: f.orm, roughness: 1, metalness: 1,
-    emissive: 0xffffff, emissiveMap: f.emit, emissiveIntensity: 0,
-  }));
-  const shops = TX.storefrontTextures(renderer);
-  const shopMats = shops.map((s) => new THREE.MeshStandardMaterial({
-    map: s.map, roughnessMap: s.orm, metalnessMap: s.orm, roughness: 1, metalness: 1,
-    emissive: 0xffffff, emissiveMap: s.emit, emissiveIntensity: 0,
-  }));
-  const nightLights = { windows: facadeMats, shops: shopMats };
+  // Räume, Lichter, Ladenschilder und Rollläden rechnet windows.js im Shader (emissiveMap = Maske)
+  const cityWindows = new CityWindows(renderer);
+  const facadeMat = (f, kind) => cityWindows.facade(new THREE.MeshStandardMaterial({
+    map: f.map, roughnessMap: f.orm, metalnessMap: f.orm, roughness: 1, metalness: 1, emissiveMap: f.mask,
+  }), kind);
+  const facadeMats = facades.map((f) => facadeMat(f, f.style === 'glass' || f.style === 'concrete' ? 1 : 0));
+  const shopMat = facadeMat(TX.storefrontTextures(renderer), 2);
+  const nightLights = { windows: [], city: cityWindows, beacons: [] };
   const roofMat = new THREE.MeshStandardMaterial({ map: TX.roofTexture(renderer), roughness: 0.95 });
   const propMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
 
@@ -279,14 +277,16 @@ export function buildWorld(scene, renderer) {
   };
   const awningColors = ['#a3302b', '#1f4e79', '#2f6b43', '#c98a1b', '#4a4a4a', '#0f6b75', '#7b2d55', '#e8e2d0'];
 
-  const wallUV = (w, d, h) => (f, u, v) => [u * (f < 2 ? d : w) / 12, v * h / 12];
+  // ganze Fenster bzw. Läden je Wand: an den Ecken wird nichts abgeschnitten
+  const fit = (len, unit) => Math.max(1, Math.round(len / unit));
+  const wallUV = (w, d, h) => (f, u, v) => [(u * fit(f < 2 ? d : w, 3)) / 4, v * h / 12];
 
   /** Wände + Dach + Dachrand eines Quaders ab Höhe y0. */
   const addMass = (cx, cz, w, d, y0, h, facadeIdx, withShops) => {
     let wallStart = y0;
     if (withShops) {
-      const s = (rand() * shops.length) | 0;
-      put(`shop${s}`, shopMats[s], boxFaces(w, GROUND_FLOOR, d, [0, 1, 4, 5], (f, u, v) => [u * (f < 2 ? d : w) / 12, v]).translate(cx, y0, cz));
+      rand(); // (früher Auswahl der Ladenzeile – bleibt, damit die Stadt gleich aussieht)
+      put('shop', shopMat, boxFaces(w, GROUND_FLOOR, d, [0, 1, 4, 5], (f, u, v) => [(u * fit(f < 2 ? d : w, 6)) / 2, v]).translate(cx, y0, cz));
       wallStart = y0 + GROUND_FLOOR;
       // Gesims über den Läden
       put('props', propMat, propBox(w + 0.3, 0.32, d + 0.3, propColorFor(facadeIdx)).translate(cx, wallStart - 0.12, cz));
@@ -318,11 +318,12 @@ export function buildWorld(scene, renderer) {
     for (const side of sides) {
       if (rand() < 0.45) continue;
       const color = pick(awningColors);
+      const shopW = side.len / fit(side.len, 6);
       for (let seg = 0; seg + 6 <= side.len; seg += 6) {
         if (rand() < 0.3) continue;
-        const [px, pz] = side.at(seg + 2.16);
+        const [px, pz] = side.at((seg / 6 + 0.36) * shopW);
         if (side.nx < 0 && Math.abs(cx - HOME.x) < 1 && Math.abs(pz - HOME.z) < 5) continue; // Portal der Wohnung
-        const g = propBox(3.9, 0.08, 1.5, color);
+        const g = propBox(3.9 * shopW / 6, 0.08, 1.5, color);
         g.translate(0, 0, 0.75);
         g.rotateX(0.35);
         g.rotateY(Math.atan2(side.nx, side.nz));
@@ -359,6 +360,20 @@ export function buildWorld(scene, renderer) {
     }
   };
 
+  /** Hohe Dächer: Antennenmast mit rotem Warnlicht, an den Ecken kleine Lichter. */
+  const addBeacon = (cx, cz, w, d, top) => {
+    if (top < 42) return;
+    const p = (Math.abs(cx * 7 + cz * 3) % 100) / 100;
+    const m = top > 62 ? 9 : 5;
+    const x = cx + w * 0.2;
+    const z = cz - d * 0.2;
+    put('props', propMat, propBox(0.9, 0.5, 0.9, '#6b7075').translate(x, top, z));
+    put('props', propMat, colored(new THREE.CylinderGeometry(0.05, 0.14, m, 6), '#c9cdd0').translate(x, top + m / 2, z));
+    for (const k of [0.45, 0.68]) put('props', propMat, propBox(0.9, 0.06, 0.06, '#c9cdd0').translate(x, top + m * k, z));
+    nightLights.beacons.push({ x, y: top + m + 0.1, z, p, s: 3.4 });
+    if (top > 62) for (const [sx, sz] of [[-1, -1], [1, 1]]) nightLights.beacons.push({ x: cx + sx * (w / 2 - 0.2), y: top + 1.15, z: cz + sz * (d / 2 - 0.2), p, s: 1.8 });
+  };
+
   const addBuilding = (cx, cz, w, d, h) => {
     h = GROUND_FLOOR + Math.max(1, Math.round((h - GROUND_FLOOR) / FLOOR)) * FLOOR;
     if (h > 32 && rand() < 0.55) {
@@ -372,10 +387,12 @@ export function buildWorld(scene, renderer) {
       const top = addMass(cx, cz, tw, td, podTop, h - podiumH, chooseFacade(h), false);
       addCollider({ minX: cx - tw / 2, maxX: cx + tw / 2, minZ: cz - td / 2, maxZ: cz + td / 2, maxY: top, cam: true });
       addRoofStuff(cx, cz, tw, td, top);
+      addBeacon(cx, cz, tw, td, top);
     } else {
       const top = addMass(cx, cz, w, d, CURB, h, chooseFacade(h), true);
       addCollider({ minX: cx - w / 2, maxX: cx + w / 2, minZ: cz - d / 2, maxZ: cz + d / 2, maxY: top, cam: true });
       addRoofStuff(cx, cz, w, d, top);
+      addBeacon(cx, cz, w, d, top);
     }
   };
 
@@ -636,6 +653,7 @@ export function buildWorld(scene, renderer) {
     const put = (x, z, key, material, geo) => {
       if (!geo) return;
       if (geo.index) geo = geo.toNonIndexed();
+      if (material.userData.live && !geo.attributes.aLive) geo.setAttribute('aLive', new THREE.Float32BufferAttribute(new Float32Array(geo.attributes.position.count), 1));
       const sk = MAP_SURF[key];
       if (sk) captureSurface(mapSurf[sk], geo);
       const ci = Math.floor(x / OCELL);
@@ -919,6 +937,10 @@ export function buildWorld(scene, renderer) {
     }
   }
   const signals = new TrafficSignals(brk, colliders, { BLOCK, ROAD, HALF_BLOCKS, CURB });
+  for (const lift of outer.plan.ski.lifts) {
+    lift.towers.forEach((t, i) => { if (i % 2 === 0) nightLights.beacons.push({ x: lift.ax + lift.ux * t.s, y: t.h + 0.6, z: lift.az + lift.uz * t.s, p: 0.5, s: 1.7 }); });
+  }
+  nightLights.beaconLights = new Beacons(scene, nightLights.beacons);
   nightLights.lampHeads = headMat;
   nightLights.pools = pools;
 

@@ -33,7 +33,7 @@ export class EngineAudio {
 
   /** Audio-Kontext anlegen bzw. aufwecken (muss aus einer Berührung heraus passieren). */
   unlock() {
-    if (this.volume <= 0 || this.paused) return;
+    if (!this.wanted || this.paused) return;
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     if (!this.ctx) {
@@ -156,11 +156,23 @@ export class EngineAudio {
     this.master.gain.setTargetAtTime(v * v * 1.5, this.ctx.currentTime, 0.05);
   }
 
+  /** Wird Ton gebraucht? (Motorsound oder Umgebungsgeräusche: ambience.js setzt extra) */
+  get wanted() {
+    return this.volume > 0 || !!this.extra;
+  }
+
   /** 0..1 */
   setVolume(v) {
     this.volume = Math.max(0, Math.min(1, v));
     this.applyVolume();
-    if (this.ctx && this.volume <= 0 && this.ctx.state === 'running') this.ctx.suspend().catch(() => {});
+    this.refresh();
+  }
+
+  /** Alles stumm: Kontext anhalten (spart Strom), sonst wieder anlaufen lassen. */
+  refresh() {
+    if (!this.ctx) return;
+    if (!this.wanted && this.ctx.state === 'running') this.ctx.suspend().catch(() => {});
+    else if (this.wanted && !this.paused && this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
   }
 
   /** Spiel pausiert (Menü, App im Hintergrund): Ton komplett anhalten. */
@@ -168,7 +180,7 @@ export class EngineAudio {
     this.paused = p;
     if (!this.ctx) return;
     if (p) this.ctx.suspend().catch(() => {});
-    else if (this.volume > 0) this.ctx.resume().catch(() => {});
+    else if (this.wanted) this.ctx.resume().catch(() => {});
   }
 
   /** Kurze Töne direkt an den Ausgang (Funkschlüssel, Kasse) – unabhängig vom Motorsound. */

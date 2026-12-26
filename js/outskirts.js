@@ -314,12 +314,12 @@ export function buildOutskirts(scene, renderer, ctx) {
   const propMatInst = propMat.clone();
   const metalMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.75, side: THREE.DoubleSide });
   const atlas = TX.houseAtlas(renderer);
-  const houseMat = new THREE.MeshStandardMaterial({ map: atlas.map, emissive: 0xffffff, emissiveMap: atlas.emit, emissiveIntensity: 0, roughness: 0.9 });
+  const houseMat = nightLights.city.facade(new THREE.MeshStandardMaterial({ map: atlas.map, emissiveMap: atlas.mask, roughness: 0.9 }), 3);
   const roofMat = new THREE.MeshStandardMaterial({ map: TX.roofTileTexture(renderer), vertexColors: true, roughness: 0.85, side: THREE.DoubleSide });
   const glassMat = new THREE.MeshStandardMaterial({ color: 0x4f6a7c, roughness: 0.06, metalness: 0.9, emissive: 0x6e5a3a, emissiveIntensity: 0, side: THREE.DoubleSide });
   const fieldMats = TX.cropTextures(renderer).map((t) => new THREE.MeshStandardMaterial({ map: t, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
   const waterMat = new THREE.MeshStandardMaterial({ color: 0x2c5866, roughness: 0.05, metalness: 0.25, transparent: true, opacity: 0.84 });
-  nightLights.windows.push(houseMat, glassMat);
+  nightLights.windows.push(glassMat);
   const sign = (text, opts) => {
     const t = TX.signTexture(renderer, text, opts);
     const m = new THREE.MeshStandardMaterial({ map: t.map, emissive: 0xffffff, emissiveMap: t.emit, emissiveIntensity: 0, roughness: 0.6 });
@@ -868,6 +868,7 @@ export function buildOutskirts(scene, renderer, ctx) {
     const yaw = -Math.PI / 2 + (vnoise(i * 3.1, 2) * 0.3);
     put(x, z, 'props', propMat, place(box(2.6, 2.8, 8, '#e6e6e2').translate(0, 0, -1.8), x, y + 63.5, z, yaw));
     aabb(x, z, 2.2, y - 1, y + 64);
+    nightLights.beacons.push({ x: x - Math.sin(yaw) * 3, y: y + 67, z: z - Math.cos(yaw) * 3, p: 0.7, s: 3.4 });
     return { x, y: y + 64.9, z, yaw, a: i * 1.3, sp: 1 + 0.2 * i % 0.6 };
   });
   scene.add(rotors);

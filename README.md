@@ -160,6 +160,12 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Lebendige Fenster und Geräusche (0.45.0)** – zweiter und dritter Teil von „Mehr Leben“:
+  - **Echte Tiefe in den Fenstern**: Hinter den Scheiben der Häuser liegen Wohnzimmer, Büros, Küchen und Läden mit Möbeln, Vorhängen und Lampen, die sich beim Vorbeigehen perspektivisch verschieben – ganz ohne zusätzliche Bauteile.
+  - **Licht nach Uhrzeit**: Abends gehen die Fenster nach und nach an, manche flackern vom Fernseher, nach Mitternacht sind die meisten dunkel, frühmorgens leuchten einzelne wieder. In Büros brennt spät nur noch stockwerkweise Licht (Putzkolonne).
+  - **Läden mit Öffnungszeiten**: 27 erfundene Geschäfte mit passender Auslage; nachts fahren die Rollläden herunter („Geschlossen“), einzelne Leuchtschilder flackern.
+  - **Warnlichter** blinken rot auf Hochhäusern, Funkturm, Tower, Windrädern und Liftstützen.
+  - **Umgebungsgeräusche** (eigener Regler in den Einstellungen): Stadtrauschen mit Berufsverkehr, ferne Hupen und Sirenen, vorbeifahrende Autos, Vögel am Morgen, Grillen und Eule in der Nacht, Wind am Berg, Windräder und Lifte, Mittags- und Abendläuten der Kapelle, Musik im Diner und in den Hütten, Durchsage-Gong im Terminal, Kaminknistern, Klavier, Kaffeemaschine und Dusche in der Wohnung, Schritte je nach Untergrund (Pflaster, Wiese, Schnee, Zimmer). Drinnen klingt alles von draußen dumpf.
 - **Eigene Wohnung und leichtere Innenräume (0.44.0)** – erster Teil des Updates „Mehr Leben“:
   - **Skyline Residenz**: Penthouse mitten in der Stadt (auf der Karte mit violettem Hochhaus-Symbol). Vor dem Eingang „Wohnung: nach oben“ tippen – kurze Blende, dann steht man oben. Wohnzimmer mit Sofaecke, Kamin und Fernseher, Flügel, Teleskop, Esstisch, Küche mit Insel, Schreibtisch, Bücherregal, Autovitrine, Schlafzimmer und Bad
   - **Zum Benutzen**: Schlafen (Zeit vergeht, Leben voll), Kleiderschrank mit 8 Outfits (bleibt gespeichert), Fernseher mit 5 Kanälen, Lichtschalter, Espresso, Kühlschrank, Dusche, Klavier und Teleskop mit Zoom über die Stadt
@@ -366,6 +372,7 @@ js/rooms.js         Innenräume in Stufen: beim Annähern aufbauen, drinnen verd
 js/instpool.js      Sammel-Instanzen (Bäume, Palmen, Laternen, Straßenmöbel): nur Sichtbares zeichnen, zwei Detailstufen
 js/apartment.js     Eigene Wohnung: Eingang, Einrichtung, Fensterblick als Bild der Stadt, Lampenlicht, Aktionen
 js/tv.js            Fernsehprogramm in der Wohnung (gezeichnete Kanäle)
+js/windows.js       Lebendige Fenster: unechte Räume, Licht nach Uhrzeit, Ladenschilder, Rollläden, Warnlichter
 js/outfits.js       Kleiderschrank: Farb-Outfits der Figur (gespeichert)
 js/fader.js         Kurze Schwarzblende beim Betreten großer Innenräume
 js/geom.js          Kleine Geometrie-Helfer (Vertexfarben, Kästen, Zylinder, flache Rechtecke)
@@ -403,6 +410,8 @@ js/skishop.js       Ski kaufen: Besitz (gespeichert), Kaufmenü an der Kasse, Sk
 js/snowcraft.js     Modelle von Schneemobil (drei Bauformen) und Pistenraupe mit Seilwinde: Baukasten (Querschnitt-Hüllen, Stäbe, Federn), lenkbare Kufen, laufende Ketten per Textur, Lenker, Schild als eigenes Teil
 js/engine.js        Drehzahl und Automatik-Gänge des gefahrenen Autos (für Anzeige und Sound)
 js/audio.js         Motorsound (Web Audio, synthetisch): Zündtakt, Last, Schaltpausen, Begrenzer, Patschen
+js/ambience.js      Umgebungsgeräusche je Ort und Uhrzeit (synthetisch): Stadt, Wind, Vögel, Glocke, Schritte …
+js/schedule.js      Tagesablauf: wie belebt es zu welcher Stunde ist
 js/damage.js        Schadensmodell der Autos: Beulen, lose Teile, Scheiben, Feuer, Explosion; eigenes Modell auch für getunte Autos (Werkstatt-Optik)
 js/tuning.js        Werkstatt-Daten: Leistungsteile und Preise, Wirkung auf die Fahrphysik, Optik-Auswahl, Sprintzeiten, Reparaturpreis
 js/carlook.js       Werkstatt-Optik am Modell: Zweifarb-Dach, Felgen-Stile, Spoiler, Tieferlegung, Neon

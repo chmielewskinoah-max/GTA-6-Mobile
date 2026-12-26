@@ -306,6 +306,21 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
     0,24 % abweichende Bildpunkte.
   - Nebenbei: geschleuderte/tote Figuren bleiben jetzt auch auf Zwischendecken und Dächern liegen
     (`ragdoll.js` `groundUnder`).
+- **Leben 2: Fenster** (0.45.0)
+  - `js/windows.js`: Räume hinter den Scheiben sind gemalte Karten, die der Fassaden-Shader perspektivisch
+    versetzt („Interior Mapping“) – keine zusätzliche Geometrie. `emissiveMap` ist eine Maske: rot = Glas,
+    grün = Jalousie, blau = Ladenschild. Licht je Fenster nach eigenem Zeitplan (Zeit seit Mittag).
+  - Läden: feste Zuordnung Name → Einrichtung, Öffnungszeiten, Rollladen fährt sichtbar, Schild flackert.
+  - `fit()` in `world.js`: Fassaden-Kacheln so strecken, dass an Hausecken nie halbe Fenster stehen.
+  - Warnlichter (`Beacons`): ein Points-Objekt für die ganze Karte.
+  - Bildzeit im Software-Renderer an fünf Fassaden-Plätzen (0.43.0 / 0.44.0 / 0.45.0): Mittel
+    719 / 622 / 677 ms, also trotz neuer Fenster schneller als vor dem Update; Texturen 99 → 87.
+- **Leben 3: Geräusche** (0.45.0)
+  - `js/ambience.js`: alles synthetisch am Audio-Kontext von `audio.js`; Werte nur zehnmal je Sekunde.
+    `buildGraph(ctx, ziel)` läuft auch in einem `OfflineAudioContext` (Pegelmessung im Test).
+  - Eigener Regler „Umgebungsgeräusche“. `audio.extra` hält den Kontext am Leben, wenn nur der
+    Motorsound auf 0 steht; sind beide aus, wird er angehalten.
+  - `js/schedule.js`: Tageskurven (Verkehr, Fußgänger, Lifte) für Geräusche und Tagesablauf.
 
 ## Nicht geschafft
 

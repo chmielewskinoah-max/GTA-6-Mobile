@@ -6,6 +6,7 @@ import * as TX from './textures.js';
 import { paint, box, cyl, place, flatQuad } from './geom.js';
 import { LIFT_TYPES, buildLiftSystem } from './lifts.js';
 import { SnowBanks } from './snowbanks.js';
+import { liveAttribute } from './windows.js';
 import { buildGunShop } from './gunshops.js';
 import { buildSportShop, SPORTSHOP_H } from './sportshop.js';
 
@@ -434,7 +435,7 @@ export function buildSki(scene, renderer, ctx) {
   const rand = TX.mulberry32(4711);
 
   // ---------- Materialien ----------
-  const winMat = new THREE.MeshStandardMaterial({ color: 0x2b3540, roughness: 0.15, metalness: 0.4, emissive: 0xffb45e, emissiveIntensity: 0 });
+  const winMat = nightLights.city.single(new THREE.MeshStandardMaterial({ color: 0x2b3540, roughness: 0.15, metalness: 0.4, emissive: 0xffb45e, emissiveIntensity: 0 }));
   nightLights.windows.push(winMat);
   const snowMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
   const atlas = signAtlas(renderer);
@@ -461,7 +462,10 @@ export function buildSki(scene, renderer, ctx) {
   /** Geometrie in einem gedrehten Rahmen (lokal +z → (sin rot, cos rot)) an Weltposition setzen. */
   const putLocal = (x, y, z, rot, key, mat, geos) => {
     if (!geos.length) return;
-    const g = mergeGeometries(geos.map((q) => (q.index ? q.toNonIndexed() : q)));
+    const g = mergeGeometries(geos.map((q, i) => {
+      const n = q.index ? q.toNonIndexed() : q;
+      return mat.userData.live ? liveAttribute(n, x * 1.7 + z * 3.1 + i * 7.3) : n; // jedes Fenster hat seine eigene Uhrzeit
+    }));
     put(x, z, key, mat, place(g, x, y, z, rot));
   };
   /** Schild aus dem Atlas (beidseitig), Mitte (x, y, z), Blick nach face. */

@@ -537,7 +537,7 @@ export function createInteriorKit(renderer, ctx) {
     frames.length = 0;
   }
 
-  return { frame, finish, describe, fill, panels, M, panel, tex, floorMat, zones, interactions, repairZones, bays, glows: ctx.glows, parking: ctx.parking };
+  return { frame, finish, describe, fill, panels, M, panel, tex, floorMat, zones, interactions, repairZones, bays, glows: ctx.glows, beacons: nightLights.beacons || [], parking: ctx.parking };
 }
 
 // ---------------------------------------------------------------- Texturen für Tafeln
@@ -1309,7 +1309,7 @@ function buildTower(K, A, ext) {
     return d <= AP - 1.0 ? SH + 4.55 : d <= AP + 0.8 ? SH + 4.0 : null;
   });
   T.box(0, SH + 4.3, 0, 0.12, 2.6, 0.12, '#777777', { mat: prop });
-  K.glows.push({ x: T.x0, y: T.y0 + SH + 7.0, z: T.z0, c: [1, 0.25, 0.2] });
+  K.beacons.push({ x: T.x0, y: T.y0 + SH + 7.0, z: T.z0, p: 0.25, s: 3 });
   for (let j = 0; j < 8; j++) {
     const a = Math.PI / 8 + (j * Math.PI) / 4;
     const r = AP / Math.cos(Math.PI / 8);

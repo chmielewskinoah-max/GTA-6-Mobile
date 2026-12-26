@@ -121,6 +121,8 @@ export class Graphics {
     const f = DETAIL_LEVELS[level] ?? 1;
     this.world.setDetail(f);
     this.traffic.setLodScale(f);
+    // unechte Räume hinter den Fenstern: Reichweite in Metern
+    this.world.nightLights.city.setRange({ low: 0, mid: 60, high: 100, ultra: 160 }[level] ?? 100);
   }
 
   setGroundCover(level) {
