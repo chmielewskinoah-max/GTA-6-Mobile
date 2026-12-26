@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as TX from './textures.js';
-import { CITY_EDGE, AIRFIELD, TURBINES, POND, PLAY } from './layout.js';
+import { CITY_EDGE, AIRFIELD, ALPS, TURBINES, POND, PLAY } from './layout.js';
 import { Terrain, baseHeight, carveWater, waterLevelAt, vnoise, fbm, smooth, cityDistance, snowCover, pisteMask } from './terrain.js';
 import { GroundCover } from './groundcover.js';
 import { buildRoadNetwork, buildRoadMeshes } from './roads.js';
@@ -13,6 +13,7 @@ import { Rooms } from './rooms.js';
 import { InstPools } from './instpool.js';
 import { buildEntrance, HOME } from './apartment.js';
 import { CityWindows, Beacons } from './windows.js';
+import { sway } from './nature.js';
 
 // Stadt (flaches Straßenraster mit Blöcken) in der Mitte, rundherum Gelände mit Hügeln,
 // Straßen und dem Umland (terrain.js, roads.js, outskirts.js).
@@ -766,8 +767,8 @@ export function buildWorld(scene, renderer) {
   const treePool = instPools.add({
     n: treeSpots.length, cy: 2.7, r: 3.3, lod: 95,
     parts: [
-      { hi: trunkGeo, lo: trunkLo, mat: new THREE.MeshStandardMaterial({ color: 0x5e4630, roughness: 1 }), shadow: true },
-      { hi: bushyCrownGeometry(), lo: bushyCrownGeometry(1), mat: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 }), shadow: true, colored: true },
+      { hi: trunkGeo, lo: trunkLo, mat: sway(new THREE.MeshStandardMaterial({ color: 0x5e4630, roughness: 1 }), { height: 4.5, amp: 0.13, flutter: 0 }), shadow: true },
+      { hi: bushyCrownGeometry(), lo: bushyCrownGeometry(1), mat: sway(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 }), { height: 4.5, amp: 0.13, flutter: 0.045 }), shadow: true, colored: true },
     ],
   });
   const leafColor = new THREE.Color();
@@ -792,10 +793,11 @@ export function buildWorld(scene, renderer) {
   const frondMat = new THREE.MeshStandardMaterial({
     map: TX.frondTexture(renderer), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85,
   });
+  sway(frondMat, { height: 7, amp: 0.26, flutter: 0.05, center: [0.9, 7, 0] });
   const palmPool = instPools.add({
     n: palmSpots.length, cy: 4.2, r: 5.6, lod: 75,
     parts: [
-      { hi: palm.trunk, lo: palmLo.trunk, mat: new THREE.MeshStandardMaterial({ map: TX.palmBarkTexture(renderer), roughness: 0.95 }), shadow: true },
+      { hi: palm.trunk, lo: palmLo.trunk, mat: sway(new THREE.MeshStandardMaterial({ map: TX.palmBarkTexture(renderer), roughness: 0.95 }), { height: 7, amp: 0.26, flutter: 0 }), shadow: true },
       { hi: palm.fronds, lo: palmLo.fronds, mat: frondMat, shadow: true, colored: true },
     ],
   });
@@ -939,6 +941,31 @@ export function buildWorld(scene, renderer) {
   const signals = new TrafficSignals(brk, colliders, { BLOCK, ROAD, HALF_BLOCKS, CURB });
   for (const lift of outer.plan.ski.lifts) {
     lift.towers.forEach((t, i) => { if (i % 2 === 0) nightLights.beacons.push({ x: lift.ax + lift.ux * t.s, y: t.h + 0.6, z: lift.az + lift.uz * t.s, p: 0.5, s: 1.7 }); });
+  }
+  // Kamine, Schneefahnen und Fahnenmasten (bewegt in nature.js)
+  const liveSpots = { chimneys: outer.plan.ski.chimneys, ridges: [], flags: [[], [], []] };
+  for (const r of ALPS.ridges.slice(0, 1)) for (const [x, z, h] of r.pts) if (h > 390) liveSpots.ridges.push({ x, y: outer.terrain.heightAt(x, z) + 1, z, k: h > 420 ? 1 : 0.7 });
+  {
+    const poleAt = (list, x, z, h, f) => {
+      // freie Stelle suchen: nicht in Mauern, Bänken oder auf der Fahrbahn
+      const free = (px, pz) => !colliders.some((c) => px > c.minX - 0.6 && px < c.maxX + 0.6 && pz > c.minZ - 0.6 && pz < c.maxZ + 0.6);
+      for (const [ox, oz] of [[0, 0], [1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5], [2.5, 2.5], [-2.5, -2.5]]) {
+        if (!free(x + ox, z + oz)) continue;
+        const city = Math.max(Math.abs(x), Math.abs(z)) < CITY_EDGE;
+        const y = city ? CURB : outer.terrain.heightAt(x + ox, z + oz);
+        list.push({ x: x + ox, z: z + oz, y: y + h, base: y, w: 2.1, h: 1.3, ...f });
+        colliders.push({ minX: x + ox - 0.09, maxX: x + ox + 0.09, minZ: z + oz - 0.09, maxZ: z + oz + 0.09, minY: y - 1, maxY: y + h, cam: false, camPush: true });
+        return;
+      }
+    };
+    const [city, air, ski] = liveSpots.flags;
+    if (home) for (const s of [-1, 1]) poleAt(city, home.door.x - 1.2, home.door.z + s * 5.2, 6.5, { art: 'split', c: ['#23262b', '#e6c26a', '#f4efe2'] });
+    for (let k = 0; k < 3; k++) poleAt(air, -977.5, 22 + k * 3.4, 8, [{ art: 'tri', c: ['#20456b', '#f4f4f0', '#e8862e'] }, { art: 'split', c: ['#e8862e', '#20456b', '#bfe4ff'] }, { art: 'tri', c: ['#f4f4f0', '#20456b', '#f4f4f0'] }][k]);
+    air.push({ x: -1058, z: -230, y: AIRFIELD.y + 6.6, base: null, art: 'sock', c: ['#ff7a1c', '#f7f3ea'] });
+    const sq = outer.plan.ski.square;
+    for (let k = 0; k < 3; k++) poleAt(ski, sq.x0 + 2.5, sq.z0 + 6 + k * 3.2, 7.5, [{ art: 'tri', c: ['#a3262c', '#f7f3ea', '#a3262c'] }, { art: 'check', c: ['#1f4f7a', '#f7f3ea'] }, { art: 'split', c: ['#2f6b4a', '#f7f3ea', '#e0b13a'] }][k]);
+    const S = ALPS.summit;
+    for (const s of [-1, 1]) poleAt(ski, S.x + 9, S.z + s * 7, 5.5, { art: s < 0 ? 'tri' : 'check', c: s < 0 ? ['#a3262c', '#f7f3ea', '#a3262c'] : ['#d8541f', '#f7f3ea'], w: 1.7, h: 1.05 });
   }
   nightLights.beaconLights = new Beacons(scene, nightLights.beacons);
   nightLights.lampHeads = headMat;
@@ -1553,6 +1580,7 @@ export function buildWorld(scene, renderer) {
     segmentHit,
     segHit,
     nightLights,
+    liveSpots,
     roads: net,
     terrain,
     parking: outer.parking,

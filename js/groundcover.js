@@ -5,6 +5,7 @@
 // wiegen sich leicht im Wind.
 
 import * as THREE from 'three';
+import { WIND } from './nature.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hash } from './terrain.js';
 
@@ -124,8 +125,9 @@ function patchMaterial(mat, shared, sway) {
     sh.uniforms.uGcR = shared.uGcR;
     sh.uniforms.uGcTime = shared.uGcTime;
     sh.uniforms.uGcSway = uSway;
+    sh.uniforms.uWind = WIND.u.uWind;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uGcCam;\nuniform float uGcR;\nuniform float uGcTime;\nuniform float uGcSway;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 uGcCam;\nuniform float uGcR;\nuniform float uGcTime;\nuniform float uGcSway;\nuniform float uWind;')
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
@@ -134,7 +136,7 @@ function patchMaterial(mat, shared, sway) {
           float gd = distance(gp.xz, uGcCam.xz);
           transformed *= 1.0 - smoothstep(uGcR * 0.7, uGcR, gd);
           float ph = uGcTime * 1.9 + gp.x * 0.31 + gp.z * 0.23;
-          float gust = 0.6 + 0.4 * sin(uGcTime * 0.47 + gp.x * 0.021 - gp.z * 0.017);
+          float gust = (0.55 + uWind) * (0.6 + 0.4 * sin(uGcTime * 0.47 + gp.x * 0.021 - gp.z * 0.017));
           transformed.x += sin(ph) * uGcSway * gust * transformed.y;
           transformed.z += cos(ph * 0.8) * uGcSway * 0.6 * gust * transformed.y;
         }`
@@ -214,7 +216,7 @@ export class GroundCover {
 
   update(dt, cam) {
     if (!this.radius) return;
-    this.uniforms.uGcTime.value += dt;
+    this.uniforms.uGcTime.value += dt * (0.75 + 0.7 * WIND.level);
     this.uniforms.uGcCam.value.copy(cam);
     // hoch in der Luft (Flugzeug) sieht man davon nichts
     const above = cam.y - this.heightAt(cam.x, cam.z);

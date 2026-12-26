@@ -160,6 +160,11 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Wind und Vögel (0.46.0)** – vierter Teil von „Mehr Leben“:
+  - **Wind**: Bäume, Palmen, Tannen und Gras wiegen sich gemeinsam in Böen, die man auch hört. Fahnen vor den Hochhäusern, am Terminal, im Skidorf und auf dem Gipfel wehen mit; der Windsack am Flugplatz zeigt die Richtung.
+  - **Vogelschwärme** kreisen tagsüber über Stadt, Fluss und Bergen, am Abend verschwinden sie.
+  - **Tauben** sitzen und picken auf Plätzen und Gehwegen. Kommt man (oder ein Auto) zu nah, flattern sie hörbar auf und landen später wieder.
+  - **Kaminrauch** über den Häusern im Skidorf – abends und nachts kräftiger –, **Schneefahnen** an den Graten und **Atemwolken** bei Figuren in der Kälte.
 - **Lebendige Fenster und Geräusche (0.45.0)** – zweiter und dritter Teil von „Mehr Leben“:
   - **Echte Tiefe in den Fenstern**: Hinter den Scheiben der Häuser liegen Wohnzimmer, Büros, Küchen und Läden mit Möbeln, Vorhängen und Lampen, die sich beim Vorbeigehen perspektivisch verschieben – ganz ohne zusätzliche Bauteile.
   - **Licht nach Uhrzeit**: Abends gehen die Fenster nach und nach an, manche flackern vom Fernseher, nach Mitternacht sind die meisten dunkel, frühmorgens leuchten einzelne wieder. In Büros brennt spät nur noch stockwerkweise Licht (Putzkolonne).
@@ -411,6 +416,7 @@ js/snowcraft.js     Modelle von Schneemobil (drei Bauformen) und Pistenraupe mit
 js/engine.js        Drehzahl und Automatik-Gänge des gefahrenen Autos (für Anzeige und Sound)
 js/audio.js         Motorsound (Web Audio, synthetisch): Zündtakt, Last, Schaltpausen, Begrenzer, Patschen
 js/ambience.js      Umgebungsgeräusche je Ort und Uhrzeit (synthetisch): Stadt, Wind, Vögel, Glocke, Schritte …
+js/nature.js        Wind (Bäume, Fahnen), Vogelschwärme, Tauben, Kaminrauch, Schneefahnen, Atemwolken
 js/schedule.js      Tagesablauf: wie belebt es zu welcher Stunde ist
 js/damage.js        Schadensmodell der Autos: Beulen, lose Teile, Scheiben, Feuer, Explosion; eigenes Modell auch für getunte Autos (Werkstatt-Optik)
 js/tuning.js        Werkstatt-Daten: Leistungsteile und Preise, Wirkung auf die Fahrphysik, Optik-Auswahl, Sprintzeiten, Reparaturpreis

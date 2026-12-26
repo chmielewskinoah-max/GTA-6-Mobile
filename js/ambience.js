@@ -9,6 +9,7 @@
 
 import { CITY_EDGE, AIRFIELD, TURBINES } from './layout.js';
 import { carsAt } from './schedule.js';
+import { WIND } from './nature.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
@@ -251,7 +252,6 @@ export class Ambience {
     this.zone = { city: 0, ski: 0, air: 0, land: 0, high: 0 };
     this.next = { horn: 4, siren: 25, bird: 2, dog: 15, owl: 9, gong: 20, crackle: 1, bar: 0 };
     this.gust = 0.5;
-    this.gustTo = 0.5;
     this.indoor = 0;
     this.lastHour = dayNight.hour;
     this.step = 0;
@@ -309,6 +309,12 @@ export class Ambience {
     if (p.pan) p.pan.value = pan;
     SHOTS[kind](G, p, G.ctx.currentTime + 0.02, L.SHOT * v);
     setTimeout(() => p.disconnect(), 14000);
+  }
+
+  /** Tauben flattern auf. */
+  flutter(x, z) {
+    const s = this.place(x, null, z, 45);
+    if (s.near > 0.01) this.shot('pigeon', Math.sqrt(s.near) * 0.8, false, s.pan);
   }
 
   /** Laute direkt beim Spieler (Wohnung, Menüs). */
@@ -374,8 +380,7 @@ export class Ambience {
     set(G.city.gain, L.CITY * Z.city * (0.35 + 0.65 * busy));
     set(G.hum.gain, L.HUM * Z.city * busy);
     set(G.humSwell.gain, 0.35 * L.HUM * Z.city * busy);
-    if (Math.random() < 0.08) this.gustTo = rnd(0.25, 1);
-    this.gust += (this.gustTo - this.gust) * 0.05;
+    this.gust = WIND.gust;
     const wind = home ? 0.05 : (0.10 + 0.32 * Z.ski + Z.high + W.wind * 0.8 + W.storm * 0.5) * (0.45 + 0.75 * this.gust);
     set(G.wind.gain, L.WIND * Math.min(1.5, wind), 0.6);
     set(G.windF.frequency, 260 + 420 * this.gust + 260 * Math.min(1, Z.high + W.storm), 0.8);

@@ -321,6 +321,11 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
   - Eigener Regler „Umgebungsgeräusche“. `audio.extra` hält den Kontext am Leben, wenn nur der
     Motorsound auf 0 steht; sind beide aus, wird er angehalten.
   - `js/schedule.js`: Tageskurven (Verkehr, Fußgänger, Lifte) für Geräusche und Tagesablauf.
+- **Leben 4: Wind und Vögel** (0.46.0)
+  - `js/nature.js`: `WIND` ist der eine Wind für alles (Bäume, Gras, Fahnen, Rauch, Geräusch). `sway()` hängt die
+    Bewegung in den Vertex-Shader der Bäume – keine Rechnung je Baum auf der CPU.
+  - Vogelschwärme: Bahnen und Flügelschlag komplett im Shader, ein Zeichenaufruf. Tauben: höchstens 8 echte Vögel.
+  - Rauch und Schneefahnen: ein Points-Objekt, nur sichtbar, wenn man im Bergland ist.
 
 ## Nicht geschafft
 

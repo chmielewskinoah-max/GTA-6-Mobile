@@ -44,7 +44,7 @@ const SQUARE = { x0: -1790, z0: -10, z1: 42 };
 
 export function planSki(net, pads) {
   const ground = (x, z) => pads.influence(x, z, net.influence(x, z, baseHeight(x, z)));
-  const ski = { lifts: [], buildings: [], features: [], obstacles: [] };
+  const ski = { lifts: [], buildings: [], features: [], obstacles: [], chimneys: [] };
   const S = ALPS.summit;
   ski.summit = pads.add({ cx: S.x, cz: S.z, hw: S.hw, hd: S.hd, y: S.y, blend: 30 });
 
@@ -468,6 +468,11 @@ export function buildSki(scene, renderer, ctx) {
     }));
     put(x, z, key, mat, place(g, x, y, z, rot));
   };
+  /** Kamin mit Rauch anmelden (lokale Lage). */
+  const addChimney = (b, [lx, ly, lz], k = 1) => {
+    const [x, z] = lw(b, lx, lz);
+    ski.chimneys.push({ x, y: b.y + ly, z, k });
+  };
   /** Schild aus dem Atlas (beidseitig), Mitte (x, y, z), Blick nach face. */
   const signAt = (slot, x, y, z, face, w, h, both = true) => {
     const g = [atlas.quad(slot, w, h).rotateY(face)];
@@ -663,6 +668,7 @@ export function buildSki(scene, renderer, ctx) {
     const c = chaletGeo({ w: b.w, d: b.d, floors: b.floors === 3 ? 'ppw' : 'pw', shutters, rand, front: !b.shopFront, shopFront: !!b.shopFront, hollow: !!b.walkIn });
     putLocal(b.x, b.y, b.z, b.rot, 'props', propMat, c.body);
     putLocal(b.x, b.y, b.z, b.rot, 'skiWin', winMat, c.win);
+    addChimney(b, c.chimney);
     // begehbares Erdgeschoss: dort halten die Wände des Ladens, der Kasten erst darüber
     obb(b.x, b.z, Math.cos(b.rot), -Math.sin(b.rot), b.w / 2, b.d / 2, b.y + (b.walkIn ? SPORTSHOP_H : -1), b.y + c.top);
     if (b.walkIn) ski.sportShopInfo = buildSportShop(K, b, { propMat, glows });
@@ -821,6 +827,7 @@ export function buildSki(scene, renderer, ctx) {
     const c = chaletGeo({ w: b.w, d: b.d, floors: 'ppw', shutters: '#7a2e22', rand, sideBalconies: true, front: false });
     putLocal(b.x, b.y, b.z, b.rot, 'props', propMat, c.body);
     putLocal(b.x, b.y, b.z, b.rot, 'skiWin', winMat, c.win);
+    addChimney(b, c.chimney);
     obb(b.x, b.z, Math.cos(b.rot), -Math.sin(b.rot), b.w / 2, b.d / 2, b.y - 1, b.y + c.top);
     const [sx, sz] = lw(b, 0, b.d / 2 + 0.12);
     signAt(3, sx, b.y + 5.4, sz, b.rot, 6.4, 1.6, false);
@@ -1257,6 +1264,7 @@ export function buildSki(scene, renderer, ctx) {
     const c = chaletGeo({ w: b.w, d: b.d, floors: 'p', shutters: '#2f4f6e', rand, shop: true });
     putLocal(b.x, b.y, b.z, b.rot, 'props', propMat, c.body);
     putLocal(b.x, b.y, b.z, b.rot, 'skiWin', winMat, c.win);
+    addChimney(b, c.chimney);
     obb(b.x, b.z, Math.cos(b.rot), -Math.sin(b.rot), b.w / 2, b.d / 2, b.y - 1, b.y + c.top);
     // Schild über den Schaufenstern (Ostseite = lokal +x bei Drehung 0)
     signAt(4, b.x + b.w / 2 + 0.12, b.y + 2.55, b.z, Math.PI / 2, 5, 1.25, false);
@@ -1345,6 +1353,7 @@ export function buildSki(scene, renderer, ctx) {
     // Kamin
     F.box(4.5, CE + 1.2, -2.2, 0.8, 3.4, 0.8, '#8f8a82', { mat: propMat });
     F.box(4.5, CE + 4.6, -2.2, 1.0, 0.18, 1.0, '#f2f5f8', { mat: propMat });
+    addChimney(b, [4.5, CE + 4.85, -2.2], 1.25);
 
     // Theke hinten mit Zapfhahn, Kuchenvitrine, Kasse
     F.box(1.5, FL, -4.3, 7, 1.05, 0.7, '#8b5a33', { mat: M.int, col: FURN });
@@ -1839,7 +1848,9 @@ function chaletGeo({ w, d, floors, shutters, rand, sideBalconies = false, front 
       }
     }
   }
-  return { body, win, top };
+  // Mündung des Kamins (Rauch: nature.js)
+  const chimney = [w * 0.22, H + rise - w * 0.22 * pitch + 1.8, -d * 0.2];
+  return { body, win, top, chimney };
 }
 
 // ---------------------------------------------------------------- Schilder

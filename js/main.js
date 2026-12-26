@@ -43,12 +43,13 @@ import { Workshops } from './workshop.js';
 import { TuningMenu } from './tuningui.js';
 import { Fader } from './fader.js';
 import { Ambience } from './ambience.js';
+import { Nature } from './nature.js';
 import { Apartment } from './apartment.js';
 import { Outfits } from './outfits.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.45.0 · Fenster und Geräusche';
+const VERSION = '0.46.0 · Wind und Vögel';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 
@@ -341,6 +342,9 @@ const apartment = new Apartment({ renderer, scene, camera, world, player, tpCam,
 const ambience = new Ambience({ audio: engineAudio, world, traffic, dayNight, player, camera, carCtl });
 settings.watch('ambience', (v) => ambience.setVolume(v / 100));
 apartment.onSound = (name) => ambience.event(name);
+// Wind, Vögel, Fahnen, Kaminrauch, Atemwolken
+const nature = new Nature({ scene, world, fx, player, npcs, traffic, carCtl, dayNight, camera, renderer });
+nature.onFlutter = (x, z) => ambience.flutter(x, z);
 apartment.onOutfit = () => survival.flash(`Outfit: ${outfits.next()}`);
 // Eigene Fahrzeuge, Geld, Händler
 const garage = new Garage({ traffic, world, player, carCtl, npcs, survival, audio: engineAudio });
@@ -771,6 +775,7 @@ function frame(now) {
   shop.postCamera(dt);
   tuningMenu.update();
   apartment.update(dt);
+  nature.update(dt);
   ambience.update(dt);
   const scopeFov = apartment.scopeCamera();
   if (scopeFov) player.object.visible = false;
@@ -886,4 +891,4 @@ overlay.classList.add('ready');
 overlay.addEventListener('pointerdown', startGame, { once: true });
 
 // für Debugging / Tests
-window.__game = { drawScene, player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls, skiFx, skiScore, updateSkiResume, skiLocker, skiMenu, strapOn, inSkiArea, fader, apartment, outfits, ambience };
+window.__game = { drawScene, player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls, skiFx, skiScore, updateSkiResume, skiLocker, skiMenu, strapOn, inSkiArea, fader, apartment, outfits, ambience, nature };

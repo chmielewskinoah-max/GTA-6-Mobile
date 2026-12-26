@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SITES, AIRFIELD, TURBINES, POND, GORGE, WORLD } from './layout.js';
+import { sway } from './nature.js';
 import { fbm, vnoise, cityDistance, waterLevelAt, gorgeBed, snowCover, smooth } from './terrain.js';
 import * as TX from './textures.js';
 import { PROP_GEOS } from './breakables.js';
@@ -755,10 +756,8 @@ export function buildOutskirts(scene, renderer, ctx) {
       put(-970, k * 3.2 + 2, 'markW', mats.markWhite, flatQuad(-970, k * 3.2 + 2, 1, 0, 2.6, 0.07, y + 0.045, 8));
       if (k < 4 && rand() < 0.6) parking.push({ x: -970, z: k * 3.2 + 3.6, heading: rand() < 0.5 ? Math.PI / 2 : -Math.PI / 2 });
     }
-    // Windsack
+    // Windsack (der Sack selbst weht im Wind: nature.js)
     put(-1058, -230, 'props', propMat, place(box(0.15, 7, 0.15, '#9a9a9a'), -1058, y, -230));
-    const sock = paint(new THREE.CylinderGeometry(0.5, 0.22, 3, 12, 1, true).rotateZ(Math.PI / 2).translate(1.6, 6.6, 0), '#ff7a1c');
-    put(-1058, -230, 'props', propMat, place(sock, -1058, y, -230, 0.5));
     aabb(-1058, -230, 0.2, y - 1, y + 7);
     // Flugzeuge auf den Abstellplätzen: fliegbar, siehe planes.js
     // Pisten- und Rollwegbefeuerung: kleine Lampen auf Stielen (tags sichtbar, nachts leuchten die Glows)
@@ -1048,7 +1047,7 @@ export function buildTrees(scene, extraSpots, { heightFn, exclude, colliders }) 
   for (const t of extraSpots) add({ ...t, y: t.y - 0.05 });
 
   const geos = treeGeometries();
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
+  const mat = sway(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }), { height: 7, amp: 0.2, flutter: 0.035 });
   const dummy = new THREE.Object3D();
   const col = new THREE.Color();
   const list = [];
