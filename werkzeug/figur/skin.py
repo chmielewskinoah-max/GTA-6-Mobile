@@ -78,8 +78,8 @@ if __name__ == '__main__':
         f = lambda q, k=4: tex.fbm(P, q, k)
         base = np.array([205, 156, 126.]); c = np.broadcast_to(base, P.shape).astype(np.float32)
         c = c * (1 + (f(28) - .5)[..., None] * [.10, .14, .16]); c = c * (1 + (f(160) - .5)[..., None] * [.10, .13, .14])
-        front = sm(N[..., 2], .1, .7)
-        red = np.clip(.22 * CH * sm(y, 1.63, 1.655) + .5 * NO + .42 * EA + .16 * sm(ey - .085 - y, 0, .02) * front, 0, .6) * (.8 + .4 * f(45)); c = mix(c, np.array([196, 104, 88.]), np.clip(red * .62, 0, 1))
+        front = sm(N[..., 2], .1, .7); e_ = lambda fs: {tuple(sorted((g[i][0], g[(i + 1) % len(g)][0]))) for g in fs for i in range(len(g))}; nb = np.unique(list(e_(head) & e_(rest))); nah = sm(cKDTree(v[nb]).query(P.reshape(-1, 3), workers=2)[0].reshape(P.shape[:2]), .002, .05)   # zur Halsnaht hin gleiche Farbe wie der Körper (bodyskin.py)
+        red = nah * np.clip(.22 * CH * sm(y, 1.63, 1.655) + .5 * NO + .42 * EA + .16 * sm(ey - .085 - y, 0, .02) * front, 0, .6) * (.8 + .4 * f(45)); c = mix(c, np.array([196, 104, 88.]), np.clip(red * .62, 0, 1))
         # Augenumgebung: Lider wärmer/dunkler, Schatten darunter
         d = np.sqrt(((ax - E[0]) / 1.25) ** 2 + (y - ey) ** 2); g = sm(.030 - d, 0, .018) * (z > .1); c = mix(c, np.array([176, 126, 104.]), g * .20)
         c = mix(c, np.array([190, 142, 118.]), np.clip(BG, 0, 1) * .22)
@@ -89,7 +89,7 @@ if __name__ == '__main__':
         # Lippen
         li = sm(L, .20, .55); lc = np.array([178, 116, 100.]) * (1 + (f(220, 3) - .5)[..., None] * .22); c = c + (lc - c) * (li * .55)[..., None]
         # Mundspalte, Nasenlöcher, Falten: Umgebungsschatten
-        a = np.clip(AO, 0, 1); c = c * (1 - (1 - a)[..., None] ** 1.2 * np.array([.50, .62, .66]))
+        a = 1 - (1 - np.clip(AO, 0, 1)) * nah; c = c * (1 - (1 - a)[..., None] ** 1.2 * np.array([.50, .62, .66]))
         # feine Poren und Sprenkel
         por = tex.fbm(P, 900, 2); c = c * (1 - .05 * sm(por, .52, .75)[..., None])
         # Muttermale / leichte Sommersprossen

@@ -33,7 +33,7 @@ def merge(L):
     return {k: np.concatenate(x) for k, x in out.items()}
 def halsrand(a):
     t = np.asarray(a['index']).reshape(-1, 3).astype(int); V = np.asarray(a['position']); _, iv = np.unique(V.round(5), axis=0, return_inverse=True); iv = iv.ravel(); e = np.sort(iv[np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]])], 1); u, c = np.unique(e, axis=0, return_counts=True)
-    R = np.isin(iv, u[c == 1].ravel()); R &= (V[:, 1] < 1.60) | (V[:, 2] < .02); R &= V[:, 1] < 1.75; print('  Halsrand', R.sum(), V[R].min(0).round(3), V[R].max(0).round(3)); return tex.sm(cKDTree(V[R]).query(V)[0], .002, .042)
+    R = np.isin(iv, u[c == 1].ravel()); R &= V[:, 1] < 1.64; print('  Halsrand', R.sum(), V[R].min(0).round(3), V[R].max(0).round(3)); return tex.sm(cKDTree(V[R]).query(V)[0], .002, .042)
 def kragenhaut(h):
     """Schmaler Streifen am oberen Halsrand, der unter den Kopf reicht (sonst blitzen dort einzelne Punkte durch)"""
     t = np.asarray(h['index']).reshape(-1, 3).astype(int); V = np.asarray(h['position']); _, iv = np.unique(V.round(5), axis=0, return_inverse=True); iv = iv.ravel(); E = np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]); u, i, c = np.unique(np.sort(iv[E], 1), axis=0, return_index=True, return_counts=True)
@@ -41,6 +41,8 @@ def kragenhaut(h):
     for k, a in h.items():
         if k not in ('name', 'index'): a = np.asarray(a); q[k] = np.concatenate([a, a[b]])
     q['position'][len(V):] += [0, .007, 0] - np.asarray(h['normal'])[b] * .002; print('  Halsstreifen', len(b), V[b][:, 1].min().round(3), V[b][:, 1].max().round(3))
+    f = tex.sm(cKDTree(V[b]).query(q['position'])[0], .003, .045)[:, None]   # Hals bleibt an der Naht, wie er ist (der Kopf geht bei Muskeln und Statur nicht mit)
+    for k in MB: q['d_' + k] = q['d_' + k] * f
     return {**h, **q, 'index': np.concatenate([np.asarray(h['index']).ravel(), np.stack([e[:, 1], e[:, 0], m[e[:, 0]], e[:, 1], m[e[:, 0]], m[e[:, 1]]], 1).ravel()])}
 def zunge(P):
     """Schuhe unter dem Hosensaum schmaler machen, damit Lasche und Schaft nicht durch den Stoff stechen"""
@@ -81,7 +83,7 @@ def kopf():
             if nm == 'kopf':   # am Halsrand bleibt der Kopf stehen, sonst klafft bei schmalem Kinn eine Lücke
                 f = halsrand(a)[:, None]
                 for k in rec: q['d_' + k] = q['d_' + k] * f
-                for k in rec: q['d_n_' + k] = PV[k][i]['attr']['normal'] - a['normal']
+                for k in rec: q['d_n_' + k] = (PV[k][i]['attr']['normal'] - a['normal']) * f
                 for k, d in dens.items(): q['m_' + k] = np.clip(d[p['src']], 0, 1.7) * 150
             L.append(q)
         out.append({'name': nm, **merge(L)})

@@ -883,6 +883,8 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - **Längen**: `fig.onShape` lässt den FigRig nach jeder Formänderung und jedem Outfit neu messen (Schuhhöhe, Armlänge).
 - **Schnelles Tippen**: Haare laden nach; nur die letzte Auswahl zählt (`run`-Zähler).
 - **Vorschaubilder** der Frisuren und Bärte liegen in `img/figur/` (je 200 px, mit der echten Figur aufgenommen).
+- **Halsnaht (0.56.1)**: Kopf und Körper sind zwei Netze. Beide bleiben direkt an der Naht unverformt (`halsrand()` am Kopf, `kragenhaut()` am
+  Körper), und die gemalten Schatten und Rötungen des Kopfes laufen zur Naht hin aus (`nah` in skin.py) – sonst sieht man eine Kante.
 - Weitere Apps: Eintrag in `APPS` (phone.js) plus Methode `v_<name>()`; unbekannte `data-do` gehen an `CharApp.click()`.
 
 ## Bekannte Probleme
