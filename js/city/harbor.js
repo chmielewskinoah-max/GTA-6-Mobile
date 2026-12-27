@@ -8,6 +8,7 @@ import { hafenKit, FARBE } from './hafenteile.js';
 import { stegKit } from './stege.js';
 import { buildCrane } from './kran.js';
 import { buildTerminal } from './terminal.js';
+import { buildShip } from './schiff.js';
 import { frame, STEIN, HELL, HOLZ, GRAU, DUNKEL, ROT } from './sights.js';
 
 // Hafen: Kaimauer mit Kopfbalken, Fendern, Reifen, Pollern, Rettungsringen und Leitern, Boden mit Kranschienen,
@@ -28,8 +29,6 @@ export function buildHarbor(kit) {
   ground(kit, T);
   const gy = (x, z) => (x > 556 ? Y : slabHeight(H, x, z) + CURB);
   const steel = rgb('#d0802c');
-  // Container
-  const stack = (x, z, along, n, y = Y) => { for (let i = 0; i < n; i++) container(x, z, along, y + i * 2.6); const [ex, ez] = along ? [1.22, 6.05] : [6.05, 1.22]; colliders.push({ minX: x - ex, maxX: x + ex, minZ: z - ez, maxZ: z + ez, minY: y - 1, maxY: y + n * 2.6 - 0.02 }); };
   buildTerminal(kit, T, Y);
   // Lagerhallen
   const lot = (F, u, v, w, d) => { const Q = F.rect(u, v, w, d); return [Q[0], Q[1], Q[2], Q[3]]; };
@@ -43,23 +42,8 @@ export function buildHarbor(kit) {
   // Containerbrücken auf dem Südpier, begehbar
   const S = stegKit(kit, T);
   buildCrane(kit, T, S, Y, { x: 632, t: 379, last: 15.5, nr: 1, farbe: rgb('#2f6d96'), container: rgb('#c4452f') });
-  buildCrane(kit, T, S, Y, { x: 664, t: 366, last: 19, nr: 2, farbe: rgb('#2f6d96') });
-  // Frachtschiff am Südpier
-  {
-    const cx = 652; const cz = 380.6; const len = 82; const bw = 7; const deck = SEA + 6.6; const sea = SEA - 2.5; B.at(cx, cz);
-    const shape = (f, k) => [[-len / 2, -bw * f * 0.86], [len / 2 - 17, -bw * f], [len / 2 - 6, -bw * f * 0.62], [len / 2 + k, 0], [len / 2 - 6, bw * f * 0.62], [len / 2 - 17, bw * f], [-len / 2, bw * f * 0.86]].map(([u, v]) => [cx + u, cz + v]);
-    const lvl = [[0.82, -5, sea], [0.9, -3, SEA + 0.5], [0.98, 0, SEA + 4], [1, 2.4, deck], [1.01, 3.2, deck + 1.2]]; const col = [rgb('#8f3428'), rgb('#22384a'), rgb('#22384a'), rgb('#e8e4da')];
-    for (let j = 0; j < 4; j++) { const A = shape(lvl[j][0], lvl[j][1]); const C = shape(lvl[j + 1][0], lvl[j + 1][1]); for (let i = 0; i < 7; i++) { const n = (i + 1) % 7; if (j === 3 && i !== 1 && i !== 2 && i !== 3 && i !== 4 && i !== 6) continue; B.quad('hP', V(A[n], lvl[j][2]), V(A[i], lvl[j][2]), V(C[i], lvl[j + 1][2]), V(C[n], lvl[j + 1][2]), col[j]); if (j === 3) B.quad('hP', V(A[i], lvl[j][2]), V(A[n], lvl[j][2]), V(C[n], lvl[j + 1][2]), V(C[i], lvl[j + 1][2]), tone(col[3], 0.8)); } }
-    const D = shape(1, 2.4); B.cap(D, deck, 'hP', rgb('#7a4a3a')); solid(D, sea - 2, deck);
-    const box = (u, w, d, y0, y1, c) => { const P = frame(cx + u, cz, 0).rect(0, 0, w, d); prism(P, y0, y1, c, { hit: true }); };
-    box(-31, 12, 12, deck, deck + 5, HELL); box(-32, 9, 11, deck + 5, deck + 10.5, HELL); box(-31.5, 7, 13.4, deck + 10.5, deck + 13, HELL); box(-37, 3, 3.4, deck + 5, deck + 14.5, steel);
-    B.box(cx - 27.95, cz, 0, 1, 12.6, 0.08, deck + 11.1, deck + 12.4, rgb('#33454f')); for (let f = 0; f < 3; f++) for (let i = 0; i < 5; i++) B.box(cx - (f ? 27.46 : 24.96), cz - 4 + i * 2, 0, 1, 0.8, 0.06, deck + 2 + f * 2.6, deck + 2.9 + f * 2.6, rgb('#e9c98d'), 'hG');
-    B.box(cx - 31.5, cz, 1, 0, 0.3, 0.3, deck + 13, deck + 18, HELL); B.box(cx - 31.5, cz, 0, 1, 4, 0.2, deck + 16, deck + 16.2, HELL);
-    for (const u of [-17, -4, 9]) for (const v of [-4.9, -2.45, 0, 2.45, 4.9]) stack(cx + u, cz + v, false, 1 + ((rnd(0, 2.9)) | 0), deck);
-    // Landgang
-    const gx = cx - 22; const P = [[gx - 0.8, 386.6], [gx + 0.8, 386.6], [gx + 0.8, 392.6], [gx - 0.8, 392.6]]; const h = (z) => deck + ((Y - deck) * (z - 386.6)) / 6; for (let i = 0; i < 6; i++) { const z = 386.6 + i; const q = (zz, x) => [x, h(zz), zz]; B.quad('hP', q(z + 1, gx - 0.8), q(z + 1, gx + 0.8), q(z, gx + 0.8), q(z, gx - 0.8), GRAU); B.quad('hP', q(z, gx - 0.8), q(z, gx + 0.8), q(z + 1, gx + 0.8), q(z + 1, gx - 0.8), tone(GRAU, 0.6)); } colliders.push({ minX: P[0][0], maxX: P[1][0], minZ: 386.6, maxZ: 392.6, minY: Y - 0.5, maxY: deck, solid: false, cam: false, roof: (x, z) => h(z) });
-    for (const s of [-1, 1]) railCollider(colliders, [gx + s * 0.85, 386.6], [gx + s * 0.85, 392.4], deck, Y, 0.9);
-  }
+  buildCrane(kit, T, S, Y, { x: 664, t: 376, last: 17, nr: 2, farbe: rgb('#2f6d96') });
+  buildShip(kit, T, S, Y);
   // Leuchtturm am Ende des Nordpiers
   {
     const x = 681; const z = 317; B.at(x, z); const s = ROT; prism(ngon(x, z, 4.2, 16), Y, Y + 0.8, STEIN, { hit: true });

@@ -59,7 +59,8 @@ export function stegKit({ B, V, colliders, tone }, T) {
       T.pipe('stahl', at(0, h), at(1, h), 0.028, 6, color);
       T.pipe('stahl', at(0, h * 0.52), at(1, h * 0.52), 0.018, 4, color, { key: 'hDH' });
       if (!fest) continue;
-      for (let s = 0; s < l; s += 14) { const t0 = s / l; const t1 = Math.min(1, (s + 14) / l); const p = at(t0, 0); const q = at(t1, 0); railCollider(colliders, [p[0], p[2]], [q[0], q[2]], p[1], q[1], h + 0.05, { hw: 0.05 }); }
+      const k = Math.abs(b[1] - a[1]) > 0.2 ? 1.3 : 14; // an Treppen in kurzen Stücken, damit man darunter durchgehen kann
+      for (let s = 0; s < l - 0.31; s += k) { const t0 = s / l; const t1 = s + k > l - 0.31 ? 1 : (s + k) / l; const p = at(t0, 0); const q = at(t1, 0); railCollider(colliders, [p[0], p[2]], [q[0], q[2]], p[1], q[1], h + 0.05, { hw: 0.05, tief: 0.15 }); }
     }
   }
   return { plate, flight, rail };

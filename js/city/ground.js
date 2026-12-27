@@ -562,7 +562,7 @@ export function railCollider(colliders, a, b, ya, yb, h, extra = {}) {
   const ez = Math.abs(uz) * l / 2 + Math.abs(ux) * hw;
   const cx = (a[0] + b[0]) / 2;
   const cz = (a[1] + b[1]) / 2;
-  colliders.push({ minX: cx - ex, maxX: cx + ex, minZ: cz - ez, maxZ: cz + ez, minY: Math.min(ya, yb) - 1, maxY: Math.max(ya, yb) + h, obb: true, cx, cz, ux, uz, hl: l / 2, hw, cam: false });
+  colliders.push({ minX: cx - ex, maxX: cx + ex, minZ: cz - ez, maxZ: cz + ez, minY: Math.min(ya, yb) - (extra.tief ?? 1), maxY: Math.max(ya, yb) + h, obb: true, cx, cz, ux, uz, hl: l / 2, hw, cam: false });
 }
 
 // ---------------------------------------------------------------- Brücken

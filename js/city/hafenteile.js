@@ -23,7 +23,8 @@ export function hafenKit({ B, V, tone, rnd, pick, colliders }) {
   const len = (a) => Math.hypot(a[0], a[1], a[2]);
   const norm = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
   const cross = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
-  const use = (name) => { const h = HL[name]; B.layer = h[0]; return h; };
+  let drin = 0; // 32 = Innenraum (hafentex.js): eigenes Licht, kein Regen
+  const use = (name) => { const h = HL[name]; B.layer = h[0] + drin; return h; };
 
   /** Viereck a→b unten (von außen links → rechts), c über b, d über a. Bild läuft in Metern; vy: Höhe, an der das Bild beginnt */
   function face(name, a, b, c, d, color, { key = 'hH', u0 = 0, vy = null, uv = null } = {}) {
@@ -156,7 +157,7 @@ export function hafenKit({ B, V, tone, rnd, pick, colliders }) {
     const s = String(n); const w = h * 0.62;
     for (let i = 0; i < s.length; i++) { const t = (i - (s.length - 1) / 2) * w; decal(`z${s[i]}`, [0, 1, 2].map((k) => c[k] + r[k] * t), r, o, w, h, color, key); }
   }
-  return { lage: (name) => HL[name][0], schild: (name) => SCHILD[name], face, flat, block, balken, pipe, drum, ring, chain, container, decal, number, CC, sub, len, norm };
+  return { innen: (an) => { drin = an ? 32 : 0; }, lage: (name) => use(name)[0] + drin, schild: (name) => SCHILD[name], face, flat, block, balken, pipe, drum, ring, chain, container, decal, number, CC, sub, len, norm };
 }
 
 // ---------------------------------------------------------------- Aufschriften, Schilder und Flecken

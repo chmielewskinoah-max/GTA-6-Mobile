@@ -10,7 +10,7 @@ const SCHWARZ = rgb('#1b1d1e'); const LACK = rgb('#d9a21a'); const ROTL = rgb('#
 export function buildTerminal(kit, T, Y) {
   const { B, V, colliders, tone, rnd, live } = kit;
   const G = rgb('#a9c4cc');
-  const hit = (x0, x1, z0, z1, y0, y1, e = {}) => colliders.push({ minX: Math.min(x0, x1), maxX: Math.max(x0, x1), minZ: Math.min(z0, z1), maxZ: Math.max(z0, z1), minY: y0, maxY: y1, ...e });
+  const hit = (x0, x1, z0, z1, y0, y1, e = {}) => colliders.push({ minX: Math.min(x0, x1), maxX: Math.max(x0, x1), minZ: Math.min(z0, z1), maxZ: Math.max(z0, z1), minY: y0, maxY: y1, cam: true, ...e });
   /** örtliches System eines Fahrzeugs: u nach vorn, v nach rechts */
   const lokal = (x, z, [fx, fz]) => {
     const p = (u, v, h) => [x + fx * u - fz * v, Y + h, z + fz * u + fx * v];

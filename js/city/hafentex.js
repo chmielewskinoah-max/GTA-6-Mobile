@@ -28,8 +28,9 @@ export const HL = {
   netz: [13, 1, 1],
   fisch: [14, 1, 1],     // Fisch auf Eis
   stoff: [15, 2, 2],     // Markise: jeder zweite Streifen weiß
+  glatt: [16, 2, 2],     // sauberer Lack ohne Bild (im Shader)
 };
-const LAYERS = 16;
+const LAYERS = 16;       // gemalte Schichten; Nummer + 32 = Innenraum mit eigenem Licht
 
 /** Malkasten: Farbe (c), Einfärbbarkeit (t), Höhe (h), Rauheit + Metall (m) */
 function kit() {
@@ -77,7 +78,8 @@ function kit() {
       const px = x + Math.cos(a) * d; const py = y + Math.sin(a) * d;
       K.c.fillStyle = ['#7a3f1e', '#8f4d25', '#643216', '#a35f30'][(R() * 4) | 0];
       K.t.fillStyle = grey(0.12); K.m.fillStyle = 'rgb(235,0,0)'; K.h.fillStyle = grey(0.44);
-      for (const g of [K.c, K.t, K.m, K.h]) { g.beginPath(); g.ellipse(px, py, q, q * (0.6 + R() * 0.3), R() * 3, 0, 7); g.fill(); }
+      const f = 0.6 + R() * 0.3; const w = R() * 3; // Farbe etwas größer als die Maske, sonst entsteht auf dunklem Lack ein heller Rand
+      for (const [g, k] of [[K.c, q + 1.3], [K.t, q - 0.4], [K.m, q], [K.h, q]]) { g.beginPath(); g.ellipse(px, py, Math.max(0.5, k), Math.max(0.5, k * f), w, 0, 7); g.fill(); }
     }
   };
   /** leicht gezackter Riss */
@@ -130,7 +132,7 @@ const PAINT = {
     K.base('#e9e8e5', { t: 1, rough: 0.52, metal: 0 });
     for (let i = 0; i < 22; i++) K.blob(R() * SZ, R() * SZ, 30 + R() * 90, R() < 0.6 ? 'rgba(40,36,30,0.10)' : 'rgba(255,255,255,0.12)', K.c, 1 + R() * 2);
     for (let i = 0; i < 12; i++) K.run(R, R() * SZ, R() * SZ, 6 + R() * 12, 60 + R() * 160, 'rgba(70,52,36,0.2)');
-    for (let i = 0; i < 9; i++) K.rust(R, R() * SZ, R() * SZ, 3 + R() * 7);
+    for (let i = 0; i < 6; i++) K.rust(R, R() * SZ, R() * SZ, 2 + R() * 4.5);
     K.grain(R, 5000, 0.08);
   },
   rumpf(K, R) {
@@ -212,7 +214,7 @@ const PAINT = {
     K.base('#dcdad5', { t: 1, rough: 0.85 });
     for (let i = 0; i < 26; i++) K.blob(R() * SZ, R() * SZ, 30 + R() * 100, R() < 0.6 ? 'rgba(36,32,28,0.15)' : 'rgba(255,255,255,0.12)');
     for (const y of [0, 256]) { K.rect(0, y - 2, SZ, 4, { c: 'rgba(0,0,0,0.22)', h: 0.75 }); K.rect((y + 130) % SZ, y, 4, 256, { c: 'rgba(0,0,0,0.2)', h: 0.75 }); }
-    for (let i = 0; i < 20; i++) K.rust(R, R() * SZ, R() * SZ, 3 + R() * 11);
+    for (let i = 0; i < 11; i++) K.rust(R, R() * SZ, R() * SZ, 2 + R() * 6); for (let i = 0; i < 9; i++) K.blob(R() * SZ, R() * SZ, 8 + R() * 22, 'rgba(110,58,28,0.35)');
     K.grain(R, 14000, 0.16, 1.8); K.grain(R, 5000, 0.35, 2.4, K.h);
   },
   rost(K, R) { // Tragstäbe alle 5 cm, Querstäbe
@@ -270,6 +272,7 @@ function paint() {
   const col = new Uint8Array(LAYERS * SZ * SZ * 4);
   const nrm = new Uint8Array(LAYERS * NZ * NZ * 4);
   for (const [name, [n]] of Object.entries(HL)) {
+    if (n >= LAYERS) continue; // „glatt“ hat kein Bild
     PAINT[name](K, mulberry32(300 + n * 17));
     const c = new Uint32Array(K.c.getImageData(0, 0, SZ, SZ).data.buffer);
     const t = K.t.getImageData(0, 0, SZ, SZ).data;
@@ -317,12 +320,14 @@ export function harborMaterial(renderer, city) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nattribute vec3 aTint; attribute float aLay;${PARS}`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHu = uv; vHt = aTint; vHl = aLay;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${PARS}\nuniform highp sampler2DArray tHc, tHn; uniform vec4 uAvg; uniform float uWet; vec4 hN; float hW;`)
+      .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${PARS}\nuniform highp sampler2DArray tHc, tHn; uniform vec4 uAvg; uniform float uWet; vec4 hN; float hW, hI;`)
       .replace('#include <map_fragment>', `{
-        vec4 hc = texture(tHc, vec3(vHu, vHl)); hN = texture(tHn, vec3(vHu, vHl));
+        float hl = floor(vHl + 0.5); hI = step(31.5, hl); hl -= hI * 32.0;
+        vec4 hc = texture(tHc, vec3(vHu, hl)); hN = texture(tHn, vec3(vHu, hl));
+        if (hl > 15.5) { hc = vec4(vec3(0.94), 1.0); hN = vec4(0.5, 0.5, 0.55, 1.0); } // „glatt“: sauber lackiert, ohne Bild
         if (hc.a < 0.002) { hc = vec4(vec3(0.8), 1.0); hN = vec4(0.5, 0.5, 0.8, 1.0); } // Bilder fehlen (Grafik-Neustart)
         diffuseColor.rgb *= hc.rgb * mix(vec3(1.0), vHt, hc.a);
-        hW = uWet * (0.45 + 0.55 * max(0.0, dot(normalize(vNormal), viewMatrix[1].xyz))); // Regen: oben nasser als an Wänden
+        hW = uWet * (1.0 - hI) * (0.45 + 0.55 * max(0.0, dot(normalize(vNormal), viewMatrix[1].xyz))); // Regen: oben nasser als an Wänden
         diffuseColor.rgb *= 1.0 - 0.36 * hW;
       }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(max(hN.b, 0.08), 0.3, hW * 0.8);')
@@ -335,7 +340,7 @@ export function harborMaterial(renderer, city) {
         vec2 e = hN.xy * 2.0 - 1.0;
         normal = normalize(T * k * e.x + B * k * e.y + normal);
       }`)
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * uAvg.z * (1.0 - metalnessFactor) * vec3(0.52, 0.48, 0.42);');
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * uAvg.z * (1.0 - metalnessFactor) * vec3(0.52, 0.48, 0.42) * (1.0 - hI) + diffuseColor.rgb * hI * vec3(0.34, 0.33, 0.31);'); // hI: Innenraum mit eigenem Licht
   };
   const make = (o = {}) => { const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1, ...o }); m.onBeforeCompile = compile; m.customProgramCacheKey = () => 'hafen'; m.userData.guard = guard; return m; };
   // zweite Ausgabe liegt flach auf dem Boden und wird vorgezogen, damit der Belag sie nicht verdeckt

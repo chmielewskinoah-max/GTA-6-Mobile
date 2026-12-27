@@ -159,6 +159,7 @@ function cabin(kit, T, S, { x, y, z0, z1, C }) {
   const wall = (cx, cz, a, d) => colliders.push({ minX: cx - a / 2, maxX: cx + a / 2, minZ: cz - d / 2, maxZ: cz + d / 2, minY: y - 0.1, maxY: y + h, cam: false });
   wall(x, z0 - 0.04, 2 * w, 0.1); wall(x - w - 0.03, (z0 + z1) / 2, 0.1, z1 - z0); wall(x + w + 0.03, (z0 + z1) / 2, 0.1, z1 - z0); wall(x - 0.66, z1, 0.96, 0.1); wall(x + 1.02, z1, 0.2, 0.1);
   // Sitz mit Konsolen
+  T.innen(true);
   const sz = gz - 0.1; const LED = rgb('#2b2f33');
   T.block('stoff', x - 0.25, sz, 1, 0, 0.54, 0.52, y + 0.42, y + 0.56, LED, { key: 'hDH', bottom: true, top: 'beton' }); T.block('beton', x - 0.25, sz + 0.28, 1, 0, 0.52, 0.12, y + 0.5, y + 1.2, LED, { key: 'hDH', bottom: true }); T.block('beton', x - 0.25, sz + 0.28, 1, 0, 0.3, 0.1, y + 1.24, y + 1.42, LED, { key: 'hDH', bottom: true });
   T.pipe('stahl', [x - 0.25, y, sz], [x - 0.25, y + 0.44, sz], 0.07, 8, FARBE.zink, { key: 'hDH' });
@@ -169,6 +170,7 @@ function cabin(kit, T, S, { x, y, z0, z1, C }) {
   }
   // Bildschirme links und rechts vorn, Klemmbrett, Funkgerät
   for (const s of [-1, 1]) { const px = x + s * 0.86; T.pipe('stahl', [px, y + h, z0 + 0.5], [px, y + 2.08, z0 + 0.5], 0.015, 5, FARBE.schwarz, { key: 'hDH' }); B.box(px, z0 + 0.5, 1, 0, 0.3, 0.035, y + 1.86, y + 2.08, [0.06, 0.07, 0.08], 'hD', true); B.box(px, z0 + 0.52, 1, 0, 0.27, 0.004, y + 1.88, y + 2.06, [0.16, 0.42, 0.55], 'hG', true); }
+  T.innen(false);
   (live.zones ||= []).push({ cx: x, cz: (z0 + z1) / 2, ux: 1, uz: 0, hl: w, hw: (z1 - z0) / 2 + 0.05, minY: y - 0.5, maxY: y + 1.2, dist: 1.9 });
   live.zones.push({ cx: x, cz: z1 + 1.1, ux: 1, uz: 0, hl: w + 0.1, hw: 1.0, minY: y - 0.5, maxY: y + 1.0, dist: 2.2 }); // Balkon unter der Treppe
   void S;

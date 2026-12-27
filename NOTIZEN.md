@@ -946,6 +946,18 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - Reedereien stehen in `LINIEN` (hafenteile.js); Namen sind erfunden. `HOCH` in terminal.js = Stapelhöhen je Stellplatz, `null` = freie Gasse zur Einfahrt.
 - Leuchtfeuer: Kegel mit kleinem Shader, Helligkeit fällt zum Rand und nach außen ab.
 
+### Frachtschiff (0.61.0, js/city/schiff.js)
+
+- `buildShip(kit, T, S, Y)`: Mitte 651,5 / 379,4, Länge 84 m, Bug nach +x, Kaiseite +z. Eigene Maße (u, v) = Meter ab Mitte, `X(u)`/`Z(v)` rechnen um.
+  Deck = SEA + 6,6 (2,6 m), Back (Vordeck) 2 m höher ab u 27,5, Brückenboden 11,0 m.
+- Rumpf: `spitze(t)` und `halb(u, t)` beschreiben die Form je Höhe (t = 0 Kiel, 1 Deck, darüber Schanzkleid). Der Bug fällt nach vorn aus,
+  deshalb braucht das Vordeck seinen eigenen Umriss (`back`), sonst ragt es heraus oder lässt an der Spitze ein Loch.
+- `T.flat`/`B.quad` bilden die Richtung aus den ersten drei Punkten. Fallen zwei davon zusammen (Dreieck an der Spitze), wird die Fläche schwarz →
+  den doppelten Punkt ans andere Ende der Liste legen.
+- **Innenraum-Schalter** `T.innen(true/false)`: Schicht + 32, der Shader gibt eigenes Raumlicht und keine Regennässe. `glatt` (Schicht 16) = sauberer Lack ohne Bild.
+- Treppengeländer: `railCollider(…, { tief })` = wie weit das Hindernis unter das Geländer reicht. An Treppen in 1,3-m-Stücken, damit man darunter durchgehen kann.
+- Hindernisse in Schiff und Terminal haben `cam: true`, damit die Kamera nicht durch Wände fährt.
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

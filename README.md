@@ -13,6 +13,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 - **Hafen im Umbau** (seit 0.59.0, wird Schritt für Schritt detaillierter): Kaimauer aus Schalbeton mit Algenkante, Fendern, Reifen, Reibehölzern, Pollern und Rettungsringen, Betonboden mit Kranschienen und Rinnen
   - **Zwei Containerkräne zum Hinaufgehen** (seit 0.60.0): neun Treppenläufe am Bein, Laufsteg auf 27 m Höhe bis zur Spitze über dem Wasser, Fahrerkabine mit Glasboden über dem Schiff
   - **Containerterminal** (seit 0.60.0): Einfahrt mit Pförtnerhaus und Schranken, Zaun mit offenem Schiebetor, nummerierte Stellplätze, erfundene Reedereien, Greifstapler, Zugmaschine mit Auflieger, Gabelstapler und Lichtmasten
+  - **Frachtschiff zum Betreten** (seit 0.61.0): 84 m lang, Landgang vom Kai aufs Deck, einmal rundherum von Heck bis Bug, Vordeck mit Ankerwinden, Außentreppen über drei Etagen bis in die Kommandobrücke mit Steuerrad, Bildschirmen, Kartentisch und Funkschrank
 - Physikalischer Himmel mit Umgebungslicht (IBL), Spiegelungen in Glasfassaden, Dunst
 - Prozedurale Texturen: Asphalt, Gehwegplatten, Rasen, Kiesdächer, 4 Fassadentypen (Putz, Backstein, Glas, Beton)
 - **Stadt mit eigenen Vierteln** (seit 0.51.0, etwa viermal so groß wie die alte): Hochhausviertel, Innenstadt, Altstadt, Weststadt, Fabrikviertel, Hafen, Strandviertel, Nordhang und Villenhügel – gebogene Straßen, Hügel, Fluss mit Brücken, Küste und Parks
@@ -173,6 +174,12 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Hafen, Teil 3: Frachtschiff (0.61.0)**
+  - Das Schiff ist komplett neu: runder Rumpf mit ausfallendem Bug, Schanzkleid, Rostläufern, Anker, Namen und Reederei, drei Ladeluken mit gestapelten Containern, Rettungsboot, Schornstein, Mast und Festmacherleinen
+  - Begehbar über den Landgang: ganzes Deck, Vordeck und Heck, Außentreppen bis zur Brücke
+  - Kommandobrücke innen mit Pult, Steuerrad, zwei Stühlen, Bildschirmen, Kartentisch, Funkschrank und Rundumblick, nachts beleuchtet
+  - Kamera fährt an Containern, Schiffswänden und Terminal-Fahrzeugen nicht mehr durch die Wand
+  - Unter Treppengeländern kann man jetzt durchgehen, ohne an der Luft hängen zu bleiben
 - **Hafen, Teil 2: Kräne und Containerterminal (0.60.0)**
   - Beide Containerkräne neu gebaut und begehbar: Treppenturm, Laufsteg am ganzen Ausleger, Kabine mit Sitz, Steuerknüppeln, Bildschirmen und Glasboden. Schritte klingen dort nach Metall
   - Terminal mit Einfahrt, Pförtnerhaus, Schranken, Zaun, Stellplatznummern und freien Gassen zum Durchfahren
@@ -491,8 +498,9 @@ js/city/houses.js   Häuser je Viertel: Baustile, Höhen, Eckhäuser, Hochhäuse
 js/city/lots.js, plots.js  Grundstücke entlang der Straßen, freigehaltene Plätze (Werkstatt, Waffenläden)
 js/city/villas.js   Villenhügel: Grundstücke, Villen, Aussichtsplatz, Sternwarte
 js/city/sights.js, parks.js, coast.js  Besondere Orte, Parks und Strand
-js/city/harbor.js   Hafen: Kaimauer, Boden, Kräne, Container, Schiff, Leuchtturm
+js/city/harbor.js   Hafen: Kaimauer, Boden, Leuchtturm; ruft Kräne, Terminal und Schiff auf
 js/city/kran.js, stege.js  Begehbare Containerkräne, Baukasten für Stahltreppen, Laufstege und Geländer
+js/city/schiff.js  Begehbares Frachtschiff mit Aufbau, Außentreppen und Kommandobrücke
 js/city/terminal.js  Containerlager, Hafenfahrzeuge, Lichtmasten, Zaun und Einfahrt
 js/city/hafentex.js, hafenteile.js  Oberflächen des Hafens (Beton, Stahl, Container, Holz …), Baukasten dafür und Schilderbogen
 js/city/ladders.js  Aussehen der Leitern
