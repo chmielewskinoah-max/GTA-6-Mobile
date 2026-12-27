@@ -12,6 +12,12 @@ export const FARBE = {
 };
 const CC = ['#b5402f', '#2f6aa0', '#3f8a5c', '#d08a2c', '#8f9498', '#6a3f7a', '#e4dfd2', '#27596b', '#8a2f2a', '#1f4a78'].map(rgb);
 
+/** erfundene Reedereien: Aufschrift (Bogen), Lack, Schriftfarbe */
+const LINIEN = [
+  { n: 'l0', c: rgb('#2a5f92'), t: [0.96, 0.96, 0.94] }, { n: 'l1', c: rgb('#b0402c'), t: [0.97, 0.95, 0.9] }, { n: 'l2', c: rgb('#dcd7ca'), t: [0.1, 0.28, 0.38] },
+  { n: 'l3', c: rgb('#2f7a58'), t: [0.97, 0.93, 0.7] }, { n: 'l4', c: rgb('#d28a24'), t: [0.13, 0.12, 0.12] },
+];
+
 export function hafenKit({ B, V, tone, rnd, pick, colliders }) {
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
   const len = (a) => Math.hypot(a[0], a[1], a[2]);
@@ -64,6 +70,14 @@ export function hafenKit({ B, V, tone, rnd, pick, colliders }) {
       if (ends) { B.tri(key, b, at(b, q, r1), at(b, p, r1), color, [0, 0, 0.1, 0, 0.1, 0.1]); B.tri(key, a, at(a, p, r), at(a, q, r), color, [0, 0, 0.1, 0, 0.1, 0.1]); }
     }
   }
+  /** Balken zwischen zwei Raumpunkten, w breit (waagerecht), h hoch; Enden geschlossen */
+  function balken(name, a, b, w, h, color, { key = 'hH' } = {}) {
+    const d = norm(sub(b, a)); const r = Math.abs(d[1]) > 0.98 ? [1, 0, 0] : norm(cross(d, [0, 1, 0])); const o = cross(r, d);
+    const p = (e, s, t) => [0, 1, 2].map((k) => e[k] + (r[k] * s * w) / 2 + (o[k] * t * h) / 2);
+    face(name, p(a, 1, -1), p(b, 1, -1), p(b, 1, 1), p(a, 1, 1), color, { key }); face(name, p(b, -1, -1), p(a, -1, -1), p(a, -1, 1), p(b, -1, 1), color, { key });
+    face(name, p(a, 1, 1), p(b, 1, 1), p(b, -1, 1), p(a, -1, 1), color, { key }); face(name, p(a, -1, -1), p(b, -1, -1), p(b, 1, -1), p(a, 1, -1), color, { key });
+    face(name, p(a, -1, -1), p(a, 1, -1), p(a, 1, 1), p(a, -1, 1), color, { key }); face(name, p(b, 1, -1), p(b, -1, -1), p(b, -1, 1), p(b, 1, 1), color, { key });
+  }
   /** Drehteil um die Hochachse: profil = [[Radius, Höhe], …] von unten nach oben; oben offen endend mit Radius 0 */
   function drum(name, x, z, prof, seg, color, { key = 'hH' } = {}) {
     const [, mu, mv] = use(name);
@@ -108,7 +122,8 @@ export function hafenKit({ B, V, tone, rnd, pick, colliders }) {
   }
   /** Container (12,19 × 2,44 × 2,59 m), along = längs in z-Richtung; Türen an einem Ende */
   function container(x, z, along, y, color = null, turn = rnd(0, 1) < 0.5) {
-    const c = color || tone(pick(CC), rnd(0.82, 1.1));
+    const m = color ? -1 : Math.floor(rnd(0, LINIEN.length * 1.6)); const linie = LINIEN[m];
+    const c = color || tone(linie ? linie.c : pick(CC), rnd(0.86, 1.08));
     const [ux, uz] = along ? [0, 1] : [1, 0]; const s = turn ? 1 : -1;
     const L = 12.19 / 2; const W = 1.22; const h = 2.59;
     const p = (u, v, k) => [x + ux * u * s - uz * v * s, y + k, z + uz * u * s + ux * v * s];
@@ -119,6 +134,13 @@ export function hafenKit({ B, V, tone, rnd, pick, colliders }) {
     face('well', p(-L, -W, 0), p(-L, W, 0), p(-L, W, h), p(-L, -W, h), c, { uv: [0, 0, 1, 0, 1, 1, 0, 1] });
     face('cdach', p(-L, W, h), p(L, W, h), p(L, -W, h), p(-L, -W, h), c, { uv: [0, 0, 1, 0, 1, 5, 0, 5] });
     if (y > -3.4) face('stahl', p(-L, -W, 0), p(L, -W, 0), p(L, W, 0), p(-L, W, 0), tone(c, 0.5));
+    if (linie) {
+      const g = p(-1, 0, 0); const r = [(g[0] - x) * -1, 0, (g[2] - z) * -1]; const R2 = [-r[0], 0, -r[2]];
+      const u = rnd(-0.8, 0.8);
+      decal(linie.n, p(u, W + 0.012, 1.45), r, [0, 1, 0], 5.6, 1.12, linie.t); decal(linie.n, p(-u, -W - 0.012, 1.45), R2, [0, 1, 0], 5.6, 1.12, linie.t);
+      const id = `id${Math.floor(rnd(0, 3.99))}`; const e = p(0, 1, 0); const E = [e[0] - x, 0, e[2] - z];
+      decal(id, p(L + 0.012, -0.58, 2.2), [-E[0], 0, -E[2]], [0, 1, 0], 0.95, 0.24, linie.t); decal(id, p(L - 0.95, W + 0.012, 2.28), r, [0, 1, 0], 1.25, 0.3, linie.t); decal(id, p(-L + 0.95, -W - 0.012, 2.28), R2, [0, 1, 0], 1.25, 0.3, linie.t);
+    }
     // Eckbeschläge
     for (const a of [-1, 1]) for (const b of [-1, 1]) for (const k of [0, h - 0.13]) { const q = p(a * (L - 0.08), b * (W - 0.07), 0); block('stahl', q[0], q[2], ux, uz, 0.2, 0.18, y + k - 0.008, y + k + 0.138, tone(c, 0.72), { key: 'hDH' }); }
     return c;
@@ -134,14 +156,14 @@ export function hafenKit({ B, V, tone, rnd, pick, colliders }) {
     const s = String(n); const w = h * 0.62;
     for (let i = 0; i < s.length; i++) { const t = (i - (s.length - 1) / 2) * w; decal(`z${s[i]}`, [0, 1, 2].map((k) => c[k] + r[k] * t), r, o, w, h, color, key); }
   }
-  return { face, flat, block, pipe, drum, ring, chain, container, decal, number, CC, sub, len, norm };
+  return { lage: (name) => HL[name][0], schild: (name) => SCHILD[name], face, flat, block, balken, pipe, drum, ring, chain, container, decal, number, CC, sub, len, norm };
 }
 
 // ---------------------------------------------------------------- Aufschriften, Schilder und Flecken
 
 /** Name → [u0, v0, u1, v1] im gemeinsamen Bogen */
 export const SCHILD = {};
-const BOGEN = 1024;
+const BOGEN = [2048, 1024];
 
 const LIST = [];
 const add = (name, w, h, draw) => LIST.push({ name, w, h, draw });
@@ -158,7 +180,28 @@ add('leiter', 120, 120, (g, w, h) => { plate(g, w, h, '#1f5c9c', '#f3f3ee'); g.s
 add('lasten', 250, 170, (g, w, h) => { plate(g, w, h, '#f2c31c', '#1b1b1b'); g.fillStyle = '#1b1b1b'; g.beginPath(); g.moveTo(62, 26); g.lineTo(108, 104); g.lineTo(16, 104); g.fill(); g.fillStyle = '#f2c31c'; g.beginPath(); g.moveTo(62, 42); g.lineTo(96, 97); g.lineTo(28, 97); g.fill(); g.fillStyle = '#1b1b1b'; g.fillRect(47, 74, 30, 17); g.fillRect(60, 52, 4, 22); text(g, 'SCHWEBENDE', 176, 48, 27, '#1b1b1b', 124); text(g, 'LASTEN', 176, 80, 32, '#1b1b1b', 124); text(g, 'Nicht unter dem Kran aufhalten', w / 2, 136, 20, '#1b1b1b', w - 26, 700); });
 add('kante', 250, 120, (g, w, h) => { plate(g, w, h, '#f2efe6', '#b3261c'); text(g, 'ABSTURZGEFAHR', w / 2, 42, 30, '#b3261c', w - 26); text(g, 'Kaikante nicht gesichert', w / 2, 80, 20, '#2a2a2a', w - 30, 600); });
 add('zutritt', 250, 170, (g, w, h) => { plate(g, w, h, '#f2efe6', '#1f4a78'); g.fillStyle = '#c0281e'; g.beginPath(); g.arc(52, 62, 34, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillRect(28, 54, 48, 16); text(g, 'HAFENGELÄNDE', 166, 48, 25, '#1f4a78', 142); text(g, 'Betreten auf', 166, 78, 20, '#2a2a2a', 140, 600); text(g, 'eigene Gefahr', 166, 102, 20, '#2a2a2a', 140, 600); text(g, 'Helm tragen · 20 km/h', w / 2, 142, 21, '#2a2a2a', w - 28, 700); });
+add('terminal', 500, 62, (g, w, h, R) => { text(g, 'MÖWENKAI TERMINAL', w / 2, h / 2 + 3, 58, '#fff', w - 8); worn(g, w, h, R, 0.5); });
 add('fischer', 330, 100, (g, w, h) => { plate(g, w, h, '#1d4f6e', '#f3f0e4'); text(g, 'FISCHEREIHAFEN', w / 2, h / 2 + 3, 40, '#f3f0e4', w - 36); });
+// Reedereien und Containernummern (weiß gemalt, Farbe kommt vom Teil)
+const ZEICHEN = [
+  (g) => { g.beginPath(); g.moveTo(10, 66); g.lineTo(40, 14); g.lineTo(56, 42); g.lineTo(70, 20); g.lineTo(96, 66); g.fill(); }, // Berge
+  (g) => { g.lineWidth = 11; for (const r of [14, 32]) { g.beginPath(); g.arc(52, 42, r, 0.4, 5.6); g.stroke(); } }, // Ringe
+  (g) => { g.beginPath(); g.ellipse(48, 44, 40, 20, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(80, 44); g.lineTo(104, 20); g.lineTo(100, 60); g.fill(); g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(28, 38, 4, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over'; }, // Wal
+  (g) => { for (let i = 0; i < 3; i++) { g.save(); g.translate(20 + i * 28, 42); g.transform(1, 0, -0.35, 1, 0, 0); g.fillRect(-8, -28, 17, 56); g.restore(); } }, // Balken
+  (g) => { g.lineWidth = 10; g.beginPath(); for (const y of [24, 46, 68]) { g.moveTo(8, y); g.quadraticCurveTo(30, y - 24, 52, y); g.quadraticCurveTo(74, y + 20, 98, y - 4); } g.stroke(); }, // Wellen
+];
+['KORVANO', 'OSTARIN', 'BLAUWAL', 'TRAVIKO', 'HULVIG'].forEach((n, i) => add(`l${i}`, 440, 88, (g, w, h, R) => { g.fillStyle = g.strokeStyle = '#fff'; ZEICHEN[i](g); text(g, n, 276, h / 2 + 4, 78, '#fff', 318); worn(g, w, h, R, 0.35); }));
+['KRVU 482117 6', 'OSTU 730254 1', 'BWLU 118906 3', 'TRKU 905541 8'].forEach((n, i) => add(`id${i}`, 190, 44, (g, w, h) => text(g, n, w / 2, h / 2 + 2, 30, '#fff', w - 6, 700)));
+for (const c of 'ABCDE') add(`z${c}`, 60, 92, (g, w, h, R) => { text(g, c, w / 2, h / 2 + 5, 92, '#fff', w - 4); worn(g, w, h, R, 1.1); });
+// Zaunfeld (Maschendraht), Schilder am Tor
+add('zaun', 250, 210, (g, w, h) => { g.strokeStyle = 'rgba(176,184,186,0.95)'; g.lineWidth = 1.5; g.beginPath(); for (let i = -h; i < w; i += 10) { g.moveTo(i, 0); g.lineTo(i + h, h); g.moveTo(i + h, 0); g.lineTo(i, h); } g.stroke(); });
+add('halt', 170, 170, (g, w, h) => { plate(g, w, h, '#f2efe6', '#b3261c'); text(g, 'HALT', w / 2, 52, 54, '#b3261c', w - 24); text(g, 'Anmeldung', w / 2, 100, 28, '#2a2a2a', w - 24, 700); text(g, 'beim Pförtner', w / 2, 132, 22, '#2a2a2a', w - 24, 600); });
+add('tempo', 120, 120, (g, w, h) => { g.fillStyle = '#c0281e'; g.beginPath(); g.arc(60, 60, 58, 0, 7); g.fill(); g.fillStyle = '#f5f3ec'; g.beginPath(); g.arc(60, 60, 44, 0, 7); g.fill(); text(g, '20', 60, 64, 58, '#1b1b1b', 80); });
+add('pfoertner', 260, 56, (g, w, h) => { plate(g, w, h, '#1f4a78', '#f3f0e4'); text(g, 'PFÖRTNER', w / 2, h / 2 + 2, 36, '#f3f0e4', w - 30); });
+add('schiff', 420, 88, (g, w, h) => text(g, 'SOLVANTA', w / 2, h / 2 + 4, 88, '#fff', w - 8));
+add('heimat', 260, 48, (g, w, h) => text(g, 'ASTERHAVN', w / 2, h / 2 + 2, 42, '#fff', w - 8, 700));
+add('wal', 120, 76, (g) => { g.fillStyle = '#fff'; ZEICHEN[2](g); });
+add('karte', 300, 160, (g, w, h, R) => { g.fillStyle = '#dfe8e6'; g.fillRect(0, 0, w, h); g.fillStyle = '#e8d9a8'; g.beginPath(); g.moveTo(0, 0); let y = 60; for (let x = 0; x <= 170; x += 12) { y += (R() - 0.55) * 14; g.lineTo(x, y); } g.lineTo(190, 0); g.fill(); g.beginPath(); g.ellipse(232, 118, 34, 15, 0.4, 0, 7); g.fill(); g.strokeStyle = 'rgba(40,80,110,0.35)'; g.lineWidth = 1; for (let i = 1; i < 10; i++) { g.beginPath(); g.moveTo(i * 30, 0); g.lineTo(i * 30, h); g.moveTo(0, i * 24); g.lineTo(w, i * 24); g.stroke(); } g.strokeStyle = '#a8326c'; g.lineWidth = 2; g.setLineDash([7, 5]); g.beginPath(); g.moveTo(60, 88); g.lineTo(150, 122); g.lineTo(270, 60); g.stroke(); g.setLineDash([]); g.strokeStyle = 'rgba(40,40,40,0.6)'; g.strokeRect(3, 3, w - 6, h - 6); });
 // Flecken und Spuren am Boden (weich)
 const soft = (g, x, y, rx, ry, a, col = '18,16,14') => { g.save(); g.translate(x, y); g.scale(rx, ry); const q = g.createRadialGradient(0, 0, 0, 0, 0, 1); q.addColorStop(0, `rgba(${col},${a})`); q.addColorStop(0.6, `rgba(${col},${a * 0.7})`); q.addColorStop(1, `rgba(${col},0)`); g.fillStyle = q; g.fillRect(-1, -1, 2, 2); g.restore(); };
 for (let k = 0; k < 3; k++) add(`oel${k}`, 160, 160, (g, w, h, R) => { for (let i = 0; i < 9; i++) { const r = 12 + R() * 30; soft(g, 50 + R() * 60, 50 + R() * 60, r, r * (0.7 + R() * 0.5), 0.25 + R() * 0.3); } for (let i = 0; i < 24; i++) { const r = 1.5 + R() * 4; soft(g, 14 + R() * 132, 14 + R() * 132, r, r, 0.6); } });
@@ -168,7 +211,7 @@ add('rostfahne', 90, 200, (g, w, h, R) => { for (let i = 0; i < 9; i++) { const 
 /** Bogen malen und Plätze verteilen (Reihen, die höchsten zuerst) */
 export function signTexture(renderer, canvasTexture) {
   const order = [...LIST].sort((a, b) => b.h - a.h);
-  return canvasTexture(renderer, BOGEN, BOGEN, (g, W, H, R) => {
+  return canvasTexture(renderer, BOGEN[0], BOGEN[1], (g, W, H, R) => {
     let x = 4; let y = 4; let row = 0;
     for (const s of order) {
       if (x + s.w + 4 > W) { x = 4; y += row + 8; row = 0; }

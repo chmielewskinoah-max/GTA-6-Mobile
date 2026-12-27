@@ -621,7 +621,11 @@ export class Ambience {
     const p = P.position;
     const v = L.STEP * clamp(0.5 + Math.sqrt(v2) / 9, 0, 1.25) * rnd(0.8, 1.1);
     const to = G.inside;
-    if (this.indoor) { SHOTS.noise(G, to, t, { f: rnd(700, 950), v: v * 0.9, len: 0.05, q: 1.2 }); SHOTS.tone(G, to, t, { f: 120, f2: 70, v: v * 0.6, len: 0.06 }); }
+    if (this.world.metalAt?.(p)) { // Gitterrost und Stahltreppe: dumpfes Scheppern mit hellem Klirren
+      const f = rnd(210, 290);
+      for (const [m, w, l] of [[1, 0.5, 0.14], [2.4, 0.26, 0.1], [5.1, 0.12, 0.07], [8.7, 0.05, 0.05]]) SHOTS.tone(G, to, t, { f: f * m, f2: f * m * 0.98, v: v * w, len: l, a: 0.002, r: l * 0.7 });
+      SHOTS.noise(G, to, t, { f: rnd(1800, 2600), v: v * 0.45, len: 0.05, q: 0.8 });
+    } else if (this.indoor) { SHOTS.noise(G, to, t, { f: rnd(700, 950), v: v * 0.9, len: 0.05, q: 1.2 }); SHOTS.tone(G, to, t, { f: 120, f2: 70, v: v * 0.6, len: 0.06 }); }
     else if ((this.world.snowAt?.(p.x, p.z)?.snow ?? 0) > 0.3) { // Schnee knirscht
       for (let i = 0; i < 4; i++) SHOTS.noise(G, to, t + i * rnd(0.018, 0.03), { f: rnd(1500, 3000), v: v * rnd(0.4, 0.9), len: 0.035, q: 1.3 });
     } else if (inTown(p.x, p.z)) SHOTS.noise(G, to, t, { f: rnd(1000, 1400), v: v * 0.75, len: 0.045, q: 0.9 });

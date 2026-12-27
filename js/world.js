@@ -435,7 +435,7 @@ export function buildWorld(scene, renderer) {
       },
     });
 
-    const FLAT = /^(c[A-Z]|h[SB]|road|mark|sidewalk|curb|lot|dirtLot|field|reeds|glassIn)/; // werfen keine Schatten
+    const FLAT = /^(c[A-Z]|h[SBX]|road|mark|sidewalk|curb|lot|dirtLot|field|reeds|glassIn)/; // werfen keine Schatten
     const meshes = [];
     for (const b of ob.values()) {
       const geo = mergeGeometries(b.geos);
@@ -558,8 +558,9 @@ export function buildWorld(scene, renderer) {
     map: TX.glowTexture(), color: 0xffc98a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending,
     depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8,
   });
-  // Lichtkegel auf dem Boden (nur nachts sichtbar), für beide Bauarten ein Netz
-  const pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(11, 11).rotateX(-Math.PI / 2), poolMat, lampSpots.length);
+  // Lichtkegel auf dem Boden (nur nachts sichtbar), für beide Bauarten ein Netz; dazu die großen der Lichtmasten am Hafen
+  const bigPools = outer.city.houses.live.pools || [];
+  const pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(11, 11).rotateX(-Math.PI / 2), poolMat, lampSpots.length + bigPools.length);
   pools.renderOrder = 2;
   pools.visible = false;
   scene.add(pools);
@@ -603,6 +604,13 @@ export function buildWorld(scene, renderer) {
       poolN++;
     });
   }
+  for (const [x, z, d, y] of bigPools) {
+    dummy.position.set(x, y + 0.03, z);
+    dummy.scale.set(d / 11, 1, d / 11);
+    dummy.updateMatrix();
+    pools.setMatrixAt(poolN++, dummy.matrix);
+  }
+  dummy.scale.set(1, 1, 1);
 
   // ---------- Stadtmöbel (Hydranten, Bänke, Mülltonnen, Schilder) und Ampeln ----------
   {
@@ -1212,6 +1220,7 @@ export function buildWorld(scene, renderer) {
 
   // ---------- Innenräume ----------
   const interiors = outer.interiors || { zones: [], interactions: [], repairZones: [] };
+  interiors.zones.push(...(outer.city.houses.live.zones || [])); // Kabinen und Räume am Hafen
   /** Kameraabstand in einem Innenraum (0 = draußen). */
   function interiorAt(x, z, y) {
     let best = 0;
@@ -1224,6 +1233,9 @@ export function buildWorld(scene, renderer) {
     }
     return best;
   }
+  /** Gitterroste, Stahltreppen, Schiffsdeck: Schritte klingen nach Metall */
+  const metall = outer.city.houses.live.metall || [];
+  const metalAt = (p) => metall.some((m) => p.x > m[0] && p.x < m[2] && p.z > m[1] && p.z < m[3] && p.y > m[4]);
   /** Nächster Aktionspunkt (Essen bestellen …) in Reichweite oder null. */
   function interactAt(pos) {
     let best = null;
@@ -1328,6 +1340,7 @@ export function buildWorld(scene, renderer) {
     /** Hochhaus mit der eigenen Wohnung: Portal und Fensterblick (apartment.js) */
     home,
     blockedAt,
+    metalAt,
     supportAt,
     ceilingAt,
     coverGrid,

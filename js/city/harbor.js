@@ -5,6 +5,9 @@ import { railCollider } from './ground.js';
 import { polyCollider } from '../polybox.js';
 import { addLadder } from '../leitern.js';
 import { hafenKit, FARBE } from './hafenteile.js';
+import { stegKit } from './stege.js';
+import { buildCrane } from './kran.js';
+import { buildTerminal } from './terminal.js';
 import { frame, STEIN, HELL, HOLZ, GRAU, DUNKEL, ROT } from './sights.js';
 
 // Hafen: Kaimauer mit Kopfbalken, Fendern, Reifen, Pollern, Rettungsringen und Leitern, Boden mit Kranschienen,
@@ -24,11 +27,10 @@ export function buildHarbor(kit) {
   quay(kit, T, b);
   ground(kit, T);
   const gy = (x, z) => (x > 556 ? Y : slabHeight(H, x, z) + CURB);
-  const steel = rgb('#d0802c'); const blue = rgb('#2f6d96');
+  const steel = rgb('#d0802c');
   // Container
   const stack = (x, z, along, n, y = Y) => { for (let i = 0; i < n; i++) container(x, z, along, y + i * 2.6); const [ex, ez] = along ? [1.22, 6.05] : [6.05, 1.22]; colliders.push({ minX: x - ex, maxX: x + ex, minZ: z - ez, maxZ: z + ez, minY: y - 1, maxY: y + n * 2.6 - 0.02 }); };
-  for (const x of [571, 573.6, 576.2, 588, 590.6]) for (let z = 341; z < 432; z += 13.2) { const n = (rnd(0, 4.4)) | 0; if (n && !(z > 385 && z < 392)) stack(x, z, true, n); }
-  for (const z of [410, 412.6]) for (const x of [612, 625, 650, 663]) { const n = (rnd(0.6, 3.4)) | 0; if (n) stack(x, z, false, n); }
+  buildTerminal(kit, T, Y);
   // Lagerhallen
   const lot = (F, u, v, w, d) => { const Q = F.rect(u, v, w, d); return [Q[0], Q[1], Q[2], Q[3]]; };
   for (const [x, z, w, d, t] of [[553, 316, 17, 38, '#9a5b45'], [556, 372, 18, 34, '#8a6a58'], [553, 418, 17, 30, '#a07a5c']]) {
@@ -38,19 +40,10 @@ export function buildHarbor(kit) {
     B.gable(P, y + 7.5, 3.4, rgb('#6f6a64'), rgb(t), { over: 0.5, side: 0.4 }); solid(P, y - 3, y + 7.5, { roof: (px) => y + 7.5 + Math.max(0, 3.4 * (1 - Math.abs(px - x) / (w / 2))) });
     out.doors.push([P[0][0], P[0][1], y]);
   }
-  // Containerbrücken auf dem Südpier
-  const crane = (x) => {
-    B.at(x, 404); const z0 = 396.5; const z1 = 415; const top = Y + 27; const c = blue;
-    for (const s of [-1, 1]) for (const z of [z0, z1]) { B.box(x + s * 7, z, 1, 0, 1.1, 1.1, Y, top, c); B.box(x + s * 7, z, 1, 0, 2.6, 1.6, Y, Y + 1.3, steel); colliders.push({ minX: x + s * 7 - 1.3, maxX: x + s * 7 + 1.3, minZ: z - 0.8, maxZ: z + 0.8, minY: Y - 1, maxY: Y + 12 }); }
-    for (const z of [z0, z1]) for (const h of [Y + 9, top - 1.2]) B.box(x, z, 1, 0, 14, 0.9, h, h + 1.2, c, 'hP', true);
-    for (const s of [-1, 1]) { B.box(x + s * 7, (z0 + z1) / 2, 0, 1, z1 - z0, 0.9, Y + 9, Y + 10.2, c, 'hP', true); beam([x + s * 7, Y + 10, z0], [x + s * 7, top - 1, z1], 0.28, c); }
-    for (const s of [-1, 1]) { B.box(x + s * 2.2, 385, 0, 1, 82, 1, top, top + 1.6, c, 'hP', true); beam([x + s * 2.2, top + 13, z0], [x + s * 2.2, top + 1.6, 348], 0.16, GRAU); beam([x + s * 2.2, top + 13, z0], [x + s * 2.2, top + 1.6, 372], 0.16, GRAU); beam([x + s * 2.2, top + 13, z0], [x + s * 2.2, top + 1.6, 424], 0.16, GRAU); beam([x + s * 2.2, top + 1, z0], [x + s * 2.2, top + 13.4, z0], 0.35, c); beam([x + s * 2.2, top + 1, z1], [x + s * 2.2, top + 13, z0], 0.25, c); }
-    for (let z = 346; z < 425; z += 6) B.box(x, z, 1, 0, 4, 0.4, top + 0.5, top + 1, c, 'hP', true);
-    B.box(x, z1 - 2, 1, 0, 5, 7, top + 1.6, top + 5, HELL); const t = 366; B.box(x, t, 1, 0, 5, 3, top - 0.6, top, steel, 'hP', true); B.box(x + 1.2, t + 3, 1, 0, 1.8, 2, top - 2.8, top - 0.2, rgb('#dfe5e8'), 'hP', true); B.box(x + 1.2, t + 1.98, 1, 0, 1.5, 0.06, top - 2.2, top - 0.9, DUNKEL);
-    const h = top - 12; for (const [u, v] of [[-1, -0.8], [1, -0.8], [-1, 0.8], [1, 0.8]]) B.box(x + u, t + v, 1, 0, 0.06, 0.06, h + 0.5, top, DUNKEL, 'hD'); B.box(x, t, 1, 0, 12, 2.2, h, h + 0.5, steel, 'hP', true); container(x, t, false, h - 2.6);
-    live.beacons.push({ x, y: top + 14, z: z0 });
-  };
-  crane(632); crane(664);
+  // Containerbrücken auf dem Südpier, begehbar
+  const S = stegKit(kit, T);
+  buildCrane(kit, T, S, Y, { x: 632, t: 379, last: 15.5, nr: 1, farbe: rgb('#2f6d96'), container: rgb('#c4452f') });
+  buildCrane(kit, T, S, Y, { x: 664, t: 366, last: 19, nr: 2, farbe: rgb('#2f6d96') });
   // Frachtschiff am Südpier
   {
     const cx = 652; const cz = 380.6; const len = 82; const bw = 7; const deck = SEA + 6.6; const sea = SEA - 2.5; B.at(cx, cz);
@@ -80,7 +73,7 @@ export function buildHarbor(kit) {
   for (const [x, z, r] of [[618, 334, 0], [634, 334.3, 0.04], [651, 334, -0.03], [667, 334.4, 0.03], [614, 300, 3.1], [640, 300.2, 3.16]]) { live.boats.push({ kind: 'fischer', x, z, rot: r }); colliders.push({ minX: x - 5, maxX: x + 5, minZ: z - 1.6, maxZ: z + 1.6, minY: SEA - 3, maxY: SEA + 1.1 }); }
   // Kisten, Laternen
   for (let i = 0; i < 26; i++) { const x = rnd(606, 672); const z = pick([322, 324, 326]) + rnd(-0.6, 0.6); const s = rnd(0.7, 1.1); B.at(x, z); B.box(x, z, Math.cos(i), Math.sin(i), s, s, Y, Y + s * 0.8, tone(HOLZ, rnd(0.8, 1.3))); colliders.push({ minX: x - s / 2, maxX: x + s / 2, minZ: z - s / 2, maxZ: z + s / 2, minY: Y - 1, maxY: Y + s * 0.8, cam: false }); }
-  for (const [x, z] of [[600, 296], [601, 338], [601, 362], [601, 384], [600, 430], [640, 306], [668, 306], [640, 416], [672, 416], [582, 334], [582, 436], [583, 390]]) live.lamps.push([x, z, z > 390 ? Math.PI : -Math.PI / 2, Y, 0]);
+  for (const [x, z] of [[600, 296], [601, 338], [601, 362], [601, 384], [600, 430], [640, 306], [668, 306], [640, 416], [672, 416], [575.4, 332.6], [582, 438]]) live.lamps.push([x, z, z > 390 ? Math.PI : -Math.PI / 2, Y, 0]);
   place('hafen', 'Hafen', 590, 345, '⚓');
   B.sector = null;
 }

@@ -11,6 +11,8 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 - **Natürliche Bewegungen** (seit 0.57.0/0.58.0): Gehen, Rennen, Sprinten, Springen und Landen mit festen Füßen am Boden, dazu Wassertreten, Brustschwimmen und Kraulen
 - **Leitern** (seit 0.59.0): An Hafen und Fluss führen 24 Leitern aus dem Wasser. Hinschwimmen genügt, die Figur greift zu und klettert Sprosse für Sprosse; Joystick hoch/runter, Sprint = schneller, Springen = loslassen. Von oben bringt die Taste „Leiter“ wieder hinunter. Beim Schwimmen zeigt ein Pfeil die nächste Leiter
 - **Hafen im Umbau** (seit 0.59.0, wird Schritt für Schritt detaillierter): Kaimauer aus Schalbeton mit Algenkante, Fendern, Reifen, Reibehölzern, Pollern und Rettungsringen, Betonboden mit Kranschienen und Rinnen
+  - **Zwei Containerkräne zum Hinaufgehen** (seit 0.60.0): neun Treppenläufe am Bein, Laufsteg auf 27 m Höhe bis zur Spitze über dem Wasser, Fahrerkabine mit Glasboden über dem Schiff
+  - **Containerterminal** (seit 0.60.0): Einfahrt mit Pförtnerhaus und Schranken, Zaun mit offenem Schiebetor, nummerierte Stellplätze, erfundene Reedereien, Greifstapler, Zugmaschine mit Auflieger, Gabelstapler und Lichtmasten
 - Physikalischer Himmel mit Umgebungslicht (IBL), Spiegelungen in Glasfassaden, Dunst
 - Prozedurale Texturen: Asphalt, Gehwegplatten, Rasen, Kiesdächer, 4 Fassadentypen (Putz, Backstein, Glas, Beton)
 - **Stadt mit eigenen Vierteln** (seit 0.51.0, etwa viermal so groß wie die alte): Hochhausviertel, Innenstadt, Altstadt, Weststadt, Fabrikviertel, Hafen, Strandviertel, Nordhang und Villenhügel – gebogene Straßen, Hügel, Fluss mit Brücken, Küste und Parks
@@ -171,6 +173,12 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Hafen, Teil 2: Kräne und Containerterminal (0.60.0)**
+  - Beide Containerkräne neu gebaut und begehbar: Treppenturm, Laufsteg am ganzen Ausleger, Kabine mit Sitz, Steuerknüppeln, Bildschirmen und Glasboden. Schritte klingen dort nach Metall
+  - Terminal mit Einfahrt, Pförtnerhaus, Schranken, Zaun, Stellplatznummern und freien Gassen zum Durchfahren
+  - Greifstapler, Zugmaschine mit Auflieger, Gabelstapler, Paletten, Fässer, Leitkegel und 24 m hohe Lichtmasten, die nachts den Platz beleuchten
+  - Container tragen Namen und Nummern von fünf erfundenen Reedereien
+  - Der Lichtstrahl des Leuchtturms läuft weich aus statt als harte helle Fläche
 - **Hafen, Teil 1: Kaimauer, Boden und Leitern (0.59.0)**
   - **Leitern statt Zauberei**: Bisher zog sich die Figur an jeder noch so hohen Mauer von allein hinauf. Jetzt gibt es 24 echte Leitern (12 im Hafen, 12 in den Kaimauern am Fluss) mit gelben Haltegriffen. Die Figur greift abwechselnd mit Hand und Fuß auf jede Sprosse, steigt oben über die Kante, klettert auch wieder hinunter und kann abspringen. Dazu leises Metall bei jedem Tritt. Flache Ufer und Kanten bis gut einen Meter gehen weiter ohne Leiter
   - **Wegweiser im Wasser**: Beim Schwimmen zeigt ein kleiner Pfeil Richtung und Entfernung zur nächsten Leiter; vor einer hohen Mauer wird er orange
@@ -484,6 +492,8 @@ js/city/lots.js, plots.js  Grundstücke entlang der Straßen, freigehaltene Plä
 js/city/villas.js   Villenhügel: Grundstücke, Villen, Aussichtsplatz, Sternwarte
 js/city/sights.js, parks.js, coast.js  Besondere Orte, Parks und Strand
 js/city/harbor.js   Hafen: Kaimauer, Boden, Kräne, Container, Schiff, Leuchtturm
+js/city/kran.js, stege.js  Begehbare Containerkräne, Baukasten für Stahltreppen, Laufstege und Geländer
+js/city/terminal.js  Containerlager, Hafenfahrzeuge, Lichtmasten, Zaun und Einfahrt
 js/city/hafentex.js, hafenteile.js  Oberflächen des Hafens (Beton, Stahl, Container, Holz …), Baukasten dafür und Schilderbogen
 js/city/ladders.js  Aussehen der Leitern
 js/city/sightslive.js  Bewegliches daran: Riesenrad, Turmuhren, Brunnen, Boote, Leuchtfeuer

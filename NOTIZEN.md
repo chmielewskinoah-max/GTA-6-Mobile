@@ -934,6 +934,18 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - `B.sector` legt den Hafen in zwei Kacheln statt sechs (spart Zeichenaufrufe). Danach wieder auf null setzen.
 - `wetSurface(…, { macro })`: große helle/dunkle Bereiche in Weltkoordinaten, damit man die Wiederholung des Bodens nicht sieht.
 
+### Kräne und Terminal (0.60.0, js/city/kran.js, stege.js, terminal.js)
+
+- `stegKit(kit, T)`: `plate([x0, z0, x1, z1], y, { zu })` (Gitterrost mit Geländer an den Seiten n/s/w/o), `flight(x0, x1, za, zb, ya, yb)`
+  (Treppenlauf entlang z, begehbar über eine schräge `roof`-Fläche statt einzelner Stufen) und `rail(Punkte)`. Alles achsparallel.
+  Lichte Laufbreite mindestens 1,05 m, sonst bleibt die Figur (Radius 0,35) an Pfosten hängen.
+- Kran: `buildCrane(…, { x, t, last, nr, farbe, container })`, t = z der Laufkatze und damit der Kabine, last = Höhe des Greifers. Schienen z 396,5 und 415.
+- `live.zones` = Räume mit kurzer Kamera (kommen in world.js zu den Innenräumen), `live.metall` = Kästen, in denen Schritte nach Metall klingen
+  (`world.metalAt`), `live.pools` = große Lichtflecken unter Lichtmasten.
+- Neuer Topf `hX` = klares Fensterglas. `T.balken(a, b, w, h)` = schräger Kasten. Schilderbogen jetzt 2048 × 1024.
+- Reedereien stehen in `LINIEN` (hafenteile.js); Namen sind erfunden. `HOCH` in terminal.js = Stapelhöhen je Stellplatz, `null` = freie Gasse zur Einfahrt.
+- Leuchtfeuer: Kegel mit kleinem Shader, Helligkeit fällt zum Rand und nach außen ab.
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

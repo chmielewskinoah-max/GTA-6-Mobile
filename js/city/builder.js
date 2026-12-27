@@ -29,6 +29,7 @@ const LAYOUT = {
   hH: { uv: 2, tint: 3, lay: 1 },       // Hafen: gemalte Oberflächen (hafentex.js), Schicht = this.layer
   hDH: { uv: 2, tint: 3, lay: 1 },      // dasselbe für feine Teile (nur in der Nähe)
   hB: { uv: 2, tint: 3, lay: 1 },       // dasselbe flach auf dem Boden (Linien, Schienen, Kanten), kein Schatten
+  hX: { color: 3 },                     // klares Fensterglas (Kran, Schiff), kein Schatten
   hS: { uv: 2, color: 3 },              // Aufschriften und Flecken (hafenteile.js), durchsichtig
 };
 

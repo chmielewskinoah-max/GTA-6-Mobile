@@ -204,11 +204,16 @@ export class SightsLive {
   // ---------- Leuchtfeuer
   beamBuild(scene) {
     const b = this.live.beam; const len = 190;
-    const g = new THREE.BufferGeometry(); const p = []; const c = [];
-    for (const s of [1, -1]) for (let i = 0; i < 8; i++) { const a0 = (i / 8) * TAU; const a1 = ((i + 1) / 8) * TAU; const w = 11; p.push(0, 0, 0, s * len, Math.sin(a0) * w * 0.7, Math.cos(a0) * w, s * len, Math.sin(a1) * w * 0.7, Math.cos(a1) * w); c.push(0.5, 0.46, 0.34, 0, 0, 0, 0, 0, 0); }
-    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
-    this.beam = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
-    this.beam.position.set(b.x, b.y, b.z); this.beam.visible = false; this.beam.renderOrder = 4;
+    // zwei offene Kegel; zum Rand und nach außen hin weich auslaufend, damit man keine Kante sieht
+    const cone = (s) => new THREE.CylinderGeometry(7.5, 0.5, len, 28, 1, true).rotateZ(-s * Math.PI / 2).translate((s * len) / 2, 0, 0);
+    const g = mergeGeometries([cone(1), cone(-1)]);
+    this.beam = new THREE.Mesh(g, new THREE.ShaderMaterial({
+      transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+      uniforms: { k: { value: 0 }, len: { value: len } },
+      vertexShader: 'varying float vT; varying vec3 vN; varying vec3 vP; uniform float len; void main() { vT = abs(position.x) / len; vec4 p = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vP = p.xyz; gl_Position = projectionMatrix * p; }',
+      fragmentShader: 'varying float vT; varying vec3 vN; varying vec3 vP; uniform float k; void main() { float d = length(vP); float e = abs(dot(normalize(vN), vP / d)); float f = 1.0 - vT; float a = k * pow(e, 2.6) * f * f * smoothstep(1.0, 22.0, d) * 0.42; gl_FragColor = vec4(vec3(1.0, 0.9, 0.7) * a, a); }',
+    }));
+    this.beam.position.set(b.x, b.y, b.z); this.beam.visible = false; this.beam.renderOrder = 4; this.beam.frustumCulled = false;
     scene.add(this.beam);
   }
 
@@ -247,7 +252,7 @@ export class SightsLive {
     }
     if (this.beam) {
       this.beam.visible = night > 0.25;
-      if (this.beam.visible) { this.beam.rotation.y = t * 0.55; this.beam.material.opacity = Math.min(1, night) * 0.55; }
+      if (this.beam.visible) { this.beam.rotation.y = t * 0.55; this.beam.material.uniforms.k.value = Math.min(1, night); }
     }
   }
 }

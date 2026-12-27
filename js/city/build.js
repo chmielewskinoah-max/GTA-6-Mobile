@@ -66,6 +66,7 @@ function houseMaterials(renderer, nightLights) {
     hDH: hafen.teile,
     hB: hafen.boden,
     hS: signMaterial(renderer, canvasTexture),
+    hX: new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.2, roughness: 0.06, metalness: 0.3, depthWrite: false }),
     hF: facadeMaterial(renderer, nightLights.city),
     hR: wetSurface(new THREE.MeshStandardMaterial({ map: roofTexture(renderer), vertexColors: true, roughness: 0.95 }), { puddles: 0.5 }),
     hT: bounceLight(new THREE.MeshStandardMaterial({ map: roofTileTexture(renderer), vertexColors: true, roughness: 0.85 }), nightLights.city),
