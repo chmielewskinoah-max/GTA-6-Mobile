@@ -11,6 +11,9 @@ export const SCHIFF = { x: 651.5 + CDX, z: 379.4 + CDZ };
 export const ZAUN = 424;
 export const TOR = { x: 557.4, z: 432 };
 
+/** offene Lagerhalle, First entlang z, Tore in beiden Giebeln */
+export const HALLE = { x0: 542, x1: 562, z0: 352, z1: 392 };
+
 /** Höhe der Kaifläche ohne Bordsteinhöhe, wie sie gezeichnet wird (an der Hafenstraße knapp unter dem Gehweg) */
 export const kaiGrund = (H, x, z) => slabHeight(H, x, z) - (x < 540 && z < 444 ? 0.05 : 0);
 

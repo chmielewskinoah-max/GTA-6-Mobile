@@ -15,6 +15,9 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 - **Hafen** (0.59.0–0.63.0 komplett neu gebaut, seit 0.65.0 gut 60 % größer): von Norden nach Süden Fischerpier mit Leuchtturm, ruhiges Fischereibecken, Mittelpier, tiefes Containerbecken und langer Containerpier; Kaimauer aus Schalbeton mit Algenkante, Fendern, Reifen, Reibehölzern, Pollern und Rettungsringen
   - **Weite Asphaltflächen** (seit 0.65.0) mit Fahrspuren, Pfeilen, Parkplätzen, Lkw-Warteplätzen und Sperrflächen; Betonplatten nur noch an der Kaikante und auf den Piers
   - **Weiche Übergänge** (seit 0.65.0): Grünstreifen mit Bäumen zur Hafenstraße, breite Zufahrt vom Südring zum Terminal, im Süden ausgefranster Asphalt, Schotter, Dünen mit Gras, große Steine am Wasser und ein Strandweg, den man auch mit dem Auto fahren kann
+  - **Alter Drehkran** (seit 0.66.0) auf dem Mittelpier, das Wahrzeichen des Hafens: unter seinem Portal fahren die Autos hindurch, über Treppen im Gitterturm geht es zur Galerie in 17 m Höhe und über eine Leiter bis zum Maschinenhaus. Daneben Stückgut: Kisten, Rohre, Stahlrollen, Holz, Fässer
+  - **Tanklager** (seit 0.66.0) an der Einfahrt: sechs Tanks hinter einem Schutzwall, Wendeltreppe bis aufs Dach mit Steg zum Nachbartank, Pumpen, dazu eine Rohrbrücke quer durch den Containerhafen bis zu den Verladearmen an der Kante; ein Tanklaster wartet auf seinem Platz
+  - **Offene Lagerhalle** (seit 0.66.0): zu Fuß und mit dem Auto durch beide Tore; Hochregale voller Paletten, Laderampe mit Auffahrt, Stapler, Büro und ein Lkw-Auflieger, in den man hineingehen kann. Nachts ist sie hell beleuchtet
   - **Zwei Containerkräne zum Hinaufgehen** (seit 0.60.0): neun Treppenläufe am Bein, Laufsteg auf 27 m Höhe bis zur Spitze über dem Wasser, Fahrerkabine mit Glasboden über dem Schiff
   - **Containerterminal** (seit 0.60.0): Einfahrt mit Pförtnerhaus und Schranken, Zaun mit offenem Schiebetor, nummerierte Stellplätze, erfundene Reedereien, Greifstapler, Zugmaschine mit Auflieger, Gabelstapler und Lichtmasten
   - **Frachtschiff zum Betreten** (seit 0.61.0): 84 m lang, Landgang vom Kai aufs Deck, einmal rundherum von Heck bis Bug, Vordeck mit Ankerwinden, Außentreppen über drei Etagen bis in die Kommandobrücke mit Steuerrad, Bildschirmen, Kartentisch und Funkschrank
@@ -181,6 +184,12 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schnee bremst nur noch halb so stark**: Die Haftung im Tiefschnee steigt von 42 % auf 71 %, auf geräumtem Schnee von 65 % auf 82,5 % (trockener Asphalt = 100 %). Von 0 auf 60 km/h im Tiefschnee jetzt 1,7 statt 2,9 s, Bremsweg aus 60 km/h 4,9 statt 7,5 m
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
+
+- **Großer Hafen, Teil 2 (0.66.0)**
+  - Alter Drehkran auf dem Mittelpier, begehbar bis zum Maschinenhaus, mit Gitterausleger, Haken und Stückgut ringsum
+  - Tanklager mit Wendeltreppe, Steg, Pumpen, Rohrbrücke, Verladearmen und Tanklaster
+  - Die mittlere Halle ist jetzt offen und zum Durchfahren: Regale, Laderampe, Büro, Auflieger
+  - Die Rampe von der Hafenstraße zur Halle ist kürzer, damit die Halle eben steht; der Greifstapler gibt die Quergasse frei
 
 - **Großer Hafen, Teil 1 (0.65.0)**
   - Gut 60 % mehr Fläche nach Süden und Osten; die Stadt bleibt unverändert
@@ -534,6 +543,11 @@ js/city/harbor.js   Hafen: Kaimauer und Hallen; ruft Boden, Ufer, Kräne, Termin
 js/city/hafenplan.js  Lageplan: Bodenbelag, Schiffsplatz, Verschiebung des Containerpiers, Tor
 js/city/hafenboden.js  Fahrspuren, Pfeile, Parkplätze, Kranschienen, Rinnen, Flicken
 js/city/suedufer.js  Ränder zum Land: Asphaltkante, Steine, Dünengras, Lattenzaun, Strandgut, Grünstreifen
+js/city/altkran.js  Alter Drehkran auf dem Mittelpier: Portal, Turm mit Treppe, Galerie, drehbarer Aufbau, Ausleger
+js/city/tanklager.js  Tanks, Schutzwall, Wendeltreppe, Pumpen, Rohrbrücke, Verladearme, Tanklaster
+js/city/lagerhalle.js  Offene Lagerhalle: Wände, Dach, Regale, Laderampe, Auflieger, Büro
+js/city/stueckgut.js  Paletten, Kisten, Fässer, Holz, Rohre, Stahlrollen
+js/city/fahrzeuge.js  Bauteile für stehende Hafenfahrzeuge (Räder, Kabine, Stapler)
 js/city/kran.js, stege.js  Begehbare Containerkräne, Baukasten für Stahltreppen, Laufstege und Geländer
 js/city/schiff.js  Begehbares Frachtschiff mit Aufbau, Außentreppen und Kommandobrücke
 js/city/fischerei.js  Fischereihafen: Tor, Fischhalle, Markt, Wärterhaus, Arbeitskante, Bootssteg

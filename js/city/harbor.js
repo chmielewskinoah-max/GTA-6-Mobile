@@ -11,7 +11,11 @@ import { buildFishery, STEG } from './fischerei.js';
 import { buildLighthouse } from './leuchtturm.js';
 import { buildYard } from './hafenboden.js';
 import { buildShore } from './suedufer.js';
-import { CDX, CDZ } from './hafenplan.js';
+import { buildOldCrane } from './altkran.js';
+import { gutKit } from './stueckgut.js';
+import { buildTanks } from './tanklager.js';
+import { buildStore } from './lagerhalle.js';
+import { CDX, CDZ, HALLE } from './hafenplan.js';
 import { frame, STEIN } from './sights.js';
 
 // Hafen: Kaimauer mit Kopfbalken, Fendern, Reifen, Pollern, Rettungsringen und Leitern; dazu Kräne, Container,
@@ -27,12 +31,13 @@ export function buildHarbor(kit) {
   const T = hafenKit(kit);
   const b = BLOCKS.find((q) => q.use === 'hafen'); const Y = KAI;
   // vier Teile, damit nur gezeichnet wird, was im Bild ist: Fischerei, Mitte, Containerhafen, Ufer
-  B.sector = (x, z) => [3, z > 519 || (x < 518 && z > 440) ? 4 : z < 346 ? 1 : z < 421 ? 2 : 3];
+  // dazu das Innere der offenen Lagerhalle, das von weitem niemand sieht
+  B.sector = (x, z) => [3, z > 519 || (x < 518 && z > 440) ? 4 : z < 346 ? 1 : z < 421 ? 2 : 3, x > HALLE.x0 && x < HALLE.x1 && z > HALLE.z0 && z < HALLE.z1 ? 5 : 0];
   quay(kit, T, b);
   buildYard(kit, T, Y);
   buildTerminal(kit, T, Y);
   const gy = (x, z) => (x > 556 ? Y : slabHeight(H, x, z) + CURB);
-  for (const [x, z, w, d, t, rot] of [[553, 316, 17, 38, '#9a5b45', Math.PI / 2], [552, 372, 20, 40, '#8a6a58', Math.PI / 2], [577, 509.6, 12, 30, '#a07a5c', 0]]) warehouse(kit, gy, x, z, w, d, t, rot);
+  for (const [x, z, w, d, t, rot] of [[553, 316, 17, 38, '#9a5b45', Math.PI / 2], [577, 509.6, 12, 30, '#a07a5c', 0]]) warehouse(kit, gy, x, z, w, d, t, rot);
   // Containerbrücken auf dem Containerpier, begehbar
   const S = stegKit(kit, T);
   buildCrane(kit, T, S, Y, { x: 632 + CDX, t: 379 + CDZ, last: 15.5, nr: 1, farbe: rgb('#2f6d96'), container: rgb('#c4452f') });
@@ -42,11 +47,27 @@ export function buildHarbor(kit) {
   buildFishery(kit, T, S, Y);
   buildLighthouse(kit, T, S, Y, 681, 317);
   buildShore(kit, T, Y);
+  // Mittelpier: alter Drehkran über der Fahrbahn, Stückgut daneben
+  buildOldCrane(kit, T, S, Y, { x: 636, z: 399, dir: 1.2 });
+  const gut = gutKit(kit, T); mittelpier(gut, Y);
+  buildStore(kit, T, S, gut, Y);
+  buildTanks(kit, T, S, Y);
   // Laternen (Straßenleuchten; die Flächen beleuchten die Lichtmasten, terminal.js)
   const W = -Math.PI / 2;
   for (const [x, z, r] of [[600, 296, W], [601, 338, W], [601, 364, W], [640, 306, W], [668, 306, W], [575.4, 336.6, W], [606, 381, 0], [634, 381, 0], [662, 381, 0], [634, 417.4, Math.PI], [662, 417.4, Math.PI], [601, 428, W], [601, 454, W], [640, 503.6, Math.PI], [684, 503.6, Math.PI], [528.4, 452.4, Math.PI], [541, 420.4, 0]]) live.lamps.push([x, z, r, gy(x, z), 0]);
   place('hafen', 'Hafen', 590, 400, '⚓');
   B.sector = null;
+}
+
+/** Stückgut auf dem Mittelpier: Kisten und Holz im Norden, Rohre, Rollen und Säcke im Süden; die Fahrbahn (z 394–404) bleibt frei */
+function mittelpier(g, Y) {
+  for (const [x, z, l, w, h, nr, q] of [[619.6, 387.2, 3.2, 2.2, 2.3, 4, 0], [619.4, 390.5, 2.4, 1.8, 1.6, 7, 0], [623, 388.4, 2.0, 2.0, 1.9, 2, 1], [650.4, 386.4, 3.6, 2.4, 2.6, 9, 0], [650, 390.2, 2.2, 1.7, 1.5, 3, 0], [653.6, 387.6, 1.8, 2.6, 2.1, 5, 1]]) g.kiste(x, Y, z, l, w, h, { nr, ux: q ? 0 : 1, uz: q });
+  g.kiste(619.2, Y + 2.32, 387.1, 1.6, 1.5, 1.2);
+  for (const [x, y] of [[624.8, 0], [626.4, 0], [625.6, 0.94]]) g.holz(x, Y + y, 385.4, 5.2, { ux: 0, uz: 1, n: 6, m: 4 });
+  g.rohre(621.6, Y, 409, 9, { n: 6 }); g.rohre(621.6, Y, 413.8, 7, { n: 4, r: 0.36, c: FARBE.rot });
+  for (const [x, z] of [[628.6, 409.2], [630.6, 409.2], [632.6, 409.2], [629.6, 412.6], [631.6, 412.6]]) g.rolle(x, Y, z, {});
+  for (const [x, z, art, h] of [[638.4, 409, 'saecke', 1.05], [640, 409, 'saecke', 1.2], [638.4, 410.6, 'saecke', 0.85], [640, 410.6, 'folie', 1.2], [651.2, 409.4, 'faesser', 1], [652.8, 409.4, 'faesser', 1], [651.2, 411, 'faesser', 1], [654.4, 409.6, 'kartons', 1.3], [654.4, 411.2, 'leer', 0], [649.4, 409.6, 'folie', 1.1]]) g.palette(x, Y, z, art, h, { fest: true });
+  for (const [x, z] of [[647.2, 409], [647.3, 409.7], [646.7, 409.4], [656.2, 390.2], [656.9, 390.1]]) g.fass(x, Y, z);
 }
 
 /** Geschlossene Lagerhalle: Sockel, Tore, Lichtband, Satteldach; rot = 0: First entlang x, sonst entlang z */

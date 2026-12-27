@@ -415,9 +415,12 @@ const mixed = new Map(); // Zelle → [Blocknummern / 'R'-Viereckindizes]
   RIM.forEach((r, i) => { edge([r.a, r.b, r.c, r.d], -1 - i); });
 }
 
-/** Höhe des Hafenkais: eben, an der Hafenstraße eine Rampe auf Straßenhöhe (südlich der Straße ganz eben) */
+/** Höhe des Hafenkais: eben, an der Hafenstraße eine Rampe auf Straßenhöhe (südlich der Straße ganz eben, an der offenen Lagerhalle kürzer) */
 export const SLAB_Y = 1.7;
-export const slabHeight = (H, x, z) => lerp(H(Math.min(x, 556), z), SLAB_Y, Math.max(smooth(533.5, 549, x), smooth(442, 456, z)));
+export const slabHeight = (H, x, z) => {
+  const halle = smooth(338, 347, z) * (1 - smooth(397, 406, z));
+  return lerp(H(Math.min(x, 556), z), SLAB_Y, Math.max(smooth(533.5, lerp(549, 541, halle), x), smooth(442, 456, z)));
+};
 
 /** Brücke über dem Fluss: { line, d, x, z, tx, tz } wenn (x, z) auf Fahrbahn oder Brückengehweg liegt, sonst null */
 export function bridgeAt(x, z, m = 0) {

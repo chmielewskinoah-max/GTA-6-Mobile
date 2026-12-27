@@ -94,7 +94,7 @@ export function buildYard(kit, T, Y) {
   for (let i = 0; i <= 3; i++) linie([530, 440 + i * 3.6], [548, 440 + i * 3.6]); for (let i = 0; i < 3; i++) flat('lkw', 545.6, 441.8 + i * 3.6, Math.PI / 2, 2.3, 1.0, FARBE.weiss);
 
   // ---------------------------------------------------------- Aufschriften, Ölflecken, Bremsspuren
-  flat('kai1', 596, 322, Math.PI / 2, 5.6, 1.9); flat('kai2', 632, 390, 0, 5.6, 1.9); flat('kai3', 596, 445, Math.PI / 2, 5.6, 1.9);
+  flat('kai1', 596, 322, Math.PI / 2, 5.6, 1.9); flat('kai2', 659.4, 399, Math.PI / 2, 5.6, 1.9); flat('kai3', 596, 445, Math.PI / 2, 5.6, 1.9);
   const FL = [[566, 602, 300, 336, 7], [563, 602, 340, 420, 14], [604, 662, 382, 416, 10], [532, 556, 424, 444, 6], [566, 602, 440, 504, 13], [607, 706, 477, 503, 14], [606, 684, 303, 326, 12]];
   // Flicken im Asphalt: gleichmäßig verteilt, nie gestapelt; dazu lange vergossene Risse
   const TEER = [0.14, 0.14, 0.14];

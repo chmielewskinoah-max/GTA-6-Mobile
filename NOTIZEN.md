@@ -1012,6 +1012,17 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - **Schilderbogen:** Plätze werden an der tiefsten freien Stelle vergeben; bei „Schilderbogen voll“ kleinere Schilder oder `BOGEN` vergrößern.
 - Tests: `g1.js` (alle Fahrspuren frei), `kw.js`, `sw.js`, `fw.js` (Kran, Schiff, Fischereihafen ablaufen), `ob3.js` (Bild von oben).
 
+### Großer Hafen Teil 2 (0.66.0, js/city/altkran.js, tanklager.js, lagerhalle.js, stueckgut.js, fahrzeuge.js)
+
+- **Drehkran:** steht bei (636, 399) über der Fahrbahn des Mittelpiers. Alles unter dem Aufbau ist achsparallel, der Aufbau ist um `dir` gedreht (`p(u, v, h)`), Hindernisse dort als `polyCollider`. Zwischen Galerie (`GAL`) und Unterseite des Aufbaus (`DREH − 1`) müssen mindestens 2 m bleiben.
+- **Tanktreppe:** ein Collider mit `roof`-Funktion über dem Winkel (`dreh`), dazu Sperren unter den ersten Stufen – gleiches Muster wie im Leuchtturm.
+- **Lagerhalle:** Maße in `HALLE` (hafenplan.js). Der Boden dort ist eben, weil `slabHeight()` (plan.js) die Rampe zur Hafenstraße zwischen z 338 und 406 verkürzt.
+- **Innenraum nur aus der Nähe:** `B.sector` gibt als dritten Wert ein eigenes Netz für `hDH`-Teile an (Zeile 5 = Halle, sichtbar bis 95 m, world.js).
+- **Holzfarbe:** Das Holzbild ist dunkel. Für helles Holz `HOLZ` aus stueckgut.js nehmen; „stoff“ hat weiße Streifen (Markise) und taugt nicht für Säcke.
+- **Schilderbogen** ist jetzt 2048 × 1152.
+- **Bilder im Test:** Der Schatten reicht nur rund 46 m um den Spieler. Steht die Figur woanders als die freie Kamera, endet er mitten im Bild – das ist kein Fehler im Spiel.
+- Tests: `nk.js` (T=kran, tank, halle: alles ablaufen), `g1.js` (Fahrspuren, auch durch Halle und unter dem Kran), `hp.js`.
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

@@ -164,7 +164,7 @@ export function hafenKit({ B, V, tone, rnd, pick, colliders }) {
 
 /** Name → [u0, v0, u1, v1] im gemeinsamen Bogen */
 export const SCHILD = {};
-const BOGEN = [2048, 1024];
+const BOGEN = [2048, 1152];
 
 const LIST = [];
 const add = (name, w, h, draw) => LIST.push({ name, w, h, draw });
@@ -205,6 +205,13 @@ const ZEICHEN = [
 ['KRVU 482117 6', 'OSTU 730254 1', 'BWLU 118906 3', 'TRKU 905541 8'].forEach((n, i) => add(`id${i}`, 190, 44, (g, w, h) => text(g, n, w / 2, h / 2 + 2, 30, '#fff', w - 6, 700)));
 for (const c of 'ABCDE') add(`z${c}`, 60, 92, (g, w, h, R) => { text(g, c, w / 2, h / 2 + 5, 92, '#fff', w - 4); worn(g, w, h, R, 1.1); });
 // Zaunfeld (Maschendraht), Schilder am Tor
+// Mittelpier, Lagerhalle und Tanklager
+add('altkran', 260, 56, (g, w, h, R) => { text(g, 'TRAGLAST 12 t', w / 2, h / 2 + 3, 46, '#f1ead6', w - 10); worn(g, w, h, R, 0.8); });
+add('kran3', 260, 56, (g, w, h, R) => { text(g, 'MÖWENKAI  3', w / 2, h / 2 + 3, 48, '#f1ead6', w - 8); worn(g, w, h, R, 0.9); });
+add('kiste', 116, 86, (g, w, h, R) => { g.strokeStyle = '#29231d'; g.lineWidth = 5; g.lineCap = 'round'; for (const x of [22, 46]) { g.beginPath(); g.moveTo(x, 60); g.lineTo(x, 16); g.moveTo(x - 9, 27); g.lineTo(x, 15); g.lineTo(x + 9, 27); g.stroke(); } g.beginPath(); g.moveTo(8, 72); g.lineTo(60, 72); g.stroke(); g.beginPath(); g.moveTo(74, 16); g.lineTo(104, 16); g.quadraticCurveTo(104, 40, 89, 44); g.quadraticCurveTo(74, 40, 74, 16); g.moveTo(89, 44); g.lineTo(89, 68); g.moveTo(76, 70); g.lineTo(102, 70); g.stroke(); worn(g, w, h, R, 0.9); });
+add('lager2', 420, 78, (g, w, h, R) => { text(g, 'LAGERHALLE 2', w / 2, h / 2 + 4, 76, '#fff', w - 8); worn(g, w, h, R, 0.5); });
+add('tanklager', 330, 100, (g, w, h) => { plate(g, w, h, '#1f4a78', '#f3f0e4'); text(g, 'TANKLAGER', w / 2, 38, 44, '#f3f0e4', w - 36); text(g, 'Zutritt nur mit Helm', w / 2, 74, 22, '#f2c31c', w - 40); });
+add('feuer', 170, 170, (g, w, h) => { plate(g, w, h, '#f2efe6', '#b3261c'); g.strokeStyle = '#1b1b1b'; g.lineWidth = 9; g.beginPath(); g.moveTo(58, 92); g.lineTo(112, 44); g.stroke(); g.fillStyle = '#e0701c'; g.beginPath(); g.ellipse(117, 36, 8, 13, 0.5, 0, 7); g.fill(); g.strokeStyle = '#c0281e'; g.lineWidth = 10; g.beginPath(); g.arc(85, 66, 44, 0, 7); g.moveTo(54, 35); g.lineTo(116, 97); g.stroke(); text(g, 'FEUERGEFAHR', w / 2, 138, 25, '#b3261c', w - 22); });
 add('zaun', 250, 210, (g, w, h) => { g.strokeStyle = 'rgba(176,184,186,0.95)'; g.lineWidth = 1.5; g.beginPath(); for (let i = -h; i < w; i += 10) { g.moveTo(i, 0); g.lineTo(i + h, h); g.moveTo(i + h, 0); g.lineTo(i, h); } g.stroke(); });
 add('halt', 170, 170, (g, w, h) => { plate(g, w, h, '#f2efe6', '#b3261c'); text(g, 'HALT', w / 2, 52, 54, '#b3261c', w - 24); text(g, 'Anmeldung', w / 2, 100, 28, '#2a2a2a', w - 24, 700); text(g, 'beim Pförtner', w / 2, 132, 22, '#2a2a2a', w - 24, 600); });
 add('tempo', 120, 120, (g, w, h) => { g.fillStyle = '#c0281e'; g.beginPath(); g.arc(60, 60, 58, 0, 7); g.fill(); g.fillStyle = '#f5f3ec'; g.beginPath(); g.arc(60, 60, 44, 0, 7); g.fill(); text(g, '20', 60, 64, 58, '#1b1b1b', 80); });

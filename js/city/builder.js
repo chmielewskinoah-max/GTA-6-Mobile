@@ -47,15 +47,15 @@ export class Builder {
   /** Kachel festlegen, in der die folgenden Teile landen (Mittelpunkt des Hauses) */
   at(x, z) {
     const f = this.sector?.(x, z); // eigene Einteilung (Hafen), damit er nicht auf sechs Kacheln verteilt wird
-    this.ox = f ? f[0] : Math.floor(x / TILE); this.oz = f ? f[1] : Math.floor(z / TILE);
+    this.ox = f ? f[0] : Math.floor(x / TILE); this.oz = f ? f[1] : Math.floor(z / TILE); this.nah = f?.[2]; // nah: eigenes Netz für feine Teile (Innenraum)
     return this;
   }
 
   bag(key) {
-    const k = `${key}_${this.ox}_${this.oz}`;
+    const oz = key === 'hDH' && this.nah || this.oz; const k = `${key}_${this.ox}_${oz}`;
     let b = this.tiles.get(k);
     if (!b) {
-      b = { key, x: (this.ox + 0.5) * TILE, z: (this.oz + 0.5) * TILE, p: [], n: [] };
+      b = { key, x: (this.ox + 0.5) * TILE, z: (oz + 0.5) * TILE, p: [], n: [] };
       for (const a of Object.keys(LAYOUT[key])) b[a] = [];
       this.tiles.set(k, b);
     }

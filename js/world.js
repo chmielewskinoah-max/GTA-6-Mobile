@@ -455,7 +455,7 @@ export function buildWorld(scene, renderer) {
       m.castShadow = !FLAT.test(b.key);
       m.matrixAutoUpdate = false;
       scene.add(m);
-      const o = { m, x0: b.ci * b.cell, z0: b.cj * b.cell, x1: (b.ci + 1) * b.cell, z1: (b.cj + 1) * b.cell, far: b.key.startsWith('hD') ? 170 : b.key.startsWith('hS') ? 260 : Infinity }; // feine Hausteile nur in der Nähe
+      const o = { m, x0: b.ci * b.cell, z0: b.cj * b.cell, x1: (b.ci + 1) * b.cell, z1: (b.cj + 1) * b.cell, far: b.key.startsWith('hD') ? (b.key === 'hDH' && b.cj === 5 ? 95 : 170) : b.key.startsWith('hS') ? 260 : Infinity }; // feine Hausteile nur in der Nähe
       if (o.far < Infinity) { // echte Ausdehnung: der Hafen teilt seine Teile anders ein als in Kacheln
         geo.computeBoundingBox();
         const q = geo.boundingBox;
