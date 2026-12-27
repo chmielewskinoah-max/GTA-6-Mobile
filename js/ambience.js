@@ -252,6 +252,31 @@ export const SHOTS = {
     const n = Math.random() < 0.6 ? 1 : 2;
     for (let i = 0; i < n; i++) for (const [f, k] of [[92, 0.6], [138.5, 0.45], [185, 0.25], [277, 0.12]]) SHOTS.tone(G, to, t + i * 3.4, { f, f2: f * 0.985, v: v * k, len: n > 1 ? 2.4 : 3.6, type: 'sawtooth', a: 0.25, r: 0.7 });
   },
+  scheppern(G, to, t, v) {
+    // Zaunfeld oder Tor wird umgerissen: dumpfer Schlag, dann klappern Rohre und Maschendraht nach
+    SHOTS.noise(G, to, t, { f: 190, f2: 90, v: v * 2.2, len: 0.16, q: 0.8, buf: 'pink' });
+    SHOTS.noise(G, to, t, { f: 2100, f2: 1300, v: v * 1.3, len: 0.09, q: 0.6 });
+    for (const [f, k, l] of [[318, 0.5, 0.5], [747, 0.34, 0.42], [1290, 0.22, 0.34], [2230, 0.12, 0.26]]) SHOTS.tone(G, to, t, { f: f * rnd(0.95, 1.05), v: v * k, len: l, a: 0.002, r: l * 0.8 });
+    let d = 0.05;
+    for (let i = 0; i < 15; i++) {
+      const w = v * (1 - i / 17) * rnd(0.35, 1);
+      const f = rnd(620, 1500);
+      for (const [k, q] of [[1, 0.26], [2.62, 0.16], [4.9, 0.08]]) SHOTS.tone(G, to, t + d, { f: f * k, f2: f * k * 0.99, v: w * q, len: 0.09, a: 0.001, r: 0.07 });
+      SHOTS.noise(G, to, t + d, { f: rnd(3400, 6800), v: w * 0.7, len: 0.05, q: 0.9 });
+      d += rnd(0.03, 0.1) * (1 + i * 0.09);
+    }
+  },
+  rasseln(G, to, t, v) {
+    // kurz am Zaun gerüttelt oder ein Teil schlägt auf
+    let d = 0;
+    for (let i = 0, n = 5 + ((Math.random() * 3) | 0); i < n; i++) {
+      const w = v * (1 - i / (n + 1)) * rnd(0.5, 1);
+      const f = rnd(700, 1700);
+      for (const [k, q] of [[1, 0.24], [2.7, 0.13]]) SHOTS.tone(G, to, t + d, { f: f * k, v: w * q, len: 0.07, a: 0.001, r: 0.06 });
+      SHOTS.noise(G, to, t + d, { f: rnd(3000, 6200), v: w * 0.6, len: 0.045, q: 0.9 });
+      d += rnd(0.035, 0.085);
+    }
+  },
   platsch(G, to, t, v) { SHOTS.noise(G, to, t, { f: rnd(420, 760), f2: rnd(240, 330), v, len: rnd(0.25, 0.5), a: 0.06, q: 1.1, buf: 'pink' }); if (Math.random() < 0.5) SHOTS.tone(G, to, t + 0.12, { f: rnd(300, 420), f2: rnd(520, 700), v: v * 0.25, len: 0.07, a: 0.01, r: 0.04 }); },
   leine(G, to, t, v) { const f = rnd(1500, 2300); for (let i = 0, n = 2 + ((Math.random() * 3) | 0); i < n; i++) for (const [k, w] of [[1, 1], [2.7, 0.45]]) SHOTS.tone(G, to, t + i * rnd(0.22, 0.3), { f: f * k, v: v * w * (1 - i * 0.18), len: 0.12, a: 0.002, r: 0.1 }); },
   piep(G, to, t, v) { SHOTS.tone(G, to, t, { f: 1240, v, len: 0.42, type: 'square', a: 0.01, r: 0.03 }); },
@@ -293,7 +318,7 @@ export const SHOTS = {
 };
 
 // Lautstärke der Laute mit festem Ort (laut) und Tastkreise für das Wasser (ufer)
-const LAUT = { moewe: 0.55, fluegel: 0.5, piep: 0.07, hupe: 0.22, knister: 0.5, platsch: 1, leine: 0.16 };
+const LAUT = { moewe: 0.55, fluegel: 0.5, piep: 0.07, hupe: 0.22, knister: 0.5, platsch: 1, leine: 0.16, scheppern: 0.5, rasseln: 0.32 };
 const UFER = [[6, 1], [16, 0.75], [36, 0.42]];
 
 const NOTE = (n) => 440 * 2 ** ((n - 69) / 12);

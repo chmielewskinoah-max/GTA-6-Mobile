@@ -6,7 +6,7 @@ import { KAI } from './city/harbor.js';
 import { DECK } from './city/schiff.js';
 import { SEA } from './city/plan.js';
 import { STEG } from './city/fischerei.js';
-import { canvasTexture } from './textures.js';
+import { canvasTexture, glowTexture } from './textures.js';
 import { Moewen } from './moewen.js';
 import { Stapler } from './stapler.js';
 
@@ -512,11 +512,7 @@ export class HafenLeben {
   /** Lichtfleck am Boden (Taschenlampe, Stapler): flache Scheibe, die sich aufaddiert. */
   fleck(i, x, y, z, h, b, l, k) {
     const F = this.flecken ||= [0, 1].map(() => {
-      this.fleckBild ||= canvasTexture(this.renderer, 64, 64, (g, w) => {
-        const v = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
-        v.addColorStop(0, '#ffffff'); v.addColorStop(0.35, '#9a9a9a'); v.addColorStop(0.7, '#262626'); v.addColorStop(1, '#000000');
-        g.fillStyle = v; g.fillRect(0, 0, w, w);
-      });
+      this.fleckBild ||= glowTexture([[0, 1], [0.35, 0.32], [0.7, 0.02], [1, 0]]);
       const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: this.fleckBild, color: 0xffe9b8, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, fog: false }));
       m.userData.outdoor = true;
       m.renderOrder = 3;

@@ -296,7 +296,7 @@ export class CarController {
       return;
     }
 
-    if (this.state === 'foot' && this.player.ladder) { // auf der Leiter gibt es nur hoch, runter und springen
+    if (this.state === 'foot' && (this.player.ladder || this.player.hoch)) { // auf der Leiter gibt es nur hoch, runter und springen
       this.setPair(null);
       this.setButton('');
       this.shards.update(dt);

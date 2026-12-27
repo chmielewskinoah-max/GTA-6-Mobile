@@ -9,6 +9,7 @@ import { GroundCover } from './groundcover.js';
 import { buildRoadNetwork, buildRoadMeshes } from './roads.js';
 import { planOutskirts, buildOutskirts, buildTrees } from './outskirts.js';
 import { Breakables, PROP_GEOS, paintGeo } from './breakables.js';
+import { bauZaeune } from './zaun.js';
 import { Bales } from './bales.js';
 import { TrafficSignals } from './signals.js';
 import { Rooms } from './rooms.js';
@@ -644,6 +645,7 @@ export function buildWorld(scene, renderer) {
       }, colliders);
     }
   }
+  bauZaeune(brk, colliders, outer.city.houses.live.zaeune);
   const signals = new TrafficSignals(brk, colliders, { junctions: street.signals });
   for (const lift of outer.plan.ski.lifts) {
     lift.towers.forEach((t, i) => { if (i % 2 === 0) nightLights.beacons.push({ x: lift.ax + lift.ux * t.s, y: t.h + 0.6, z: lift.az + lift.uz * t.s, p: 0.5, s: 1.7 }); });
@@ -963,6 +965,40 @@ export function buildWorld(scene, renderer) {
       best = top;
     }
     return best;
+  }
+
+  /**
+   * Zum Hochklettern (hochziehen.js): höchste Oberkante über (x, z) bis yMax, auf die jemand mit den Füßen
+   * auf Höhe fuss von der Seite hinaufkommt. zu = etwas Höheres versperrt den Weg (Hauswand, Laterne, fahrende Dinge).
+   * vor = Bodenhöhe einen Schritt davor: nur ein senkrechter Absatz im Gelände zählt als Kante, kein Hang.
+   */
+  const _kante = { y: -Infinity, boden: 0, c: null, car: null, zu: false };
+  function oberkante(x, z, fuss, yMax, vor = null) {
+    const o = _kante;
+    o.y = -Infinity; o.c = o.car = null; o.zu = false;
+    const boden = o.boden = groundHeightAt(x, z, yMax);
+    if (vor !== null && boden - vor > 0.4) o.y = boden;
+    const in_ = (c) => {
+      if (x < c.minX || x > c.maxX || z < c.minZ || z > c.maxZ) return false;
+      if (c.poly) return insidePoly(c, x, z);
+      if (!c.obb) return true;
+      const dx = x - c.cx;
+      const dz = z - c.cz;
+      return Math.abs(dx * c.ux + dz * c.uz) <= c.hl && Math.abs(-dx * c.uz + dz * c.ux) <= c.hw;
+    };
+    let hoch = Infinity; // Unterkante von etwas, das höher ist als erreichbar
+    for (const c of nearby(x, z)) {
+      if (c.solid === false || c.soft || c.maxY <= o.y || !in_(c)) continue;
+      if (c.maxY > yMax) { if (c.minY < hoch) hoch = c.minY; continue; }
+      if (c.roof !== undefined) { hoch = Math.min(hoch, c.minY); continue; }
+      o.y = c.maxY;
+      o.c = c;
+    }
+    for (const c of dynamic) if (c.solid !== false && c.maxY > fuss + 0.4 && c.minY < yMax && in_(c)) o.zu = true;
+    const a = welt.carSupport ? welt.carSupport(x, z, yMax) : null;
+    if (a && a.y > o.y) { o.y = a.y; o.c = null; o.car = a.car; }
+    if (hoch < Math.max(o.y, fuss) + 1.7) o.zu = true;
+    return o;
   }
 
   /**
@@ -1327,7 +1363,7 @@ export function buildWorld(scene, renderer) {
   // Startzustand ohne Baubudget (alles in Sichtweite sofort)
   terrain.update(new THREE.Vector3(0, 0, 0), viewDist, Infinity);
 
-  return {
+  const welt = {
     colliders,
     groundHeightAt,
     waterDepthAt,
@@ -1346,6 +1382,7 @@ export function buildWorld(scene, renderer) {
     blockedAt,
     metalAt,
     supportAt,
+    oberkante,
     ceilingAt,
     coverGrid,
     carSupport: null, // (x, z, yMax) → { y, car } – Autodächer (setzt main.js)
@@ -1409,6 +1446,7 @@ export function buildWorld(scene, renderer) {
       city,
     },
   };
+  return welt;
 }
 
 /** Nach oben zeigende Dreiecke einer Weltraum-Geometrie als (x, z)-Liste mit Begrenzung ablegen. */

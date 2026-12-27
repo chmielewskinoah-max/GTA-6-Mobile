@@ -86,6 +86,10 @@ export class Breakables {
     this.traffic = null;
     this.onExplosion = null;   // (x, y, z, power) – Zapfsäule explodiert
     this.onBreak = null;       // (item) – z. B. Ampel kaputt
+    this.onKlang = null;       // (Art, x, y, z, Stärke) – Scheppern von Zaun, Tor, Schranke
+    this.auge = null;          // Kamera-Position: abgerissene Zäune stehen erst wieder, wenn man weit weg ist
+    this.kaputt = [];          // Zäune und Tore, die später wieder aufgestellt werden
+    this.kaputtT = 0;
     this.active = [];          // Wasserfontänen, Brände
     this.pieceMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide });
     this.pieceGeos = new Map();
@@ -230,19 +234,26 @@ export class Breakables {
     col.solid = false;
     col.cam = false;
     col.camPush = false;
+    if (it.wieder) {
+      it.alt = (it.refs || []).map(([k, i]) => { const m = new THREE.Matrix4(); (k.mesh || k).getMatrixAt(i, m); return m; });
+      it.seit = 0;
+      this.kaputt.push(it);
+    }
     for (const [k, i] of it.refs || []) {
       const mesh = k.mesh || k;
       mesh.setMatrixAt(i, HIDDEN);
       mesh.instanceMatrix.needsUpdate = true;
     }
     it.hide?.();
+    it.bruch?.(vx, vz);
+    if (it.klang) this.onKlang?.(it.klang, it.x, it.y + it.h / 2, it.z, Math.min(1, 0.45 + sp / 22));
     const fx = this.fx;
     if (!fx) return;
     const y = it.y;
     // Trümmerteil fliegt weg
     if (it.piece) {
       const geo = typeof it.piece === 'function' ? it.piece() : it.piece;
-      const mesh = new THREE.Mesh(geo, this.pieceMat);
+      const mesh = new THREE.Mesh(geo, it.pieceMat || this.pieceMat);
       mesh.castShadow = true;
       // Schwerpunkt: Geometrie dorthin verschieben
       if (!geo.boundingBox) geo.computeBoundingBox();
@@ -259,9 +270,13 @@ export class Breakables {
       const w = new THREE.Vector3(vz / l, 0, -vx / l).multiplyScalar(-tip).add(new THREE.Vector3((rnd() - 0.5) * 2, (rnd() - 0.5) * 3, (rnd() - 0.5) * 2));
       fx.pieces.add(mesh, {
         p: p0, q: _q, v: new THREE.Vector3(vx * (blast ? 1 : 0.9), vy, vz * (blast ? 1 : 0.9)), w,
-        life: 5 + rnd() * 2, mass: it.mass, bounce: 0.2,
+        life: (it.wieder ? 13 : 5) + rnd() * 2, mass: it.mass, bounce: 0.2,
         onEnd: () => g2.dispose(),
-        onHit: (pc, s) => { if (s > 4 && it.metal) fx.sparks(pc.p.x, pc.p.y, pc.p.z, 3, { speed: 2 }); },
+        onHit: (pc, s) => {
+          if (s > 4 && it.metal) fx.sparks(pc.p.x, pc.p.y, pc.p.z, 3, { speed: 2 });
+          // Blech und Draht scheppern bei jedem Aufschlag nach
+          if (it.klang && s > 1.6 && pc.life < (pc.klangT ?? Infinity) - 0.22) { pc.klangT = pc.life; this.onKlang?.('rasseln', pc.p.x, pc.p.y, pc.p.z, Math.min(1, s / 7)); }
+        },
       });
     }
     // Effekte je Art
@@ -272,6 +287,9 @@ export class Breakables {
       fx.dust(it.x, y, it.z, 3, 0.6);
     } else if (t === 'fence') {
       fx.debris(it.x, y + 0.6, it.z, 8, { color: [0x8b6e50, 0x6b5440], size: 0.12, long: 3, flat: 0.5, speed: 2 + sp * 0.25, up: 3, life: 6, vx: vx * 0.3, vz: vz * 0.3 });
+    } else if (t === 'zaun' || t === 'schranke') {
+      fx.sparks(it.x, y + 0.7, it.z, 10, { speed: 3 });
+      fx.dust(it.x, y, it.z, 2, 0.5);
     } else if (t === 'hedge') {
       fx.leaves(it.x, y + 0.5, it.z, 26, 0x3f6a2e);
       fx.debris(it.x, y + 0.5, it.z, 8, { color: [0x3f6a2e, 0x2f5222, 0x5b4630], size: 0.1, speed: 2 + sp * 0.2, up: 3, life: 6, vx: vx * 0.3, vz: vz * 0.3 });
@@ -292,7 +310,37 @@ export class Breakables {
     this.onBreak?.(it);
   }
 
+  /** Abgerissene Zäune und Tore stehen wieder: nach einer Weile, außer Sichtweite, wenn nichts mehr im Weg ist. */
+  aufstellen(dt) {
+    if ((this.kaputtT -= dt) > 0) return;
+    this.kaputtT = 1;
+    const A = this.auge;
+    for (let n = this.kaputt.length - 1; n >= 0; n--) {
+      const it = this.kaputt[n];
+      it.seit += 1;
+      if (it.seit < 40 || !A || Math.hypot(A.x - it.x, A.z - it.z) < 90) continue;
+      const T = this.traffic;
+      const frei = (c) => (c.parked || c.active) && Math.hypot(c.x - it.x, c.z - it.z) < it.hl + 3.2;
+      if (T && (T.parked.some(frei) || T.cars.some(frei))) continue;
+      this.kaputt.splice(n, 1);
+      this.heilen(it);
+    }
+  }
+
+  heilen(it) {
+    it.broken = false;
+    it.col.solid = true;
+    it.refs.forEach(([k, i], j) => {
+      const mesh = k.mesh || k;
+      mesh.setMatrixAt(i, it.alt[j]);
+      mesh.instanceMatrix.needsUpdate = true;
+    });
+    it.alt = null;
+    it.heil?.();
+  }
+
   update(dt) {
+    if (this.kaputt.length) this.aufstellen(dt);
     const fx = this.fx;
     if (!fx) return;
     for (let i = this.active.length - 1; i >= 0; i--) {

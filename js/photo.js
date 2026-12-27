@@ -355,7 +355,7 @@ export class PhotoMode {
   // ---------------------------------------------------------------- Figur
 
   canPose() {
-    return this.carCtl.state === 'foot' && !this.survival.ragdolled && !this.survival.dead && !this.player.swimming && !this.player.ladder && this.seen;
+    return this.carCtl.state === 'foot' && !this.survival.ragdolled && !this.survival.dead && !this.player.swimming && !this.player.ladder && !this.player.hoch && this.seen;
   }
 
   joints() {

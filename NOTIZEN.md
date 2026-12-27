@@ -989,6 +989,17 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - Leistung: 15–45 Zeichenaufrufe und 0,03 ms mehr, wenn alles besetzt ist (`hp.js`).
 - Tests: `hl.js` (Wege, Stapler-Runde, Flucht, Uhrzeiten, Regen, Weggehen), `hs.js` (Pegel), `lebbild.sh` (Bilder mit Leuten).
 
+### Klettern und Zäune (0.64.0, js/hochziehen.js, zaun.js)
+
+- **Hochziehen:** zweites Springen in der Luft setzt `player.greifT` (0,4 s); so lange sucht `kante()` je Bild vor der Figur. `world.oberkante(x, z, fuss, yMax, vor)` liefert die
+  höchste erreichbare Oberkante; `zu` = etwas Höheres versperrt den Weg. Dächer von Gebäuden mit Innenraum (`c.roof`) und bewegliche Hindernisse zählen als Sperre.
+  Schmaler als 0,5 m = drübersteigen (`drueber`), sonst draufstellen. Zustand: `player.hoch` (wie `player.ladder` in driving, gunplay, photo gesperrt), Abbruch: `lassLos()`.
+- **Bewegung:** Bilder in `HOCH` und `DRUEBER` (Lage gegenüber der Vorderkante), dazwischen weiche Kurve. Wer schon hoch in der Luft ist, überspringt die unteren Bilder.
+- **Zäune:** Liste `live.zaeune` (Stadt/Hafen) und `FLUG` in zaun.js: `{ a, b, y, tor }` oder `{ schranke, hin, y, l, hoch }`. Alles sind Einträge in breakables.js mit `wieder: true`
+  (nach 40 s und 90 m Abstand wieder da, wenn kein Auto im Weg steht), `klang`, `bruch`/`heil` (Pfosten knicken um und stehen wieder auf).
+- **Lichtflecken nie auf eine Leinwand malen:** Safari rastert weiche, durchsichtige Verläufe je Farbkanal anders → bunte Punkte. `alphaTexture()` in textures.js rechnet die Pixel selbst.
+- Tests: `hz.sh <zaun|container|auto|x,z,richtung>` (Filmstreifen), `ha.js` (28.000 Stellen auf der ganzen Karte), `zt.js` (Zaun umfahren, Wiederaufbau), `fz.js` (Flugplatz).
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

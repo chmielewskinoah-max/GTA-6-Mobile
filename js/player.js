@@ -6,6 +6,7 @@ import { Gang } from './gang.js';
 import { Schwimmen } from './schwimmen.js';
 import { Klettern } from './klettern.js';
 import { Aufstieg, ABSTAND, SPROSSE } from './leitern.js';
+import { Hochziehen, kante } from './hochziehen.js';
 
 const RUN_SPEED = 6.5;      // Joystick voll ausgelenkt
 const SPRINT_SPEED = 10.5;
@@ -47,6 +48,12 @@ export class Player {
     this.swimming = false;
     this.climb = null;      // sich an einer niedrigen Kante aus dem Wasser ziehen: { x, y, z, t, dur, … }
     this.ladder = null;     // Aufstieg (leitern.js), solange die Figur an einer Leiter klettert
+    this.hoch = null;       // zieht sich gerade irgendwo hoch: Kante (hochziehen.js)
+    this.greifT = 0;        // zweites Mal Springen gedrückt: so lange wird noch nach einer Kante gesucht
+    this.absprung = 0;      // Höhe, von der zuletzt abgesprungen wurde
+    this.onGriff = null;    // (Kante) – hat zugegriffen
+    this.onKante = null;    // vor einer Kante abgesprungen, die nur mit Hochziehen geht (Tipp beim ersten Mal)
+    this.griffe = 0;        // zählt Handgriffe beim Hochziehen (Geräusch: ambience.js)
     this.reachFor = null;   // schwimmt gerade an eine Leiter heran
     this.stick = null;      // Joystick hoch/runter (−1 … 1) für die Leiter, setzt main.js
     this.rungs = 0;         // zählt gegriffene Sprossen (Geräusch: ambience.js)
@@ -80,6 +87,7 @@ export class Player {
     this.gang = new Gang(this.rig, this.figRig);
     this.swim = new Schwimmen(this.rig, this.figRig);
     this.kletter = new Klettern(this.rig, this.figRig);
+    this.zieh = new Hochziehen(this.rig, this.figRig);
     this.swim.splash = (side, front, k) => {
       const p = this.position;
       const s = Math.sin(this.heading);
@@ -111,7 +119,7 @@ export class Player {
     const { armL, armR } = this.rig;
     const hold = ski || state === 'ride' || state === 'fly' ? 1 : state === 'foot' && this.onGround && !this.swimming ? 0.55 * Math.min(1, Math.max(0, Math.hypot(this.velocity.x, this.velocity.z) - 4) / 4) : 0;
     const fist = (g) => g?.faust ?? Math.max(hold, g?.w || 0);
-    if (this.ladder) this.fig.grip(armL.zug.faust ?? 1, armR.zug.faust ?? 1, dt);
+    if (this.ladder || this.hoch) this.fig.grip(armL.zug.faust ?? 1, armR.zug.faust ?? 1, dt);
     else this.fig.grip(fist(armL.grip), fist(armR.grip), dt);
     this.happyT = Math.max(0, this.happyT - dt);
     this.fig.frohZiel = this.happyT > 0 || this.smile ? 1 : 0;
@@ -150,6 +158,7 @@ export class Player {
     // im flachen Wasser (Teich, Bach) langsamer waten
     if (this.climb) return this.updateClimb(dt);
     if (this.ladder) return this.updateLadder(dt, mx, mz, sprint, jump, world);
+    if (this.hoch) return this.updateHoch(dt, world);
     const wet = world.waterDepthAt ? world.waterDepthAt(this.position.x, this.position.z, this.position.y + 0.4) : 0;
     if (wet > SWIM_DEPTH) {
       const wl = world.waterLevelAt(this.position.x, this.position.z);
@@ -176,9 +185,19 @@ export class Player {
       if (this.supportBelow(world, nx, nz, this.position.y + STEP_HEIGHT) < this.position.y - 0.05) this.velocity.x = this.velocity.z = 0;
     }
 
+    // zweimal Springen vor einem Hindernis: hochklettern (auch kurz bevor man es erreicht)
+    if (jump && !this.onGround) this.greifT = 0.4;
+    else if (this.greifT > 0) this.greifT -= dt;
+    if (this.greifT > 0 && this.zieh && this.greifen(mx, mz, mag, world)) return this.updateHoch(dt, world);
     if (jump && this.onGround) {
       this.velocity.y = JUMP_VELOCITY;
       this.onGround = false;
+      this.absprung = this.position.y;
+      this.greifT = 0;
+      if (this.onKante && this.zieh && world.oberkante) {
+        const K = this.vorKante(mx, mz, mag, world);
+        if (K && K.y - this.position.y > 1.4) this.onKante();
+      }
     }
     this.velocity.y -= GRAVITY * dt;
 
@@ -386,6 +405,69 @@ export class Player {
     R.hips.position.y = damp(R.hips.position.y, 0.95, 10, dt);
   }
 
+  // ---------- Hochziehen (hochziehen.js)
+
+  /** Kante in Laufrichtung (im Stand: Blickrichtung), an der man sich hochziehen kann */
+  vorKante(mx, mz, mag, world) {
+    const p = this.position;
+    const dx = mag > 0.3 ? mx / mag : Math.sin(this.heading);
+    const dz = mag > 0.3 ? mz / mag : Math.cos(this.heading);
+    return kante(world, p, this.onGround ? p.y : Math.min(this.absprung, p.y), dx, dz);
+  }
+
+  /** Ist eine Kante in Reichweite? Dann zugreifen. */
+  greifen(mx, mz, mag, world) {
+    if (!world.oberkante || this.aimHeading !== null) return false;
+    const p = this.position;
+    const K = this.vorKante(mx, mz, mag, world);
+    if (!K) return false;
+    K.h = this.heading;
+    this.hoch = K;
+    this.greifT = 0;
+    this.standCar = null;
+    if (K.car) K.c0 = { x: K.car.x, z: K.car.z };
+    this.zieh.start(K, p.y - K.y, (p.x - K.x) * K.nx + (p.z - K.z) * K.nz);
+    return true;
+  }
+
+  updateHoch(dt, world) {
+    const K = this.hoch;
+    const Z = this.zieh;
+    const p = this.position;
+    // Auto fährt weg oder jemand hat die Figur versetzt: loslassen
+    if (K.car && Math.hypot(K.car.x - K.c0.x, K.car.z - K.c0.z) > 0.25) return this.lassLos();
+    if (Math.hypot(p.x - K.x, p.z - K.z) > 2.5) return this.lassLos();
+    const J = Z.schritt(dt);
+    p.set(K.x + K.nx * J.z, K.y + J.y, K.z + K.nz * J.z);
+    this.heading = lerpAngle(this.heading, Math.atan2(K.nx, K.nz), 1 - Math.exp(-14 * dt));
+    this.object.rotation.set(0, this.heading, 0);
+    this.velocity.set(0, 0, 0);
+    this.onGround = true;
+    this.raised = false;
+    if (!Z.gegriffen && Z.t >= Z.griffT) { Z.gegriffen = true; this.griffe++; this.onGriff?.(K); }
+    Z.pose(dt);
+    if (Z.t < Z.dauer) return;
+    this.lassLos(K.drueber ? 1.6 : 0);
+    if (!K.drueber) {
+      p.y = Math.max(K.y - 0.3, this.supportBelow(world, p.x, p.z, p.y + 0.4));
+      this.onGround = true;
+      this.raised = true;
+      this.velocity.set(0, 0, 0);
+    }
+  }
+
+  /** Hochziehen beenden (oben, drüber oder unterbrochen) */
+  lassLos(vor = 0) {
+    const K = this.hoch;
+    if (!K) return;
+    this.hoch = null;
+    this.greifT = 0;
+    this.absprung = this.position.y;
+    this.velocity.set(K.nx * vor, 0, K.nz * vor);
+    this.onGround = false;
+    if (this.gang) { this.rig.walk.b = 0; this.gang.gy.first = true; }
+  }
+
   // ---------- Leitern
 
   /** Schwimmend an die Leiter heran: aufrichten, umdrehen, zugreifen */
@@ -427,6 +509,7 @@ export class Player {
 
   /** Loslassen: abspringen (push) oder einfach fallen */
   dropLadder(push = 0) {
+    this.lassLos();
     const A = this.ladder;
     this.reachFor = null;
     if (!A) return;

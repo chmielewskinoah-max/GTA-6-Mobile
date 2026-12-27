@@ -191,18 +191,40 @@ export function palmBarkTexture(renderer) {
 
 // ---------------------------------------------------------------- Licht
 
-/** Weicher, runder Lichtfleck (für Laternen am Boden). */
-export function glowTexture() {
-  const [c, g] = makeCanvas(128, 128);
-  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  grad.addColorStop(0, 'rgba(255,255,255,1)');
-  grad.addColorStop(0.35, 'rgba(255,255,255,0.55)');
-  grad.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 128, 128);
-  const t = new THREE.CanvasTexture(c);
+/**
+ * Überall dieselbe Farbe, nur die Deckkraft ändert sich: Pixel selbst rechnen statt auf eine Leinwand malen.
+ * Safari (iPhone, iPad) rastert weiche Verläufe je Farbkanal etwas anders – in den großen Lichtflecken am Hafen
+ * wurden daraus bunte Punkte. alpha(x, y) mit x nach rechts und y nach unten.
+ */
+export function alphaTexture(w, h, alpha, [r, g, b] = [255, 255, 255]) {
+  const d = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const o = ((h - 1 - y) * w + x) * 4;
+      d[o] = r; d[o + 1] = g; d[o + 2] = b;
+      d[o + 3] = Math.round(Math.max(0, Math.min(1, alpha(x, y))) * 255);
+    }
+  }
+  const t = new THREE.DataTexture(d, w, h);
   t.colorSpace = THREE.SRGBColorSpace;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = true;
+  t.needsUpdate = true;
   return t;
+}
+
+/** Weicher runder Lichtfleck (Laternen am Boden, Scheinwerfer von Weitem). stops = [Abstand 0…1, Deckkraft] von der Mitte nach außen */
+export function glowTexture(stops = [[0, 1], [0.35, 0.55], [1, 0]]) {
+  const n = 128;
+  return alphaTexture(n, n, (x, y) => {
+    const r = Math.min(1, Math.hypot(x + 0.5 - n / 2, y + 0.5 - n / 2) / (n / 2));
+    let i = 0;
+    while (i < stops.length - 2 && r > stops[i + 1][0]) i++;
+    const [r0, a0] = stops[i];
+    const [r1, a1] = stops[i + 1];
+    return a0 + ((a1 - a0) * (r - r0)) / (r1 - r0);
+  });
 }
 
 /**
@@ -213,8 +235,6 @@ export function glowTexture() {
 export function beamTexture() {
   const W = 256;
   const H = 512;
-  const [c, g] = makeCanvas(W, H);
-  const img = g.createImageData(W, H);
   let max = 0;
   const vals = new Float32Array(W * H);
   for (let y = 0; y < H; y++) {
@@ -232,15 +252,7 @@ export function beamTexture() {
       if (v > max) max = v;
     }
   }
-  for (let i = 0; i < W * H; i++) {
-    const v = Math.pow(vals[i] / max, 0.85);
-    img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = 255;
-    img.data[i * 4 + 3] = Math.round(v * 255);
-  }
-  g.putImageData(img, 0, 0);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
+  return alphaTexture(W, H, (x, y) => Math.pow(vals[y * W + x] / max, 0.85));
 }
 
 // ---------------------------------------------------------------- Umland

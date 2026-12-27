@@ -10,6 +10,8 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Charakter-App im Handy** (seit 0.56.0, kostenlos): 7 Frisuren, 8 Haarfarben, 6 Bärte, 6 Hauttöne, 6 Augenfarben, 8 Regler fürs Gesicht (Kiefer, Kinn, Wangen, Nase, Lippen …) und 2 für den Körper. Die echte Figur steht daneben in einem Fotostudio: ziehen dreht, zwei Finger zoomen. Dazu Zufall, Rückgängig, Original und Lächeln; alles bleibt gespeichert
 - **Natürliche Bewegungen** (seit 0.57.0/0.58.0): Gehen, Rennen, Sprinten, Springen und Landen mit festen Füßen am Boden, dazu Wassertreten, Brustschwimmen und Kraulen
 - **Leitern** (seit 0.59.0): An Hafen und Fluss führen 25 Leitern aus dem Wasser. Hinschwimmen genügt, die Figur greift zu und klettert Sprosse für Sprosse; Joystick hoch/runter, Sprint = schneller, Springen = loslassen. Von oben bringt die Taste „Leiter“ wieder hinunter. Beim Schwimmen zeigt ein Pfeil die nächste Leiter
+- **Hochklettern** (seit 0.64.0): Vor einem Hindernis **zweimal Springen** drücken – die Figur streckt die Hände hoch, greift die Kante und zieht sich hinauf. Geht im ganzen Spiel bis etwa 3 m: Zäune, Mauern, Container, Autos, niedrige Dächer; gestapelte Container Stufe für Stufe. Über dünne Zäune steigt sie drüber und lässt sich auf der anderen Seite herunter
+- **Drahtzäune, Tore und Schranken zum Umfahren** (seit 0.64.0): am Hafen und am Flugplatz. Jedes Zaunfeld reißt einzeln ab und fliegt scheppernd davon, das Auto wird etwas langsamer. Ist man eine Weile weit genug weg, steht alles wieder
 - **Hafen** (0.59.0–0.63.0 komplett neu gebaut): Kaimauer aus Schalbeton mit Algenkante, Fendern, Reifen, Reibehölzern, Pollern und Rettungsringen, Betonboden mit Kranschienen und Rinnen
   - **Zwei Containerkräne zum Hinaufgehen** (seit 0.60.0): neun Treppenläufe am Bein, Laufsteg auf 27 m Höhe bis zur Spitze über dem Wasser, Fahrerkabine mit Glasboden über dem Schiff
   - **Containerterminal** (seit 0.60.0): Einfahrt mit Pförtnerhaus und Schranken, Zaun mit offenem Schiebetor, nummerierte Stellplätze, erfundene Reedereien, Greifstapler, Zugmaschine mit Auflieger, Gabelstapler und Lichtmasten
@@ -178,6 +180,11 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Klettern und Zäune (0.64.0)**
+  - **Zweimal Springen = hochklettern**, im ganzen Spiel bis etwa 3 m Höhe, mit eigener Bewegung: Hände hoch, greifen, Füße an die Wand, aufstützen, Knie hoch, aufstehen
+  - **Drahtzäune, Gittertore und Schranken** reißen ab, wenn man mit dem Auto dagegenfährt (ab etwa 11 km/h), mit Klappern und Nachscheppern; einzelne Pfosten knicken um. Nach einer Weile stehen sie wieder, wenn man weg ist
+  - Neuer Zaun mit drei Toren am Flugplatz zwischen Straße und Vorfeld (eins steht offen)
+  - **Behoben:** bunte Punkte auf dem Boden im Licht der Laternen (nur auf iPhone und iPad)
 - **Hafen, Teil 5: Leben (0.63.0)**
   - Menschen mit festen Aufgaben, passender Kleidung (Ölzeug, Schürze, Warnweste, Schutzhelm) und Werkzeug in der Hand; morgens Fischer, tagsüber Markt, abends nur noch Imbiss und Terminal, nachts Pförtner und Wachmann; bei Regen bleiben die Gäste weg
   - Fahrender Gabelstapler mit Fahrer, Rückfahrpiepser, Rundumleuchte und Scheinwerfern
@@ -458,7 +465,7 @@ Noch nicht umgesetzt – kommt in den nächsten Updates:
 | Joystick voll auslenken: rennen | – |
 | Rechte Bildschirmhälfte wischen: umsehen | Maus ziehen (rechte Hälfte) |
 | ⚡-Button: Sprint an/aus | Shift halten |
-| ⬆-Button: springen | Leertaste |
+| ⬆-Button: springen; zweimal kurz hintereinander vor Zaun, Mauer, Container oder Auto: hochklettern | Leertaste |
 | Leiter: hinschwimmen oder darauf zulaufen, Joystick hoch/runter, ⚡ schneller, ⬆ abspringen; oben Taste „Leiter“ zum Hinabsteigen | W/S, Shift, Leertaste; oben E |
 | Im Auto: Gas / Bremse, Lenkpfeile (Finger darf zum Nachbar-Button gleiten, abschaltbar). Verschluckt das System das Loslassen eines Fingers, wird die Taste trotzdem freigegeben – keine hängende Lenkung mehr | W/S, A/D, Leertaste = Handbremse |
 | Im Stand: LAUNCH halten + Gas, LAUNCH loslassen = Launch-Start (oder Bremse + Gas, dann Bremse loslassen) | L (oder S) halten + W, dann loslassen |
@@ -548,6 +555,7 @@ js/figrig.js        Überträgt alle Bewegungen des Spiels auf die Knochen der n
 js/gang.js          Gehen, Rennen, Stehen, Springen und Landen der Spielfigur (Füße stehen fest am Boden)
 js/schwimmen.js     Wassertreten, Brustschwimmen und Kraulen der Spielfigur
 js/leitern.js, klettern.js  Leitern (Lage, Suche, Auf- und Abstieg) und die Kletterbewegung der Figur
+js/hochziehen.js   Zweimal Springen: Kante vor der Figur suchen, hochziehen oder drübersteigen (mit Bewegung)
 js/leiterhud.js     Pfeil zur nächsten Leiter beim Schwimmen
 figur/              Netze (.fig) und Bilder (.webp) der Spielfigur
 werkzeug/figur/     Skripte, mit denen diese Dateien entstehen (braucht das Spiel nicht)
@@ -635,6 +643,7 @@ js/marks.js         Reifenspuren als durchgehende Bänder (Drift, Schnee)
 js/groundcover.js   Gras & Pflanzen: Grasbüschel, Blumen, Steine, Büsche rund um die Kamera (Instanzen, Wind, weiches Ausblenden)
 js/ragdoll.js       Geschleuderte Figuren: Flug, Liegen, Aufsteh-Animation
 js/breakables.js    Zerstörbare Requisiten (Laternen, Zäune, Hydranten, Zapfsäulen …)
+js/zaun.js          Drahtzäune, Gittertore und Schranken (Hafen, Flugplatz), die Autos umfahren können
 js/signals.js       Ampeln an den großen Kreuzungen
 js/daynight.js      Tag-Nacht-Zyklus: Himmel-Shader, Licht, Nebel, Stadtbeleuchtung
 js/settings.js      Einstellungen (neue Optionen hier eintragen)

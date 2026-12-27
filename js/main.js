@@ -64,7 +64,7 @@ import { Festive } from './festive.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.63.0 · Hafen Teil 5';
+const VERSION = '0.64.0 · Klettern und Zäune';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 
@@ -203,6 +203,7 @@ const dayNight = new DayNight({ renderer, scene, sun, hemi, world, traffic });
 const breakables = world.breakables;
 breakables.fx = fx;
 breakables.traffic = traffic;
+breakables.auge = camera.position;
 const bales = world.bales;
 // auf Autos (Dach, Haube) und Heuballen stehen
 const balesTop = { y: 0, car: null };
@@ -370,6 +371,19 @@ const ambience = new Ambience({ audio: engineAudio, world, traffic, dayNight, pl
 const leiterHinweis = new LeiterHinweis(player, world, camera);
 const boarding = new Boarding({ carCtl, player, world, planes, tpCam, camera, fader, sound: (name) => ambience.event(name) });
 carCtl.boarding = boarding;
+breakables.onKlang = (art, x, y, z, v) => ambience.laut(art, x, y, z, 120, v);
+// die ersten drei Male vor einem höheren Hindernis: Tipp zum Hochklettern
+{
+  let n = 0;
+  try { n = +localStorage.getItem('opencity.klettertipp') || 0; } catch { /* kein Speicher */ }
+  const fertig = () => { player.onKante = null; };
+  if (n < 3) player.onKante = () => {
+    survival.flash('Nochmal springen = hochklettern', 2.2);
+    try { localStorage.setItem('opencity.klettertipp', ++n); } catch { n++; }
+    if (n >= 3) fertig();
+  };
+}
+player.onGriff = (K) => { if (K.zaun) ambience.laut('rasseln', K.x, K.y, K.z, 40, 0.5); };
 settings.watch('ambience', (v) => ambience.setVolume(v / 100));
 apartment.onSound = (name) => ambience.event(name);
 // Wind, Vögel, Fahnen, Kaminrauch, Atemwolken
@@ -841,7 +855,10 @@ function frame(now) {
     player.stick = -input.moveY; // Leiter: Joystick nach oben = hinauf, egal wohin die Kamera schaut
     player.update(dt, mx, mz, input.sprint, input.jump, world);
     survival.landed(vy, grounded);
-  } else player.standCar = null;
+  } else {
+    player.standCar = null;
+    if (player.hoch) player.lassLos();
+  }
   survival.update(dt, realDt);
   // Einbrechen / Einsteigen / Fahren (im Auto steuert der Joystick das Auto)
   carCtl.update(dt, input);

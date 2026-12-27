@@ -1,5 +1,4 @@
 import { rgb } from './builder.js';
-import { railCollider } from './ground.js';
 import { FARBE } from './hafenteile.js';
 
 // Containerterminal: Lagerblöcke mit Stellplätzen, Reachstacker, Zugmaschine mit Anhänger, Stapler,
@@ -137,16 +136,11 @@ export function buildTerminal(kit, T, Y) {
   /** Zaun, Schiebetor, Einfahrt mit Pförtnerhaus und Schranken */
   function gelaende() {
     const Z = FARBE.zink;
-    const zaun = (a, b, { hart = true } = {}) => {
-      const l = Math.hypot(b[0] - a[0], b[1] - a[1]); const n = Math.max(1, Math.round(l / 2.6)); const r = [(b[0] - a[0]) / l, 0, (b[1] - a[1]) / l]; const w = l / n;
-      for (let i = 0; i <= n; i++) { const x = a[0] + r[0] * w * i; const z = a[1] + r[2] * w * i; B.at(x, z); T.pipe('stahl', [x, Y, z], [x, Y + 2.3, z], 0.035, 7, Z); T.pipe('stahl', [x, Y + 2.3, z], [x - r[2] * 0.22, Y + 2.62, z + r[0] * 0.22], 0.025, 5, Z, { key: 'hDH' }); }
-      for (let i = 0; i < n; i++) { const c = [a[0] + r[0] * w * (i + 0.5), Y + 1.18, a[1] + r[2] * w * (i + 0.5)]; B.at(c[0], c[2]); T.decal('zaun', c, r, [0, 1, 0], w, 2.2); T.decal('zaun', c, [-r[0], 0, -r[2]], [0, 1, 0], w, 2.2); }
-      T.pipe('stahl', [a[0], Y + 2.28, a[1]], [b[0], Y + 2.28, b[1]], 0.024, 6, Z); T.pipe('stahl', [a[0], Y + 0.09, a[1]], [b[0], Y + 0.09, b[1]], 0.016, 4, Z, { key: 'hDH' });
-      for (const k of [0.1, 0.21]) T.pipe('stahl', [a[0] - r[2] * k, Y + 2.3 + k * 1.45, a[1] + r[0] * k], [b[0] - r[2] * k, Y + 2.3 + k * 1.45, b[1] + r[0] * k], 0.006, 3, FARBE.eisen, { key: 'hDH' });
-      if (hart) railCollider(colliders, a, b, Y, Y, 2.5, { hw: 0.05 });
-    };
+    // Drahtzaun, Tore und Schranken lassen sich umfahren (zaun.js)
+    const Q = live.zaeune ||= [];
+    const zaun = (a, b, o = {}) => Q.push({ a, b, y: Y, ...o });
     // Grenze zum Fischereihafen mit offenem Schiebetor; Lücken zwischen den Hallen
-    zaun([562.4, 334], [577.2, 334]); zaun([588.6, 334], [602.8, 334]); zaun([590.2, 334.4], [600.2, 334.4], { hart: false });
+    zaun([562.4, 334], [577.2, 334]); zaun([588.6, 334], [602.8, 334]); zaun([590.2, 334.4], [600.2, 334.4], { tor: true });
     for (const x of [577.2, 588.6]) { B.at(x, 334); T.block('stahl', x, 334, 1, 0, 0.24, 0.24, Y, Y + 2.8, LACK); hit(x - 0.14, x + 0.14, 333.86, 334.14, Y - 1, Y + 2.8, { cam: false }); }
     T.block('stahl', 583, 334.3, 1, 0, 11.4, 0.08, Y + 0.002, Y + 0.02, Z, { key: 'hB' }); T.decal('zutritt', [575.6, Y + 1.55, 333.95], [-1, 0, 0], [0, 1, 0], 1.0, 0.68); T.decal('lasten', [591, Y + 1.55, 333.95], [-1, 0, 0], [0, 1, 0], 1.0, 0.68);
     zaun([561.4, 335.6], [561.4, 354.4]); zaun([558, 433.6], [558, 441.4]);
@@ -168,12 +162,11 @@ export function buildTerminal(kit, T, Y) {
     // Schranken (offen) auf beiden Spuren
     for (const s of [-1, 1]) {
       const x = hx - 3.6 * s; const z = hz + s * 1.1; F.box('stahl', -3.6 * s, s * 1.1, 0.4, 0.36, o, o + 1.05, LACK);
-      const a = [x, Y + o + 0.95, z + s * 0.24]; const b = [x, Y + o + 5.0, z + s * 0.95]; const n = 8; for (let i = 0; i < n; i++) { const m = (t) => [0, 1, 2].map((k) => a[k] + (b[k] - a[k]) * t); T.balken('stahl', m(i / n), m((i + 1) / n), 0.06, 0.12, i % 2 ? FARBE.rot : FARBE.weiss); }
-      T.balken('stahl', a, [x, Y + o + 0.5, z + s * 0.16], 0.1, 0.24, FARBE.eisen); hit(x - 0.2, x + 0.2, z - 0.3, z + 0.3, y0, Y + 1.2, { cam: false });
+      Q.push({ schranke: [x, z + s * 0.24], hin: [0, s], y: Y + o, l: 4.1, hoch: true }); hit(x - 0.2, x + 0.2, z - 0.18, z + 0.18, y0, Y + 1.2, { cam: false });
     }
     const schild = (x, z, w) => { T.pipe('stahl', [x, Y + o, z], [x, Y + 2.9, z], 0.035, 7, Z); for (const [n, h] of [['halt', 2.45], ['tempo', 1.78]]) { T.block('stahl', x, z, 0, 1, n === 'halt' ? 0.76 : 0.02, 0.02, Y + h - 0.02, Y + h + 0.02, Z, { key: 'hDH' }); T.decal(n, [x + w * 0.045, Y + h, z], [0, 0, -w], [0, 1, 0], n === 'halt' ? 0.76 : 0.52, n === 'halt' ? 0.76 : 0.52); } };
     schild(hx - 4.1, hz + 0.1, -1);
-    zaun([558, 389.2], [562, 389.2], { hart: false });
+    zaun([558, 389.2], [562, 389.2], { tor: true });
     // Paletten, Fässer, Leitkegel
     for (const [x, z, n] of [[566.7, 384.4, 2], [566.7, 386, 3], [568, 384.9, 1], [560.6, 339, 2], [606.4, 407.5, 2], [606.4, 409, 1]]) palette(x, z, 0, n);
     for (const [x, z, c] of [[678.6, 409, 0], [679.3, 409.2, 1], [678.9, 409.8, 0], [563.2, 350.6, 1], [563.9, 350.9, 2], [563.4, 351.4, 0]]) { B.at(x, z); T.drum('stahl', x, z, [[0.29, Y], [0.3, Y + 0.03], [0.285, Y + 0.05], [0.285, Y + 0.29], [0.3, Y + 0.31], [0.285, Y + 0.33], [0.285, Y + 0.57], [0.3, Y + 0.59], [0.285, Y + 0.61], [0.285, Y + 0.85], [0.3, Y + 0.88], [0.27, Y + 0.86], [0, Y + 0.86]], 14, [FARBE.blau, ROTL, rgb('#3c6b4a')][c]); hit(x - 0.27, x + 0.27, z - 0.27, z + 0.27, Y - 1, Y + 0.87, { cam: false }); }

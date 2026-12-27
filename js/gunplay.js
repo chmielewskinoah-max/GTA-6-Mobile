@@ -284,7 +284,7 @@ export class Guns {
 
   /** Auf dem Boden, am Leben, Waffe gewählt? */
   get armed() {
-    return !!this.weapon && this.carCtl.state === 'foot' && !this.survival.dead && !this.survival.ragdolled && !this.carCtl.player.swimming && !this.carCtl.player.ladder;
+    return !!this.weapon && this.carCtl.state === 'foot' && !this.survival.dead && !this.survival.ragdolled && !this.carCtl.player.swimming && !this.carCtl.player.ladder && !this.carCtl.player.hoch;
   }
 
   /** Waffen-Anzeige sichtbar (mindestens eine Waffe gekauft, zu Fuß). */
