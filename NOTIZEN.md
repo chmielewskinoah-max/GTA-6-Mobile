@@ -857,6 +857,20 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - Nur mit nachgestellter Schnittstelle geprüft, nicht auf einem echten Gerät. Bekannt ist außerdem ein Apple-Fehler in iOS 26.0/26.1:
   Web-Apps vom Home-Bildschirm verlieren den Ton nach dem ersten Start (WebKit 291892); das lässt sich im Spiel nicht beheben.
 
+### Neue Spielfigur (0.55.0)
+
+- **Das alte Steuerskelett bleibt.** Laufen, Ski, Ragdoll, Fahrzeuge usw. drehen weiter `player.rig`; `FigRig` (figrig.js) überträgt
+  das kurz vor dem Zeichnen auf die 21 Knochen der neuen Figur (in `fig.updateMatrixWorld`). Das alte Netz ist nur unsichtbar.
+- **Ansatzpunkte**: Ski hängen an `leg.sole`, Stöcke an `arm.palm`; FigRig setzt beide auf Sohle bzw. Griffmitte der Faust.
+- **Hände**: `arm.grip = { p, q, pole, w, faust }` sagt, wohin die Hand fasst (`handQ` in gunplay.js: Achse durch die Faust und
+  Richtung zu den Knöcheln). Benutzt von Waffen, Lift und Fotohaltungen. Die geschlossene Hand ist ein Formziel im Netz (`griffL/R`).
+- **Gesicht**: `player.happy(Sekunden)` lächelt eine Zeit lang, `player.smile` dauerhaft.
+- **Licht**: Die grobe Schattenkarte machte Flecken im Gesicht – Kopf, Augen und Haare werfen deshalb keinen Schatten auf sich selbst.
+- **Kosten**: gemessen 5 Zeichenaufrufe und rund 63.000 Dreiecke zusätzlich; Übertragen der Haltung 0,014 ms je Bild (am PC).
+- **Laden**: Netze und Bilder kommen parallel zum Spielstart; dauert es länger als 12 s, startet das Spiel mit der alten Figur und
+  tauscht sie aus, sobald alles da ist.
+- **Herkunft**: Körpernetz aus MakeHuman-Daten (CC0), alles andere selbst erzeugt, siehe `werkzeug/figur/LIESMICH.md`.
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

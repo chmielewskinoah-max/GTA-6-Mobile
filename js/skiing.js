@@ -1014,8 +1014,21 @@ export class SkiGear {
     tail.translate(0, 0, -back + 0.05);
     const binding = new THREE.BoxGeometry(0.1, 0.06, 0.34);
     binding.translate(0, 0.05, 0.02);
-    const boot = new THREE.BoxGeometry(0.13, 0.16, 0.3);
-    boot.translate(0, 0.1, 0.03);
+    // Skischuh: Schale umschließt den Schuh, der Schaft sitzt am Schienbein (kippt mit)
+    const boot = new THREE.BoxGeometry(0.118, 0.105, 0.35, 1, 2, 4);
+    const bp = boot.attributes.position;
+    for (let i = 0; i < bp.count; i++) { // Spitze flacher und schmaler, Rist ansteigend
+      const z = bp.getZ(i) / 0.175;
+      if (bp.getY(i) > 0.04) { bp.setY(i, bp.getY(i) - 0.03 * Math.max(0, z)); bp.setX(i, bp.getX(i) * 0.8); }
+      if (z > 0.9) bp.setX(i, bp.getX(i) * 0.72);
+    }
+    boot.computeVertexNormals();
+    boot.translate(0, 0.085, 0.075);
+    const cuff = new THREE.CylinderGeometry(0.075, 0.062, 0.24, 10, 1, true);
+    cuff.scale(1, 1, 1.18);
+    cuff.translate(0, 0.22, -0.02);
+    const buckle = new THREE.BoxGeometry(0.1, 0.016, 0.02);
+    buckle.translate(0, 0.2, 0.066);
     for (const leg of [rig.legL, rig.legR]) {
       const g = new THREE.Group();
       const parts = [[body, top], [stripe, deco], [tip, top], [tail, top], [binding, edge], [boot, deco]];
@@ -1024,9 +1037,13 @@ export class SkiGear {
         mesh.castShadow = true;
         g.add(mesh);
       }
-      g.position.set(0, -0.5, 0);
-      leg.knee.add(g);
-      this.skis.push({ g, leg });
+      leg.sole.add(g);
+      const c = new THREE.Group();
+      const shell = new THREE.Mesh(cuff, deco);
+      shell.castShadow = true;
+      c.add(shell, new THREE.Mesh(buckle, edge));
+      leg.sole.add(c);
+      this.skis.push({ g, leg, c });
     }
     // Stöcke: Griff in der Hand, Teller unten
     const shaft = new THREE.CylinderGeometry(0.009, 0.009, 1.12, 5);
@@ -1039,17 +1056,16 @@ export class SkiGear {
     for (const arm of [rig.armL, rig.armR]) {
       const g = new THREE.Group();
       for (const [geo, m] of [[shaft, pm], [grip, edge], [basket, edge]]) g.add(new THREE.Mesh(geo, m));
-      g.position.set(0, -0.31, 0.01);
-      arm.elbow.add(g);
+      arm.palm.add(g);
       this.poles.push({ g, arm });
     }
     this.mats = [top, deco, edge, pm];
-    this.geos = [body, stripe, tip, tail, binding, boot, shaft, grip, basket];
+    this.geos = [body, stripe, tip, tail, binding, boot, cuff, buckle, shaft, grip, basket];
     this.show(false);
   }
 
   show(on) {
-    for (const { g } of this.skis) g.visible = on;
+    for (const { g, c } of this.skis) g.visible = c.visible = on;
     for (const { g } of this.poles) g.visible = on;
     this.visible = on;
   }
@@ -1066,7 +1082,7 @@ export class SkiGear {
   }
 
   dispose() {
-    for (const { g } of [...this.skis, ...this.poles]) g.parent?.remove(g);
+    for (const { g, c } of [...this.skis, ...this.poles]) { g.removeFromParent(); c?.removeFromParent(); }
     this.skis = [];
     this.poles = [];
     for (const m of this.mats || []) m.dispose();

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { handQ } from './gunplay.js';
 
 // Fotomodus: das Spiel steht still, die Kamera fliegt frei. Filter laufen in der Vorschau als
 // CSS-Filter (kostet nichts extra), beim Auslösen wird das Bild einmal in voller Auflösung gezeichnet
@@ -31,14 +32,24 @@ const FRAMES = [
   { id: 'card', name: 'Sofortbild' },
 ];
 
-// Haltungen der Figur (nur zu Fuß): Winkel in rad; fehlende Werte bleiben, wie sie sind
+// Haltungen der Figur (nur zu Fuß): Winkel in rad; fehlende Werte bleiben, wie sie sind.
+// griffL/griffR: wohin die Hand fasst (p, vom Becken aus), a/f = Lage der Hand (siehe gunplay.js handQ),
+// pole = wohin der Ellbogen zeigt; faust = Finger (0 offen … 1 geschlossen); smile = lächeln
 const POSES = [
   { name: 'Wie im Spiel' },
-  { name: 'Winken', armR: [-2.75, -0.5, -0.35], armL: [0.05, 0.12, -0.2], head: [0.02, 0.1] },
-  { name: 'Verschränkt', armR: [-0.85, 0.38, -1.75], armL: [-0.78, -0.38, -1.75], upper: [-0.04, 0.12], head: [0.02, -0.12], thighR: 0.06, kneeR: 0.12 },
-  { name: 'Jubel', armR: [-2.9, -0.42, -0.25], armL: [-2.9, 0.42, -0.25], upper: [-0.12, 0], head: [-0.25, 0] },
-  { name: 'Hände in den Hüften', armR: [0.32, -0.62, -1.35], armL: [0.32, 0.62, -1.35], upper: [-0.03, 0], head: [-0.04, 0.2] },
-  { name: 'Handy', armR: [-0.95, 0.1, -1.35], armL: [0.05, 0.1, -0.2], head: [0.32, 0.08] },
+  { name: 'Winken', smile: true, armR: [-2.75, -0.5, -0.35], armL: [0.05, 0.12, -0.2], head: [0.02, 0.1] },
+  {
+    name: 'Verschränkt', faust: 0.35,
+    griffR: { p: [0.13, 0.43, 0.2], a: [0, 1, 0.1], f: [1, 0.2, -0.25], pole: [-0.8, -0.7, 0.1] }, griffL: { p: [-0.13, 0.36, 0.17], a: [0, 1, 0], f: [-1, 0.1, -0.25], pole: [0.8, -0.7, 0.1] },
+    armR: [-0.85, 0.38, -1.75], armL: [-0.78, -0.38, -1.75], upper: [-0.04, 0.12], head: [0.02, -0.12], thighR: 0.06, kneeR: 0.12,
+  },
+  { name: 'Jubel', smile: true, faust: 1, armR: [-2.9, -0.42, -0.25], armL: [-2.9, 0.42, -0.25], upper: [-0.12, 0], head: [-0.25, 0] },
+  {
+    name: 'Hände in den Hüften',
+    griffR: { p: [-0.19, 0.1, 0.05], a: [0, 1, 0.3], f: [0.15, -0.35, 1], pole: [-1, 0, -0.45] }, griffL: { p: [0.19, 0.1, 0.05], a: [0, 1, 0.3], f: [-0.15, -0.35, 1], pole: [1, 0, -0.45] },
+    armR: [0.32, -0.62, -1.35], armL: [0.32, 0.62, -1.35], upper: [-0.03, 0], head: [-0.04, 0.2],
+  },
+  { name: 'Handy', faust: 0.55, phone: true, griffR: { p: [-0.08, 0.42, 0.32], a: [-1, 0.1, 0.1], f: [0.3, 1, 0.35], pole: [-0.5, -1, 0] }, armR: [-0.95, 0.1, -1.35], armL: [0.05, 0.1, -0.2], head: [0.32, 0.08] },
   { name: 'Dorthin!', armR: [-1.5, -0.12, -0.08], armL: [0.05, 0.12, -0.3], upper: [0, 0.18], head: [0, 0.12], thighL: -0.25, kneeL: 0.3 },
   { name: 'Hocke', hips: 0.52, thighL: -1.75, kneeL: 2.05, thighR: -0.6, kneeR: 1.95, armR: [-0.95, -0.1, -0.7], armL: [-1.05, 0.1, -0.6], upper: [0.22, 0], head: [-0.1, 0] },
 ];
@@ -353,13 +364,45 @@ export class PhotoMode {
   }
 
   savePose() {
-    this.saved = { h: this.player.rig.hips.position.y, q: this.joints().map((b) => b.quaternion.clone()) };
+    const { rig } = this.player;
+    this.gun = rig.upper.getObjectByName('gun-holder');
+    this.saved = {
+      h: rig.hips.position.y, q: this.joints().map((b) => b.quaternion.clone()), gun: this.gun?.visible,
+      grip: [rig.armL, rig.armR].map(({ grip: g }) => (g ? { ...g, p: g.p.clone(), q: g.q.clone() } : null)),
+    };
   }
 
   restorePose() {
     if (!this.saved) return;
     this.player.rig.hips.position.y = this.saved.h;
+    this.hands(null);
+    if (this.gun) this.gun.visible = this.saved.gun;
     this.joints().forEach((b, i) => b.quaternion.copy(this.saved.q[i]));
+  }
+
+  /** Hände, Finger und Gesicht zur Haltung (null = wieder wie im Spiel) */
+  hands(P) {
+    const { player } = this;
+    for (const [arm, k] of [[player.rig.armL, 'griffL'], [player.rig.armR, 'griffR']]) {
+      const g = P?.[k];
+      const G = arm.grip || (arm.grip = { p: new THREE.Vector3(), q: new THREE.Quaternion(), pole: null, w: 0 });
+      const old = P ? null : this.saved.grip[k === 'griffL' ? 0 : 1];
+      if (old) { G.p.copy(old.p); G.q.copy(old.q); G.pole = old.pole; }
+      G.w = g ? 1 : old?.w || 0;
+      if (g) { G.p.fromArray(g.p); G.q.copy(handQ(g.a, g.f)); G.pole = new THREE.Vector3(...g.pole).normalize(); }
+      G.faust = P?.faust ?? (g ? 0 : null);
+    }
+    if (P?.phone && !this.phone) { // Handy in der Hand (nur für diese Haltung)
+      this.phone = new THREE.Mesh(new THREE.BoxGeometry(0.076, 0.158, 0.009), [0, 0, 0, 0, 0x101216, 0xbcd4ee].map((c, i) => (i === 5 ? new THREE.MeshBasicMaterial({ color: c }) : new THREE.MeshStandardMaterial({ color: 0x15171b, roughness: 0.35, metalness: 0.4 }))));
+      this.phone.position.set(-0.075, 0.455, 0.305);
+      this.phone.rotation.set(-0.42, 0, 0);
+    }
+    if (this.phone) {
+      if (P?.phone) player.rig.upper.add(this.phone);
+      else this.phone.removeFromParent();
+    }
+    player.smile = !!P?.smile;
+    player.face(1);
   }
 
   nextPose() {
@@ -382,6 +425,8 @@ export class PhotoMode {
         if (P.upper) { r.upper.rotation.x = P.upper[0]; r.upper.rotation.y = P.upper[1]; }
         if (P.head) { r.head.rotation.x = P.head[0]; r.head.rotation.y = P.head[1]; }
         for (const [arm, a] of [[r.armL, P.armL], [r.armR, P.armR]]) { arm.shoulder.rotation.set(a[0], 0, a[1]); arm.elbow.rotation.set(a[2], 0, 0); }
+        this.hands(P);
+        if (this.gun) this.gun.visible = false;
       }
     }
     this.dirty = true;

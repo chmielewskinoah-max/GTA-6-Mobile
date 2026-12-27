@@ -42,6 +42,19 @@ for (const hold of Object.values(POSES)) {
 const POLE_R = new THREE.Vector3(-0.6, -1, -0.35).normalize(); // Ellbogen nach außen unten
 const POLE_L = new THREE.Vector3(0.7, -1, -0.25).normalize();
 const AX_X = new THREE.Vector3(1, 0, 0);
+// Lage der Hände an der Waffe (für die realistische Figur): a = Achse durch die Faust (kleiner Finger →
+// Zeigefinger), f = Richtung vom Handgelenk zu den Knöcheln
+export const handQ = (a, f) => {
+  const A = new THREE.Vector3(...a).normalize();
+  const F = new THREE.Vector3(...f);
+  F.addScaledVector(A, -F.dot(A)).normalize();
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(A, F, new THREE.Vector3().crossVectors(A, F)));
+};
+const HAND = {
+  right: handQ([0.1, 1, 0.22], [0.25, 0, 1]),       // am Pistolengriff
+  leftPistol: handQ([-0.15, 1, 0.3], [-0.45, 0, 1]), // stützt die rechte Hand
+  leftLong: handQ([0.35, 0, 1], [-1, 0.45, 0.3]),    // unter dem Vorderschaft, Handfläche nach oben
+};
 
 // Hilfsobjekte (keine Speicherbelegung pro Bild)
 const _v = new THREE.Vector3();
@@ -86,6 +99,12 @@ function chest(npc, out) {
  * Richtung pole. w = Anteil (0 = Animation bleibt, 1 = ganz die Haltung).
  */
 function solveArm(arm, target, pole, w) {
+  // Griffpunkt merken: die realistische Figur (figrig.js) hat andere Armlängen und greift selbst danach
+  const G = arm.grip || (arm.grip = { p: new THREE.Vector3(), q: new THREE.Quaternion(), pole, w: 0 });
+  G.p.copy(target);
+  G.pole = pole;
+  G.faust = null;
+  G.w = w;
   if (w <= 0.001) return;
   const S = arm.shoulder.position;
   _d.subVectors(target, S);
@@ -748,6 +767,7 @@ export class Guns {
     r.head.rotation.x = S.hx; r.head.rotation.y = S.hy;
     r.armL.shoulder.rotation.copy(S.sL); r.armR.shoulder.rotation.copy(S.sR);
     r.armL.elbow.rotation.set(S.eL, 0, 0); r.armR.elbow.rotation.set(S.eR, 0, 0);
+    if (r.armL.grip) r.armL.grip.w = r.armR.grip.w = 0;
     this.posed = false;
   }
 
@@ -818,6 +838,8 @@ export class Guns {
     _v2.applyQuaternion(this.holder.quaternion).add(this.holder.position);
     const leftW = W * lerp(lo.left, hi.left, a);
     solveArm(r.armL, _v2, POLE_L, leftW);
+    r.armR.grip.q.copy(this.holder.quaternion).multiply(HAND.right);
+    r.armL.grip.q.copy(this.holder.quaternion).multiply(w.hold === 'pistol' ? HAND.leftPistol : HAND.leftLong);
     this.posed = true;
   }
 

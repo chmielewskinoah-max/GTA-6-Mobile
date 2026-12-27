@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { LUCAS, buildTemplate, instantiate, animateRig } from './character.js';
+import { Figur } from './figur.js';
+import { FigRig } from './figrig.js';
 
 const RUN_SPEED = 6.5;      // Joystick voll ausgelenkt
 const SPRINT_SPEED = 10.5;
@@ -45,6 +47,54 @@ export class Player {
     this.rig = instantiate(buildTemplate(spec));
     this.object.add(this.rig.root);
     this.object.rotation.y = this.heading;
+    // Ansatzpunkte für Dinge an Füßen und Händen (Ski, Stöcke)
+    for (const leg of [this.rig.legL, this.rig.legR]) {
+      leg.sole = new THREE.Group();
+      leg.sole.position.set(0, -0.5, 0);
+      leg.knee.add(leg.sole);
+    }
+    for (const arm of [this.rig.armL, this.rig.armR]) {
+      arm.palm = new THREE.Group();
+      arm.palm.position.set(0, -0.31, 0.01);
+      arm.elbow.add(arm.palm);
+    }
+    this.fig = null;        // realistische Figur (figur.js), sobald geladen
+    this.happyT = 0;
+  }
+
+  /** Realistische Figur laden und über das Spielgerüst ziehen. Klappt es nicht, bleibt die einfache. */
+  async dress(look) {
+    const fig = await new Figur(look).load();
+    const { root } = this.rig;
+    root.add(fig);
+    this.figRig = new FigRig(this.rig, fig);
+    root.material = new THREE.MeshBasicMaterial({ visible: false });
+    root.castShadow = false;
+    this.fig = fig;
+    return fig;
+  }
+
+  /** Kurz lächeln (Erfolg, Essen, neues Outfit …) */
+  happy(sec = 4) {
+    this.happyT = Math.max(this.happyT, sec);
+  }
+
+  /** Gesicht: blinzeln, lächeln (läuft immer, auch im Fahrzeug oder Fotomodus) */
+  face(dt, state = 'foot') {
+    if (!this.fig) return;
+    const F = this.figRig;
+    const ski = state === 'ski';
+    F.level = ski ? 1 : this.swimming ? 0 : 0.5;
+    F.spread = ski ? 0.026 : 0;
+    F.point = damp(F.point, this.swimming ? 0.85 * this.swimLie : 0, 6, dt);
+    // Hände: um Waffe, Skistock und Lenker geschlossen, beim Rennen locker geballt
+    const { armL, armR } = this.rig;
+    const hold = ski || state === 'ride' || state === 'fly' ? 1 : state === 'foot' && this.onGround && !this.swimming ? 0.55 * Math.min(1, Math.max(0, Math.hypot(this.velocity.x, this.velocity.z) - 4) / 4) : 0;
+    const fist = (g) => g?.faust ?? Math.max(hold, g?.w || 0);
+    this.fig.grip(fist(armL.grip), fist(armR.grip), dt);
+    this.happyT = Math.max(0, this.happyT - dt);
+    this.fig.frohZiel = this.happyT > 0 || this.smile ? 1 : 0;
+    this.fig.animateFace(dt);
   }
 
   /**

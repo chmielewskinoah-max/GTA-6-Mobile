@@ -415,7 +415,7 @@ export function buildTemplate(spec) {
 
 const SHARED_MATERIAL = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78 });
 // Raumlicht: in beleuchteten Innenräumen (nachts) hellen Figuren in ihrer eigenen Farbe auf
-const roomFill = { value: 0 };
+export const roomFill = { value: 0 };
 SHARED_MATERIAL.onBeforeCompile = (sh) => {
   sh.uniforms.uRoom = roomFill;
   sh.fragmentShader = 'uniform float uRoom;\n' + sh.fragmentShader.replace(

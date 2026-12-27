@@ -52,7 +52,7 @@ import { Weather } from './weather.js';
 import { AirTraffic } from './airtraffic.js';
 import { Scenes } from './scenes.js';
 import { Apartment } from './apartment.js';
-import { Outfits } from './outfits.js';
+import { Outfits, loadLook } from './outfits.js';
 import { Stats } from './stats.js';
 import { Messages, SPOTS } from './messages.js';
 import { Phone } from './phone.js';
@@ -61,7 +61,7 @@ import { Festive } from './festive.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.54.1 · Ton am iPad';
+const VERSION = '0.55.0 · Neue Figur';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 
@@ -148,6 +148,8 @@ const world = buildWorld(scene, renderer);
 world.rooms.sun = sun;
 await loadStage(0.45, 'Figuren und Verkehr …');
 const player = new Player();
+// Die realistische Figur lädt nebenher; ohne Verbindung bleibt die einfache Figur
+const dressed = player.dress(loadLook()).catch((e) => { console.info('Figur:', e.message); });
 player.position.copy(world.spawn);
 scene.add(player.object);
 
@@ -330,6 +332,7 @@ survival.placeAtSpawn();
 // Aktionspunkte in Gebäuden: Essen im Diner, Kaffee im Terminal-Café
 carCtl.onInteract = (id) => {
   if (id === 'coffee' || id === 'home:coffee') stats.count('coffee');
+  if (['eat', 'coffee', 'hut', 'home:coffee', 'home:fridge'].includes(id)) player.happy(5); // schmeckt
   else if (id === 'home:sleep') stats.count('sleeps');
   if (id.startsWith('home:')) return apartment.action(id);
   if (id.startsWith('fest:')) return festive.action(id);
@@ -379,7 +382,7 @@ const weather = new Weather({ scene, world, camera, dayNight, player, nature, am
   SETTINGS.find((d) => d.id === 'weather').status = () => (settings.get('weather') === 'off' ? '' : weather.label(weather.mix > 0.5 ? 'ski' : 'city'));
 }
 apartment.weather = () => weather.codes();
-apartment.onOutfit = () => survival.flash(`Outfit: ${outfits.next()}`);
+apartment.onOutfit = () => outfits.next().then((t) => t && survival.flash(`Outfit: ${t}`)).catch(() => survival.flash('Outfit lädt nicht – keine Verbindung'));
 // Eigene Fahrzeuge, Geld, Händler
 const garage = new Garage({ traffic, world, player, carCtl, npcs, survival, audio: engineAudio });
 // Waffen: Inventar (gespeichert) und Treffer-System – Passanten, Autos und Spieler sind Trefferziele
@@ -624,7 +627,7 @@ const phone = new Phone({
 });
 photo.onPhoto = (p) => { phone.addPhoto(p); if (apartment.inside) apartment.hang(); };
 apartment.photos = () => phone.photos; // die neuesten drei hängen in der Wohnung
-stats.on((ev) => { if (ev.type === 'award') phone.award(ev.award); });
+stats.on((ev) => { if (ev.type === 'award') { phone.award(ev.award); player.happy(6); } });
 // Im Skigebiet sind die gekauften Ski immer dabei: im Waffenrad wählen = anschnallen (auf Schnee, draußen)
 const skiArea = { x: NaN, z: NaN, on: false };
 function inSkiArea() {
@@ -911,6 +914,7 @@ function frame(now) {
   airTraffic.update(dt);
   scenes.update(dt);
   ambience.update(dt);
+  player.face(dt, carCtl.state);
   const scopeFov = apartment.scopeCamera();
   if (scopeFov) player.object.visible = false;
   // Waffe: Zielen, Feuern, Haltung (nach der Kamera: geschossen wird dorthin, wo sie hinschaut)
@@ -1008,6 +1012,7 @@ function primeAround() {
     drawScene();
   }
 }
+await Promise.race([dressed, new Promise((r) => setTimeout(r, 12000))]); // sehr langsames Netz: nicht ewig warten
 await loadStage(0.55, 'Grafik wird vorbereitet …');
 await compileShaders(0.55, 0.8);
 await loadStage(0.8);

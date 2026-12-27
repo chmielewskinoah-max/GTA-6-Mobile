@@ -701,7 +701,10 @@ export class Nature {
       const st = this.carCtl.state;
       if ((st === 'foot' || st === 'ski' || st === 'lift') && this.player.object.visible && this.coldAt(P)) {
         const r = this.player.rig?.head;
-        if (r) { r.getWorldPosition(this._v); this.breath(this._v.x, this._v.y - 0.08, this._v.z, this.player.heading ?? 0, v > 4 ? 1.25 : 1); }
+        const h = this.player.fig?.headHolder;
+        // vor dem Mund (die Wolke selbst rückt noch ein Stück nach vorn)
+        if (h) { h.localToWorld(this._v.set(0, 1.615, 0.1)); this.breath(this._v.x, this._v.y, this._v.z, this.player.heading ?? 0, v > 4 ? 1.25 : 1); }
+        else if (r) { r.getWorldPosition(this._v); this.breath(this._v.x, this._v.y - 0.08, this._v.z, this.player.heading ?? 0, v > 4 ? 1.25 : 1); }
       }
       let k = 0;
       for (const n of this.npcs.npcs) {

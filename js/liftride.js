@@ -1,5 +1,12 @@
 import * as THREE from 'three';
 import { LIFT_RATE } from './lifts.js';
+import { handQ } from './gunplay.js';
+
+// Hände auf den Oberschenkeln: Lage (siehe handQ) und wohin die Ellbogen zeigen
+const LAP = {
+  l: handQ([-1, 0, 0.25], [-0.2, -0.12, 1]), r: handQ([1, 0, 0.25], [0.2, -0.12, 1]),
+  pl: new THREE.Vector3(0.8, -0.2, -0.6).normalize(), pr: new THREE.Vector3(-0.8, -0.2, -0.6).normalize(),
+};
 
 // Mitfahren mit den Liften (lifts.js): durchs Drehkreuz in den Einstieg gehen, „Einsteigen“, wenn eine
 // Kabine / ein Sessel / ein Bügel in der Zone ist, sitzend (Gondel, Sessel) bzw. stehend gezogen
@@ -459,6 +466,7 @@ export class LiftRider {
     this.showSkis(player, false);
     const rig = player.rig;
     rig.upper.rotation.set(0, 0, 0);
+    for (const arm of [rig.armL, rig.armR]) if (arm.grip) { arm.grip.w = 0; arm.grip.faust = null; }
     rig.armL.shoulder.rotation.y = 0; // nur die Sitzhaltung dreht die Schultern um y
     rig.armR.shoulder.rotation.y = 0;
     rig.hips.position.y = 0.95;
@@ -512,6 +520,13 @@ export class LiftRider {
         lerp(arm.shoulder.rotation, 'y', mix(0, -0.5 * sd));
         lerp(arm.shoulder.rotation, 'z', mix(0.1 * sd, -0.05 * sd));
         lerp(arm.elbow.rotation, 'x', mix(0, -0.9));
+        // Hände flach auf die Oberschenkel (nur die realistische Figur wertet das aus)
+        const G = arm.grip || (arm.grip = { p: new THREE.Vector3(), q: new THREE.Quaternion(), pole: null, w: 0 });
+        G.p.set(0.125 * sd, 0.2, 0.34);
+        G.q.copy(sd > 0 ? LAP.l : LAP.r);
+        G.pole = sd > 0 ? LAP.pl : LAP.pr;
+        G.w += (w - G.w) * k;
+        G.faust = 0;
       }
     }
     lerp(rig.head.rotation, 'y', 0);

@@ -5,7 +5,8 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 
 ## Aktueller Stand
 
-- Hauptcharakter Lucas: Feldjacke, graues Shirt, dunkle Jeans, Boots, Rucksack; Knie- und Ellbogengelenke
+- **Realistische Spielfigur** (seit 0.55.0): Mitte 20, sportlich, mit echten Körperformen, Gesicht, Hautporen, Locken und Stoffen mit Webmuster. Blinzelt, schaut ernst und lächelt in schönen Momenten (Essen, Kaffee, neues Outfit, Erfolg, Winken und Jubeln im Fotomodus). Hände greifen richtig um Waffe, Skistöcke und Lenker
+  - **Sechs Outfits** im Kleiderschrank der Wohnung (bleiben gespeichert): Lässig (Start), Streetwear, Sommer und Strand, Lederjacke und Jeans, Schick, Old Money
 - Lauf-, Renn-, Idle- und Sprunganimation
 - Physikalischer Himmel mit Umgebungslicht (IBL), Spiegelungen in Glasfassaden, Dunst
 - Prozedurale Texturen: Asphalt, Gehwegplatten, Rasen, Kiesdächer, 4 Fassadentypen (Putz, Backstein, Glas, Beton)
@@ -167,6 +168,12 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Neue Figur (0.55.0)**: Die Spielfigur ist komplett neu und deutlich realistischer – Körper, Gesicht, Haare und Kleidung mit viel mehr Details
+  - Sechs Outfits im Kleiderschrank der Wohnung; das Start-Outfit ist „Lässig“
+  - Hände schließen sich um Waffen, Skistöcke, Lenkrad und Lenker und liegen im Lift auf den Oberschenkeln
+  - Ernster Blick als Standard, Lächeln beim Essen, bei Erfolgen und beim Umziehen; die Figur blinzelt
+  - Neue Skischuhe; Fotohaltungen überarbeitet (Arme richtig verschränkt, Hände in den Hüften, Handy in der Hand)
+  - Passanten bekommen die neue Körperform in einem späteren Update
 - **Ton am iPad (0.54.1)**: Das Spiel ist auch im Stummmodus zu hören (abschaltbar), und ein nach App-Wechsel oder Anruf hängender Ton startet beim nächsten Tippen neu
 - **Vollkasko & Schutz (0.54.0)**: neuer Bereich „Schutz“ in der Werkstatt
   - **Vollkasko** einmal kaufen, danach jedes zerstörte Auto kostenlos im Fahrzeug-Menü ersetzen lassen
@@ -251,7 +258,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Umgebungsgeräusche** (eigener Regler in den Einstellungen): Stadtrauschen mit Berufsverkehr, ferne Hupen und Sirenen, vorbeifahrende Autos, Vögel am Morgen, Grillen und Eule in der Nacht, Wind am Berg, Windräder und Lifte, Mittags- und Abendläuten der Kapelle, Musik im Diner und in den Hütten, Durchsage-Gong im Terminal, Kaminknistern, Klavier, Kaffeemaschine und Dusche in der Wohnung, Schritte je nach Untergrund (Pflaster, Wiese, Schnee, Zimmer). Drinnen klingt alles von draußen dumpf.
 - **Eigene Wohnung und leichtere Innenräume (0.44.0)** – erster Teil des Updates „Mehr Leben“:
   - **Skyline Residenz**: Penthouse mitten in der Stadt (auf der Karte mit violettem Hochhaus-Symbol). Vor dem Eingang „Wohnung: nach oben“ tippen – kurze Blende, dann steht man oben. Wohnzimmer mit Sofaecke, Kamin und Fernseher, Flügel, Teleskop, Esstisch, Küche mit Insel, Schreibtisch, Bücherregal, Autovitrine, Schlafzimmer und Bad
-  - **Zum Benutzen**: Schlafen (Zeit vergeht, Leben voll), Kleiderschrank mit 8 Outfits (bleibt gespeichert), Fernseher mit 5 Kanälen, Lichtschalter, Espresso, Kühlschrank, Dusche, Klavier und Teleskop mit Zoom über die Stadt
+  - **Zum Benutzen**: Schlafen (Zeit vergeht, Leben voll), Kleiderschrank mit 6 Outfits (bleibt gespeichert), Fernseher mit 5 Kanälen, Lichtschalter, Espresso, Kühlschrank, Dusche, Klavier und Teleskop mit Zoom über die Stadt
   - **Fensterblick** ist ein Bild der echten Stadt aus dieser Höhe, passend zu Uhrzeit und Himmel; Lampen, Kamin und Fernseher beleuchten den Raum
   - **Innenräume in Stufen**: Einrichtung wird erst beim Annähern geladen (auf mehrere Bilder verteilt) und beim Weggehen wieder freigegeben. Drinnen wird nur gezeichnet, was man durch Fenster und Türen wirklich sieht
   - **Leistung**: Bäume, Palmen, Laternen und Straßenmöbel werden nur noch gezeichnet, wenn sie im Bild sind, in der Ferne vereinfacht. Zusammen mit den Innenräumen im Schnitt rund 40 % weniger Dreiecke pro Bild (draußen 27–38 %, drinnen 30–62 %)
@@ -475,7 +482,11 @@ js/instpool.js      Sammel-Instanzen (Bäume, Palmen, Laternen, Straßenmöbel):
 js/apartment.js     Eigene Wohnung: Eingang, Einrichtung, Fensterblick als Bild der Stadt, Lampenlicht, Aktionen
 js/tv.js            Fernsehprogramm in der Wohnung (gezeichnete Kanäle)
 js/windows.js       Lebendige Fenster: unechte Räume, Licht nach Uhrzeit (Grundlage für city/facade.js), Warnlichter
-js/outfits.js       Kleiderschrank: Farb-Outfits der Figur (gespeichert)
+js/outfits.js       Kleiderschrank und Aussehen der Figur (gespeichert)
+js/figur.js         Realistische Spielfigur: Dateien laden, Haut, Haare, Stoffe, Gesicht, Outfits
+js/figrig.js        Überträgt alle Bewegungen des Spiels auf die Knochen der neuen Figur, Hände greifen zu
+figur/              Netze (.fig) und Bilder (.webp) der Spielfigur
+werkzeug/figur/     Skripte, mit denen diese Dateien entstehen (braucht das Spiel nicht)
 js/fader.js         Kurze Schwarzblende beim Betreten großer Innenräume
 js/geom.js          Kleine Geometrie-Helfer (Vertexfarben, Kästen, Zylinder, flache Rechtecke)
 js/aircraft.js      Kleinflugzeug (Rumpf/Flügel als glatte Profile, Lackierungen, bewegliches Fahrwerk, Cockpit), Kollisionskästen und Bausteine (Loft, Profile) für die Jets
@@ -484,7 +495,7 @@ js/boarding.js     Ein- und Aussteigen am Flugzeug: Weg über die Treppe, Bücke
 js/planes.js        Fliegbare Flugzeuge: Flugmodell (Auftrieb, Widerstand, Schub, Strömungsabriss), Rollen am Boden, Landung und Absturz, Wrack und neues Flugzeug, Verfolger- und Cockpitkamera
 js/flightui.js      Bedienung im Flugzeug (Gas-Schieber, Bremse, Fahrwerk, Kamera, Tastatur), Flug-HUD, Warnungen und Cockpit-Instrumente
 js/textures.js      Prozedurale Canvas-Texturen (Boden, Dächer, Vorstadthäuser, Palmen)
-js/character.js     Figuren-Baukasten (Lucas + Zufalls-Outfits), Skinning, Animation
+js/character.js     Figuren-Baukasten der Passanten, Steuerskelett, Skinning, Animation
 js/player.js        Bewegung, Physik, Animation
 js/camera.js        Third-Person-Kamera (im Lift: fest mitgeführt, zoombar)
 js/controls.js      Touch-Joystick, Umsehen, Buttons, Tastatur, im Lift: ganzer Bildschirm zum Umsehen + Zwei-Finger-/Mausrad-Zoom
