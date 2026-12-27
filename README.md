@@ -187,7 +187,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
 - **Großer Hafen, Teil 3: Leben und Feinschliff (0.67.0)**
-  - 18 neue Arbeitsplätze und Wege: Lagerhalle, Drehkran, Mittelpier, Tanklager und Strandweg
+  - 20 neue Arbeitsplätze und Wege: Lagerhalle, Drehkran, Mittelpier, Tanklager und Strandweg
   - Zweiter fahrender Gabelstapler in der Lagerhalle, hält für dich und dein Auto an
   - Nachts rote Warnlichter an Kränen und Tanks, Lampen an der Tanktreppe, Rundgang durch die Halle
   - Pumpen im Tanklager brummen leise

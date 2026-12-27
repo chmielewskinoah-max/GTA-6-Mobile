@@ -187,7 +187,7 @@ const ORTE = [
   { x: 667.2, z: 406.8, h: O, fn: 'angeln', ding: ['angel', 'eimer'], von: 14, bis: 22 },
   { x: 646.6, z: 418.6, h: 0.15, fn: 'kaffee', ding: ['becher'], von: 9, bis: 21 },
   { x: 647.6, z: 418.7, h: -0.3, fn: 'schauen', von: 9, bis: 21 },
-  { art: 'work', weg: [[605, 399.6], [630, 401.4], [658, 401.4], [664.6, 398, 9], [656, 396.2], [612, 396.2, 4]], v: 0.9, von: 8, bis: 20.5 },
+  { art: 'work', weg: [[605, 399.6], [630, 401.4], [658, 401.4], [664.2, 403.8, 9], [656, 396.2], [612, 396.2, 4]], v: 0.9, von: 8, bis: 20.5 },
   // Tanklager
   { x: 540.2, z: 484.45, h: N, y: Y + 0.02, wer: 'tank1', fn: 'liste', ding: ['brett', 'stift'], von: 6, bis: 20, nass: 1, wichtig: 1 },
   { x: TANK.x + 2.6, z: TANK.z + 3.4, h: 0.9, dach: 1, bleibt: 1, wer: 'tank2', fn: 'funk', ding: ['funk'], von: 8, bis: 18 },
