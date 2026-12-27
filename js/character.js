@@ -253,6 +253,7 @@ export function buildTemplate(spec) {
   const hair = spec.hair;
   const hc = hair.color;
   const fz = hd / 2;
+  const frei = !ex.helm; // unter dem Helm kein Haar auf dem Oberkopf, sonst ragt es durch die Schale
   switch (hair.style) {
     case 'bald':
       break;
@@ -261,20 +262,22 @@ export function buildTemplate(spec) {
       add(box(hw + 0.01, 0.14, 0.03), hc, head, 0, 0.08, -fz);
       break;
     case 'messy':
-      add(box(hw + 0.02, 0.07, hd + 0.02), hc, head, 0, hh / 2 + 0.015, -0.005);
-      add(box(hw + 0.01, 0.05, 0.08), hc, head, 0, hh / 2 - 0.005, fz - 0.02, 0.25, 0, 0);
-      add(box(0.08, 0.05, 0.1), hc, head, 0.06, hh / 2 + 0.045, 0.05, 0.3, 0, 0.2);
-      add(box(0.08, 0.05, 0.1), hc, head, -0.05, hh / 2 + 0.045, -0.02, -0.2, 0, -0.15);
+      if (frei) {
+        add(box(hw + 0.02, 0.07, hd + 0.02), hc, head, 0, hh / 2 + 0.015, -0.005);
+        add(box(hw + 0.01, 0.05, 0.08), hc, head, 0, hh / 2 - 0.005, fz - 0.02, 0.25, 0, 0);
+        add(box(0.08, 0.05, 0.1), hc, head, 0.06, hh / 2 + 0.045, 0.05, 0.3, 0, 0.2);
+        add(box(0.08, 0.05, 0.1), hc, head, -0.05, hh / 2 + 0.045, -0.02, -0.2, 0, -0.15);
+      }
       add(box(0.02, 0.12, 0.2), hc, head, hw / 2 + 0.004, 0.09, -0.03);
       add(box(0.02, 0.12, 0.2), hc, head, -hw / 2 - 0.004, 0.09, -0.03);
       add(box(hw + 0.01, 0.2, 0.05), hc, head, 0, 0.07, -fz + 0.01);
       break;
     case 'curly':
-      for (let i = 0; i < 9; i++) {
+      for (let i = 0; i < (frei ? 9 : 0); i++) {
         const a = (i / 9) * Math.PI * 2;
         add(new THREE.IcosahedronGeometry(0.075, 1), hc, head, Math.cos(a) * hw * 0.38, hh / 2 + 0.02, Math.sin(a) * hd * 0.36 - 0.02);
       }
-      add(new THREE.IcosahedronGeometry(0.11, 1), hc, head, 0, hh / 2 + 0.04, -0.02);
+      if (frei) add(new THREE.IcosahedronGeometry(0.11, 1), hc, head, 0, hh / 2 + 0.04, -0.02);
       add(box(hw + 0.03, 0.2, 0.07), hc, head, 0, 0.06, -fz + 0.01);
       break;
     case 'long':
@@ -283,12 +286,14 @@ export function buildTemplate(spec) {
     case 'bob':
     default: {
       // Grundfrisur: Oberkopf, Pony, Seiten, Hinterkopf
-      add(box(hw + 0.025, 0.07, hd + 0.025), hc, head, 0, hh / 2 + 0.01, -0.005);
-      add(box(hw + 0.02, 0.05, 0.06), hc, head, 0, hh / 2 - 0.01, fz - 0.015, 0.3, 0, 0);
+      if (frei) {
+        add(box(hw + 0.025, 0.07, hd + 0.025), hc, head, 0, hh / 2 + 0.01, -0.005);
+        add(box(hw + 0.02, 0.05, 0.06), hc, head, 0, hh / 2 - 0.01, fz - 0.015, 0.3, 0, 0);
+      }
       add(box(hw + 0.02, 0.2, 0.06), hc, head, 0, 0.06, -fz + 0.015);
       const sideLen = hair.style === 'long' ? 0.36 : hair.style === 'bob' ? 0.24 : 0.14;
       for (const s of [1, -1]) {
-        add(box(0.025, sideLen, hd * 0.75), hc, head, s * (hw / 2 + 0.008), hh / 2 - sideLen / 2 + 0.01, -0.035);
+        add(box(0.025, sideLen, hd * 0.75), hc, head, s * (hw / 2 + 0.008), hh / 2 - sideLen / 2 + (frei ? 0.01 : -0.02), -0.035);
       }
       if (hair.style === 'long') add(box(hw + 0.03, 0.42, 0.06), hc, head, 0, -0.08, -fz - 0.005);
       if (hair.style === 'bob') add(box(hw + 0.03, 0.26, 0.06), hc, head, 0, 0.0, -fz - 0.005);
@@ -296,7 +301,7 @@ export function buildTemplate(spec) {
         add(box(0.05, 0.05, 0.05), hc, head, 0, 0.08, -fz - 0.03);
         add(capsule(0.045, 0.22), hc, head, 0, -0.09, -fz - 0.06, 0.25, 0, 0);
       }
-      if (hair.style === 'bun') add(new THREE.SphereGeometry(0.075, 12, 10), hc, head, 0, hh / 2 + 0.03, -fz + 0.02);
+      if (hair.style === 'bun') add(new THREE.SphereGeometry(0.075, 12, 10), hc, head, 0, frei ? hh / 2 + 0.03 : 0.03, frei ? -fz + 0.02 : -fz - 0.03);
     }
   }
 
@@ -326,7 +331,11 @@ export function buildTemplate(spec) {
   }
   if (ex.helm) {
     // Schutzhelm: Schale mit Rippe und Rand, vorn etwas länger
-    const shell = new THREE.SphereGeometry(1, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(hw / 2 + 0.035, 0.15, hd / 2 + 0.04);
+    const shell = new THREE.SphereGeometry(1, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+    const sp = shell.attributes.position; // im Grundriss fast eckig wie der Kopf
+    for (let i = 0; i < sp.count; i++) { const x = sp.getX(i); const z = sp.getZ(i); const l = Math.hypot(x, z); if (l > 1e-4) { const k = l / (Math.abs(x) ** 5 + Math.abs(z) ** 5) ** 0.2; sp.setX(i, x * k); sp.setZ(i, z * k); } }
+    shell.computeVertexNormals();
+    shell.scale(hw / 2 + 0.035, 0.15, hd / 2 + 0.04);
     add(shell, ex.helm, head, 0, hh / 2 - 0.02, -0.005);
     add(cyl(hw / 2 + 0.05, hw / 2 + 0.055, 0.018, 16), ex.helm, head, 0, hh / 2 - 0.02, 0.012);
     add(box(0.05, 0.03, hd * 0.9), darker(ex.helm, 0.85), head, 0, hh / 2 + 0.125, -0.005);

@@ -10,7 +10,7 @@ const SCHWARZ = rgb('#1b1d1e'); const LACK = rgb('#d9a21a'); const ROTL = rgb('#
 
 export function buildTerminal(kit, T, Y) {
   const { B, tone, rnd, live } = kit;
-  const { hit, lokal, kabine, warnlicht, melde, stapler, palette } = wagenKit(kit, T, Y);
+  const { hit, lokal, melde, stapler, palette } = wagenKit(kit, T, Y);
 
   // ---------------------------------------------------------- Containerlager
   const slot = (x, z, n) => { for (let i = 0; i < n; i++) T.container(x, z, true, Y + i * 2.6); if (n) hit(x - 1.22, x + 1.22, z - 6.05, z + 6.05, Y - 1, Y + n * 2.6 - 0.02); };
@@ -31,33 +31,25 @@ export function buildTerminal(kit, T, Y) {
   // Containerpier: zwei Reihen zwischen den Kranschienen
   [[612, 2, 3], [625, 1, 2], [650.4, 2, 1], [663.4, 1, 2], [681.4, 2, 2]].map(([x, a, b]) => [x + CDX, a, b]).forEach(([x, a, b]) => [[410.2 + CDZ, a], [412.8 + CDZ, b]].forEach(([z, n]) => { for (let i = 0; i < n; i++) T.container(x, z, false, Y + i * 2.6); hit(x - 6.05, x + 6.05, z - 1.22, z + 1.22, Y - 1, Y + n * 2.6 - 0.02); }));
 
-  reachstacker(590.4, 496.6, [-1, 0]); // steht auf dem freien Platz B4, die Quergasse bleibt offen
+  heber(496.6); // arbeitet zwischen A4 und dem freien Platz B4, die Quergasse bleibt offen
   sattelzug(629.6 + CDX, 401.4 + CDZ, [1, 0]);
   stapler(566.4, 402.4, [0, 1]);
   for (const [x, z, a] of [[573.4, 388.4, 0], [566.4, 471.4, 0], [664, 399, 0.5], [690.5, 487.2, 0.5]]) mast(x, z, a);
   gelaende();
 
-  /** Greifstapler: hebt Container quer vor sich her */
-  function reachstacker(x, z, f) {
-    B.at(x, z); const F = lokal(x, z, f); const C = ROTL; const D = tone(C, 0.7);
-    F.box('stahl', -0.4, 0, 7.0, 1.7, 0.75, 1.6, C); F.box('stahl', -0.2, 0, 5.0, 3.0, 1.35, 1.72, D); // Rahmen, Kotflügel
-    for (const s of [-1, 1]) { F.box('stahl', 2.55, s * 1.62, 2.1, 1.5, 1.82, 1.92, C); F.box('streif', 3.58, s * 1.62, 0.06, 1.5, 1.6, 1.92, [1, 1, 1]); F.rad(2.55, s * 1.25, 0.86, 0.56, C); F.rad(2.55, s * 1.95, 0.86, 0.56, C); F.rad(-3.0, s * 1.15, 0.8, 0.56, C); F.box('stahl', -0.4, s * 1.35, 2.4, 0.5, 0.6, 1.36, SCHWARZ); }
-    F.box('stahl', -4.15, 0, 1.3, 3.0, 0.75, 2.5, C); F.box('streif', -4.815, 0, 0.03, 2.9, 0.8, 1.1, [1, 1, 1]); F.box('stahl', -2.6, 0, 1.9, 2.6, 1.72, 2.55, D); // Gegengewicht, Motor
-    for (let i = 0; i < 6; i++) F.box('stahl', -2.6, 1.32, 1.5, 0.03, 1.85 + i * 0.11, 1.9 + i * 0.11, SCHWARZ, { key: 'hDH' });
-    T.pipe('stahl', F.p(-1.9, -1.0, 2.55), F.p(-1.9, -1.0, 3.5), 0.08, 8, FARBE.eisen);
-    kabine(F, 0.35, 0, 1.7, 1.35, 1.72, 3.55, C); warnlicht(F, -0.2, 0.4, 3.64);
-    // Ausleger: Schwenklager hinten, zwei Teile
-    const a = [-3.5, 3.5]; const b = [4.2, 5.75]; const c = [5.7, 6.2];
-    for (const s of [-1, 1]) T.balken('stahl', F.p(-3.7, s * 0.62, 2.4), F.p(-3.5, s * 0.62, 3.75), 0.16, 1.1, C);
-    T.balken('stahl', F.p(a[0], 0, a[1]), F.p(b[0], 0, b[1]), 0.86, 0.95, C); T.balken('stahl', F.p(b[0] - 0.4, 0, b[1] - 0.12), F.p(c[0], 0, c[1]), 0.62, 0.7, D); T.balken('stahl', F.p(b[0] - 0.25, 0, b[1] - 0.08), F.p(b[0], 0, b[1]), 0.96, 1.06, D);
-    for (const s of [-1, 1]) { T.pipe('stahl', F.p(1.5, s * 0.95, 1.7), F.p(1.9, s * 0.95, 3.7), 0.15, 10, SCHWARZ); T.pipe('stahl', F.p(1.9, s * 0.95, 3.7), F.p(2.15, s * 0.95, 4.95), 0.09, 8, FARBE.zink); T.pipe('stahl', F.p(2.15, s * 1.05, 4.95), F.p(2.15, s * 0.4, 4.95), 0.1, 8, D); }
-    T.decal('lasten', F.p(-0.4, -0.88, 1.2), [-f[0], 0, -f[1]], [0, 1, 0], 0.8, 0.54);
-    // Greifrahmen mit Container
-    T.balken('stahl', F.p(c[0], 0, c[1]), F.p(c[0] + 0.35, 0, 5.75), 0.5, 0.5, C); F.box('stahl', 6.1, 0, 0.9, 2.4, 5.4, 5.8, C); F.box('stahl', 6.1, 0, 0.42, 11.9, 5.3, 5.62, LACK);
-    for (const s of [-1, 1]) { F.box('stahl', 6.1, s * 5.95, 2.4, 0.3, 5.24, 5.6, LACK); }
-    const q = F.p(6.1, 0, 0); T.container(q[0], q[2], true, Y + 2.62, rgb('#2f7a58'));
-    hit(q[0] - 1.22, q[0] + 1.22, q[2] - 6.05, q[2] + 6.05, Y + 2.62, Y + 5.6, { cam: false });
-    F.stop(-4.8, 3.6, 2.35, -1, 2.4); F.stop(-4.8, 1.2, 1.5, 2.3, 3.7);
+  /**
+   * Containerheber (js/heber.js): fährt auf der Geraden z quer über die Gasse und setzt einen Container um.
+   * Plätze: ganz oben auf Reihe A4 und auf dem freien Platz B4 (h = Boden des Containers über dem Kai).
+   */
+  function heber(z) {
+    B.at(0, 0);
+    live.heber = {
+      z, y: Y, plaetze: [{ x: 591, h: 0 }, { x: 576.4, h: 2.6 }, { x: 588.4, h: 0 }, { x: 573.8, h: 5.2 }],
+      container: B.lose(() => T.container(0, 0, true, 0, 3, true)),
+      schrift: B.lose(() => {
+        for (const s of [-1, 1]) { T.decal('terminal', [s * 0.452, 0.02, 2.62], [0, 0, -s], [0, 1, 0], 2.9, 0.36, FARBE.weiss); T.number(45, [s * 0.452, 0, 6.95], [0, 0, -s], [0, 1, 0], 0.42, FARBE.weiss); }
+      }),
+    };
   }
 
   /** Sattelzug mit Container unter der Containerbrücke; x = Mitte des Containers */

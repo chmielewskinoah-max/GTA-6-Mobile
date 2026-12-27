@@ -819,6 +819,7 @@ export function buildHouses({ bag, colliders, H, put, mats, beacons, villas }) {
   // besondere Orte: Rathaus, Oper, Kirche, Stadion, Parks …
   R = mulberry32(99);
   out.live = buildSights({ B, bag, house, style: (k) => STYLE[k](), ngon, colliders, H, out, tone, villas }).live;
+  out.live.stoffe = mats; // für bewegliche Stücke (B.lose)
   B.flush(put, mats);
   return out;
 }

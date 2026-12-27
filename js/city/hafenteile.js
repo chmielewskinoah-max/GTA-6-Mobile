@@ -123,8 +123,9 @@ export function hafenKit({ B, V, tone, rnd, pick, colliders }) {
   }
   /** Container (12,19 × 2,44 × 2,59 m), along = längs in z-Richtung; Türen an einem Ende */
   function container(x, z, along, y, color = null, turn = rnd(0, 1) < 0.5) {
-    const m = color ? -1 : Math.floor(rnd(0, LINIEN.length * 1.6)); const linie = LINIEN[m];
-    const c = color || tone(linie ? linie.c : pick(CC), rnd(0.86, 1.08));
+    const fest = typeof color === 'number'; // bestimmte Reederei
+    const m = fest ? color : color ? -1 : Math.floor(rnd(0, LINIEN.length * 1.6)); const linie = LINIEN[m];
+    const c = fest ? linie.c : color || tone(linie ? linie.c : pick(CC), rnd(0.86, 1.08));
     const [ux, uz] = along ? [0, 1] : [1, 0]; const s = turn ? 1 : -1;
     const L = 12.19 / 2; const W = 1.22; const h = 2.59;
     const p = (u, v, k) => [x + ux * u * s - uz * v * s, y + k, z + uz * u * s + ux * v * s];

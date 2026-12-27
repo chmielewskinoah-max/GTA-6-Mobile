@@ -21,12 +21,13 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Tanklager** (seit 0.66.0) an der Einfahrt: sechs Tanks hinter einem Schutzwall, Wendeltreppe bis aufs Dach mit Steg zum Nachbartank, Pumpen, dazu eine Rohrbrücke quer durch den Containerhafen bis zu den Verladearmen an der Kante; ein Tanklaster wartet auf seinem Platz
   - **Offene Lagerhalle** (seit 0.66.0): zu Fuß und mit dem Auto durch beide Tore; Hochregale voller Paletten, Laderampe mit Auffahrt, Stapler, Büro und ein Lkw-Auflieger, in den man hineingehen kann. Nachts ist sie hell beleuchtet
   - **Zwei Containerkräne zum Hinaufgehen** (seit 0.60.0): neun Treppenläufe am Bein, Laufsteg auf 27 m Höhe bis zur Spitze über dem Wasser, Fahrerkabine mit Glasboden über dem Schiff
-  - **Containerterminal** (seit 0.60.0): Einfahrt mit Pförtnerhaus und Schranken, Zaun mit offenem Schiebetor, nummerierte Stellplätze, erfundene Reedereien, Greifstapler, Sattelzug mit Container, Gabelstapler und Lichtmasten
+  - **Containerterminal** (seit 0.60.0): Einfahrt mit Pförtnerhaus und Schranken, Zaun mit offenem Schiebetor, nummerierte Stellplätze, erfundene Reedereien, Sattelzug mit Container, Gabelstapler und Lichtmasten
   - **Frachtschiff zum Betreten** (seit 0.61.0): 84 m lang, Landgang vom Kai aufs Deck, einmal rundherum von Heck bis Bug, Vordeck mit Ankerwinden, Außentreppen über drei Etagen bis in die Kommandobrücke mit Steuerrad, Bildschirmen, Kartentisch und Funkschrank
   - **Fischereihafen** (seit 0.62.0): offene Fischhalle mit Versteigerung, Filetiertisch, Kühlraum und Eismaschine, kleiner Fischmarkt mit fünf Ständen, Biertischen und Lichterketten, Imbiss „Krabben-Kajüte“ (Fischbrötchen füllt das Leben auf), Netze, Hummerkörbe und Bojen am Kai, Kutter und ein Bootssteg im Hafenbecken
   - **Leuchtturm zum Hinaufgehen** (seit 0.62.0): Wendeltreppe mit 84 Stufen, Laternenraum mit großer Linse, Rundgang mit Aussicht über Hafen und Stadt
   - **Leben am Hafen** (seit 0.63.0): 29 feste Arbeitsplätze mit Uhrzeiten – Verkäufer an jedem Stand (schauen und winken dir zu), Gäste, Fischer beim Filetieren, Fegen, Netzflicken und Streichen, Kistenträger, Angler, Schweißer mit Lichtbogen, Vorarbeiter, Pförtner, Kapitän auf der Brücke, Matrose an Deck, nachts ein Wachmann mit Taschenlampe. Ein Gabelstapler fährt Paletten hin und her und hält an, wenn du im Weg stehst
   - **Neue Fahrzeuge** (seit 0.69.0): Tanklastzug mit langer Haube, Chromgrill, zwei hohen Auspuffrohren und Schlafkabine; Sattelzug mit hohem Fahrerhaus unter der Containerbrücke; Gabelstapler mit Hubmast, Ketten und Schläuchen, in der Halle offen mit Schutzdach, am Kai mit geschlossener Kabine. Die Fahrer sitzen richtig, lenken und schauen beim Rückwärtsfahren nach hinten
+  - **Containerheber bei der Arbeit** (seit 0.70.0): neues, detailliertes Modell mit Teleskoparm, Hubzylindern, Greifrahmen und Kabine; der Fahrer setzt zwischen den Stapeln A4 und B4 immer wieder einen Container um und hält an, wenn jemand im Weg, unter der Last oder oben auf dem Container steht
   - **Leben in den neuen Bereichen** (seit 0.67.0): im Büro der Lagerhalle wird getippt, zwischen den Regalen geprüft, Kartons wandern vom Auflieger auf die Rampe und ein zweiter Stapler setzt Paletten um; am Drehkran ein Kranführer oben auf der Galerie und ein Einweiser unten, Angler und Spaziergänger auf dem Mittelpier, Tankwarte an den Pumpen und auf dem Tankdach, ein Lkw-Fahrer mit Kaffee, auf dem Strandweg Spaziergänger und eine Joggerin. Nachts geht ein zweiter Wachmann durch die Halle, an Kränen und Tanks blinken rote Warnlichter
   - **Möwen und Geräusche** (seit 0.63.0): 20 Möwen auf Pollern, Pfählen und am Markt, die trippeln, picken und auffliegen, wenn man ihnen zu nah kommt; dazu Wellen am Kai, Möwenrufe, Schiffshorn, klappernde Leinen, Rückfahrpiepser. Nachts blinken rote und grüne Hafenlichter, und das Leuchtfeuer blitzt auf
 - Physikalischer Himmel mit Umgebungslicht (IBL), Spiegelungen in Glasfassaden, Dunst
@@ -189,6 +190,12 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Containerheber bei der Arbeit (0.70.0)**
+  - Komplett neues Modell: Zwillingsreifen, Laufbleche mit Geländer und Stufen, Motorhaube, Gegengewicht, Schläuche, zwei Hubzylinder, ausfahrbarer Arm und Greifrahmen mit Verriegelungen
+  - Kabine mit Sitz, Lenkrad, Bildschirmen und Fahrer; er sieht nach oben, wenn die Last hoch hängt
+  - Arbeitet von 6 bis 21:30 Uhr: greift einen Container, hebt ihn, fährt zurück und stellt ihn woanders ab, auch oben auf den Stapel und über die vordere Reihe hinweg
+  - Wartet und hupt, wenn jemand im Weg steht; Motorgeräusch, Rückfahrpiepen, Klacken der Verriegelung, Rundumleuchte und nachts Scheinwerfer
+  - Schutzdach der Gabelstapler höher, damit der Helm des Fahrers auch beim Umdrehen darunter bleibt
 - **Lastwagen und Gabelstapler (0.69.0)**
   - Tanklastzug neu: amerikanische Bauart mit langer Haube, großem Chromgrill, freistehenden Kotflügeln, Luftfiltern, Hörnern, zwei Auspuffrohren mit Hitzeschutz und Schlafkabine; polierter Tankauflieger mit Laufsteg, Domdeckeln, Leiter und Armaturen
   - Unter der Containerbrücke steht jetzt ein normaler Sattelzug mit hohem Fahrerhaus, Dachspoiler, Innenraum mit Sitzen und Liege, Luftleitungen und Containerauflieger mit drei Achsen
@@ -573,7 +580,8 @@ js/city/tanklager.js  Tanks, Schutzwall, Wendeltreppe, Pumpen, Rohrbrücke, Verl
 js/city/lagerhalle.js  Offene Lagerhalle: Wände, Dach, Regale, Laderampe, Auflieger, Büro
 js/city/stueckgut.js  Paletten, Kisten, Fässer, Holz, Rohre, Stahlrollen
 js/city/fahrzeuge.js  Bauteile für stehende Hafenfahrzeuge, Anmeldung der Modelle aus js/fahrzeuge
-js/fahrzeuge/       Modelle: maschinen.js (Baukasten, Material), lkw.js (Zugmaschinen, Auflieger), staplerbau.js (Gabelstapler)
+js/fahrzeuge/       Modelle: maschinen.js (Baukasten, Material), lkw.js (Zugmaschinen, Auflieger), staplerbau.js (Gabelstapler), heberbau.js (Containerheber)
+js/heber.js         Containerheber: Ablauf, Bewegung des Arms, Anhalten vor Personen
 js/hafenfahrzeuge.js  Stellt Lastwagen und geparkte Stapler auf (nah genau, fern einfach)
 js/city/kran.js, stege.js  Begehbare Containerkräne, Baukasten für Stahltreppen, Laufstege und Geländer
 js/city/schiff.js  Begehbares Frachtschiff mit Aufbau, Außentreppen und Kommandobrücke

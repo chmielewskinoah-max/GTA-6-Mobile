@@ -288,6 +288,18 @@ export class Builder {
     for (const s of [-1, 1]) { const m = V(0.225 * s, y, 0); this.quad('hD', ...[[-0.19, 0.1], [0.19, 0.1], [0.19, h - 0.1], [-0.19, h - 0.1]].map(([t, k]) => [m[0] + ux * t - uz * 0.05, y + k, m[2] + uz * t + ux * 0.05]), [0.033, 0.06, 0.078]); }
   }
 
+  /** Bewegliches Stück: fn baut es um den Nullpunkt herum, es landet nicht in der Kachel → { Topf: Geometrie } */
+  lose(fn) {
+    const alt = [this.tiles, this.sector];
+    this.tiles = new Map();
+    this.sector = () => [0, 0];
+    fn();
+    const teile = {};
+    this.flush((x, z, k, m, g) => { teile[k.split('_')[0]] = g; }, {});
+    [this.tiles, this.sector] = alt;
+    return teile;
+  }
+
   /** Alles ausgeben: put(x, z, key, material, geo) */
   flush(put, mats) {
     const T = Float32Array;

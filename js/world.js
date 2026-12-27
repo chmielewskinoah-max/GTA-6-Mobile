@@ -703,6 +703,7 @@ export function buildWorld(scene, renderer) {
   liveSpots.feuer = outer.city.houses.live.beam || null; // Leuchtturm
   liveSpots.sights = sightsLive;
   liveSpots.maschinen = outer.city.houses.live.maschinen || []; // stehende Lastwagen und Stapler am Hafen
+  liveSpots.heber = { ...outer.city.houses.live.heber, stoffe: outer.city.houses.live.stoffe }; // Containerheber (heber.js)
   nightLights.beaconLights = new Beacons(scene, nightLights.beacons);
   nightLights.lampHeads = headMat;
   nightLights.pools = pools;

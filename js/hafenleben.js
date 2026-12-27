@@ -11,6 +11,7 @@ import { TANK } from './city/tanklager.js';
 import { canvasTexture, glowTexture } from './textures.js';
 import { Moewen } from './moewen.js';
 import { SITZ, Stapler } from './stapler.js';
+import { Heber, SITZ as HSITZ } from './heber.js';
 import { Hafenfahrzeuge } from './hafenfahrzeuge.js';
 
 // Leben am Hafen: Verkäufer an den Ständen, Arbeiter in der Halle und im Terminal, Besatzung auf dem
@@ -63,7 +64,7 @@ const POSE = {
   tippen(t) { const l = (t % 13) > 10; return neu({ upX: l ? -0.06 : 0.1, headX: l ? -0.05 : 0.2, headY: l ? 0.5 : sin(t * 0.6) * 0.12, aL: l ? -0.5 : -0.78, eL: (l ? -1.3 : -0.92) + sin(t * 11) * (l ? 0 : 0.04), aR: l ? -0.95 : -0.78, eR: l ? -2.0 : -0.92 + sin(t * 9 + 1) * 0.04, zL: -0.06, zR: 0.06 }); },
   einweisen(t) { const c = (t % 15) / 15; const h = c < 0.4; const s = c > 0.72; return neu({ headX: s ? 0 : -0.42, headY: sin(t * 0.4) * 0.15, upX: -0.04, aR: h ? -2.75 + sin(t * 3.4) * 0.12 : s ? -0.2 : -1.5, eR: h ? -0.35 + sin(t * 3.4 + 0.8) * 0.3 : -0.25, zR: h ? -0.1 : -0.2 - (s ? 0 : 0.5 + sin(t * 2.6) * 0.25), aL: h ? -0.1 : s ? -0.25 : -1.5, eL: -0.25, zL: s ? 0.1 : h ? 0.1 : 0.7 + sin(t * 2.6) * 0.25 }); },
   // sitzt im Stapler: linke Hand am Lenkrad, rechte am Lenkrad oder beim Heben am Hebel, sieht beim Rückwärtsfahren über die Schulter
-  fahrer(t, A) { const l = clamp(A.lenk || 0, -0.6, 0.6); const h = A.hebel || 0; const r = A.rueck ? 1 : 0; return neu({ hips: 0.94, thL: -1.4, thR: -1.4, knL: 1.3, knR: 1.22, upX: 0.03, upY: r * 0.3, aL: -0.66 - l * 0.35, eL: -0.75 + l * 0.2, zL: 0.02, aR: (-0.66 + l * 0.35) * (1 - h) - 0.3 * h, eR: (-0.75 - l * 0.2) * (1 - h) - 1.15 * h, zR: -0.02 - 0.2 * h, headX: 0.05 + h * 0.06, headY: r ? 0.95 : clamp(A.blick || 0, -0.7, 0.7) }); },
+  fahrer(t, A) { const l = clamp(A.lenk || 0, -0.6, 0.6); const h = A.hebel || 0; const r = A.rueck ? 1 : 0; return neu({ hips: 0.94, thL: -1.4, thR: -1.4, knL: 1.3, knR: 1.22, upX: 0.03, upY: r * 0.1, aL: -0.66 - l * 0.22, eL: -0.75 + l * 0.2, zL: 0.02, aR: (-0.66 + l * 0.22) * (1 - h) - 0.3 * h, eR: (-0.75 - l * 0.2) * (1 - h) - 1.15 * h, zR: -0.02 - 0.2 * h, headX: 0.05 + h * 0.06 - (A.hoch || 0) * 0.55, headY: r ? 1.1 : clamp(A.blick || 0, -0.7, 0.7) }); },
 };
 
 // ---------------------------------------------------------------- Dinge in der Hand oder am Platz
@@ -172,6 +173,7 @@ const ORTE = [
   { x: 603.2, z: 477.0, h: -2.2, wer: 'chef', fn: 'liste', ding: ['brett', 'stift'], von: 6, bis: 22, nass: 1, wichtig: 1 },
   { x: 634.0, z: 476.6, h: -2.6, wer: 'dock1', fn: 'funk', ding: ['funk'], von: 6, bis: 23, nass: 1 },
   { x: 596.5, z: 360.5, bleibt: 1, wer: 'dock2', fn: 'fahrer', id: 'fahrer', von: 6, bis: 21.5, nass: 1, wichtig: 1 },
+  { x: 597, z: 496.6, bleibt: 1, wer: 'dock1', fn: 'fahrer', id: 'fahrer3', von: 6, bis: 21.5, nass: 1, wichtig: 1 },
   { x: 639.2, z: 477.6, h: 2.2, wer: 'dock3', fn: 'liste', ding: ['brett', 'stift'], von: 7, bis: 19 },
   { art: 'work', weg: [[598, 428, 5], [598, 466], [600.6, 487.4, 4], [622.6, 488.6], [629.6, 488.2, 7]], v: 0.9, wer: 'pfoertner', ding: ['lampe'], von: 21.5, bis: 5.8, id: 'wache', nass: 1, wichtig: 1 },
   // Lagerhalle: Büro, Regale, Rampe, Stapler
@@ -285,6 +287,14 @@ export class HafenLeben {
     this.stapler = wagen('fahrer', { reihe: 594.3, platz: [350, 360.5, 377.5], kabine: true, lack: '#cf5a1c' });
     this.stapler2 = wagen('fahrer2', { reihe: 548.6, platz: [362.2, 371, 380], Y: Y + 0.03, ruhe: 12 });
     this.wagen = [this.stapler, this.stapler2];
+    // Containerheber zwischen den Stapeln A4 und B4
+    const hb = this.heber = new Heber({ scene, world, plan: world.liveSpots.heber });
+    hb.fahrer = this.orte.find((o) => o.id === 'fahrer3');
+    hb.piep = 0;
+    hb.leute = [];
+    hb.motor = { x: 0, y: Y + 2, z: hb.z, r: 62, f: 95, q: 1.9, am: 0.3, hz: 12, v: 0, on: () => hb.an };
+    hb.onHupe = () => ambience.laut?.('hupe', hb.x, Y + 2, hb.z, 80);
+    hb.onKlack = () => ambience.laut?.('scheppern', hb.x - hb.r, Y + hb.u, hb.z, 60, 0.7);
     this.fahrzeuge = new Hafenfahrzeuge(scene, world.liveSpots.maschinen || []);
     // Hafenlichter an den Pierköpfen (rot und grün, blinken im Takt) und Leuchtfeuer
     this.koepfe = [[711.2, Y + 3.2, 472.9, 1, 0.12, 0.08, 0], [687.2, Y + 3.2, 328.4, 0.1, 1, 0.3, 0], [667.2, Y + 3.2, 419.2, 0.1, 1, 0.3, 1.5], [667.2, Y + 3.2, 378.8, 1, 0.12, 0.08, 1.5]];
@@ -297,7 +307,7 @@ export class HafenLeben {
       { x: 574, y: Y + 3, z: 460, r: 34, f: 125, q: 2.2, am: 0.12, hz: 9, v: 0.6 },
       { x: ux(-31), y: DECK + 2, z: vz(0), r: 46, f: 98, q: 1.8, am: 0.22, hz: 11, v: 0.75 },
       { x: 540, y: Y + 1, z: 486, r: 26, f: 108, q: 2.4, am: 0.18, hz: 12, v: 0.55 }, // Pumpen im Tanklager
-      ...this.wagen.map((s) => s.motor),
+      ...this.wagen.map((s) => s.motor), hb.motor,
     );
     for (const s of this.wagen) s.zeige(false);
   }
@@ -454,10 +464,12 @@ export class HafenLeben {
     const weit = (s) => Math.hypot(cam.position.x - s.x, cam.position.z - s.z);
     this.stapler.zeige(d < 240 && !drin, weit(this.stapler));
     this.stapler2.zeige(d < 240 && !drin && weit(this.stapler2) < 110, weit(this.stapler2)); // steht in der Halle
+    this.heber.zeige(d < 420 && !drin, weit(this.heber));
     this.fahrzeuge.update(cam.position, nacht, d < 420 && !drin);
     const regen = this.npcs.acts.rain || 0;
     if (!nah) {
       for (const s of this.wagen) s.an = false;
+      this.heber.an = false;
       this.moewen.update(dt, cam.position, this.stoer, nacht, regen);
       return;
     }
@@ -478,6 +490,10 @@ export class HafenLeben {
       s.leute.push({ x: pp.x, y: pp.y, z: pp.z, r: 0.4 });
       for (const c of this.traffic.cars) if (c.active && Math.abs(c.x - s.x) < 12 && Math.abs(c.z - s.z) < 12) s.leute.push({ x: c.x, y: c.y || Y, z: c.z, r: 1.7 });
     }
+    const hb = this.heber;
+    hb.leute.length = 0;
+    hb.leute.push({ x: pp.x, y: pp.y, z: pp.z, r: 0.4 });
+    for (const c of this.traffic.cars) if (c.active && Math.abs(c.x - hb.x) < 26 && Math.abs(c.z - hb.z) < 14) hb.leute.push({ x: c.x, y: c.y || Y, z: c.z, r: 2.1 });
     this.moewen.update(dt, cam.position, st, nacht, regen);
 
     // Figuren: Blick zum Spieler, Gruß, Kiste, Angel
@@ -565,8 +581,35 @@ export class HafenLeben {
     } else s.piep = 0.2;
   }
 
+  /** Containerheber mit Fahrer; ohne Fahrer steht er mit abgesetztem Container */
+  heben(dt) {
+    const s = this.heber; const f = s.fahrer; const n = f.npc;
+    s.an = !!n && n.state === 'act' && s.obj.visible;
+    if (n) s.leer = 0; else if ((s.leer = (s.leer || 0) + dt) < 9 && s.leer > 0.5 && !s.geparkt) { s.geparkt = true; if (f.sperre <= 0) s.parke(); }
+    if (n) s.geparkt = false;
+    s.update(Math.min(dt, 0.1), s.leute);
+    f.x = s.x; f.z = s.z;
+    if (n?.state === 'act') {
+      n.obj.position.set(s.x - (HSITZ.z - 0.06), s.Y + HSITZ.y - 0.85, s.z);
+      n.heading = n.obj.rotation.y = s.h;
+      const A = n.act; const k = Math.min(1, dt * 5);
+      A.rueck = s.rueck; A.lenk = s.lenk * 3; A.blick = 0;
+      A.hebel = (A.hebel || 0) + (s.arbeitet - (A.hebel || 0)) * k;
+      A.hoch = (A.hoch || 0) + (clamp((s.u - 3.8) / 5) - (A.hoch || 0)) * k * 0.5;
+    }
+    const m = s.motor;
+    m.x = s.x;
+    m.v = 0.5 + clamp(Math.abs(s.v) / 2) * 0.5 + s.arbeitet * 0.35;
+    m.f = 92 + Math.abs(s.v) * 22 + s.arbeitet * 34;
+    if (s.rueck) {
+      s.piep -= dt;
+      if (s.piep <= 0) { s.piep = 1.05; this.ambience.laut?.('piep', s.x + 4, Y + 1.5, s.z, 60); }
+    } else s.piep = 0.2;
+  }
+
   arbeit(dt) {
     for (const s of this.wagen) this.fahren(s, dt);
+    this.heben(dt);
 
     // Schweißer: Lichtbogen in Abschnitten, Funken, Knistern
     const w = this.orte.find((o) => o.id === 'schweisser');
@@ -615,8 +658,14 @@ export class HafenLeben {
       const fx = Math.sin(s.h);
       const fz = Math.cos(s.h);
       const b = Math.max(0, Math.sin(t * 7.5));
-      d.add(s.x + fz * 0.3 - fx * 0.76, s.Y + 2.36, s.z - fx * 0.3 - fz * 0.76, 1.7 * b, 0.75 * b, 0.05 * b, 0.5 + night * 1.4);
-      if (night > 0.3) for (const q of [-1, 1]) d.add(s.x + fx * 0.48 + fz * 0.39 * q, s.Y + 2.13, s.z + fz * 0.48 - fx * 0.39 * q, 1.5 * night, 1.35 * night, 1.0 * night, 0.9);
+      d.add(s.x + fz * 0.3 - fx * 0.76, s.Y + 2.55, s.z - fx * 0.3 - fz * 0.76, 1.7 * b, 0.75 * b, 0.05 * b, 0.5 + night * 1.4);
+      if (night > 0.3) for (const q of [-1, 1]) d.add(s.x + fx * 0.48 + fz * 0.39 * q, s.Y + 2.32, s.z + fz * 0.48 - fx * 0.39 * q, 1.5 * night, 1.35 * night, 1.0 * night, 0.9);
+    }
+    const hb = this.heber;
+    if (this.da && hb.an) { // Rundumleuchte hinten links, nachts Arbeitsscheinwerfer
+      const b = Math.max(0, Math.sin(t * 6.3 + 1));
+      d.add(hb.x + 3.9, Y + 2.84, hb.z + 0.95, 2.0 * b, 0.85 * b, 0.05 * b, 0.6 + night * 1.6);
+      if (night > 0.3) for (const q of [-1, 1]) { d.add(hb.x - 0.74, Y + 3.73, hb.z + 0.56 * q, 1.7 * night, 1.55 * night, 1.2 * night, 1.0); d.add(hb.x - 2.82, Y + 1.97, hb.z + 1.79 * q, 1.7 * night, 1.55 * night, 1.2 * night, 1.0); }
     }
     for (const m of this.flecken || []) m.visible = false;
     if (night < 0.2) return;

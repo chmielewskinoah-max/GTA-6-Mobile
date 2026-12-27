@@ -1051,6 +1051,14 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - **Fahrer:** Pose `fahrer` mit `hips: 0.94`; die Figur steht so tief, dass das Gesäß auf `SITZ.y` liegt (hafenleben.js `fahren`). Wer den Sitz verschiebt, muss nur `SITZ` ändern, dann aber Lenkrad (`RAD`) und Arme prüfen.
 - Ansehen ohne Spiel: `mlab.js` (Modell-Labor, 3 s), im Spiel `st.js`; Bauzeit `bz.js` (alle zusammen rund 0,5 s beim Laden).
 
+### Containerheber (0.70.0, js/heber.js, js/fahrzeuge/heberbau.js)
+
+- Er fährt nur auf einer Geraden quer zur Gasse (z = 496,6, Blick nach −x). Drehen mit einem 12-m-Container ist in der 9,4 m breiten Gasse nicht möglich, und zur Kaikante bleiben hinten knapp 2 m.
+- **Plätze** in city/terminal.js `heber()`: `{ x, h }`, h = Boden des Containers über dem Kai. `HOCH.A[3]` muss dazu passen (dort stehen die festen Container darunter). `GASSE` = ab dieser Stelle hängt die Last frei neben dem Stapel.
+- Ein Umsetzen ist eine Liste von Schritten (`runde()`): Ziel für Fahrzeug `x`, Reichweite `r` und Rahmenhöhe `u`; Winkel und Länge des Arms rechnet `armStellung`.
+- Der Container kommt über `Builder.lose()` aus dem Baukasten der Stadt (gleiche Oberfläche und Schrift wie die festen), Materialien über `live.stoffe`.
+- Prüfen: `hf.js` (Ablauf, Abstände, Anhalten, Spieler auf dem Container), `he.js` (Bilder).
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

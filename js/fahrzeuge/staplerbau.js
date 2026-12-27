@@ -8,7 +8,7 @@ export const HINTEN = { r: 0.27, z: -0.85, x: 0.44 };
 export const KIPP = { y: 0.34, z: 0.8 };       // Drehpunkt des Hubmasts
 export const SITZ = { y: 1.1, z: -0.42 };      // Oberkante Sitzkissen
 const RAD = { x: 0, y: 1.39, z: 0.0, r: 0.165, neig: 0.45 };
-const DACH = 2.23;
+const DACH = 2.42; // Helm des Fahrers reicht bis 2,3 m
 
 function rumpf(b, kabine, lack) {
   const S = F.schwarz; const D = F.dunkel; const fein = b.fein;

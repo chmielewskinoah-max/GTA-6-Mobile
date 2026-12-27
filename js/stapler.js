@@ -228,7 +228,7 @@ export class Stapler {
     this.vorn.rotation.x += dreh / VORN.r;
     for (const m of this.hinten) { m.rotation.x += dreh / HINTEN.r; m.rotation.y = this.lenk; }
     this.lenkrad.rotation.y = -this.lenk * 2.6;
-    this.lage(this.col, this.x + fx * 0.05, this.z + fz * 0.05, fx, fz, this.Y - 0.5, this.Y + 2.3);
+    this.lage(this.col, this.x + fx * 0.05, this.z + fz * 0.05, fx, fz, this.Y - 0.5, this.Y + 2.48);
     if (this.trag) {
       const px = this.x + fx * GABEL;
       const pz = this.z + fz * GABEL;
