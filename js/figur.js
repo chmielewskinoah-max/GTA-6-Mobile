@@ -115,6 +115,8 @@ async function fabricArray(names) {
 // das fleckig. Die Figur bekommt davon etwas mehr, aber in milderen Farben.
 const SOFT = ['#include <lights_fragment_end>', `#include <lights_fragment_end>
   { vec3 alb = max(diffuseColor.rgb, vec3(.012)); vec3 irr = reflectedLight.indirectDiffuse / alb; reflectedLight.indirectDiffuse = mix(vec3(dot(irr, vec3(.3, .5, .2))), irr, .62) * alb * 1.55; }`];
+// Glanz begrenzen: an den Umrissen blitzen sonst einzelne weiße Punkte auf
+const EDGE = ['#include <opaque_fragment>', '{ float nv = smoothstep(0., .22, dot(normal, normalize(vViewPosition))); reflectedLight.directSpecular = min(reflectedLight.directSpecular * nv, vec3(.4)); reflectedLight.indirectSpecular = min(reflectedLight.indirectSpecular * nv, vec3(.25)); outgoingLight = totalEmissiveRadiance + reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + reflectedLight.directSpecular + reflectedLight.indirectSpecular; }\n#include <opaque_fragment>'];
 const ROOM = 'totalEmissiveRadiance += diffuseColor.rgb * uRoom * vec3(1.0, 0.94, 0.84);';
 // Die Schattenkarte des Spiels ist für ein Gesicht zu grob (ein Punkt = 4 cm): Kopf und Haare werfen
 // keinen Schatten auf sich selbst, der Schatten von Häusern, Bäumen und Autos fällt weiter darauf.
@@ -137,10 +139,12 @@ ${hair ? `  { float br = texture2D(uHair, vec2(vMapUv.x, vMapUv.y * .5 + .5)).r,
     diffuseColor.rgb = mix(diffuseColor.rgb, uBrowCol, smoothstep(.04, .76, br) * .92);
     float d = clamp(vMask.x + vMask.y, 0., 1.7); float k = clamp(st * min(d, 1.) * 1.1 + d * d * .34, 0., .95);
     diffuseColor.rgb = mix(diffuseColor.rgb, mix(uHairCol, uBrowCol, clamp(vMask.x, 0., 1.) * .55), k); }` : ''}`],
+      ...(hair ? [['#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n{ float d = clamp(vMask.x + vMask.y, 0., 1.); roughnessFactor = mix(roughnessFactor, .95, d); }']] : []), // Stoppeln glänzen nicht
       ['#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${ROOM}`],
       ['#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= .6;'],
       ...(hair ? [NOSELF] : []),
       SOFT,
+      EDGE,
       ['#include <lights_physical_pars_fragment>', THREE.ShaderChunk.lights_physical_pars_fragment.replace(
         /float dotNL = saturate\( dot\( geometryNormal, directLight\.direction \) \);\s*vec3 irradiance = dotNL \* directLight\.color;/,
         `float rawNL = dot( ${hair ? 'normalize( geometryNormal + vSoft * .55 )' : 'geometryNormal'}, directLight.direction ); float dotNL = saturate( rawNL ); vec3 wr = vec3(.26, .15, .12); vec3 irradiance = saturate( (vec3(rawNL) + wr) / (1. + wr) ) * directLight.color;`)])}`;
@@ -220,11 +224,19 @@ export const HAUT = [ // Farbton relativ zum gemalten Hautbild
   { name: 'Hell', ton: [1.12, 1.16, 1.2] }, { name: 'Natur', ton: [1, 1, 1] }, { name: 'Sonne', ton: [0.88, 0.82, 0.76] },
   { name: 'Oliv', ton: [0.76, 0.72, 0.62] }, { name: 'Braun', ton: [0.55, 0.47, 0.4] }, { name: 'Dunkel', ton: [0.33, 0.27, 0.23] },
 ];
-export const FRISUREN = [['curls', 'Locken'], ['crop', 'Kurz mit Übergang'], ['flow', 'Mittellang'], ['slick', 'Zurückgekämmt'], ['surf', 'Surfer'], ['buzz', 'Raspelkurz'], ['none', 'Glatze']];
+export const FRISUREN = [['curls', 'Locken'], ['crop', 'Kurz mit Übergang'], ['flow', 'Mittellang'], ['slick', 'Nach hinten'], ['surf', 'Surfer'], ['buzz', 'Raspelkurz'], ['none', 'Glatze']];
 export const HAARFARBEN = [['Schwarz', '#17100c'], ['Dunkelbraun', '#2a1c13'], ['Braun', '#4a321f'], ['Hellbraun', '#6b4a2c'], ['Dunkelblond', '#96703f'], ['Blond', '#c29a5c'], ['Rot', '#7c3f1e'], ['Grau', '#7d7b78']];
 export const BAERTE = [['none', 'Glatt rasiert'], ['stubble', '3-Tage-Bart'], ['short', 'Kurzer Bart'], ['full', 'Vollbart'], ['goatee', 'Kinnbart'], ['tache', 'Schnurrbart']];
 export const AUGEN = [['Braun', '#5c3e26'], ['Hellbraun', '#8a5f34'], ['Grün', '#4f6a3c'], ['Blau', '#3f6584'], ['Grau', '#68747a'], ['Dunkel', '#2c1d14']];
 export const OUTFITS = [['laessig', 'Lässig'], ['street', 'Streetwear'], ['strand', 'Sommer und Strand'], ['leder', 'Lederjacke und Jeans'], ['schick', 'Schick'], ['oldmoney', 'Old Money']];
+// Regler für Gesicht und Körper: [Schlüssel, Name, links, rechts, Stärke bei −1, Stärke bei +1]
+export const GESICHT = [
+  ['kiefer', 'Kiefer', 'schmal', 'breit', 1, 1.1], ['kinn', 'Kinn', 'klein', 'markant', 1, 1], ['wangen', 'Wangen', 'schmal', 'voll', 0.7, 1],
+  ['nasebreit', 'Nase', 'schmal', 'breit', 1.2, 1.4], ['naselang', 'Nasenlänge', 'kurz', 'lang', 1.2, 1.2], ['lippen', 'Lippen', 'schmal', 'voll', 0.8, 1.5],
+  ['augen', 'Augen', 'schmal', 'groß', 0.9, 1.1], ['brauen', 'Augenbrauen', 'tief', 'hoch', 1.1, 1.2],
+];
+export const KOERPER = [['kraft', 'Muskeln', 'schlank', 'kräftig', 2.6, 3], ['masse', 'Statur', 'schmal', 'breit', 1.3, 2.1]];
+const STAERKE = Object.fromEntries([...GESICHT, ...KOERPER].map(([k, , , , a, b]) => [k, (w) => w * (w < 0 ? a : b)]));
 export const START = { frisur: 'curls', haarfarbe: '#17100c', bart: 'none', haut: 1, augen: '#5c3e26', gesicht: {}, koerper: {}, outfit: 'laessig' };
 
 // ---------------------------------------------------------------- Figur
@@ -273,7 +285,7 @@ export class Figur extends THREE.Group {
 
   hairFile(id) { return id === 'none' || id === 'buzz' ? null : loadFig(`haar-${id}`); }
 
-  beardFile(id) { return id === 'full' ? loadFig('bart-full') : null; }
+  beardFile(id) { return id === 'full' || id === 'tache' ? loadFig(`bart-${id}`) : null; }
 
   // ---------- Aufbau
 
@@ -433,8 +445,8 @@ export class Figur extends THREE.Group {
     U.uIris.value.set(look.augen);
   }
 
-  /** Gesichts- und Körperformen (−1…1) in die Netze einrechnen */
-  shape() {
+  /** Gesichts- und Körperformen (−1…1) in die Netze einrechnen; nur = 'gesicht' oder 'koerper' spart die andere Hälfte */
+  shape(nur = '') {
     const { gesicht, koerper } = this.look;
     const add = (mesh, part, set, normals) => {
       if (!mesh) return;
@@ -442,9 +454,10 @@ export class Figur extends THREE.Group {
       pos.array.set(part.attr.position.a);
       const nor = mesh.geometry.attributes.normal;
       for (let i = 0; i < nor.array.length; i++) nor.array[i] = part.attr.normal.a[i] / 127;
-      for (const [k, w] of Object.entries(set)) {
+      for (const [k, v] of Object.entries(set)) {
         const d = part.attr[`d_${k}`];
-        if (!w || !d) continue;
+        if (!v || !d) continue;
+        const w = STAERKE[k](v);
         for (let i = 0; i < pos.array.length; i++) pos.array[i] += d.a[i] * w;
         const dn = normals && part.attr[`d_n_${k}`];
         if (dn) for (let i = 0; i < nor.array.length; i++) nor.array[i] += dn.a[i] * w;
@@ -452,9 +465,12 @@ export class Figur extends THREE.Group {
       pos.needsUpdate = nor.needsUpdate = true;
     };
     const P = this.data.parts;
-    add(this.meshes.kopf, P.kopf, gesicht, true);
-    add(this.meshes.auge, this.eyes, gesicht);
-    if (this.beard) add(this.meshes.bart, this.beard.parts.haar, gesicht);
+    if (nur !== 'koerper') {
+      add(this.meshes.kopf, P.kopf, gesicht, true);
+      add(this.meshes.auge, this.eyes, gesicht);
+      if (this.beard) add(this.meshes.bart, this.beard.parts.haar, gesicht);
+      if (nur) return;
+    }
     if (this.outfit) {
       add(this.meshes.haut, this.outfit.parts.haut, koerper);
       add(this.meshes.kleid, this.outfit.parts.kleid, koerper);
@@ -462,12 +478,14 @@ export class Figur extends THREE.Group {
     // Gelenke wandern mit (breitere Schultern …)
     this.joints.forEach((j, i) => {
       j.set(...this.data.joints[i]);
-      for (const [k, w] of Object.entries(koerper)) {
+      for (const [k, v] of Object.entries(koerper)) {
         const q = this.data.koerper[k];
-        if (q && w) for (const [n, ax] of ['x', 'y', 'z'].entries()) j[ax] += (q[i][n] - this.data.joints[i][n]) * w;
+        const w = q ? STAERKE[k](v) : 0;
+        if (w) for (const [n, ax] of ['x', 'y', 'z'].entries()) j[ax] += (q[i][n] - this.data.joints[i][n]) * w;
       }
     });
     this.placeBones();
+    this.onShape?.(); // Längen im FigRig neu messen
   }
 
   // ---------- Leben

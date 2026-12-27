@@ -57,11 +57,12 @@ import { Stats } from './stats.js';
 import { Messages, SPOTS } from './messages.js';
 import { Phone } from './phone.js';
 import { PhotoMode } from './photo.js';
+import { CharStudio } from './charstudio.js';
 import { Festive } from './festive.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.55.0 · Neue Figur';
+const VERSION = '0.56.0 · Charakter';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 
@@ -620,8 +621,9 @@ const photo = new PhotoMode({
   prepare: preparePoints, draw: () => drawScene(), canOpen: canUsePhone, onOpen: pauseGame, onClose: resumeGame,
   sound: (name) => phone.sound.play(name),
 });
+const studio = new CharStudio({ renderer, pmrem: dayNight.pmrem, player, draw: () => drawScene() }); // Handy-App „Charakter“
 const phone = new Phone({
-  messages, stats, weather, dayNight, navi, photo, garage, player, settings, ambience,
+  messages, stats, weather, dayNight, navi, photo, garage, player, settings, ambience, studio,
   canOpen: canUsePhone, onOpen: pauseGame, onClose: resumeGame,
   openMap: () => bigMap.open(), openCars: () => garageMenu.open(),
 });
@@ -662,6 +664,7 @@ document.addEventListener('visibilitychange', () => {
 canvas.addEventListener('webglcontextrestored', () => {
   world.cityGuard.repaint();
   dayNight.updateEnv();
+  studio.lost();
   setTimeout(drawScene, 50); // auch im Pausenmenü soll dahinter wieder ein Bild stehen
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => world.cityGuard.check(), 700); });
@@ -804,6 +807,7 @@ function frame(now) {
   const realDt = Math.min(clock.getDelta(), 0.05);
   // pausiert: nichts berechnen und nichts zeichnen (das letzte Bild bleibt stehen)
   if (photo.isOpen) { photo.frame(realDt); return; } // (das Spiel steht, nur die Kamera bewegt sich)
+  if (studio.isOpen) { studio.frame(realDt); return; } // (Handy-App „Charakter“)
   if (paused) return;
   const frameStart = performance.now();
   // beim Tod kurz Zeitlupe
@@ -1034,4 +1038,4 @@ overlay.classList.add('ready');
 overlay.addEventListener('pointerdown', startGame, { once: true });
 
 // für Debugging / Tests
-window.__game = { drawScene, player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, boarding, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, halls, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls, skiFx, skiScore, updateSkiResume, skiLocker, skiMenu, strapOn, inSkiArea, fader, apartment, outfits, ambience, nature, dots, daily, airTraffic, scenes, weather, stats, messages, phone, photo, festive, preparePoints };
+window.__game = { drawScene, studio, player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, boarding, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, halls, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls, skiFx, skiScore, updateSkiResume, skiLocker, skiMenu, strapOn, inSkiArea, fader, apartment, outfits, ambience, nature, dots, daily, airTraffic, scenes, weather, stats, messages, phone, photo, festive, preparePoints };

@@ -42,6 +42,7 @@ export class FigRig {
       rig.root.add(this.side[s].sole, this.side[s].palm);
     }
     this.measure();
+    fig.onShape = () => this.measure();
     fig.scale.setScalar(SCALE);
     const self = this;
     const base = fig.updateMatrixWorld;

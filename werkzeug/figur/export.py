@@ -31,6 +31,28 @@ def merge(L):
         for k in out: out[k].append(np.asarray(p[k]) + (b if k == 'index' else 0))
         b += len(p['position'])
     return {k: np.concatenate(x) for k, x in out.items()}
+def halsrand(a):
+    t = np.asarray(a['index']).reshape(-1, 3).astype(int); V = np.asarray(a['position']); _, iv = np.unique(V.round(5), axis=0, return_inverse=True); iv = iv.ravel(); e = np.sort(iv[np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]])], 1); u, c = np.unique(e, axis=0, return_counts=True)
+    R = np.isin(iv, u[c == 1].ravel()); R &= (V[:, 1] < 1.60) | (V[:, 2] < .02); R &= V[:, 1] < 1.75; print('  Halsrand', R.sum(), V[R].min(0).round(3), V[R].max(0).round(3)); return tex.sm(cKDTree(V[R]).query(V)[0], .002, .042)
+def kragenhaut(h):
+    """Schmaler Streifen am oberen Halsrand, der unter den Kopf reicht (sonst blitzen dort einzelne Punkte durch)"""
+    t = np.asarray(h['index']).reshape(-1, 3).astype(int); V = np.asarray(h['position']); _, iv = np.unique(V.round(5), axis=0, return_inverse=True); iv = iv.ravel(); E = np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]); u, i, c = np.unique(np.sort(iv[E], 1), axis=0, return_index=True, return_counts=True)
+    e = E[i[c == 1]]; e = e[(V[e][:, :, 1] > 1.56).all(1)]; b = np.unique(e); m = np.full(len(V), -1); m[b] = len(V) + np.arange(len(b)); q = {}
+    for k, a in h.items():
+        if k not in ('name', 'index'): a = np.asarray(a); q[k] = np.concatenate([a, a[b]])
+    q['position'][len(V):] += [0, .007, 0] - np.asarray(h['normal'])[b] * .002; print('  Halsstreifen', len(b), V[b][:, 1].min().round(3), V[b][:, 1].max().round(3))
+    return {**h, **q, 'index': np.concatenate([np.asarray(h['index']).ravel(), np.stack([e[:, 1], e[:, 0], m[e[:, 0]], e[:, 1], m[e[:, 0]], m[e[:, 1]]], 1).ravel()])}
+def zunge(P):
+    """Schuhe unter dem Hosensaum schmaler machen, damit Lasche und Schaft nicht durch den Stoff stechen"""
+    H = [p for p in P if p['name'] in ('jeans', 'cargo', 'chino')]
+    if not H: return
+    V = np.concatenate([p['attr']['position'] for p in H])
+    for sg in (1, -1):
+        L = V[V[:, 0] * sg > .02]; L = L[L[:, 1] < L[:, 1].min() + .06]; c = (L.min(0) + L.max(0))[[0, 2]] / 2; az = lambda q: ((np.arctan2(q[:, 2] - c[1], q[:, 0] - c[0]) / (2 * np.pi) + .5) * 24).astype(int) % 24
+        b = az(L); hy = np.array([(lambda y: y.min() if len(y) else L[:, 1].min())(L[np.isin(b, [(i - 1) % 24, i, (i + 1) % 24]), 1]) for i in range(24)])
+        for p in P:
+            if not p['name'].startswith('s_'): continue
+            q = np.array(p['attr']['position'], float); m = q[:, 0] * sg > 0; k = tex.sm(q[:, 1], hy[az(q)] - .022, hy[az(q)] + .003) * .2 * m; q[:, 0] += (c[0] - q[:, 0]) * k; q[:, 2] += (c[1] - q[:, 2]) * k; p['attr'] = {**p['attr'], 'position': q}
 def kopf():
     B = rig.Body(); v, J, G, vt = B.v, B.J, B.G, B.vt; E = J['eye.L'][0]; my = face.mouth(v); n = B.n; H = styles.Head(v, G['body'], E); ks = ['kopf', 'mund', 'auge', 'wimpern']
     var = {'froh': {**{k: w for k, w in skin.rec.items() if k.split('/')[0] not in ()}, **{}}}; base = {**skin.BODY, **skin.FACE}; O = skin.MIEN['O']
@@ -56,22 +78,31 @@ def kopf():
             a = p['attr']; W = B.W[p['src']] if nm in ('kopf', 'mund') else np.repeat(hx, len(a['position']), 0); si, sw = skinw(W)
             q = {'position': a['position'], 'normal': a['normal'], 'uv': a['uv'], 'index': a['index'], 'skinIndex': si, 'skinWeight': sw}
             for k in rec: q['d_' + k] = PV[k][i]['attr']['position'] - a['position'] - (0 if nm in ('kopf', 'mund') else 0)
-            if nm == 'kopf':
+            if nm == 'kopf':   # am Halsrand bleibt der Kopf stehen, sonst klafft bei schmalem Kinn eine Lücke
+                f = halsrand(a)[:, None]
+                for k in rec: q['d_' + k] = q['d_' + k] * f
                 for k in rec: q['d_n_' + k] = PV[k][i]['attr']['normal'] - a['normal']
                 for k, d in dens.items(): q['m_' + k] = np.clip(d[p['src']], 0, 1.7) * 150
             L.append(q)
         out.append({'name': nm, **merge(L)})
     g = lambda b: {'joints': np.round(b.joint, 5).tolist()}
     write('kopf.fig', out, bones=rig.BONES, parent=rig.PARENT, arm=rig.ARM, elb=rig.ELB, leg=rig.LEG, formen=list(MF), auge=[E.tolist(), J['eye.R'][0].tolist()], **g(B), koerper={k: g(rig.Body(recbody(**w)))['joints'] for k, w in MB.items()})
-    kd = cKDTree(v[B.bid])
+    kd = cKDTree(v[B.bid]); ohr = np.maximum(skin.zone('ears/l-ear-scale-incr'), skin.zone('ears/r-ear-scale-incr'))[B.bid]
+    def ohrfrei(a):   # keine Strähnen quer durch die Ohren
+        t = np.asarray(a['index']).reshape(-1, 3); p = np.asarray(a['position']); pc = np.arange(len(p))
+        while True:
+            q = pc.copy(); np.minimum.at(q, t.ravel(), np.repeat(pc[t].min(1), 3)); q = q[q]
+            if (q == pc).all(): break
+            pc = q
+        d, i = kd.query(p); im = (ohr[i] > .35) & (d < .012); n = np.bincount(pc, im, len(p)); weg = n[pc] >= 3; print('  Ohr', weg.sum(), 'von', len(p)); return keep(a, ~weg[t[:, 0]])[0]
     def hair(name, a):
         N = len(a['position']); si, sw = skinw(np.repeat(hx, N, 0)); q = {'position': a['position'], 'normal': a['normal'], 'tan': a['tan'], 'uv': a['uv'], 'index': a['index'], 'ao': np.asarray(a['color'])[:, 0] * 255}
         if name.startswith('bart'):
             i = B.bid[kd.query(a['position'])[1]]
             for k in rec: q['d_' + k] = BV[k].v[i] - v[i]
         write(name + '.fig', [{'name': 'haar', **q}])
-    for st in ('crop', 'curls', 'flow', 'surf', 'slick'): hair('haar-' + st, styles.style(H, st)[0])
-    hair('bart-full', styles.beard(H, v, my, 'full'))
+    for st in ('crop', 'curls', 'flow', 'surf', 'slick'): A = styles.style(H, st)[0]; hair('haar-' + st, ohrfrei(A) if st in ('flow', 'slick') else A)
+    for bd in ('full', 'tache'): hair('bart-' + bd, styles.beard(H, v, my, bd))
 LKJ = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'farben.json'))); LAYERS = ['fleece', 'rib', 'twill', 'canvas', 'rubber', 'leather', 'jersey', 'denim', 'wool', 'poplin', 'suede', 'cable', 'print']
 def keep(a, tri):
     """Teil auf ausgewählte Dreiecke verkleinern"""
@@ -107,6 +138,7 @@ def griff():
 def outfit(look, P, F, T):
     for p in P:
         if p['name'] in ('jeans', 'cargo', 'chino', 'shorts'): p['attr'] = beine(p['attr'])
+    zunge(P)
     hose = [p for p in P if p['name'] in ('jeans', 'cargo', 'chino', 'shorts')]; HP = np.concatenate([p['attr']['position'] for p in hose]); HW = np.concatenate([dense(p['attr']['skinIndex'], p['attr']['skinWeight']) for p in hose]); HK = cKDTree(HP); oben = lambda p: p['name'] not in ('jeans', 'cargo', 'chino', 'shorts', 'guertel', 'schnalle', 'bund', 'socke') and not p['name'].startswith('s_') and p['mat'] != 'hose'
     print(look, sorted({p['name'] for p in P}))
     gb = griff(); B = F.B; v = B.v; kd = B.kd; mats = LKJ[look]['mats']; BV = [rig.Body(recbody(**w)) for w in MB.values()]; ml = []; L = []
@@ -115,7 +147,7 @@ def outfit(look, P, F, T):
         a = p['attr']
         if p['mat'] in ('kopf', 'mund', 'auge', 'wimpern', 'haar'): continue
         if p['mat'] == 'haut':
-            a, u = keep(a, a['position'][a['index'].reshape(-1, 3)][:, :, 1].mean(1) < 1.655); p = {**p, 'src': np.asarray(p['src'])[u]}; si, sw = skinw(B.W[p['src']]); haut = {'name': 'haut', 'position': a['position'], 'normal': a['normal'], 'uv': a['uv'], 'index': a['index'], 'skinIndex': si, 'skinWeight': sw, **{'d_' + k: b.v[p['src']] - v[p['src']] for k, b in zip(MB, BV)}, **{q + 'griff' + s: gb[t][p['src']] * (np.sign(v[p['src'], :1]) == sg) * (B.W[p['src']][:, [IX('hand' + s)]] > .001) for q, t in (('d_', 'd'), ('d_n_', 'n')) for s, sg in (('L', 1), ('R', -1))}}; continue
+            a, u = keep(a, a['position'][a['index'].reshape(-1, 3)][:, :, 1].mean(1) < 1.655); p = {**p, 'src': np.asarray(p['src'])[u]}; si, sw = skinw(B.W[p['src']]); haut = {'name': 'haut', 'position': a['position'], 'normal': a['normal'], 'uv': a['uv'], 'index': a['index'], 'skinIndex': si, 'skinWeight': sw, **{'d_' + k: b.v[p['src']] - v[p['src']] for k, b in zip(MB, BV)}, **{q + 'griff' + s: gb[t][p['src']] * (np.sign(v[p['src'], :1]) == sg) * (B.W[p['src']][:, [IX('hand' + s)]] > .001) for q, t in (('d_', 'd'), ('d_n_', 'n')) for s, sg in (('L', 1), ('R', -1))}}; haut = kragenhaut(haut); continue
         g = mats.get(p['mat'], {'color': '#888888'})
         if p['mat'] not in ml: ml.append(p['mat'])
         if p['name'] in ('tee', 'businesshemd'): a, _ = keep(a, pieces(a) > 160)

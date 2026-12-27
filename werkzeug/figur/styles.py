@@ -43,15 +43,15 @@ def style(H, name):
 def mask(v, E, my, st, bd, sc):
     """gemalte Dichte: x = Bart, y = Kopfhaut (über 1 = sehr dicht)"""
     k = {'none': 0, 'stubble': 1.15, 'short': 1.5, 'full': 1.6, 'tache': 1.45, 'goatee': 1.5}[bd]; m = np.zeros((len(v), 2)); m[:, 0] = skin.beard_zone(v, E, my, {'short': 'full'}.get(bd, bd)) * k; h, _ = skin.hairline(v, E); y = v[:, 1]; m[:, 1] = tex.sm(h, -.004, .012) * sc * 1.25
-    if st in ('crop', 'curls'): m[:, 1] *= .12 + 1.05 * tex.sm(y, E[1] - .055, E[1] + .050) ** 1.2
+    if st in ('crop', 'curls'): m[:, 1] *= .12 + 1.05 * tex.sm(y, E[1] - .055, E[1] + .050) ** 1.2; m[:, 1] = np.maximum(m[:, 1], 1.7 * tex.sm(y, E[1] + .034, E[1] + .056) * tex.sm(h, .002, .014))   # unter den Haaren dunkel, sonst scheint die Kopfhaut durch
     if st == 'buzz': m[:, 1] *= 1.12 * (.35 + .65 * tex.sm(y, E[1] - .05, E[1] + .04))
     return m
 def beard(H, v, my, name):
     z = skin.beard_zone(v, H.E, my, 'full' if name in ('short', 'full') else name)
     from scipy.spatial import cKDTree
-    T = cKDTree(v); zf = lambda p: z[T.query(p)[1]] ; ln = {'short': .0062, 'full': .0135, 'tache': .009, 'goatee': .010}[name]
+    T = cKDTree(v); zf = lambda p: z[T.query(p)[1]] ; ln = {'short': .0062, 'full': .0135, 'tache': .0098, 'goatee': .010}[name]
     free = lambda p: 1 - (np.abs(p[:, 0]) < .031) * (p[:, 1] > my - .020 + .10 * np.abs(p[:, 0])) * (p[:, 1] < my + .0085)
-    p, n = H.roots(lambda p: sm(zf(p), .45, .9) * free(p), .0040 if name != 'full' else .0037, 11, 160000, .22); P = grow(H, p, n, lambda q, n, t: unit(np.stack([np.sign(q[:, 0]) * .25 * (q[:, 2] > .1), np.full(len(q), -1.), np.where(q[:, 1] < my - .03, .35, .1)], 1)), lambda p: ln * (.45 + .75 * sm(my - .002 - p[:, 1], 0, .03)), 4 if name == 'full' else 3, .42, .15, (.001, .0045 if name != 'full' else .007), jitter=.22, curl=.5 if name == 'full' else 0, curlr=.002); return cards(H, P, n, .0070 if name != 'full' else .0056, (5, 6, 7) if name != 'full' else (1, 2, 2, 5), taper=0 if name != 'full' else .4, soft=.8, twist=.6)
+    p, n = H.roots(lambda p: sm(zf(p), .45, .9) * free(p) if name != 'tache' else sm(zf(p), .12, .4) * (p[:, 1] > my + .0045) * (np.abs(p[:, 0]) < .0275), {'full': .0037, 'tache': .0021}.get(name, .0040), 11, 160000, .22); P = grow(H, p, n, lambda q, n, t: unit(np.stack([np.sign(q[:, 0]) * (.25 if name != 'tache' else .8) * (q[:, 2] > .1), np.full(len(q), -1.), np.where(q[:, 1] < my - .03, .35, .1)], 1)), lambda p: ln * (.45 + .75 * sm(my - .002 - p[:, 1], 0, .03)) if name != 'tache' else ln * (.55 + .45 * sm(np.abs(p[:, 0]), .0, .02)), 4 if name == 'full' else 3, .42, .15, (.001, .0045 if name != 'full' else .007), jitter=.22, curl=.5 if name == 'full' else 0, curlr=.002); return cards(H, P, n, .0070 if name != 'full' else .0056, (5, 6, 7) if name != 'full' else (1, 2, 2, 5), taper=0 if name != 'full' else .4, soft=.8, twist=.6)
 def build(out, st, bd, rec=None):
     v = mh.finish(mh.shape(rec or skin.rec)); _, vt, G = mh.base(); J = mh.joints(v); E = J['eye.L'][0]; my = face.mouth(v); H = Head(v, G['body'], E); A, sc = style(H, st) if st else (None, 0)
     m = mask(v, E, my, st, bd, sc)

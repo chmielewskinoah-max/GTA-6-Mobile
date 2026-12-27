@@ -2,6 +2,7 @@ import { CONTACTS, SPOTS } from './messages.js';
 import { AWARDS } from './stats.js';
 import { formatMoney } from './garage.js';
 import { FESTS, festToday, nextFest } from './festive.js';
+import { CharApp } from './charapp.js';
 
 // Handy: Knopf oben rechts (Taste H), Startbildschirm mit Apps, Nachrichten mit Antworten,
 // Statistik, Erfolge, Wetter, Kalender, Fotos. Solange es offen ist, pausiert das Spiel. Während des
@@ -62,12 +63,13 @@ const APPS = [
   ['calendar', 'Kalender', '📅', '#d2453d'],
   ['map', 'Karte', '🗺️', '#3b9a6d'],
   ['cars', 'Fahrzeuge', '🚗', '#7b56c4'],
+  ['char', 'Charakter', '🧑🏻‍🦱', '#c2557a'],
 ];
 const TITLES = Object.fromEntries(APPS.map((a) => [a[0], a[1]]));
 
 export class Phone {
-  constructor({ messages, stats, weather, dayNight, navi, photo, garage, player, settings, ambience, canOpen, onOpen, onClose, openMap, openCars }) {
-    Object.assign(this, { messages, stats, weather, dayNight, navi, photo, garage, player, settings, ambience, canOpen, onOpen, onClose, openMap, openCars });
+  constructor({ messages, stats, weather, dayNight, navi, photo, garage, player, settings, ambience, studio, canOpen, onOpen, onClose, openMap, openCars }) {
+    Object.assign(this, { messages, stats, weather, dayNight, navi, photo, garage, player, settings, ambience, studio, canOpen, onOpen, onClose, openMap, openCars });
     this.isOpen = false;
     this.view = 'home';
     this.arg = null;
@@ -104,8 +106,9 @@ export class Phone {
     this.viewEl = q('.ph-view');
     q('.ph-back').addEventListener('click', () => this.back());
     q('.ph-home').addEventListener('click', () => { if (this.view === 'home') this.close(); else this.show('home'); });
-    el.addEventListener('pointerdown', (e) => { if (e.target === el) this.close(); });
+    el.addEventListener('pointerdown', (e) => { if (e.target === el && this.view !== 'char') this.close(); }); // (bei „Charakter“ dreht man dort die Figur)
     this.viewEl.addEventListener('click', (e) => this.onClick(e));
+    this.char = new CharApp({ studio: this.studio, player: this.player, phoneEl: el, body: q('.ph-body'), view: this.viewEl });
 
     this.btn = document.getElementById('btn-phone');
     this.btn.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.open(); });
@@ -194,6 +197,7 @@ export class Phone {
     this.isOpen = false;
     this.stopTimers();
     this.el.classList.add('hidden');
+    this.char.close();
     this.badge();
     this.onClose?.();
   }
@@ -235,6 +239,8 @@ export class Phone {
     this.screen.dataset.sky = D.hour < 6 || D.hour >= 21 ? 'night' : D.hour < 9 ? 'dawn' : D.hour < 17.5 ? 'day' : 'dusk';
     this.viewEl.innerHTML = this[`v_${view}`](arg);
     this.viewEl.scrollTop = view === 'thread' ? this.viewEl.scrollHeight : 0;
+    if (view === 'char') this.char.open();
+    else this.char.close();
   }
 
   onClick(e) {
@@ -258,7 +264,7 @@ export class Phone {
       case 'wall': this.wall = this.wall === v ? null : v; this.savePhotos(); this.show('pic', v); break;
       case 'del': this.photos = this.photos.filter((p) => p.id !== v); this.savePhotos(); this.show('photos'); break;
       case 'fest': this.settings.set('festive', v); this.show('calendar'); break;
-      default:
+      default: this.char.click(b);
     }
   }
 
@@ -272,6 +278,8 @@ export class Phone {
     return `<div class="ph-hero"><div class="ph-big">${D.clock}</div><div class="ph-date">${d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</div>${F ? `<div class="ph-fest">${FESTS[F].icon} ${esc(FESTS[F].name)}</div>` : ''}</div>
     <div class="ph-apps">${APPS.map(([id, name, icon, col]) => `<button data-do="app" data-v="${id}"><span style="--c:${col}">${icon}${id === 'msgs' && un ? `<u>${un}</u>` : ''}</span>${name}</button>`).join('')}</div>`;
   }
+
+  v_char() { return this.char.html(); }
 
   // ---------------------------------------------------------------- Nachrichten
 

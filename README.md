@@ -7,6 +7,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 
 - **Realistische Spielfigur** (seit 0.55.0): Mitte 20, sportlich, mit echten Körperformen, Gesicht, Hautporen, Locken und Stoffen mit Webmuster. Blinzelt, schaut ernst und lächelt in schönen Momenten (Essen, Kaffee, neues Outfit, Erfolg, Winken und Jubeln im Fotomodus). Hände greifen richtig um Waffe, Skistöcke und Lenker
   - **Sechs Outfits** im Kleiderschrank der Wohnung (bleiben gespeichert): Lässig (Start), Streetwear, Sommer und Strand, Lederjacke und Jeans, Schick, Old Money
+  - **Charakter-App im Handy** (seit 0.56.0, kostenlos): 7 Frisuren, 8 Haarfarben, 6 Bärte, 6 Hauttöne, 6 Augenfarben, 8 Regler fürs Gesicht (Kiefer, Kinn, Wangen, Nase, Lippen …) und 2 für den Körper. Die echte Figur steht daneben in einem Fotostudio: ziehen dreht, zwei Finger zoomen. Dazu Zufall, Rückgängig, Original und Lächeln; alles bleibt gespeichert
 - Lauf-, Renn-, Idle- und Sprunganimation
 - Physikalischer Himmel mit Umgebungslicht (IBL), Spiegelungen in Glasfassaden, Dunst
 - Prozedurale Texturen: Asphalt, Gehwegplatten, Rasen, Kiesdächer, 4 Fassadentypen (Putz, Backstein, Glas, Beton)
@@ -168,6 +169,11 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Charakter-App (0.56.0)**: Im Handy gibt es die neue App **Charakter**, mit der du deine Figur kostenlos gestaltest
+  - Frisur und Haarfarbe, Bart, Hautton, Augenfarbe, Gesichtsform und Körperbau – jede Änderung ist sofort an der Figur zu sehen und wird gespeichert
+  - **Zufall** würfelt ein Aussehen, **Zurück** nimmt Schritte zurück, **Original** stellt die Startfigur wieder her
+  - Neben dem Handy: ziehen = drehen, zwei Finger (PC: Mausrad) = Zoom
+  - Nebenbei verbessert: echter Schnurrbart, keine hellen Pünktchen mehr an Hals und Armen, Schuhe stechen nicht mehr durch den Hosensaum
 - **Neue Figur (0.55.0)**: Die Spielfigur ist komplett neu und deutlich realistischer – Körper, Gesicht, Haare und Kleidung mit viel mehr Details
   - Sechs Outfits im Kleiderschrank der Wohnung; das Start-Outfit ist „Lässig“
   - Hände schließen sich um Waffen, Skistöcke, Lenkrad und Lenker und liegen im Lift auf den Oberschenkeln
@@ -222,7 +228,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - Dauerlauf über 12 Spielminuten durch alle Gebiete: Speicher bleibt stabil, keine Fehler
   - Gemessen ohne Grafikkarte im Software-Modus; auf iPhone und iPad noch nicht geprüft
 - **Handy & Feste (0.49.0)** – siebter Teil von „Mehr Leben“:
-  - **Handy** (Knopf oben rechts, PC: **H**): Nachrichten, Kamera, Fotos, Statistik, Erfolge, Wetter, Kalender, Karte und Fahrzeuge. Das Spiel ist dabei pausiert.
+  - **Handy** (Knopf oben rechts, PC: **H**): Nachrichten, Kamera, Fotos, Statistik, Erfolge, Wetter, Kalender, Karte, Fahrzeuge und (seit 0.56.0) Charakter. Das Spiel ist dabei pausiert.
   - **Nachrichten, die auf dich reagieren**: Nach einem weiten Sprung, einer Raserei, einem Totalschaden oder einem Rekord im Funpark melden sich der Nachrichtensender, die Polizei, der Werkstattmeister oder Bekannte. Auf manche kann man antworten, manche enthalten eine Route. Dazu kommen Wetterwarnungen. In den Einstellungen abschaltbar („Handy-Nachrichten“).
   - **Statistik**: gefahrene, geflogene und gelaufene Strecke, Höchsttempo mit Ort, weitester Sprung, längster Drift und vieles mehr – bleibt gespeichert.
   - **38 Erfolge** mit Geldprämien, zwei davon geheim.
@@ -484,6 +490,8 @@ js/tv.js            Fernsehprogramm in der Wohnung (gezeichnete Kanäle)
 js/windows.js       Lebendige Fenster: unechte Räume, Licht nach Uhrzeit (Grundlage für city/facade.js), Warnlichter
 js/outfits.js       Kleiderschrank und Aussehen der Figur (gespeichert)
 js/figur.js         Realistische Spielfigur: Dateien laden, Haut, Haare, Stoffe, Gesicht, Outfits
+js/charapp.js       Handy-App „Charakter“: Reiter, Regler, Zufall, Rückgängig, Speichern
+js/charstudio.js    Fotostudio dazu: Podest, Licht, Kamera, Drehen und Zoomen der echten Figur
 js/figrig.js        Überträgt alle Bewegungen des Spiels auf die Knochen der neuen Figur, Hände greifen zu
 figur/              Netze (.fig) und Bilder (.webp) der Spielfigur
 werkzeug/figur/     Skripte, mit denen diese Dateien entstehen (braucht das Spiel nicht)

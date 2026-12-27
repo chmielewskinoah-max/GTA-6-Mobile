@@ -871,6 +871,20 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
   tauscht sie aus, sobald alles da ist.
 - **Herkunft**: Körpernetz aus MakeHuman-Daten (CC0), alles andere selbst erzeugt, siehe `werkzeug/figur/LIESMICH.md`.
 
+### Charakter-App (0.56.0)
+
+- **Die echte Figur zieht um**: `CharStudio.open()` hängt `player.fig` in eine eigene kleine Szene und gibt dem `FigRig` für die
+  Zeit ein schlichtes Ersatzgerüst (`figRig.rig`). Das Spielgerüst bleibt mit Haltung, Waffe und Ski in der Welt stehen, es muss
+  also nichts gesichert werden. `close()` hängt alles zurück und zeichnet die Welt einmal neu.
+- **Hauptschleife**: solange `studio.isOpen`, zeichnet `frame()` nur das Studio (das Spiel ist pausiert).
+- **Ausschnitt**: `camera.setViewOffset` schiebt die Figur in die freie Fläche neben (quer) bzw. über dem Handy (hochkant).
+- **Regler**: −1 … 1 im Gespeicherten; wie stark das wirkt, steht je Richtung in `GESICHT`/`KOERPER` (figur.js, letzte zwei Zahlen).
+  Bewegte Regler werden einmal je Bild eingerechnet (`fig.shape('gesicht' | 'koerper')`).
+- **Längen**: `fig.onShape` lässt den FigRig nach jeder Formänderung und jedem Outfit neu messen (Schuhhöhe, Armlänge).
+- **Schnelles Tippen**: Haare laden nach; nur die letzte Auswahl zählt (`run`-Zähler).
+- **Vorschaubilder** der Frisuren und Bärte liegen in `img/figur/` (je 200 px, mit der echten Figur aufgenommen).
+- Weitere Apps: Eintrag in `APPS` (phone.js) plus Methode `v_<name>()`; unbekannte `data-do` gehen an `CharApp.click()`.
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.
