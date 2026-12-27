@@ -158,6 +158,24 @@ export function buildTemplate(spec) {
     }
   }
 
+  if (ex.vest) {
+    // Warnweste mit Reflexstreifen
+    const d = B.torsoD;
+    add(box(B.torsoW + 0.022, 0.5, d + 0.03), ex.vest, upper, 0, 0.43, 0);
+    for (const y of [0.29, 0.43]) add(box(B.torsoW + 0.03, 0.045, d + 0.038), '#e8ecdc', upper, 0, y, 0);
+    for (const s of [1, -1]) add(box(0.045, 0.3, d + 0.038), '#e8ecdc', upper, 0.12 * s, 0.56, 0);
+    add(box(0.014, 0.48, 0.01), darker(ex.vest, 0.5), upper, 0, 0.43, d / 2 + 0.018);
+  }
+  if (ex.apron) {
+    // Schürze mit Latz, Träger und Band am Rücken
+    const d = B.torsoD / 2;
+    add(box(B.torsoW * 0.72, 0.36, 0.02), ex.apron, upper, 0, 0.42, d + 0.012);
+    add(box(B.hipW + 0.05, 0.62, 0.02), ex.apron, hips, 0, -0.12, 0.155);
+    add(box(B.hipW * 0.5, 0.13, 0.012), darker(ex.apron, 0.8), hips, 0, 0.0, 0.17);
+    add(box(B.torsoW + 0.014, 0.035, d * 2 + 0.03), darker(ex.apron, 0.75), upper, 0, 0.2, 0);
+    for (const s of [1, -1]) add(box(0.03, 0.16, 0.014), darker(ex.apron, 0.75), upper, s * B.torsoW * 0.27, 0.64, d + 0.01);
+  }
+
   if (ex.backpack) {
     const bp = ex.backpack;
     const back = top.type === 'fieldjacket' ? 0.215 : B.torsoD / 2 + 0.085;
@@ -304,6 +322,13 @@ export function buildTemplate(spec) {
 
   if (ex.sunglasses) {
     add(box(hw * 0.88, 0.05, 0.02), '#121212', head, 0, 0.045, fz + 0.012);
+  }
+  if (ex.helm) {
+    // Schutzhelm: Schale mit Rippe und Rand, vorn etwas länger
+    const shell = new THREE.SphereGeometry(1, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(hw / 2 + 0.035, 0.15, hd / 2 + 0.04);
+    add(shell, ex.helm, head, 0, hh / 2 - 0.02, -0.005);
+    add(cyl(hw / 2 + 0.05, hw / 2 + 0.055, 0.018, 16), ex.helm, head, 0, hh / 2 - 0.02, 0.012);
+    add(box(0.05, 0.03, hd * 0.9), darker(ex.helm, 0.85), head, 0, hh / 2 + 0.125, -0.005);
   }
   if (ex.cap) {
     add(box(hw + 0.025, 0.11, hd + 0.02), ex.cap, head, 0, hh / 2 + 0.035, -0.005);

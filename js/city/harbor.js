@@ -115,7 +115,7 @@ function quay(kit, T, b) {
     const pol = e.p[1] > 395 && e.p[0] > 680 && e.l > 60 ? 9.4 : 8.6;
     for (let s = pol / 2; s < e.l; s += pol) {
       if (!frei(s, 1.3)) continue;
-      const p = e.at(s, -0.62); at(s); bollard(T, p[0], p[1], KAI, e.u);
+      const p = e.at(s, -0.62); at(s); bollard(T, p[0], p[1], KAI, e.u); (live.sitz ||= []).push([p[0], KAI + 0.62, p[1]]);
       colliders.push({ minX: p[0] - 0.26, maxX: p[0] + 0.26, minZ: p[1] - 0.26, maxZ: p[1] + 0.26, minY: KAI - 1, maxY: KAI + 0.62, cam: false });
     }
     const kran = e.p[0] === 604 && Math.abs(e.p[1] - 388) < 1; // Schiffsseite des Umschlagpiers

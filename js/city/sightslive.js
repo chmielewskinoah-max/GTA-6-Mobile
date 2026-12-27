@@ -212,7 +212,7 @@ export class SightsLive {
       transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
       uniforms: { k: { value: 0 }, len: { value: len } },
       vertexShader: 'varying float vT; varying vec3 vN; varying vec3 vP; uniform float len; void main() { vT = abs(position.x) / len; vec4 p = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vP = p.xyz; gl_Position = projectionMatrix * p; }',
-      fragmentShader: 'varying float vT; varying vec3 vN; varying vec3 vP; uniform float k; void main() { float d = length(vP); float e = abs(dot(normalize(vN), vP / d)); float f = 1.0 - vT; float a = k * pow(e, 2.6) * f * f * smoothstep(1.0, 22.0, d) * 0.42; gl_FragColor = vec4(vec3(1.0, 0.9, 0.7) * a, a); }',
+      fragmentShader: 'varying float vT; varying vec3 vN; varying vec3 vP; uniform float k; void main() { float d = length(vP); float e = abs(dot(normalize(vN), vP / d)); float f = 1.0 - vT; float a = k * pow(e, 2.6) * f * f * smoothstep(1.0, 22.0, d) * 0.62; gl_FragColor = vec4(vec3(1.0, 0.9, 0.7) * a, a); }',
     }));
     this.beam.position.set(b.x, b.y, b.z); this.beam.visible = false; this.beam.renderOrder = 4; this.beam.frustumCulled = false;
     scene.add(this.beam);

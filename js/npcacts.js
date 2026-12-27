@@ -231,27 +231,32 @@ export class Acts {
     }
   }
 
-  /** Hin und her tragen: A.path = [Start, Ziel], auf dem Hinweg mit Kiste. */
+  /** Hin und her gehen: A.path = [Start, …, Ziel] (Punkte [x, z, Pause]), auf dem Hinweg mit Kiste (A.free = ohne). */
   work(npc, dt, pp, dist) {
     const A = npc.act;
     const p = npc.obj.position;
     let want = 0;
-    A.carry = !A.back;
+    A.carry = !A.back && !A.free;
+    if (A.i === undefined) A.i = A.back ? 0 : 1;
     if (A.pause > 0) {
       A.pause -= dt;
-      if (A.pause <= 0) A.back = A.next;
+      if (A.pause <= 0) { A.back = A.next; if (A.path.length > 2) A.i += A.back ? -1 : 1; else A.i = A.back ? 0 : 1; }
     } else {
-      const [tx, tz] = A.path[A.back ? 0 : 1];
+      const [tx, tz, stop] = A.path[A.i];
       const dx = tx - p.x;
       const dz = tz - p.z;
       const d = Math.hypot(dx, dz);
-      if (d < 0.25) { A.pause = rnd(1.2, 3); A.next = !A.back; }
+      const last = A.i === (A.back ? 0 : A.path.length - 1);
+      if (d < 0.25) {
+        if (last || stop) { A.pause = stop ? stop * rnd(0.7, 1.3) : rnd(1.2, 3); A.next = last ? !A.back : A.back; }
+        else A.i += A.back ? -1 : 1;
+      }
       else {
         let diff = Math.atan2(dx, dz) - npc.heading;
         diff = Math.atan2(Math.sin(diff), Math.cos(diff));
         npc.heading += diff * (1 - Math.exp(-7 * dt));
         const ahead = (pp.x - p.x) * Math.sin(npc.heading) + (pp.z - p.z) * Math.cos(npc.heading);
-        want = (dist < 1.1 && ahead > 0) || Math.abs(diff) > 1.2 ? 0 : 1.15;
+        want = (dist < 1.1 && ahead > 0) || Math.abs(diff) > 1.2 ? 0 : A.v ?? 1.15;
       }
     }
     npc.curSpeed += (want - npc.curSpeed) * (1 - Math.exp(-6 * dt));
@@ -300,6 +305,11 @@ export class Acts {
       }
       // ab und zu das Handy zücken oder wegstecken
       if (!A.pose && Math.random() < dt * 0.03) A.phone = !A.phone;
+      if (A.home) { // fester Arbeitsplatz: wieder zurück an die Stelle
+        const k = Math.min(1, dt * 1.5);
+        p.x += (A.home[0] - p.x) * k;
+        p.z += (A.home[1] - p.z) * k;
+      }
       if (A.kind === 'stand' && dist < 0.8) {
         // im Weg: einen Schritt zur Seite
         p.x += ((p.x - pp.x) / (dist || 1)) * dt;
@@ -371,19 +381,29 @@ export class Acts {
       headY = Math.sin(t * 0.41) > 0.35 ? 1.0 : 0.1 + Math.sin(t * 0.7) * 0.2;
       hips -= Math.abs(w) * 0.012;
     }
+    let zL = sit ? 0.16 : 0.1;
+    let zR = A.phone && A.kind !== 'talk' ? 0.1 : -zL;
+    let upY = 0;
+    if (A.fn) { // eigene Bewegung (hafenleben.js): nur die genannten Winkel überschreiben
+      const o = A.fn(t, A, npc);
+      hips = o.hips ?? hips; upX = o.upX ?? upX; upY = o.upY ?? 0; headX = o.headX ?? headX; headY = o.headY ?? headY;
+      thL = o.thL ?? thL; thR = o.thR ?? thR; knL = o.knL ?? knL; knR = o.knR ?? knR;
+      aL = o.aL ?? aL; aR = o.aR ?? aR; eL = o.eL ?? eL; eR = o.eR ?? eR; zL = o.zL ?? zL; zR = o.zR ?? zR;
+    }
+    if (A.look !== undefined && A.look !== null) { headY = A.look; headX = Math.min(headX, 0.08); }
     const r = snap ? 1e3 : 7;
     const L = (o, k, v, q = r) => { o[k] = damp(o[k], v, q, dt); };
     L(rig.hips.position, 'y', hips, snap ? 1e3 : 5);
     L(rig.upper.rotation, 'x', upX + breathe);
-    L(rig.upper.rotation, 'y', 0);
+    L(rig.upper.rotation, 'y', upY);
     L(rig.legL.thigh.rotation, 'x', thL);
     L(rig.legR.thigh.rotation, 'x', thR);
     L(rig.legL.knee.rotation, 'x', knL);
     L(rig.legR.knee.rotation, 'x', knR);
     L(rig.armL.shoulder.rotation, 'x', aL);
     L(rig.armR.shoulder.rotation, 'x', aR);
-    L(rig.armL.shoulder.rotation, 'z', sit ? 0.16 : 0.1);
-    L(rig.armR.shoulder.rotation, 'z', A.phone && A.kind !== 'talk' ? 0.1 : sit ? -0.16 : -0.1);
+    L(rig.armL.shoulder.rotation, 'z', zL);
+    L(rig.armR.shoulder.rotation, 'z', zR);
     L(rig.armL.elbow.rotation, 'x', eL);
     L(rig.armR.elbow.rotation, 'x', eR);
     L(rig.head.rotation, 'x', headX);

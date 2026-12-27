@@ -438,6 +438,7 @@ export class NpcManager {
   /** Passant von einer beliebigen Stelle aus zurück auf den nächsten Gehweg-Rundweg schicken. */
   rejoin(npc) {
     const pos = npc.obj.position;
+    if (npc.heim) { npc.state = 'idle'; npc.timer = 1e9; return; } // gehört an einen Platz am Hafen: hafenleben.js holt ihn zurück
     if (npc.route || outsideCity(pos.x, pos.z)) {
       // nächster Wegpunkt im Umland
       let best = null;
@@ -621,6 +622,7 @@ export class NpcManager {
 
   /** Punkt erreicht: weiter, kurz stehen bleiben oder am Übergang die Straße überqueren. */
   onWalkPoint(npc) {
+    if (npc.heim) return; // Hafen: hafenleben.js setzt ihn wieder an seinen Platz
     const l = npc.ring.link.get(npc.wi);
     if (l && !npc.fromLink) {
       const r = this.rand();
@@ -707,7 +709,12 @@ export class NpcManager {
       }
       if (npc.state === 'flee') {
         npc.timer -= dt;
-        const desired = Math.atan2(pos.x - npc.fromX, pos.z - npc.fromZ);
+        let desired = Math.atan2(pos.x - npc.fromX, pos.z - npc.fromZ);
+        // nicht ins Wasser laufen (Kai, Strand): zur Seite ausweichen
+        if (dist < 90) for (const o of [0, 0.8, -0.8, 1.6, -1.6, 2.4]) {
+          const w = desired + o;
+          if (this.world.waterDepthAt(pos.x + Math.sin(w) * 3, pos.z + Math.cos(w) * 3) < 0.5) { desired = w; break; }
+        }
         let diff = desired - npc.heading;
         diff = Math.atan2(Math.sin(diff), Math.cos(diff));
         npc.heading += diff * (1 - Math.exp(-5 * dt));
@@ -766,8 +773,16 @@ export class NpcManager {
         pos.z += npc.stagZ * k * dt;
       }
       npc.curSpeed += (wantSpeed - npc.curSpeed) * (1 - Math.exp(-6 * dt));
+      const ox = pos.x;
+      const oz = pos.z;
       pos.x += Math.sin(npc.heading) * npc.curSpeed * dt;
       pos.z += Math.cos(npc.heading) * npc.curSpeed * dt;
+      // auf der Flucht nicht über die Kaikante
+      if ((npc.heim || npc.state === 'flee') && npc.curSpeed > 0.1 && this.world.waterDepthAt(pos.x + Math.sin(npc.heading) * 0.4, pos.z + Math.cos(npc.heading) * 0.4) > 0.5 && this.world.waterDepthAt(ox, oz) < 0.5) {
+        pos.x = ox;
+        pos.z = oz;
+        npc.curSpeed = 0;
+      }
       // nicht in Gebäude, Palmen oder Laternen geschoben werden
       if (dist < 60) {
         pos.y += 0.3;

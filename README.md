@@ -10,12 +10,14 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Charakter-App im Handy** (seit 0.56.0, kostenlos): 7 Frisuren, 8 Haarfarben, 6 Bärte, 6 Hauttöne, 6 Augenfarben, 8 Regler fürs Gesicht (Kiefer, Kinn, Wangen, Nase, Lippen …) und 2 für den Körper. Die echte Figur steht daneben in einem Fotostudio: ziehen dreht, zwei Finger zoomen. Dazu Zufall, Rückgängig, Original und Lächeln; alles bleibt gespeichert
 - **Natürliche Bewegungen** (seit 0.57.0/0.58.0): Gehen, Rennen, Sprinten, Springen und Landen mit festen Füßen am Boden, dazu Wassertreten, Brustschwimmen und Kraulen
 - **Leitern** (seit 0.59.0): An Hafen und Fluss führen 25 Leitern aus dem Wasser. Hinschwimmen genügt, die Figur greift zu und klettert Sprosse für Sprosse; Joystick hoch/runter, Sprint = schneller, Springen = loslassen. Von oben bringt die Taste „Leiter“ wieder hinunter. Beim Schwimmen zeigt ein Pfeil die nächste Leiter
-- **Hafen im Umbau** (seit 0.59.0, wird Schritt für Schritt detaillierter): Kaimauer aus Schalbeton mit Algenkante, Fendern, Reifen, Reibehölzern, Pollern und Rettungsringen, Betonboden mit Kranschienen und Rinnen
+- **Hafen** (0.59.0–0.63.0 komplett neu gebaut): Kaimauer aus Schalbeton mit Algenkante, Fendern, Reifen, Reibehölzern, Pollern und Rettungsringen, Betonboden mit Kranschienen und Rinnen
   - **Zwei Containerkräne zum Hinaufgehen** (seit 0.60.0): neun Treppenläufe am Bein, Laufsteg auf 27 m Höhe bis zur Spitze über dem Wasser, Fahrerkabine mit Glasboden über dem Schiff
   - **Containerterminal** (seit 0.60.0): Einfahrt mit Pförtnerhaus und Schranken, Zaun mit offenem Schiebetor, nummerierte Stellplätze, erfundene Reedereien, Greifstapler, Zugmaschine mit Auflieger, Gabelstapler und Lichtmasten
   - **Frachtschiff zum Betreten** (seit 0.61.0): 84 m lang, Landgang vom Kai aufs Deck, einmal rundherum von Heck bis Bug, Vordeck mit Ankerwinden, Außentreppen über drei Etagen bis in die Kommandobrücke mit Steuerrad, Bildschirmen, Kartentisch und Funkschrank
   - **Fischereihafen** (seit 0.62.0): offene Fischhalle mit Versteigerung, Filetiertisch, Kühlraum und Eismaschine, kleiner Fischmarkt mit fünf Ständen, Biertischen und Lichterketten, Imbiss „Krabben-Kajüte“ (Fischbrötchen füllt das Leben auf), Netze, Hummerkörbe und Bojen am Kai, Kutter und ein Bootssteg im Hafenbecken
   - **Leuchtturm zum Hinaufgehen** (seit 0.62.0): Wendeltreppe mit 84 Stufen, Laternenraum mit großer Linse, Rundgang mit Aussicht über Hafen und Stadt
+  - **Leben am Hafen** (seit 0.63.0): 29 feste Arbeitsplätze mit Uhrzeiten – Verkäufer an jedem Stand (schauen und winken dir zu), Gäste, Fischer beim Filetieren, Fegen, Netzflicken und Streichen, Kistenträger, Angler, Schweißer mit Lichtbogen, Vorarbeiter, Pförtner, Kapitän auf der Brücke, Matrose an Deck, nachts ein Wachmann mit Taschenlampe. Ein Gabelstapler fährt Paletten hin und her und hält an, wenn du im Weg stehst
+  - **Möwen und Geräusche** (seit 0.63.0): 20 Möwen auf Pollern, Pfählen und am Markt, die trippeln, picken und auffliegen, wenn man ihnen zu nah kommt; dazu Wellen am Kai, Möwenrufe, Schiffshorn, klappernde Leinen, Rückfahrpiepser. Nachts blinken rote und grüne Hafenlichter, und das Leuchtfeuer blitzt auf
 - Physikalischer Himmel mit Umgebungslicht (IBL), Spiegelungen in Glasfassaden, Dunst
 - Prozedurale Texturen: Asphalt, Gehwegplatten, Rasen, Kiesdächer, 4 Fassadentypen (Putz, Backstein, Glas, Beton)
 - **Stadt mit eigenen Vierteln** (seit 0.51.0, etwa viermal so groß wie die alte): Hochhausviertel, Innenstadt, Altstadt, Weststadt, Fabrikviertel, Hafen, Strandviertel, Nordhang und Villenhügel – gebogene Straßen, Hügel, Fluss mit Brücken, Küste und Parks
@@ -176,6 +178,13 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Hafen, Teil 5: Leben (0.63.0)**
+  - Menschen mit festen Aufgaben, passender Kleidung (Ölzeug, Schürze, Warnweste, Schutzhelm) und Werkzeug in der Hand; morgens Fischer, tagsüber Markt, abends nur noch Imbiss und Terminal, nachts Pförtner und Wachmann; bei Regen bleiben die Gäste weg
+  - Fahrender Gabelstapler mit Fahrer, Rückfahrpiepser, Rundumleuchte und Scheinwerfern
+  - Möwen am Boden, auf Pollern und Pfählen und in der Luft
+  - Wer erschrickt, läuft weg, aber nicht mehr ins Hafenbecken, und kehrt danach an seinen Platz zurück; auf dem Schiff und in Kabinen ducken sich die Leute
+  - Eigene Geräusche für den Hafen, Meeresrauschen an Küste und Fluss
+  - Positionslichter auf den Molenköpfen, kräftigerer Leuchtturmstrahl, Lichtflecken von Taschenlampe und Stapler
 - **Hafen, Teil 4: Fischereihafen (0.62.0)**
   - Tor am Anfang des Piers, begehbare Fischhalle, Fischmarkt mit Ständen für Fisch, Krabben, Räucherfisch, Obst und Blumen, Sitzplätze unter Schirmen
   - Imbiss „Krabben-Kajüte“: davorstellen und „Fischbrötchen essen“ – das Leben ist wieder voll
@@ -585,6 +594,8 @@ js/nature.js        Wind (Bäume, Fahnen), Vogelschwärme, Tauben, Kaminrauch, S
 js/schedule.js      Tagesablauf: wie belebt es zu welcher Stunde ist
 js/daily.js         Wendet den Tagesablauf an: Verkehrsdichte, Lifte nachts, Pistenraupen auf Runde
 js/npcacts.js       Tätigkeiten der Passanten (sitzen, warten, reden, Handy, Pakete tragen)
+js/hafenleben.js    Leben am Hafen: feste Arbeitsplätze mit Uhrzeiten, Posen und Werkzeug, Lichter, Geräuschquellen
+js/moewen.js, stapler.js  Möwen am Hafen (sitzen, picken, auffliegen); fahrender Gabelstapler mit Paletten
 js/stops.js         Bushaltestellen
 js/scenes.js        Kleine Szenen am Straßenrand (Lieferwagen, Panne, Polizeikontrolle)
 js/weather.js       Wetterlagen, Regen/Schnee-Teilchenfeld, Blitze, Regenbogen, Gischt

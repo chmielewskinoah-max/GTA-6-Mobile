@@ -51,6 +51,7 @@ import { Daily } from './daily.js';
 import { Weather } from './weather.js';
 import { AirTraffic } from './airtraffic.js';
 import { Scenes } from './scenes.js';
+import { HafenLeben } from './hafenleben.js';
 import { Apartment } from './apartment.js';
 import { Outfits, loadLook } from './outfits.js';
 import { Stats } from './stats.js';
@@ -63,7 +64,7 @@ import { Festive } from './festive.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.62.0 · Hafen Teil 4';
+const VERSION = '0.63.0 · Hafen Teil 5';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 
@@ -379,6 +380,8 @@ const dots = new Dots(scene);
 const daily = new Daily({ scene, world, dayNight, traffic, npcs, rides, ambience, carCtl, player, camera, dots, survival });
 const airTraffic = new AirTraffic({ scene, world, planes, carCtl, player, camera, dayNight, dots, ambience });
 const scenes = new Scenes({ scene, renderer, world, traffic, npcs, player, camera, dayNight, dots, fx, carCtl });
+// Hafen: Verkäufer, Arbeiter, Besatzung, Angler, Stapler, Möwen, Hafenlichter
+const hafenLeben = new HafenLeben({ scene, renderer, world, npcs, player, camera, dayNight, dots, ambience, fx, carCtl, traffic });
 // Wetter: ein Teilchenfeld für Regen und Schnee, dazu Himmel, Dunst, nasse Straßen, Blitze
 const weather = new Weather({ scene, world, camera, dayNight, player, nature, ambience, traffic, npcs, carCtl, fx });
 {
@@ -928,6 +931,7 @@ function frame(now) {
   daily.update(dt);
   airTraffic.update(dt);
   scenes.update(dt);
+  hafenLeben.update(dt);
   ambience.update(dt);
   leiterHinweis.update(dt, carCtl.state === 'foot' && !survival.dead && !survival.ragdolled);
   player.face(dt, carCtl.state);
@@ -1050,4 +1054,4 @@ overlay.classList.add('ready');
 overlay.addEventListener('pointerdown', startGame, { once: true });
 
 // für Debugging / Tests
-window.__game = { drawScene, leiterHinweis, studio, player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, boarding, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, halls, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls, skiFx, skiScore, updateSkiResume, skiLocker, skiMenu, strapOn, inSkiArea, fader, apartment, outfits, ambience, nature, dots, daily, airTraffic, scenes, weather, stats, messages, phone, photo, festive, preparePoints };
+window.__game = { hafenLeben, drawScene, leiterHinweis, studio, player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, boarding, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, halls, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls, skiFx, skiScore, updateSkiResume, skiLocker, skiMenu, strapOn, inSkiArea, fader, apartment, outfits, ambience, nature, dots, daily, airTraffic, scenes, weather, stats, messages, phone, photo, festive, preparePoints };

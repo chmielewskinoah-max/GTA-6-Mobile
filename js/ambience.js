@@ -2,6 +2,7 @@
 //
 //  - Klangbetten: Stadtrauschen, Wind (stärker am Berg und in der Höhe), Blätter, Grillen, Regen
 //  - Einzelne Laute aus der Ferne: Hupen, Sirenen, Vögel am Morgen, Hund, Eule, Kirchenglocke
+//  - Hafen und Küste: Wellen an der Kaimauer, Möwen, Schiffshorn, klappernde Leinen, Markttreiben
 //  - Quellen in der Nähe: vorbeifahrende Autos, Flugzeuge, Windräder, Lifte, Brunnen, Kamin
 //  - drinnen dumpfer; im Diner und im Café leise Musik, Schritte je nach Untergrund
 //
@@ -17,7 +18,7 @@ const rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
 const pick = (a) => a[(Math.random() * a.length) | 0];
 
 // Grundpegel (Verhältnis der Geräusche zueinander)
-const L = { CITY: 0.15, HUM: 0.05, WIND: 0.32, LEAF: 0.07, CRICKET: 0.016, RAIN: 0.16, SPOT: 0.16, CAR: 0.20, PLANE: 0.5, SHOT: 0.12, STEP: 0.15, MUSIC: 0.030 };
+const L = { CITY: 0.15, HUM: 0.05, WIND: 0.32, LEAF: 0.07, CRICKET: 0.016, RAIN: 0.16, SPOT: 0.16, CAR: 0.20, PLANE: 0.5, SHOT: 0.12, SEA: 0.13, STEP: 0.15, MUSIC: 0.030 };
 
 /** Klanggraph; eigene Funktion, damit er sich im Test auch offline rechnen lässt. */
 export function buildGraph(ctx, dest) {
@@ -104,6 +105,21 @@ export function buildGraph(ctx, dest) {
     fast.connect(gate);
     o.connect(am);
     o.start(); fast.start(); slow.start();
+  }
+
+  // Wasser an Kaimauer und Strand: Rauschen, das in langsamen Wellen kommt und geht
+  G.sea = gain(0, G.outdoor);
+  {
+    const f = filter('lowpass', 620, 0.4, null);
+    const swell = gain(0.55, G.sea);
+    f.connect(swell);
+    loop(G.pink, f, 0.7);
+    for (const [hz, k] of [[0.13, 0.3], [0.21, 0.2]]) {
+      const o = ctx.createOscillator();
+      o.frequency.value = hz;
+      o.connect(gain(k, swell.gain));
+      o.start();
+    }
   }
 
   // Quellen mit Ort: Rauschen + tiefer Ton durch einen Filter, links/rechts verteilt
@@ -205,6 +221,43 @@ export const SHOTS = {
   },
   dog(G, to, t, v) { for (let i = 0, n = 2 + ((Math.random() * 3) | 0); i < n; i++) { SHOTS.tone(G, to, t + i * rnd(0.34, 0.42), { f: 420, f2: 210, v, len: 0.13, type: 'sawtooth', a: 0.01, r: 0.05 }); SHOTS.noise(G, to, t + i * 0.38, { f: 900, v: v * 0.7, len: 0.1 }); } },
   owl(G, to, t, v) { for (const [d, l] of [[0, 0.5], [0.85, 0.16], [1.1, 0.16], [1.35, 0.75]]) SHOTS.tone(G, to, t + d, { f: 392, f2: 370, v, len: l, a: 0.06, r: 0.12, vib: 5 }); },
+  moewe(G, to, t, v) {
+    // Möwe: kurzer Anlauf nach oben, dann langgezogen fallend; mal einzeln, mal als Gelächter
+    const lach = Math.random() < 0.4;
+    const n = lach ? 5 + ((Math.random() * 4) | 0) : 1 + ((Math.random() * 3) | 0);
+    const f0 = rnd(1050, 1320);
+    let d = 0;
+    for (let i = 0; i < n; i++) {
+      const len = lach ? 0.17 : rnd(0.32, 0.55);
+      const f = f0 * (lach ? 1.12 - i * 0.025 : rnd(0.95, 1.05));
+      for (const [k, w, type] of [[1, 0.55, 'triangle'], [2.01, 0.3, 'triangle'], [3.02, 0.12, 'sine']]) {
+        const o = G.ctx.createOscillator();
+        const g = G.ctx.createGain();
+        o.type = type;
+        o.frequency.setValueAtTime(f * k * 0.82, t + d);
+        o.frequency.linearRampToValueAtTime(f * k * 1.18, t + d + len * 0.22);
+        o.frequency.exponentialRampToValueAtTime(f * k * 0.78, t + d + len);
+        g.gain.setValueAtTime(0, t + d);
+        g.gain.linearRampToValueAtTime(v * w, t + d + 0.03);
+        g.gain.linearRampToValueAtTime(v * w * 0.7, t + d + len * 0.6);
+        g.gain.linearRampToValueAtTime(0, t + d + len);
+        o.connect(g).connect(to);
+        o.start(t + d);
+        o.stop(t + d + len + 0.02);
+      }
+      d += len + (lach ? 0.05 : rnd(0.12, 0.4));
+    }
+  },
+  schiff(G, to, t, v) { // tiefes Schiffshorn, ein oder zwei lange Töne
+    const n = Math.random() < 0.6 ? 1 : 2;
+    for (let i = 0; i < n; i++) for (const [f, k] of [[92, 0.6], [138.5, 0.45], [185, 0.25], [277, 0.12]]) SHOTS.tone(G, to, t + i * 3.4, { f, f2: f * 0.985, v: v * k, len: n > 1 ? 2.4 : 3.6, type: 'sawtooth', a: 0.25, r: 0.7 });
+  },
+  platsch(G, to, t, v) { SHOTS.noise(G, to, t, { f: rnd(420, 760), f2: rnd(240, 330), v, len: rnd(0.25, 0.5), a: 0.06, q: 1.1, buf: 'pink' }); if (Math.random() < 0.5) SHOTS.tone(G, to, t + 0.12, { f: rnd(300, 420), f2: rnd(520, 700), v: v * 0.25, len: 0.07, a: 0.01, r: 0.04 }); },
+  leine(G, to, t, v) { const f = rnd(1500, 2300); for (let i = 0, n = 2 + ((Math.random() * 3) | 0); i < n; i++) for (const [k, w] of [[1, 1], [2.7, 0.45]]) SHOTS.tone(G, to, t + i * rnd(0.22, 0.3), { f: f * k, v: v * w * (1 - i * 0.18), len: 0.12, a: 0.002, r: 0.1 }); },
+  piep(G, to, t, v) { SHOTS.tone(G, to, t, { f: 1240, v, len: 0.42, type: 'square', a: 0.01, r: 0.03 }); },
+  hupe(G, to, t, v) { for (const f of [415, 523]) SHOTS.tone(G, to, t, { f, v, len: 0.28, type: 'square', a: 0.01, r: 0.05 }); },
+  knister(G, to, t, v) { for (let i = 0; i < 7; i++) SHOTS.noise(G, to, t + i * rnd(0.03, 0.06), { f: rnd(2400, 5200), v: v * rnd(0.4, 1), len: 0.03, q: 1.2 }); },
+  fluegel(G, to, t, v) { for (let i = 0; i < 6; i++) SHOTS.noise(G, to, t + i * rnd(0.1, 0.13), { f: 620 - i * 40, v: v * 3 * (1 - i / 8), len: 0.08, a: 0.02, q: 0.8 }); },
   pigeon(G, to, t, v) { for (let i = 0; i < 9; i++) SHOTS.noise(G, to, t + i * rnd(0.065, 0.085), { f: 1500 - i * 60, v: v * 4 * (1 - i / 11), len: 0.045, q: 1 }); },
   bell(G, to, t, v, f = 392) {
     // Teiltöne einer Kirchenglocke
@@ -239,6 +292,10 @@ export const SHOTS = {
   },
 };
 
+// Lautstärke der Laute mit festem Ort (laut) und Tastkreise für das Wasser (ufer)
+const LAUT = { moewe: 0.55, fluegel: 0.5, piep: 0.07, hupe: 0.22, knister: 0.5, platsch: 1, leine: 0.16 };
+const UFER = [[6, 1], [16, 0.75], [36, 0.42]];
+
 const NOTE = (n) => 440 * 2 ** ((n - 69) / 12);
 
 export class Ambience {
@@ -251,7 +308,7 @@ export class Ambience {
     this.t = 0;
     this.slow = 0;
     this.zone = { city: 0, ski: 0, air: 0, land: 0, high: 0 };
-    this.next = { horn: 4, siren: 25, bird: 2, dog: 15, owl: 9, gong: 20, crackle: 1, bar: 0 };
+    this.next = { horn: 4, siren: 25, bird: 2, dog: 15, owl: 9, gull: 2, lap: 1, line: 3, ship: 30, gong: 20, crackle: 1, bar: 0 };
     this.gust = 0.5;
     this.indoor = 0;
     this.lastHour = dayNight.hour;
@@ -316,6 +373,26 @@ export class Ambience {
   flutter(x, z) {
     const s = this.place(x, null, z, 45);
     if (s.near > 0.01) this.shot('pigeon', Math.sqrt(s.near) * 0.8, false, s.pan);
+  }
+
+  /** Einzelner Laut an einem Ort; r = Reichweite. */
+  laut(kind, x, y, z, r, v = 1) {
+    if (this.world.rooms.inside?.detached) return;
+    const s = this.place(x, y, z, r);
+    if (s.near > 0.004) this.shot(kind, v * LAUT[kind] * Math.sqrt(s.near), s.d > r * 0.45, s.pan);
+  }
+
+  /** Wie nah ist Wasser? Tastet rund um die Kamera ab (0 … 1). */
+  ufer(c) {
+    let best = 0;
+    let sum = 0;
+    for (const [r, k] of UFER) {
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + r;
+        if (this.world.waterDepthAt(c.x + Math.sin(a) * r, c.z + Math.cos(a) * r) > 0.5) { best = Math.max(best, k); sum += k / 12; }
+      }
+    }
+    return best ? clamp(best * 0.55 + sum * 0.45) * clamp(1 - (c.y - 8) / 45) : 0;
   }
 
   /** Metall auf Metall. */
@@ -438,6 +515,11 @@ export class Ambience {
     set(G.leaf.gain, home ? 0 : L.LEAF * (Z.land + Z.city * 0.35) * (0.2 + this.gust * 0.8 + W.wind));
     set(G.cricket.gain, home ? 0 : L.CRICKET * Z.land * clamp((night - 0.6) * 3) * (1 - W.rain) * clamp(1 - Z.high));
     set(G.rain.gain, L.RAIN * W.rain * (home ? 0.5 : 1));
+    this.uferT = (this.uferT ?? 0) - 0.1;
+    if (this.uferT <= 0) { this.uferT = 0.8; this.nass = home ? 0 : this.ufer(c); }
+    set(G.sea.gain, L.SEA * this.nass * (0.75 + 0.5 * this.gust + W.storm), 0.9);
+    // Hafen: 1 auf den Kais, 0 ab gut 150 m
+    const hafen = home ? 0 : clamp(1.25 - Math.hypot(Math.max(560 - c.x, 0, c.x - 690), Math.max(300 - c.z, 0, c.z - 420)) / 120) * clamp(1 - (c.y - 40) / 90);
     set(G.muffle.frequency, room ? 620 : 19000, 0.12);
     set(G.outdoor.gain, room ? (home ? 0.4 : 0.55) : 1, 0.12);
 
@@ -453,6 +535,10 @@ export class Ambience {
     if (due('siren', 55, 150, Z.city > 0.2)) this.shot('siren', Z.city * rnd(0.2, 0.42));
     const morning = h > 4.6 && h < 9.5 ? 1 : h < 19 && h > 9 ? 0.35 : 0;
     if (due('bird', 1.2, morning === 1 ? 4.5 : 14, !home && morning > 0 && W.rain < 0.4 && c.y - ground < 60)) this.shot('bird', rnd(0.1, 0.4) * (Z.ski > 0.5 ? 0.5 : 1) * (0.4 + 0.6 * morning), Math.random() < 0.5);
+    if (due('gull', 1.6, 8, hafen > 0.05 && h > 4.8 && h < 21.5 && W.rain < 0.5)) this.shot('moewe', rnd(0.1, 0.34) * Math.min(1, hafen), Math.random() < 0.65);
+    if (due('lap', 0.7, 2.6, this.nass > 0.35 && !room)) this.shot('platsch', rnd(0.4, 0.9) * this.nass, false);
+    if (due('line', 2.5, 9, hafen > 0.6 && !room)) this.shot('leine', rnd(0.05, 0.14) * (0.4 + this.gust), Math.random() < 0.5);
+    if (due('ship', 70, 200, hafen > 0.02 || (Z.city > 0.6 && c.x > 420))) this.shot('schiff', 0.28 + 0.4 * Math.min(1, hafen));
     if (due('dog', 25, 80, (Z.land > 0.3 || Z.city > 0.3) && !home)) this.shot('dog', rnd(0.08, 0.22));
     if (due('owl', 14, 45, night > 0.8 && (Z.land > 0.5 || Z.ski > 0.5) && !home)) this.shot('owl', rnd(0.15, 0.35));
     if (bell && !home) this.ring();
@@ -541,7 +627,7 @@ export class Ambience {
     let val = 0;
     let info = null;
     for (const s of this.spots) {
-      if (s.lift && this.liftsOff) continue;
+      if ((s.lift && this.liftsOff) || (s.on && !s.on())) continue;
       const i = this.place(s.x, s.y, s.z, s.r);
       if (i.near * s.v > val) { val = i.near * s.v; best = s; info = i; }
     }

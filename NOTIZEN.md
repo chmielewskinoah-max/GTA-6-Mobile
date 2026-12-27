@@ -972,6 +972,23 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - `leitern.front()`: gilt bis 0,6 m unter der Oberkante (vorher 0,9), sonst fasst man niedrige Badeleitern schwimmend nicht.
 - Test: `fw.js` (Halle, Markt, Turm hinauf und hinunter, Steg, Leiter).
 
+### Leben am Hafen (0.63.0, js/hafenleben.js, moewen.js, stapler.js)
+
+- `ORTE` = Liste der Arbeitsplätze: `x, z, h, y`, Kleidung `wer` (aus `LOOK()`), Haltung `fn` (aus `POSE`), Werkzeug `ding` (aus `BAU`), Uhrzeit `von`/`bis` (von > bis = über Nacht).
+  Schalter: `nass` bleibt bei Regen, `wichtig` auch bei wenig eingestellten Passanten, `gruss` schaut zum Spieler, `bleibt` duckt sich statt wegzulaufen (Deck, Kabine, Steg).
+  `art: 'work'` mit `weg` = Laufweg `[x, z, Pause]`; neue Wege mit `hl.js` prüfen, sie dürfen keine Hindernisse schneiden.
+- Besetzt wird nur bei `abstand()` < 130 m zum Hafen und je Platz ab 82 m, geräumt ab 105 m und nur außer Sicht (`verborgen`). `dabei` = pro Besuch ausgelost.
+- **Schreck:** `n.heim = Platz` kennzeichnet die Hafenleute. Sie laufen nicht über die Kaikante (npcs.js) und nicht auf das Gehwegnetz; `heimweg()` bringt sie nach 7 s zurück.
+  Ohne `heim`-Abfrage in `rejoin`/`onWalkPoint` stürzt npcs.js ab, weil sie keinen Ring haben.
+- **Rechte Hand:** Ellbogen-Knochen, Hand bei y ≈ −0,32; der rechte Arm liegt auf −x.
+- **Stapler:** drei Palettenplätze auf x = 594,3 (z 350 / 360,5 / 377,5), Hindernis als `addDynamic` (obb). Hält vor Spieler und Autos, hupt dann.
+- **Möwen:** zwei InstancedMeshes. Material muss `MeshStandard` sein (Lambert bekommt kein Himmelslicht, weiße Vögel wären im Schatten schwarz); Flügel ohne Flächenumkehr, sonst ist eine Unterseite schwarz.
+  Sitzplätze kommen aus `live.sitz` (harbor.js, fischerei.js), Bodenplätze aus `BODEN`.
+- **Licht:** `dots.add` für Punkte, `fleck()` für Lichtflecken am Boden (Punkte würden der Boden abschneiden).
+- **Ton:** `ambience.laut(art, x, y, z, Reichweite)` für Laute mit Ort, `ambience.spots` mit `on()` für Dauergeräusche, `ufer()` = Nähe zum Wasser.
+- Leistung: 15–45 Zeichenaufrufe und 0,03 ms mehr, wenn alles besetzt ist (`hp.js`).
+- Tests: `hl.js` (Wege, Stapler-Runde, Flucht, Uhrzeiten, Regen, Weggehen), `hs.js` (Pegel), `lebbild.sh` (Bilder mit Leuten).
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

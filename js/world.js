@@ -683,6 +683,9 @@ export function buildWorld(scene, renderer) {
     if (it.type !== 'bench') continue;
     for (const s of [-0.38, 0.38]) liveSpots.seats.push({ kind: 'sit', x: it.x + it.ux * s, y: it.y, z: it.z + it.uz * s, rot: it.rot, it, hy: 0 });
   }
+  liveSpots.moewen = outer.city.houses.live.sitz || []; // Poller und Pfähle am Hafen
+  liveSpots.feuer = outer.city.houses.live.beam || null; // Leuchtturm
+  liveSpots.sights = sightsLive;
   nightLights.beaconLights = new Beacons(scene, nightLights.beacons);
   nightLights.lampHeads = headMat;
   nightLights.pools = pools;

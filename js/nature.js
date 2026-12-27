@@ -54,7 +54,8 @@ export function sway(mat, { height, amp, flutter = 0.03, center = null }) {
 // ---------------------------------------------------------------- Vogel-Modell
 
 /** Vogel, Blick nach +z, Spannweite 2 (Flügel flach); aWing: 0 = Körper, sonst Abstand vom Rumpf (mit Vorzeichen). */
-function birdGeometry(perched = false) {
+export const TAUBE = { rumpf: '#8f97a2', sitz: '#aab2bd', kopf: '#6f7989', hals: '#5f9a8c', schnabel: '#d8a24a', schwanz: '#4b525d', flug: '#9aa2ac', an: '#c6ccd4', bein: '#c4604f' };
+export function birdGeometry(perched = false, F = TAUBE) {
   const parts = [];
   const add = (g, hex, wing = null) => {
     const n = g.index ? g.toNonIndexed() : g;
@@ -75,30 +76,30 @@ function birdGeometry(perched = false) {
     parts.push(n);
   };
   const body = new THREE.SphereGeometry(0.2, 7, 5).scale(0.8, 0.8, 1.9);
-  add(body, perched ? '#aab2bd' : '#8f97a2');
-  add(new THREE.SphereGeometry(0.12, 6, 4).translate(0, perched ? 0.3 : 0.08, perched ? 0.3 : 0.42), '#6f7989');
-  if (perched) add(new THREE.CylinderGeometry(0.07, 0.13, 0.26, 6).rotateX(0.35).translate(0, 0.17, 0.25), '#5f9a8c'); // schillernder Hals
-  add(new THREE.ConeGeometry(0.035, 0.13, 4).rotateX(Math.PI / 2).translate(0, perched ? 0.29 : 0.07, perched ? 0.45 : 0.57), '#d8a24a');
+  add(body, perched ? F.sitz : F.rumpf);
+  add(new THREE.SphereGeometry(0.12, 6, 4).translate(0, perched ? 0.3 : 0.08, perched ? 0.3 : 0.42), F.kopf);
+  if (perched) add(new THREE.CylinderGeometry(0.07, 0.13, 0.26, 6).rotateX(0.35).translate(0, 0.17, 0.25), F.hals); // schillernder Hals
+  add(new THREE.ConeGeometry(0.035, 0.13, 4).rotateX(Math.PI / 2).translate(0, perched ? 0.29 : 0.07, perched ? 0.45 : 0.57), F.schnabel);
   const tail = new THREE.BufferGeometry();
   tail.setAttribute('position', new THREE.Float32BufferAttribute([-0.07, 0, -0.3, 0.07, 0, -0.3, 0.13, -0.02, -0.66, -0.07, 0, -0.3, 0.13, -0.02, -0.66, -0.13, -0.02, -0.66], 3));
-  add(tail, '#4b525d');
+  add(tail, F.schwanz);
   if (perched) {
     for (const s of [-1, 1]) {
-      add(new THREE.SphereGeometry(0.19, 6, 4).scale(0.28, 0.62, 1.75).translate(s * 0.14, 0.02, -0.06), '#c6ccd4'); // angelegte Flügel
-      add(new THREE.BoxGeometry(0.025, 0.2, 0.025).translate(s * 0.07, -0.22, 0.02), '#c4604f');
+      add(new THREE.SphereGeometry(0.19, 6, 4).scale(0.28, 0.62, 1.75).translate(s * 0.14, 0.02, -0.06), F.an); // angelegte Flügel
+      add(new THREE.BoxGeometry(0.025, 0.2, 0.025).translate(s * 0.07, -0.22, 0.02), F.bein);
     }
   } else {
     for (const s of [-1, 1]) {
       const g = new THREE.BufferGeometry();
       const a = [s * 0.1, 0.05, 0.2], b = [s * 0.1, 0.05, -0.2], c = [s * 0.55, 0.05, 0.27], d = [s * 0.55, 0.05, -0.16], e = [s * 1.0, 0.05, -0.12];
       g.setAttribute('position', new THREE.Float32BufferAttribute([a, c, b, b, c, d, c, e, d].flat(), 3));
-      add(g, '#9aa2ac', true);
+      add(g, F.flug, true);
     }
   }
   return mergeGeometries(parts);
 }
 
-const FLAP = /* glsl */`
+export const FLAP = /* glsl */`
 vec3 flapWing(vec3 p, float w, float a) {
   // zwei Gelenke: Schulter und Handschwinge
   float s = abs(w);
@@ -128,7 +129,7 @@ class Flocks {
         // Phase auf der Bahn (Nachzügler), seitlich, Höhe, Größe
         B.set([-(k / f.n) * f.spread / f.r - rnd(0, 0.06), rnd(-1, 1) * f.wide, rnd(-1, 1) * f.wide * 0.45, f.size * rnd(0.9, 1.12)], i * 4);
         C.set([f.speed / f.r, rnd(0, 6.28), f.flap, f.glide], i * 4);
-        D.set(new THREE.Color(f.color).toArray(), i * 3);
+        D.set(new THREE.Color(f.color).multiplyScalar(f.hell ?? 1).toArray(), i * 3);
       }
     }
     g.setAttribute('aA', new THREE.InstancedBufferAttribute(A, 4));
@@ -624,6 +625,11 @@ export class Nature {
       F({ x: -480, z: 140, r: 55, y: H(-480, 140) + 24, n: 9, spread: 40, wide: 9, speed: 9, flap: 9, glide: 0.45, size: 0.42, color: '#3a3a40' }), // Krähen über den Feldern
       F({ x: -760, z: -160, r: 70, y: H(-760, -160) + 55, n: 2, spread: 90, wide: 12, speed: 8, flap: 4, glide: 0.93, size: 0.75, color: '#8a6a48' }), // Bussarde
     ];
+    // Möwen: über dem Fischereihafen, vor dem Leuchtturm und hinter dem Frachter
+    const M = (o) => list.push(F({ wide: 8, flap: 7, glide: 0.72, size: 0.62, hell: 2.1, far: 420, ...o }));
+    M({ x: 642, z: 319, r: 24, y: 17.5, n: 8, spread: 70, speed: 8 });
+    M({ x: 716, z: 330, r: 26, y: 13, n: 6, spread: 70, speed: 8.5 });
+    M({ x: 712, z: 392, r: 20, y: 9, n: 4, spread: 60, speed: 8 });
     if (ski) {
       list.push(
         F({ x: -1760, z: -10, r: 60, y: H(-1760, -10) + 34, n: 8, spread: 40, wide: 8, speed: 10, flap: 9, glide: 0.6, size: 0.4, color: '#2c2c33' }),
