@@ -107,9 +107,12 @@ export const RIVER_PATH = [[252, 144], [280, 141.5], [306, 135], [330, 133], [35
 /** Panoramastraße über den Villenhügel (wird wie die Landstraßen in roads.js gebaut) */
 export const PANORAMA = [[51, -444], [44, -470], [56, -517], [50, -542], [16, -562], [-29, -579], [-72, -599], [-99, -623], [-97, -638], [-84, -646], [-42, -634], [5, -636], [52, -626], [100, -623], [148, -622], [196, -623], [269, -603], [315, -590], [362, -584], [393, -576], [438, -567], [472, -572], [487, -571], [496, -559], [491, -544], [446, -527], [400, -513], [365, -493], [357, -478]];
 
-/** Zusätzliche befestigte Flächen am Rand (Hafenkai mit zwei Piers, Riesenrad-Pier) */
+/**
+ * Zusätzliche befestigte Flächen am Rand: der Hafen. Von Norden: Fischerpier, Fischereibecken, Mittelpier,
+ * Containerbecken, Containerpier. land = Südkante, ab der das Ufer aus Schotter und Dünen beginnt (keine Kaimauer).
+ */
 export const SLABS = [
-  { id: 'kai', use: 'hafen', wall: -10, pts: [[533, 268], [600, 279], [604, 300], [688, 304], [688, 330], [604, 328], [604, 388], [688, 392], [688, 418], [604, 416], [602, 446], [527, 440], [533, 366], [531, 300]] },
+  { id: 'kai', use: 'hafen', wall: -10, land: 520, pts: [[533, 268], [600, 279], [604, 300], [688, 304], [688, 330], [604, 328], [604, 378], [668, 378], [668, 420], [604, 420], [604, 472], [712, 472], [712, 506], [604, 506], [604, 520], [516, 520], [516, 446], [527, 440], [533, 366], [531, 300]] },
 ];
 
 /** Besondere Flächen: der Block, in dem der Punkt liegt, bekommt diese Nutzung */
@@ -139,8 +142,8 @@ export const HILLS = [
 export const LAKE = { x: -82, z: -236, rx: 62, rz: 42, rot: 0.35 };
 
 /** Küstenlinie: x-Wert der Wasserkante für jedes z */
-export const COAST = [[-1500, 820], [-1100, 760], [-820, 742], [-600, 716], [-470, 668], [-380, 648], [-280, 678], [-150, 694], [0, 684], [130, 692], [215, 672], [262, 648], [300, 612], [440, 612], [500, 590], [620, 600], [820, 690], [1100, 730], [1500, 820]];
-export const HARBOR = { x0: 590, z0: 272, z1: 486, y: -10 };
+export const COAST = [[-1500, 820], [-1100, 760], [-820, 742], [-600, 716], [-470, 668], [-380, 648], [-280, 678], [-150, 694], [0, 684], [130, 692], [215, 672], [262, 648], [300, 612], [440, 614], [530, 607], [640, 605], [820, 690], [1100, 730], [1500, 820]];
+export const HARBOR = { x0: 590, z0: 272, z1: 510, y: -10 };
 
 /** Villenhügel im Norden: Kamm [x, z, Höhe] und Reichweite der Hänge */
 export const VILLA_RIDGE = { R: 330, pts: [[-40, -800, 62], [90, -822, 92], [215, -806, 108], [340, -770, 96], [452, -704, 66]] };

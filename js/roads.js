@@ -38,6 +38,10 @@ export const DEFS = {
     kind: 'dirt', priority: 0, layer: 1, shoulder: 1.5, blend: 8, smoothWin: 24, grade: 0.1,
     halfW: () => 2.8,
   },
+  strandweg: {
+    kind: 'dirt', priority: 0, layer: 1, shoulder: 1.2, blend: 6, smoothWin: 12, grade: 0.12,
+    halfW: () => 2.6, town: true, start: { y: 1.84, hold: 3 },
+  },
   bergstrasse: {
     kind: 'country', priority: 2.5, layer: 2, shoulder: 2.5, blend: 14, smoothWin: 36, grade: 0.1,
     halfW: () => 3.8, mountain: true,

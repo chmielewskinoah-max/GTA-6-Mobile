@@ -6,6 +6,7 @@ import { KAI } from './city/harbor.js';
 import { DECK } from './city/schiff.js';
 import { SEA } from './city/plan.js';
 import { STEG } from './city/fischerei.js';
+import { SCHIFF, TOR } from './city/hafenplan.js';
 import { canvasTexture, glowTexture } from './textures.js';
 import { Moewen } from './moewen.js';
 import { Stapler } from './stapler.js';
@@ -123,8 +124,8 @@ function netzTuch(renderer) {
 
 // ---------------------------------------------------------------- Plätze
 
-const ux = (u) => 651.5 + u; // Schiffsmaße wie in city/schiff.js
-const vz = (v) => 379.4 + v;
+const ux = (u) => SCHIFF.x + u; // Schiffsmaße wie in city/schiff.js
+const vz = (v) => SCHIFF.z + v;
 const BRUECKE = DECK + 3 * 2.8;
 /**
  * wer: Kleidung (LOOK), fn: Bewegung, ding: Dinge, von/bis: Uhrzeit, nass: bleibt auch bei Regen,
@@ -158,12 +159,12 @@ const ORTE = [
   { x: 666.5, z: 303.72, h: S, wer: 'angler', fn: 'angeln', ding: ['angel', 'eimer'], von: 5.5, bis: 22 },
   { x: 623.0, z: STEG.treppe - 7.7, h: S, y: STEG.y, bleibt: 1, fn: 'angeln', ding: ['angel', 'eimer'], von: 6, bis: 12 },
   // Terminal
-  { x: 561.9, z: 396.0, h: W, y: Y + 0.16, bleibt: 1, wer: 'pfoertner', fn: 'kaffee', ding: ['becher'], von: 0, bis: 24, nass: 1, wichtig: 1 },
-  { x: 569.32, z: 371.2, h: O, wer: 'schweisser', fn: 'schweissen', ding: ['maske', 'brenner'], von: 7, bis: 23, id: 'schweisser', nass: 1 },
-  { x: 603.0, z: 393.6, h: -2.2, wer: 'chef', fn: 'liste', ding: ['brett', 'stift'], von: 6, bis: 22, nass: 1, wichtig: 1 },
-  { x: 625.4, z: 393.7, h: -2.6, wer: 'dock1', fn: 'funk', ding: ['funk'], von: 6, bis: 23, nass: 1 },
+  { x: 561.9, z: TOR.z, h: W, y: Y + 0.16, bleibt: 1, wer: 'pfoertner', fn: 'kaffee', ding: ['becher'], von: 0, bis: 24, nass: 1, wichtig: 1 },
+  { x: 569.32, z: 449.6, h: O, wer: 'schweisser', fn: 'schweissen', ding: ['maske', 'brenner'], von: 7, bis: 23, id: 'schweisser', nass: 1 },
+  { x: 603.2, z: 477.0, h: -2.2, wer: 'chef', fn: 'liste', ding: ['brett', 'stift'], von: 6, bis: 22, nass: 1, wichtig: 1 },
+  { x: 634.0, z: 476.6, h: -2.6, wer: 'dock1', fn: 'funk', ding: ['funk'], von: 6, bis: 23, nass: 1 },
   { x: 596.5, z: 360.5, bleibt: 1, wer: 'dock2', fn: 'fahrer', id: 'fahrer', von: 6, bis: 21.5, nass: 1, wichtig: 1 },
-  { art: 'work', weg: [[598, 345, 5], [598, 384], [600.6, 404.4, 4], [614, 405.6], [621, 405.2, 7]], v: 0.9, wer: 'pfoertner', ding: ['lampe'], von: 21.5, bis: 5.8, id: 'wache', nass: 1, wichtig: 1 },
+  { art: 'work', weg: [[598, 428, 5], [598, 466], [600.6, 487.4, 4], [622.6, 488.6], [629.6, 488.2, 7]], v: 0.9, wer: 'pfoertner', ding: ['lampe'], von: 21.5, bis: 5.8, id: 'wache', nass: 1, wichtig: 1 },
   // Frachter
   { x: ux(-28.05), z: vz(0), h: O, y: BRUECKE + 0.04, bleibt: 1, wer: 'kapitaen', fn: 'steuer', von: 5, bis: 23.5, nass: 1, wichtig: 1 },
   { x: ux(8), z: vz(-7.35), h: S, y: DECK, bleibt: 1, wer: 'matrose', fn: 'lehnen', von: 7, bis: 22 },
@@ -232,7 +233,7 @@ export class HafenLeben {
     this.stapler.onHupe = () => ambience.laut?.('hupe', this.stapler.x, Y + 1, this.stapler.z, 60);
     this.piep = 0;
     // Hafenlichter an den Pierköpfen (rot und grün, blinken im Takt) und Leuchtfeuer
-    this.koepfe = [[687.2, Y + 3.2, 390.2, 1, 0.12, 0.08, 0], [687.2, Y + 3.2, 328.4, 0.1, 1, 0.3, 0]];
+    this.koepfe = [[711.2, Y + 3.2, 472.9, 1, 0.12, 0.08, 0], [687.2, Y + 3.2, 328.4, 0.1, 1, 0.3, 0], [667.2, Y + 3.2, 419.2, 0.1, 1, 0.3, 1.5], [667.2, Y + 3.2, 378.8, 1, 0.12, 0.08, 1.5]];
     dots.sources.push((d) => this.lichter(d, feuer));
     // Geräuschquellen: Markttreiben, Kühlcontainer, Bordgenerator, Stapler
     const an = (von, bis) => () => { const h = this.dayNight.hour; return h > von && h < bis; };
@@ -240,7 +241,7 @@ export class HafenLeben {
     ambience.spots.push(
       { x: 651, y: Y + 1.5, z: 310.6, r: 34, f: 470, q: 0.7, am: 0.6, hz: 3.3, v: 0.55, on: an(6.5, 19.5) },
       { x: 625, y: Y + 1.5, z: 309, r: 26, f: 240, q: 1.2, am: 0.3, hz: 5, v: 0.5, on: an(4.5, 18) },
-      { x: 574, y: Y + 3, z: 368, r: 34, f: 125, q: 2.2, am: 0.12, hz: 9, v: 0.6 },
+      { x: 574, y: Y + 3, z: 460, r: 34, f: 125, q: 2.2, am: 0.12, hz: 9, v: 0.6 },
       { x: ux(-31), y: DECK + 2, z: vz(0), r: 46, f: 98, q: 1.8, am: 0.22, hz: 11, v: 0.75 },
       this.motor,
     );
@@ -252,8 +253,8 @@ export class HafenLeben {
 
   /** Abstand des Spielers zum Hafengelände. */
   abstand(p) {
-    const dx = Math.max(560 - p.x, 0, p.x - 690);
-    const dz = Math.max(300 - p.z, 0, p.z - 420);
+    const dx = Math.max(556 - p.x, 0, p.x - 712);
+    const dz = Math.max(300 - p.z, 0, p.z - 506);
     return Math.hypot(dx, dz);
   }
 

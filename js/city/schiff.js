@@ -3,12 +3,13 @@ import { rgb } from './builder.js';
 import { railCollider } from './ground.js';
 import { polyCollider } from '../polybox.js';
 import { FARBE } from './hafenteile.js';
+import { CDZ, SCHIFF } from './hafenplan.js';
 
 // Frachtschiff am Südpier, begehbar: Landgang, Deck mit Luken und Containern, erhöhte Back mit Ankerwinde,
 // Aufbau mit Außentreppen und Kommandobrücke. Bug zeigt nach +x, Kaiseite ist +z.
 // Schiffsmaße: u = längs (Heck −42, Bug +42), v = quer (Kai +, Becken −).
 
-const CX = 651.5; const CZ = 379.4; const HB = 8.2; const L = 42;
+const CX = SCHIFF.x; const CZ = SCHIFF.z; const HB = 8.2; const L = 42;
 export const DECK = SEA + 6.6;
 const BACK = DECK + 2;       // Höhe der Back (Vordeck)
 const BU = 27.5;             // ab hier Back
@@ -91,12 +92,12 @@ export function buildShip(kit, T, S, Y) {
 
   // ---------------------------------------------------------- Landgang
   {
-    const gx = X(GANG); const za = 391.6; const zb = Z(HB) - 0.35; const h = (z) => Y + 0.05 + ((DECK + 0.03 - Y - 0.05) * (za - z)) / (za - zb); const w = 0.62; B.at(gx, 390); const n = 9;
+    const gx = X(GANG); const za = 391.6 + CDZ; const zb = Z(HB) - 0.35; const h = (z) => Y + 0.05 + ((DECK + 0.03 - Y - 0.05) * (za - z)) / (za - zb); const w = 0.62; B.at(gx, za); const n = 9;
     T.face('rost', [gx - w, h(za), za], [gx + w, h(za), za], [gx + w, h(zb), zb], [gx - w, h(zb), zb], FARBE.zink); T.face('rost', [gx + w, h(za) - 0.1, za], [gx - w, h(za) - 0.1, za], [gx - w, h(zb) - 0.1, zb], [gx + w, h(zb) - 0.1, zb], tone(FARBE.zink, 0.6));
     for (let i = 1; i < n; i++) { const z = za + ((zb - za) * i) / n; T.block('stahl', gx, z, 1, 0, 2 * w, 0.05, h(z), h(z) + 0.03, FARBE.eisen, { key: 'hDH' }); }
     for (const s of [-1, 1]) { T.balken('stahl', [gx + s * w, h(za) - 0.04, za], [gx + s * w, h(zb) - 0.04, zb], 0.07, 0.2, FARBE.zink); S.rail([[gx + s * w, h(za), za], [gx + s * w, h(zb), zb]], { color: W, step: 1.1 }); }
     T.pipe('stahl', [gx - w - 0.05, Y + 0.09, za - 0.1], [gx + w + 0.05, Y + 0.09, za - 0.1], 0.08, 10, FARBE.gummi, { ends: true });
-    T.face('netz', [gx - 1.5, h(388.4) - 1.1, 389.6], [gx + 1.5, h(388.4) - 1.1, 389.6], [gx + w, h(zb), zb + 0.3], [gx - w, h(zb), zb + 0.3], FARBE.beton, { key: 'hDH' });
+    T.face('netz', [gx - 1.5, h(388.4 + CDZ) - 1.1, 389.6 + CDZ], [gx + 1.5, h(388.4 + CDZ) - 1.1, 389.6 + CDZ], [gx + w, h(zb), zb + 0.3], [gx - w, h(zb), zb + 0.3], FARBE.beton, { key: 'hDH' });
     colliders.push({ minX: gx - w, maxX: gx + w, minZ: zb, maxZ: za, minY: Y - 0.3, maxY: DECK, solid: false, cam: false, roof: (x, z) => h(z) });
     const r = [gx + 1.05, DECK + 1.0, Z(HB) + 0.08]; T.ring('stahl', r, [0, 0, 1], 0.27, 0.065, 16, 8, (i) => (i % 4 === 0 ? W : FARBE.orange), { key: 'hDH' });
     T.decal('schiff', [gx - 2.6, DECK + 0.55, Z(HB) + 0.06], [1, 0, 0], [0, 1, 0], 2.6, 0.54, [0.13, 0.3, 0.42]);
@@ -168,9 +169,9 @@ export function buildShip(kit, T, S, Y) {
   bruecke();
 
   // ---------------------------------------------------------- Festmacherleinen
-  const land = (s) => [604 + 0.9989 * s - 0.0295, Y + 0.36, 388 + 0.0476 * s + 0.619];
+  const land = (s) => [604 + s, Y + 0.36, 472.62]; // Poller im Abstand s von der Ecke (harbor.js)
   const leine = (a, b, haeng) => { let p = a; const n = 9; for (let i = 1; i <= n; i++) { const t = i / n; const q = [0, 1, 2].map((k) => a[k] + (b[k] - a[k]) * t); q[1] -= Math.sin(Math.PI * t) * haeng; B.at(q[0], CZ); T.pipe('stahl', p, q, 0.045, 5, rgb('#c9b98e')); p = q; } };
-  leine([X(-41.4), DECK + 0.95, Z(6.6)], land(4.3), 0.25); leine([X(-38.5), DECK + 0.95, Z(7.9)], land(21.5), 0.5); leine([X(38.4), BACK + 0.9, Z(3.0)], land(81.7), 0.6); leine([X(31.2), BACK + 0.95, Z(6.45)], land(64.5), 0.7);
+  leine([X(-41.4), DECK + 0.95, Z(6.6)], land(12.9), 0.25); leine([X(-38.5), DECK + 0.95, Z(7.9)], land(30.1), 0.5); leine([X(38.4), BACK + 0.9, Z(3.0)], land(90.3), 0.6); leine([X(31.2), BACK + 0.95, Z(6.45)], land(73.1), 0.7);
   (live.metall ||= []).push([X(-L), Z(-HB), X(L), Z(HB), DECK - 0.15]);
 
   /** Kommandobrücke: rundum verglast, Pult mit Steuerrad, Karten- und Funkecke */

@@ -203,6 +203,17 @@ export function levelled(x, z, base) {
   return sw > 0 ? lerp(h, sh / sw, mx) : h;
 }
 
+/** Südufer des Hafens: aufgeschüttete Böschung an der Kante der Kaifläche, davor flache Dünen */
+function southShore(x, z, h) {
+  const S = SLABS[0].land;
+  const out = Math.max(0, x - 603);                          // östlich der Kaimauer fällt die Böschung steil ab
+  const d = Math.hypot(Math.max(0, z - S), out * 3.2);
+  const n = Math.sin(x * 0.19 + z * 0.07) + Math.sin(x * 0.083 - z * 0.13 + 2) + 0.6 * Math.sin(x * 0.31 + z * 0.23 + 1);
+  const dune = (0.42 + 0.3 * n) * smooth(4, 13, d) * (1 - smooth(20, 34, d)) * smooth(520, 540, x) * (1 - smooth(588, 600, x));
+  const y = 1.66 - 0.02 * Math.min(d, 8) - 0.21 * Math.max(0, d - 8) + dune;
+  return lerp(h, Math.max(h, y), smooth(498, 508, z));
+}
+
 /** Wasser graben: Parksee, Flussmündung vor der Promenade, Hafenbecken. */
 export function carveCity(x, z, h) {
   if (x < -170) return h;
@@ -221,9 +232,11 @@ export function carveCity(x, z, h) {
     if (r < 13 + 11) h = Math.min(h, lerp(SEA - 3.2, Math.max(h, SEA - 3.2), smooth(13.5, 24, r)));
   }
   if (x > HARBOR.x0 - 14 && z > HARBOR.z0 - 10 && z < HARBOR.z1 + 16) {
-    const k = smooth(HARBOR.x0 - 12, HARBOR.x0, x) * smooth(HARBOR.z0 - 8, HARBOR.z0, z) * (1 - smooth(HARBOR.z1, HARBOR.z1 + 16, z));
+    const x0 = HARBOR.x0 + 30 * smooth(HARBOR.z1 - 8, HARBOR.z1 + 6, z); // am Südufer reicht das Land weiter hinaus
+    const k = smooth(x0 - 12, x0, x) * smooth(HARBOR.z0 - 8, HARBOR.z0, z) * (1 - smooth(HARBOR.z1, HARBOR.z1 + 16, z));
     h = lerp(h, Math.min(h, HARBOR.y), k);
   }
+  if (z > 496 && z < 600 && x > 500 && x < 640) h = southShore(x, z, h);
   return h;
 }
 
@@ -331,7 +344,7 @@ export const OUTER_CURB = outerCurb;
 
 // ---------------------------------------------------------------- Was ist hier? (Raster 1 m, an Kanten genau)
 
-export const BOX = { x0: -240, z0: -500, x1: 720, z1: 470 };
+export const BOX = { x0: -240, z0: -500, x1: 720, z1: 540 };
 const RW = BOX.x1 - BOX.x0;
 const RH = BOX.z1 - BOX.z0;
 /** 0 außen, 1 Fahrbahn, 2 Fluss, 3 Rand-Gehweg, ≥ 10: Block (Nummer + 10), −1: Kante – genau prüfen */
@@ -402,9 +415,9 @@ const mixed = new Map(); // Zelle → [Blocknummern / 'R'-Viereckindizes]
   RIM.forEach((r, i) => { edge([r.a, r.b, r.c, r.d], -1 - i); });
 }
 
-/** Höhe des Hafenkais (eben; an der Hafenstraße auf Straßenhöhe) */
+/** Höhe des Hafenkais: eben, an der Hafenstraße eine Rampe auf Straßenhöhe (südlich der Straße ganz eben) */
 export const SLAB_Y = 1.7;
-export const slabHeight = (H, x, z) => lerp(H(Math.min(x, 556), z), SLAB_Y, smooth(536, 556, x));
+export const slabHeight = (H, x, z) => lerp(H(Math.min(x, 556), z), SLAB_Y, Math.max(smooth(533.5, 549, x), smooth(442, 456, z)));
 
 /** Brücke über dem Fluss: { line, d, x, z, tx, tz } wenn (x, z) auf Fahrbahn oder Brückengehweg liegt, sonst null */
 export function bridgeAt(x, z, m = 0) {

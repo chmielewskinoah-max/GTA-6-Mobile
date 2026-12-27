@@ -25,7 +25,7 @@ import { cityHeight } from './terrain.js';
 import { covered, nearCity, coastX, zoneAt } from './city/plan.js';
 import { buildCity, cityGround } from './city/build.js';
 import { PLOTS } from './city/plots.js';
-import { HOME_AT } from './city/streets.js';
+import { HOME_AT, SLABS } from './city/streets.js';
 import { streetSide } from './city/street.js';
 import { CITY_PROPS, lanternGeometry } from './city/props.js';
 
@@ -346,6 +346,13 @@ export function buildWorld(scene, renderer) {
         const s = smooth(-66 + 8 * vnoise(x / 9, z / 9), -52, d) * (1 - smooth(3.5, 6, h)) * (1 - smooth(-560, -640, z) * 0.0);
         if (s > 0) tc.lerp(sc.set('#e6d3a3').lerp(MUD, 0.45 * smooth(-3.0, -4.2, h)).lerp(sc2.set('#5f7f7a'), smooth(-4.4, -8, h)), s);
       }
+      if (x > 496 && x < 616 && z > 440 && z < 566) {
+        // Rand der Hafenfläche: Schotter, der nach außen in Wiese und Sand übergeht
+        const d = Math.hypot(Math.max(0, 516 - x), Math.max(0, z - SLABS[0].land));
+        const k = vnoise(x / 6.3, z / 6.3) * 0.6 + 0.4 * vnoise(x / 2.7 + 5, z / 2.7);
+        tc.lerp(sc.set('#8f8879'), (1 - smooth(3 + 3 * k, 8 + 7 * k, d)) * 0.92);
+        if (z > SLABS[0].land && x > 524) tc.lerp(sc.set('#a3a06a'), 0.55 * smooth(0.1, 0.5, vnoise(x / 7.7 + 11, z / 7.7 - 3)) * smooth(4, 9, d) * (1 - smooth(26, 36, d)) * smooth(-0.6, 0.6, h));
+      }
       const n = net.nearest(x, z, 6);
       if (n && n.edge > -0.5) tc.lerp(sn > 0.4 ? PLOWED : GRAVEL, (1 - smooth(n.road.def.shoulder - 1.5, n.road.def.shoulder + 1.5, n.edge)) * 0.85);
       const wl = waterLevelAt(x, z);
@@ -448,7 +455,13 @@ export function buildWorld(scene, renderer) {
       m.castShadow = !FLAT.test(b.key);
       m.matrixAutoUpdate = false;
       scene.add(m);
-      meshes.push({ m, x0: b.ci * b.cell, z0: b.cj * b.cell, s: b.cell, far: b.key.startsWith('hD') ? 170 : b.key.startsWith('hS') ? 260 : Infinity }); // feine Hausteile nur in der Nähe
+      const o = { m, x0: b.ci * b.cell, z0: b.cj * b.cell, x1: (b.ci + 1) * b.cell, z1: (b.cj + 1) * b.cell, far: b.key.startsWith('hD') ? 170 : b.key.startsWith('hS') ? 260 : Infinity }; // feine Hausteile nur in der Nähe
+      if (o.far < Infinity) { // echte Ausdehnung: der Hafen teilt seine Teile anders ein als in Kacheln
+        geo.computeBoundingBox();
+        const q = geo.boundingBox;
+        o.x0 = q.min.x; o.x1 = q.max.x; o.z0 = q.min.z; o.z1 = q.max.z;
+      }
+      meshes.push(o);
     }
     return { city, net, plan, terrain, heightFn, colorFn, mapSurf, trees, meshes, lamps: roadParts.lamps, walks: [...roadParts.walks, ...out.walks], parking: [...out.parking, ...(city?.houses.live.cars || [])], interiors: out.interiors, gunShops: out.gunShops, update: out.update, kit: out.kit };
   }
@@ -1341,8 +1354,8 @@ export function buildWorld(scene, renderer) {
       visTimer = 0.25;
       outer.trees.update(cam, viewDist, 140 * detail);
       for (const o of outer.meshes) {
-        const dx = Math.max(o.x0 - cam.x, 0, cam.x - o.x0 - o.s);
-        const dz = Math.max(o.z0 - cam.z, 0, cam.z - o.z0 - o.s);
+        const dx = Math.max(o.x0 - cam.x, 0, cam.x - o.x1);
+        const dz = Math.max(o.z0 - cam.z, 0, cam.z - o.z1);
         o.m.visible = Math.hypot(dx, dz) < Math.min(viewDist + 40, o.far * detail);
       }
     }

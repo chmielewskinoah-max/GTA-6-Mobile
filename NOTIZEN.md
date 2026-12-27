@@ -1000,6 +1000,18 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - **Lichtflecken nie auf eine Leinwand malen:** Safari rastert weiche, durchsichtige Verläufe je Farbkanal anders → bunte Punkte. `alphaTexture()` in textures.js rechnet die Pixel selbst.
 - Tests: `hz.sh <zaun|container|auto|x,z,richtung>` (Filmstreifen), `ha.js` (28.000 Stellen auf der ganzen Karte), `zt.js` (Zaun umfahren, Wiederaufbau), `fz.js` (Flugplatz).
 
+### Großer Hafen (0.65.0, js/city/hafenplan.js, hafenboden.js, suedufer.js)
+
+- **Umriss:** `SLABS[0]` in streets.js, `land: 520` = Südkante ohne Kaimauer. Fischerpier z 300–330, Fischereibecken 328–378, Mittelpier 378–420 (x bis 668), Containerbecken 420–472, Containerpier 472–506 (x bis 712).
+- **Containerhafen:** alles auf dem Containerpier ist um `CDX`/`CDZ` (hafenplan.js) gegenüber dem ersten Standort verschoben; Schiffsmitte `SCHIFF`, Terminalzaun `ZAUN`, Einfahrt `TOR`.
+- **Belag:** `belag(x, z)` je 4-m-Zelle: 'stein', 'beton' oder 'asphalt'. Die Asphalttextur ist absichtlich ruhig (sonst sieht man die Wiederholung von oben), Flicken und Risse liegen einzeln darauf.
+- **Ufer:** `southShore()` in plan.js formt Böschung und Dünen (auch die Physik), `colorFn` in world.js färbt Schotter und Gras. Höhen für Teile auf dem Gelände immer mit `y()` aus suedufer.js holen (gleiche 4-m-Dreiecke wie das gezeichnete Gelände).
+- **Dünengras:** `B.smooth` mit Normalen nach oben, sonst sind die Halme je nach Seite schwarz.
+- **Strandweg:** normale Landstraße (`ROADS.strandweg`, `DEFS.strandweg`, `kind: 'dirt'`, `town: true`).
+- **Einteilung:** `B.sector` hat vier Teile. Die Nah-Sichtweite feiner Teile (`hD…`, `hS`) rechnet jetzt mit der echten Ausdehnung der Netze (world.js), nicht mehr mit der Kachel.
+- **Schilderbogen:** Plätze werden an der tiefsten freien Stelle vergeben; bei „Schilderbogen voll“ kleinere Schilder oder `BOGEN` vergrößern.
+- Tests: `g1.js` (alle Fahrspuren frei), `kw.js`, `sw.js`, `fw.js` (Kran, Schiff, Fischereihafen ablaufen), `ob3.js` (Bild von oben).
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

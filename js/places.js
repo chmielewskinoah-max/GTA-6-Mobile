@@ -41,6 +41,7 @@ const ROAD_AT = {
   lindenweg: SUBURB,
   ahornweg: SUBURB,
   hofweg: FARM,
+  strandweg: P('strandweg', 'Strandweg', 'auf dem Strandweg am Hafen'),
 };
 const PARK = P('park', 'Funpark', 'im Funpark');
 const pistes = ALPS.pistes.map((p) => ({ p, at: p.c === 'park' ? PARK : P('piste', p.name, `auf der Piste „${p.name}“`) }));

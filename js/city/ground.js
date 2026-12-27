@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import * as TX from '../textures.js';
 import { wetSurface } from '../wet.js';
 import { BLOCKS, RIM, NET, LINES, BOX, CURB, SEA, RIVER_BED, RIVER_HW, RIVER_LINE, OUTER_CURB, cellAt, cellBlocks, whatAt, nearestStreet, riverDist, bridgeWalk, slabHeight, AT } from './plan.js';
+import { belag, kaiGrund } from './hafenplan.js';
 import { lengths, offset, resample, inPoly } from './graph.js';
 import { addLadder } from '../leitern.js';
 
@@ -281,6 +282,16 @@ export function cityMaterials(renderer, mats) {
     for (const p of [0, 512]) { g.fillStyle = 'rgba(232,226,212,0.24)'; g.fillRect(p - 7, 0, 14, h); g.fillRect(0, p - 7, w, 14); if (!p) { g.fillRect(w - 7, 0, 7, h); g.fillRect(0, h - 7, w, 7); } }
     for (const p of [0, 512]) { g.fillStyle = '#3c3935'; g.fillRect(p - 2.5, 0, 5, h); g.fillRect(0, p - 2.5, w, 5); if (!p) { g.fillRect(w - 2.5, 0, 2.5, h); g.fillRect(0, h - 2.5, w, 2.5); } }
   }, 23);
+  // Hafenasphalt: 12 m mit Bahnennähten und Rissen, bewusst ruhig; Flicken und Flecken liegen einzeln darauf (hafenboden.js)
+  const tarmac = tex(1024, 1024, (g, w, h, R) => {
+    g.fillStyle = '#5f5e5b'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 60000; i++) { const v = R(); g.fillStyle = v < 0.52 ? `rgba(18,18,18,${0.06 + R() * 0.24})` : `rgba(206,202,192,${0.05 + R() * 0.17})`; const s = 0.8 + R() * 1.9; g.fillRect(R() * w, R() * h, s, s); }
+    for (const x of [6, 342, 684]) { g.fillStyle = 'rgba(20,19,18,0.42)'; g.fillRect(x, 0, 2.4, h); }
+    for (let k = 0; k < 8; k++) {
+      const x = (((k * 5) % 8) + R()) * (w / 8); const y = (k + R()) * (h / 8); const d = R() * 6.28; g.strokeStyle = 'rgba(24,23,22,0.5)'; g.lineWidth = 1.7; g.lineCap = 'round';
+      for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) { let px = x + dx; let py = y + dy; let e = d; g.beginPath(); g.moveTo(px, py); for (let i = 0; i < 12; i++) { e += Math.sin(i * 1.7 + k * 3.1) * 0.6; px += Math.cos(e) * 14; py += Math.sin(e) * 14; g.lineTo(px, py); } g.stroke(); }
+    }
+  }, 37);
   const lawn = TX.grassTexture(renderer);
   return {
     cRoad: mats.asphalt[1],
@@ -291,6 +302,7 @@ export function cityMaterials(renderer, mats) {
     cApron: wetSurface(new THREE.MeshStandardMaterial({ map: mats.sidewalk.map, color: 0xb4b1aa, roughness: 0.95, ...po(-9) }), { puddles: 0.9, dark: 0.6, gloss: 0.4 }),
     cSet: wetSurface(new THREE.MeshStandardMaterial({ map: cobble, color: 0xe6ddcd, roughness: 0.9, ...po(-9) }), { puddles: 0.5, dark: 0.62, gloss: 0.42 }),
     cHafen: wetSurface(new THREE.MeshStandardMaterial({ map: yard, roughness: 0.93, ...po(-9) }), { puddles: 1, dark: 0.58, gloss: 0.36, macro: 0.26 }),
+    cHafenA: wetSurface(new THREE.MeshStandardMaterial({ map: tarmac, roughness: 0.94, ...po(-9) }), { puddles: 1, dark: 0.5, gloss: 0.34, macro: 0.42 }),
     cPier: wetSurface(new THREE.MeshStandardMaterial({ map: cobble, color: 0xe6ddcd, roughness: 0.9, ...po(-9) }), { puddles: 0.5, dark: 0.62, gloss: 0.42, macro: 0.2 }),
     cLawn: new THREE.MeshStandardMaterial({ map: lawn, roughness: 1, ...po(-9) }),
     cPath: new THREE.MeshStandardMaterial({ map: TX.terrainTexture(renderer), color: 0xe6cfa2, roughness: 1, ...po(-11) }),
@@ -310,6 +322,7 @@ const atRoad = (x, z, r) => { for (let k = 0; k < 8; k++) if (whatAt(x + Math.co
 /** Bodenart hinter dem Gehweg */
 const YARD = { zentrum: ['cSlab', 3], mitte: ['cSlab', 3], altstadt: ['cSet', 2.6], strand: ['cSlab', 3], hang: ['cLawn', 5], west: ['cSlab', 3], fabrik: ['cApron', 4], hafen: ['cApron', 4] };
 const USE_YARD = { park: ['cLawn', 5], gruen: ['cLawn', 5], flusspark: ['cLawn', 5], sternplatz: ['cSlab', 3], markt: ['cSet', 2.6], kirche: ['cSet', 2.6], ufer: ['cSlab', 3], hafen: ['cHafen', 10], stadion: ['cYard', 8], klinik: ['cSlab', 3] };
+const BELAG = { stein: ['cPier', 2.6], beton: ['cHafen', 10], asphalt: ['cHafenA', 12] };
 export const yardOf = (b) => USE_YARD[b.use] || YARD[b.zone] || ['cSlab', 3];
 
 /**
@@ -375,9 +388,9 @@ export function buildGround({ bag, colliders }) {
         const full = same === id + 10;
         const deep = full && b.inner && inside(b.inner, x, z);
         if (b.slab) {
-          bag.H = (px, pz) => slabHeight(H, px, pz) - (px < 556 ? 0.05 : 0); // unter dem Gehweg der Hafenstraße
-          const fisch = b.use === 'hafen' && x >= 604 && z < 332; // Fischerpier: Kopfsteinpflaster
-          emitCell(bag, fisch ? 'cPier' : key, clip(id, b.poly, x, z), x, z, CURB, fisch ? 2.6 : size);
+          bag.H = (px, pz) => kaiGrund(H, px, pz);
+          const [k, s] = b.use === 'hafen' ? BELAG[belag(x, z)] : [key, size];
+          emitCell(bag, k, clip(id, b.poly, x, z), x, z, CURB, s);
           bag.H = H;
           continue;
         }
@@ -414,7 +427,7 @@ export function buildGround({ bag, colliders }) {
     for (let i = 0; i < n; i++) {
       const p = b.poly[i];
       const q = b.poly[(i + 1) % n];
-      if (b.use === 'hafen' && Math.max(p[0], q[0]) > 560) continue; // Kaimauer am Wasser: harbor.js
+      if (b.use === 'hafen' && (Math.max(p[0], q[0]) > 560 || Math.min(p[1], q[1]) > 445)) continue; // Kaimauer am Wasser: harbor.js, Ränder zum Land: suedufer.js
       const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
       bag.quad('cQuay', [p[0], b.slab.wall - 0.5, p[1]], [p[0], y(p), p[1]], [q[0], y(q), q[1]], [q[0], b.slab.wall - 0.5, q[1]], [u, (b.slab.wall - 0.5) / 6, u, y(p) / 6, u + l / 6, y(q) / 6, u + l / 6, (b.slab.wall - 0.5) / 6]);
       const o = inward(p, q, 0.6);

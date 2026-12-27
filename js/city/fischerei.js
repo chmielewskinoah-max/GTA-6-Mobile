@@ -33,7 +33,7 @@ export function buildFishery(kit, T, S, Y) {
 
   live.pools ||= [];
   // Kaimauer als Wand für alle, die unten auf Booten, Steg und Treppe stehen
-  for (const P of [[[604, 326.8], [688, 328.8], [688, 330], [604, 328]], [[604, 300], [688, 304], [688, 305.2], [604, 301.2]], [[602.8, 328], [604, 328], [604, 388], [602.8, 388]]]) colliders.push(polyCollider(P, SEA - 8, Y - 0.35, { cam: false }));
+  for (const P of [[[604, 326.8], [688, 328.8], [688, 330], [604, 328]], [[604, 300], [688, 304], [688, 305.2], [604, 301.2]], [[602.8, 328], [604, 328], [604, 378], [602.8, 378]], [[602.8, 378], [668, 378], [668, 379.2], [602.8, 379.2]]]) colliders.push(polyCollider(P, SEA - 8, Y - 0.35, { cam: false }));
   tor(); halle(); markt(); waerterhaus(); kante(); steg(); boote();
   place('fischmarkt', 'Fischmarkt', 652, 311, '🐟');
 

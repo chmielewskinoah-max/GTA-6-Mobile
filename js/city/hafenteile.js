@@ -183,6 +183,16 @@ add('kante', 250, 120, (g, w, h) => { plate(g, w, h, '#f2efe6', '#b3261c'); text
 add('zutritt', 250, 170, (g, w, h) => { plate(g, w, h, '#f2efe6', '#1f4a78'); g.fillStyle = '#c0281e'; g.beginPath(); g.arc(52, 62, 34, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillRect(28, 54, 48, 16); text(g, 'HAFENGELÄNDE', 166, 48, 25, '#1f4a78', 142); text(g, 'Betreten auf', 166, 78, 20, '#2a2a2a', 140, 600); text(g, 'eigene Gefahr', 166, 102, 20, '#2a2a2a', 140, 600); text(g, 'Helm tragen · 20 km/h', w / 2, 142, 21, '#2a2a2a', w - 28, 700); });
 add('terminal', 500, 62, (g, w, h, R) => { text(g, 'MÖWENKAI TERMINAL', w / 2, h / 2 + 3, 58, '#fff', w - 8); worn(g, w, h, R, 0.5); });
 add('fischer', 330, 100, (g, w, h) => { plate(g, w, h, '#1d4f6e', '#f3f0e4'); text(g, 'FISCHEREIHAFEN', w / 2, h / 2 + 3, 40, '#f3f0e4', w - 36); });
+// Fahrbahnen: Pfeile (nach oben), STOP, Parkplatz, Lkw-Spur
+const spitze = (g, x, y, a, s) => { g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(0, -s); g.lineTo(s * 0.62, s * 0.25); g.lineTo(-s * 0.62, s * 0.25); g.fill(); g.restore(); };
+add('pfeilG', 70, 300, (g, w, h, R) => { g.fillStyle = '#fff'; g.fillRect(w / 2 - 8, 96, 16, h - 100); spitze(g, w / 2, 84, 0, 80); worn(g, w, h, R, 0.9); });
+for (const [n, s] of [['L', -1], ['R', 1]]) add(`pfeil${n}`, 130, 300, (g, w, h, R) => { const x = w / 2 - s * 28; g.fillStyle = g.strokeStyle = '#fff'; g.lineWidth = 16; g.beginPath(); g.moveTo(x, h - 4); g.lineTo(x, 130); g.quadraticCurveTo(x, 84, x + s * 30, 84); g.stroke(); spitze(g, x + s * 34, 84, s * Math.PI / 2, 56); worn(g, w, h, R, 0.9); });
+add('stop', 250, 100, (g, w, h, R) => { text(g, 'STOP', w / 2, h / 2 + 5, 106, '#fff', w - 6); worn(g, w, h, R, 1.0); });
+add('parken', 96, 122, (g, w, h, R) => { text(g, 'P', w / 2, h / 2 + 6, 124, '#fff', w - 4); worn(g, w, h, R, 1.0); });
+add('lkw', 200, 88, (g, w, h, R) => { text(g, 'LKW', w / 2, h / 2 + 4, 92, '#fff', w - 4); worn(g, w, h, R, 1.0); });
+add('strandweg', 300, 74, (g, w, h) => { g.fillStyle = '#6d5236'; g.fillRect(0, 0, w, h); text(g, 'STRANDWEG  ›', w / 2, h / 2 + 3, 44, '#f2ead2', w - 30); });
+// ausgebesserte Stellen im Asphalt (dunkler, mit Teerkante)
+for (let k = 0; k < 2; k++) add(`flick${k}`, 200, 150, (g, w, h, R) => { g.fillStyle = `rgba(28,27,26,${k ? 0.34 : 0.5})`; g.fillRect(4, 4, w - 8, h - 8); for (let i = 0; i < 1500; i++) { g.fillStyle = R() < 0.5 ? 'rgba(10,10,10,0.35)' : 'rgba(190,184,172,0.22)'; g.fillRect(5 + R() * (w - 12), 5 + R() * (h - 12), 1.6, 1.6); } g.strokeStyle = 'rgba(12,12,12,0.7)'; g.lineWidth = 3.5; g.strokeRect(4, 4, w - 8, h - 8); });
 // Reedereien und Containernummern (weiß gemalt, Farbe kommt vom Teil)
 const ZEICHEN = [
   (g) => { g.beginPath(); g.moveTo(10, 66); g.lineTo(40, 14); g.lineTo(56, 42); g.lineTo(70, 20); g.lineTo(96, 66); g.fill(); }, // Berge
@@ -220,19 +230,19 @@ for (let k = 0; k < 3; k++) add(`oel${k}`, 160, 160, (g, w, h, R) => { for (let 
 add('spur', 100, 420, (g, w, h, R) => { for (const x of [22, 78]) for (let y = 14; y < h - 14; y += 5) { const f = Math.min(1, y / 90, (h - y) / 90); g.fillStyle = `rgba(20,19,18,${f * (0.16 + R() * 0.22)})`; g.fillRect(x - 10, y, 5, 4.4); g.fillRect(x - 3, y + 1, 6, 4.4); g.fillRect(x + 5, y, 5, 4.4); } });
 add('rostfahne', 90, 200, (g, w, h, R) => { for (let i = 0; i < 9; i++) { const x = 20 + R() * 50; const l = 60 + R() * 120; const q = g.createLinearGradient(0, 6, 0, 6 + l); q.addColorStop(0, `rgba(112,58,24,${0.3 + R() * 0.35})`); q.addColorStop(1, 'rgba(112,58,24,0)'); g.fillStyle = q; g.fillRect(x, 6, 3 + R() * 10, l); } });
 
-/** Bogen malen und Plätze verteilen (Reihen, die höchsten zuerst) */
+/** Bogen malen und Plätze verteilen: die höchsten zuerst, jedes Schild an die tiefste freie Stelle */
 export function signTexture(renderer, canvasTexture) {
   const order = [...LIST].sort((a, b) => b.h - a.h);
   return canvasTexture(renderer, BOGEN[0], BOGEN[1], (g, W, H, R) => {
-    let x = 4; let y = 4; let row = 0;
+    const E = 4; const hoch = new Int32Array(W / E).fill(4); // wie weit der Bogen je 4-Pixel-Spalte schon belegt ist
     for (const s of order) {
-      if (x + s.w + 4 > W) { x = 4; y += row + 8; row = 0; }
+      const n = Math.ceil((s.w + 8) / E); let x = 0; let y = 1e9;
+      for (let i = 1; i + n <= hoch.length; i++) { let m = 0; for (let k = i; k < i + n; k++) m = Math.max(m, hoch[k]); if (m < y) { y = m; x = i * E; } }
       if (y + s.h > H) throw new Error('Schilderbogen voll');
-      row = Math.max(row, s.h);
+      hoch.fill(y + s.h + 8, x / E, x / E + n);
       const c = document.createElement('canvas'); c.width = s.w; c.height = s.h; const q = c.getContext('2d'); s.draw(q, s.w, s.h, R);
       g.drawImage(c, x, y);
       SCHILD[s.name] = [x / W, 1 - (y + s.h) / H, (x + s.w) / W, 1 - y / H];
-      x += s.w + 8;
     }
   }, { seed: 41 });
 }

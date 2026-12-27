@@ -1,5 +1,4 @@
 import { BLOCKS, CURB, SEA, slabHeight } from './plan.js';
-import { inPoly } from './graph.js';
 import { shrink, rgb, L, G } from './builder.js';
 import { polyCollider } from '../polybox.js';
 import { addLadder } from '../leitern.js';
@@ -10,46 +9,53 @@ import { buildTerminal } from './terminal.js';
 import { buildShip } from './schiff.js';
 import { buildFishery, STEG } from './fischerei.js';
 import { buildLighthouse } from './leuchtturm.js';
+import { buildYard } from './hafenboden.js';
+import { buildShore } from './suedufer.js';
+import { CDX, CDZ } from './hafenplan.js';
 import { frame, STEIN } from './sights.js';
 
-// Hafen: Kaimauer mit Kopfbalken, Fendern, Reifen, Pollern, Rettungsringen und Leitern, Boden mit Kranschienen,
-// Rinnen und Aufschriften; dazu Kräne, Container, Frachtschiff, Leuchtturm und Fischhalle.
-// Südpier (z 388–418) = Umschlag, Nordpier (z 300–330) = Fischerei, dazwischen das Hafenbecken.
+// Hafen: Kaimauer mit Kopfbalken, Fendern, Reifen, Pollern, Rettungsringen und Leitern; dazu Kräne, Container,
+// Frachtschiff, Leuchtturm und Fischhalle. Boden mit Fahrbahnen: hafenboden.js, Lageplan: hafenplan.js.
+// Von Norden: Fischerpier (z 300–330), Fischereibecken, Mittelpier (378–420), Containerbecken, Containerpier (472–506).
 
 /** Höhe der Kaifläche */
 export const KAI = 1.7 + CURB;
 const TIEF = -10.5;
 
 export function buildHarbor(kit) {
-  const { B, colliders, H, rnd, pick, V, prism, place, solid, live, ngon, tone, beam, out } = kit;
+  const { B, H, live, place } = kit;
   const T = hafenKit(kit);
   const b = BLOCKS.find((q) => q.use === 'hafen'); const Y = KAI;
-  B.sector = (x, z) => [3, z < 359 ? 1 : 2]; // zwei Teile: Fischerei und Umschlag
+  // vier Teile, damit nur gezeichnet wird, was im Bild ist: Fischerei, Mitte, Containerhafen, Ufer
+  B.sector = (x, z) => [3, z > 519 || (x < 518 && z > 440) ? 4 : z < 346 ? 1 : z < 421 ? 2 : 3];
   quay(kit, T, b);
-  ground(kit, T);
-  const gy = (x, z) => (x > 556 ? Y : slabHeight(H, x, z) + CURB);
+  buildYard(kit, T, Y);
   buildTerminal(kit, T, Y);
-  // Lagerhallen
-  const lot = (F, u, v, w, d) => { const Q = F.rect(u, v, w, d); return [Q[0], Q[1], Q[2], Q[3]]; };
-  for (const [x, z, w, d, t] of [[553, 316, 17, 38, '#9a5b45'], [556, 372, 18, 34, '#8a6a58'], [553, 418, 17, 30, '#a07a5c']]) {
-    const F = frame(x, z, Math.PI / 2); const P = lot(F, 0, 0, d, w); if (!P.every((p) => inPoly(b.poly, p[0], p[1]))) continue;
-    const y = Math.max(...P.map((p) => gy(p[0], p[1]))) + 0.02; B.at(x, z);
-    for (let i = 0; i < 4; i++) { const p = P[i]; const q = P[(i + 1) % 4]; const lo = Math.min(gy(p[0], p[1]), gy(q[0], q[1])) - 0.6; B.wall(p, q, lo, y, { layer: G.stein[0], off: G.stein[1], tint: STEIN, plain: true, seed: 1 }); B.wall(p, q, y, y + 4.5, { layer: G.tor[0], off: G.tor[1], tint: rgb(t), seed: 7 + i, kind: 0 }); B.wall(p, q, y + 4.5, y + 7.5, { layer: L.loft, tint: rgb(t), seed: 9 + i, off: -1 }); }
-    B.gable(P, y + 7.5, 3.4, rgb('#6f6a64'), rgb(t), { over: 0.5, side: 0.4 }); solid(P, y - 3, y + 7.5, { roof: (px) => y + 7.5 + Math.max(0, 3.4 * (1 - Math.abs(px - x) / (w / 2))) });
-    out.doors.push([P[0][0], P[0][1], y]);
-  }
-  // Containerbrücken auf dem Südpier, begehbar
+  const gy = (x, z) => (x > 556 ? Y : slabHeight(H, x, z) + CURB);
+  for (const [x, z, w, d, t, rot] of [[553, 316, 17, 38, '#9a5b45', Math.PI / 2], [552, 372, 20, 40, '#8a6a58', Math.PI / 2], [577, 509.6, 12, 30, '#a07a5c', 0]]) warehouse(kit, gy, x, z, w, d, t, rot);
+  // Containerbrücken auf dem Containerpier, begehbar
   const S = stegKit(kit, T);
-  buildCrane(kit, T, S, Y, { x: 632, t: 379, last: 15.5, nr: 1, farbe: rgb('#2f6d96'), container: rgb('#c4452f') });
-  buildCrane(kit, T, S, Y, { x: 664, t: 376, last: 17, nr: 2, farbe: rgb('#2f6d96') });
+  buildCrane(kit, T, S, Y, { x: 632 + CDX, t: 379 + CDZ, last: 15.5, nr: 1, farbe: rgb('#2f6d96'), container: rgb('#c4452f') });
+  buildCrane(kit, T, S, Y, { x: 664 + CDX, t: 376 + CDZ, last: 17, nr: 2, farbe: rgb('#2f6d96') });
   buildShip(kit, T, S, Y);
   // Fischereihafen und Leuchtturm auf dem Nordpier
   buildFishery(kit, T, S, Y);
   buildLighthouse(kit, T, S, Y, 681, 317);
-  // Laternen
-  for (const [x, z] of [[600, 296], [601, 338], [601, 362], [601, 384], [600, 430], [640, 306], [668, 306], [640, 416], [672, 416], [575.4, 332.6], [582, 438]]) live.lamps.push([x, z, z > 390 ? Math.PI : -Math.PI / 2, Y, 0]);
-  place('hafen', 'Hafen', 590, 345, '⚓');
+  buildShore(kit, T, Y);
+  // Laternen (Straßenleuchten; die Flächen beleuchten die Lichtmasten, terminal.js)
+  const W = -Math.PI / 2;
+  for (const [x, z, r] of [[600, 296, W], [601, 338, W], [601, 364, W], [640, 306, W], [668, 306, W], [575.4, 336.6, W], [606, 381, 0], [634, 381, 0], [662, 381, 0], [634, 417.4, Math.PI], [662, 417.4, Math.PI], [601, 428, W], [601, 454, W], [640, 503.6, Math.PI], [684, 503.6, Math.PI], [528.4, 452.4, Math.PI], [541, 420.4, 0]]) live.lamps.push([x, z, r, gy(x, z), 0]);
+  place('hafen', 'Hafen', 590, 400, '⚓');
   B.sector = null;
+}
+
+/** Geschlossene Lagerhalle: Sockel, Tore, Lichtband, Satteldach; rot = 0: First entlang x, sonst entlang z */
+function warehouse({ B, solid, out }, gy, x, z, w, d, t, rot) {
+  const F = frame(x, z, rot); const P = F.rect(0, 0, d, w).slice(0, 4);
+  const y = Math.max(...P.map((p) => gy(p[0], p[1]))) + 0.02; B.at(x, z);
+  for (let i = 0; i < 4; i++) { const p = P[i]; const q = P[(i + 1) % 4]; const lo = Math.min(gy(p[0], p[1]), gy(q[0], q[1])) - 0.6; B.wall(p, q, lo, y, { layer: G.stein[0], off: G.stein[1], tint: STEIN, plain: true, seed: 1 }); B.wall(p, q, y, y + 4.5, { layer: G.tor[0], off: G.tor[1], tint: rgb(t), seed: 7 + i, kind: 0 }); B.wall(p, q, y + 4.5, y + 7.5, { layer: L.loft, tint: rgb(t), seed: 9 + i, off: -1 }); }
+  B.gable(P, y + 7.5, 3.4, rgb('#6f6a64'), rgb(t), { over: 0.5, side: 0.4 }); solid(P, y - 3, y + 7.5, { roof: (px, pz) => y + 7.5 + Math.max(0, 3.4 * (1 - Math.abs(rot ? px - x : pz - z) / (w / 2))) });
+  out.doors.push([P[0][0], P[0][1], y]);
 }
 
 // ---------------------------------------------------------------- Kaimauer
@@ -66,14 +72,14 @@ function edge(P, i) {
 function quay(kit, T, b) {
   const { B, H, V, colliders, tone, rnd, live } = kit;
   const P = b.slab.pts; // die echten Ecken (b.poly ist fein unterteilt)
-  const E = P.map((_, i) => edge(P, i)).filter((e) => Math.max(e.p[0], e.q[0]) > 560);
+  const E = P.map((_, i) => edge(P, i)).filter((e) => Math.max(e.p[0], e.q[0]) > 560 && Math.min(e.p[1], e.q[1]) < b.slab.land); // ohne Südufer
   const top = (p) => (p[0] > 556 ? KAI : slabHeight(H, p[0], p[1]) + CURB);
   // gleiche Ecken für alle Streifen des Kopfbalkens (auf Gehrung)
   const O = { 14: shrink(P, -0.14), 8: shrink(P, -0.08), '-22': shrink(P, 0.22), '-75': shrink(P, 0.75) };
   const ALGE = tone(FARBE.beton, 0.5);
 
   // Leitern je Kante (Stelle in Teilen der Länge)
-  const LEITER = { '604,300': [0.42, 0.86], '688,304': [0.5], '688,330': [0.22, 0.72], '604,328': [0.3, 0.72], '604,388': [0.035], '688,392': [0.5], '688,418': [0.25, 0.75], '604,416': [0.5] };
+  const LEITER = { '604,300': [0.42, 0.86], '688,304': [0.5], '688,330': [0.22, 0.72], '604,328': [0.36, 0.86], '604,378': [0.5], '668,378': [0.3], '668,420': [0.5], '604,420': [0.3, 0.75], '604,472': [0.027, 0.945], '712,472': [0.5], '712,506': [0.3, 0.75] };
   const near = (p) => Object.entries(LEITER).find(([k]) => { const [x, z] = k.split(',').map(Number); return Math.hypot(p[0] - x, p[1] - z) < 1.5; });
 
   for (const e of E) {
@@ -109,16 +115,16 @@ function quay(kit, T, b) {
     for (const s of hits) {
       const p = e.at(s, 0.36); addLadder(p[0], p[1], e.n[0], e.n[1], SEA - 1.7, KAI, { nass: SEA + 0.35, tief: 0.36 });
     }
-    if (e.p[0] < 560 || e.q[0] < 560) continue;
+    if (e.p[0] < 560 || e.q[0] < 560 || e.p[1] > 505 && e.q[1] > 507) continue; // Landseite: keine Poller und Fender
 
     // Poller
-    const pol = e.p[1] > 395 && e.p[0] > 680 && e.l > 60 ? 9.4 : 8.6;
+    const pol = 8.6;
     for (let s = pol / 2; s < e.l; s += pol) {
       if (!frei(s, 1.3)) continue;
       const p = e.at(s, -0.62); at(s); bollard(T, p[0], p[1], KAI, e.u); (live.sitz ||= []).push([p[0], KAI + 0.62, p[1]]);
       colliders.push({ minX: p[0] - 0.26, maxX: p[0] + 0.26, minZ: p[1] - 0.26, maxZ: p[1] + 0.26, minY: KAI - 1, maxY: KAI + 0.62, cam: false });
     }
-    const kran = e.p[0] === 604 && Math.abs(e.p[1] - 388) < 1; // Schiffsseite des Umschlagpiers
+    const kran = e.p[0] === 604 && Math.abs(e.p[1] - 472) < 1; // Schiffsseite des Containerpiers
     const fisch = e.p[0] === 688 && Math.abs(e.p[1] - 330) < 1; // Innenseite des Fischerpiers
     if (kran) {
       // Fendertafeln auf dicken Gummikegeln
@@ -200,46 +206,4 @@ function lifebuoy(T, x, z, y, n) {
   const l = p(0, 0.15); T.ring('stahl', [l[0], y + 1.14, l[1]], [f[0], 0, f[1]], 0.36, 0.012, 16, 4, FARBE.weiss, { key: 'hDH' });
   const s = p(0, 0.05); T.block('stahl', s[0], s[1], r[0], r[1], 0.4, 0.02, y + 1.52, y + 1.92, FARBE.weiss, { key: 'hDH', bottom: true });
   const d = p(0, 0.062); T.decal('ring', [d[0], y + 1.72, d[1]], [r[0], 0, r[1]], [0, 1, 0], 0.38, 0.38, [1, 1, 1], 'hS');
-}
-
-// ---------------------------------------------------------------- Boden
-
-function ground(kit, T) {
-  const { B, rnd, tone, colliders } = kit;
-  const Y = KAI;
-  // Streifen auf dem Boden von a nach b
-  const strip = (name, a, b, w, y, col, key = 'hB') => {
-    const l = Math.hypot(b[0] - a[0], b[1] - a[1]); const ux = (b[0] - a[0]) / l; const uz = (b[1] - a[1]) / l; const n = Math.ceil(l / 30);
-    for (let i = 0; i < n; i++) {
-      const p = [a[0] + (ux * l * i) / n, a[1] + (uz * l * i) / n]; const q = [a[0] + (ux * l * (i + 1)) / n, a[1] + (uz * l * (i + 1)) / n]; B.at((p[0] + q[0]) / 2, (p[1] + q[1]) / 2);
-      T.flat(name, [[p[0] + uz * w / 2, p[1] - ux * w / 2], [q[0] + uz * w / 2, q[1] - ux * w / 2], [q[0] - uz * w / 2, q[1] + ux * w / 2], [p[0] - uz * w / 2, p[1] + ux * w / 2]], y, col, { key, turn: Math.abs(uz) > 0.5 });
-    }
-  };
-  // Kranschienen auf dem Südpier: Rille, Schienenkopf, Prellböcke
-  for (const z of [396.5, 415]) {
-    strip('beton', [607, z], [686, z], 0.9, Y + 0.012, tone(FARBE.beton, 0.82));
-    strip('stahl', [607, z], [686, z], 0.2, Y + 0.018, FARBE.schwarz);
-    strip('stahl', [607, z], [686, z], 0.075, Y + 0.024, FARBE.zink);
-    for (const x of [607, 686]) {
-      B.at(x, z); const s = x < 640 ? 1 : -1;
-      T.block('streif', x, z, 1, 0, 0.5, 0.7, Y, Y + 0.85, [1, 1, 1]); T.pipe('stahl', [x + s * 0.25, Y + 0.6, z], [x + s * 0.6, Y + 0.6, z], 0.15, 10, FARBE.gummi, { ends: true });
-      colliders.push({ minX: x - 0.3, maxX: x + 0.3, minZ: z - 0.36, maxZ: z + 0.36, minY: Y - 1, maxY: Y + 0.85, cam: false });
-    }
-  }
-  // Schlitzrinnen: am Hauptkai und auf beiden Piers
-  strip('rost', [598.6, 303], [598.6, 440], 0.3, Y + 0.014, FARBE.zink);
-  strip('rost', [607, 405.5], [686, 405.5], 0.3, Y + 0.014, FARBE.zink);
-  strip('rost', [606, 317], [674, 317], 0.3, Y + 0.014, FARBE.zink);
-  // Übergang Pflaster → Beton
-  strip('beton', [604, 300.6], [604, 327.6], 0.5, Y + 0.012, FARBE.kante);
-  // gelbe Linien: Sicherheitsabstand zur Kante
-  const GELB = tone(FARBE.gelb, 0.95);
-  for (const [a, b] of [[[602.2, 331], [602.2, 385.5]], [[606, 390.4], [686, 394.2]]]) strip('beton', a, b, 0.14, Y + 0.016, GELB);
-  // Fahrspuren der Hafenfahrzeuge
-  for (const x of [579.5, 583.2, 586.4]) for (let z = 336; z < 434; z += 6) strip('beton', [x, z], [x, z + (x === 583.2 ? 3 : 6)], 0.12, Y + 0.015, FARBE.weiss);
-  // Aufschriften, Ölflecken, Bremsspuren
-  const flat = (name, x, z, rot, w, h, col = [1, 1, 1]) => { B.at(x, z); const c = Math.cos(rot); const s = Math.sin(rot); T.decal(name, [x, Y + 0.02, z], [c, 0, s], [s, 0, -c], w, h, col); };
-  flat('kai1', 594, 322, Math.PI / 2, 5.6, 1.9); flat('kai2', 594, 358, Math.PI / 2, 5.6, 1.9); flat('kai3', 594, 402, Math.PI / 2, 5.6, 1.9);
-  for (let i = 0; i < 44; i++) { const x = rnd(566, 684); const z = x > 603 ? (i % 3 ? rnd(394, 414) : rnd(303, 326)) : rnd(300, 436); const w = rnd(0.7, 2.6); flat(`oel${i % 3}`, x, z, rnd(0, 6), w, w, [1, 1, 1]); }
-  for (let i = 0; i < 16; i++) { const p = i % 2; const x = p ? rnd(612, 680) : rnd(578, 597); const z = p ? rnd(400, 411) : rnd(330, 430); flat('spur', x, z, (p ? Math.PI / 2 : 0) + rnd(-0.12, 0.12), 2.1, rnd(8, 13)); }
 }

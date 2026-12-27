@@ -66,6 +66,8 @@ export const ROADS = {
   // Vorstadtstraßen
   lindenweg: [[-300, -100], [-300, -50], [-300, 0], [-300, 50], [-300, 100]],
   ahornweg: [[-396, -72], [-396, -30], [-396, 0], [-396, 30], [-396, 72]],
+  // Sandweg vom Südrand des Hafens an den Strand
+  strandweg: [[550.5, 519], [550.5, 530], [554, 543], [560.5, 556], [567, 567], [571, 576]],
   // Feldweg zum Bauernhof
   hofweg: [[-650, 6], [-654, -60], [-646, -128], [-650, -168]],
   // Bergstraße: zweigt am Flugplatz von der Westallee ab, läuft östlich der Hangars nach Norden,

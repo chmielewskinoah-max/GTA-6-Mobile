@@ -33,7 +33,7 @@ const PLACES = [
   { name: 'Villenhügel', x: 200, z: -540, big: true },
   { name: 'Nordhang', x: 230, z: -350 },
   { name: 'Strandviertel', x: 505, z: -60 },
-  { name: 'Hafen', x: 610, z: 330 },
+  { name: 'Hafen', x: 610, z: 400 },
   { name: 'Weststadt', x: -120, z: 20 },
   { name: 'Fabrikviertel', x: 330, z: 300 },
   { name: 'Flugplatz', x: -1040, z: 300, big: true },

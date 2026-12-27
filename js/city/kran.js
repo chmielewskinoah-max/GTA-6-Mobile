@@ -1,11 +1,12 @@
 import { FARBE } from './hafenteile.js';
 import { rgb } from './builder.js';
+import { CDZ } from './hafenplan.js';
 
 // Containerbrücke auf dem Südpier, zum Hinaufgehen: Treppenturm am landseitigen Bein, Laufsteg am Träger entlang
 // bis zur Laufkatze und hinunter in die Fahrerkabine über dem Schiff.
 // Wasser liegt bei −z. Schienen: z0 (Wasserseite) und z1 (Landseite).
 
-const Z0 = 396.5; const Z1 = 415;
+const Z0 = 396.5 + CDZ; const Z1 = 415 + CDZ;
 const BEIN = 7;            // halber Abstand der Beine entlang der Schiene
 const HOCH = 27;           // Unterkante der Träger über dem Kai
 
@@ -36,7 +37,7 @@ export function buildCrane(kit, T, S, Y, o) {
     bx(cx, z, 1.25, 1.35, Y + 2.7, top - 1.4, C);
     for (const h of [Y + 8, Y + 15.5, Y + 21]) bx(cx, z, 1.5, 1.6, h, h + 0.14, D, { key: 'hDH' });
   }
-  B.at(x, 404);
+  B.at(x, 404 + CDZ);
   for (const z of [Z0, Z1]) { // Riegel an der Schiene, Portal- und Kopfriegel
     bx(x, z, 2 * BEIN - 1.6, 0.9, Y + 2.7, Y + 3.9, C); bx(x, z, 2 * BEIN, 1.0, Y + 11, Y + 12.4, C); bx(x, z, 2 * BEIN + 1.6, 1.2, top - 1.4, top, C);
     hit(x, z, 2 * BEIN - 1.6, 0.9, Y + 2.7, Y + 3.9); hit(x, z, 2 * BEIN, 1, Y + 11, Y + 12.4, { cam: false }); hit(x, z, 2 * BEIN + 1.6, 1.2, top - 1.4, top - 0.02, { cam: false });
@@ -53,7 +54,7 @@ export function buildCrane(kit, T, S, Y, o) {
   for (const s of [-1, 1]) { T.decal('lasten', [x + s * 5.2, Y + 3.3, Z1 + 0.47], [1, 0, 0], [0, 1, 0], 1.4, 0.95); }
 
   // ---------------------------------------------------------- Träger, Ausleger, Abspannung
-  const za = 345; const ze = 426;
+  const za = 345 + CDZ; const ze = 426 + CDZ;
   for (const s of [-1, 1]) {
     const gx = x + s * 2.2;
     for (let z = za; z < ze; z += 13.5) { const e = Math.min(ze, z + 13.5); B.at(x, (z + e) / 2); bx(gx, (z + e) / 2, 0.9, e - z, top, top + 1.7, C); bx(gx, e - 0.1, 1.06, 0.16, top - 0.06, top + 1.76, D, { key: 'hDH' }); }
@@ -62,15 +63,15 @@ export function buildCrane(kit, T, S, Y, o) {
     // Pylon und Seile
     const P = [x + s * 1.1, top + 14, Z0 + 1.5];
     T.pipe('stahl', [gx, top + 1.6, Z0], P, 0.34, 10, C); T.pipe('stahl', [gx, top + 1.6, Z1], P, 0.26, 10, C);
-    for (const z of [350, 372, 423]) { T.pipe('stahl', P, [gx, top + 1.7, z], 0.09, 6, FARBE.zink); bx(gx, z, 0.3, 0.9, top + 1.7, top + 2.1, D, { key: 'hDH' }); }
+    for (const z of [350 + CDZ, 372 + CDZ, 423 + CDZ]) { T.pipe('stahl', P, [gx, top + 1.7, z], 0.09, 6, FARBE.zink); bx(gx, z, 0.3, 0.9, top + 1.7, top + 2.1, D, { key: 'hDH' }); }
   }
-  for (const [z, w] of [[za, 5.4], [355, 3.6], [387, 3.6], [ze, 5.4]]) bx(x, z, w, 0.5, top + 0.3, top + 1.4, C);
+  for (const [z, w] of [[za, 5.4], [355 + CDZ, 3.6], [387 + CDZ, 3.6], [ze, 5.4]]) bx(x, z, w, 0.5, top + 0.3, top + 1.4, C);
   bx(x, Z0 + 1.5, 3.2, 0.7, top + 13.6, top + 14.4, C); bx(x, Z0 + 0.7, 3.4, 0.35, top + 7.4, top + 7.9, C);
   T.pipe('stahl', [x, top + 14.4, Z0 + 1.5], [x, top + 16.4, Z0 + 1.5], 0.05, 6, W); live.beacons.push({ x, y: top + 16.5, z: Z0 + 1.5 }, { x, y: top + 2.2, z: za });
 
   // ---------------------------------------------------------- Maschinenhaus
   {
-    const mz = 409.6; B.at(x, mz); const y0 = top + 1.7; const w = 5.6; const d = 9.4; const mx = x - 0.35;
+    const mz = 409.6 + CDZ; B.at(x, mz); const y0 = top + 1.7; const w = 5.6; const d = 9.4; const mx = x - 0.35;
     T.block('blech', mx, mz, 1, 0, w, d, y0, y0 + 3.5, W, { top: 'cdach', topColor: rgb('#8f9599'), bottom: true });
     bx(mx, mz, w + 0.08, d + 0.08, y0, y0 + 0.5, C); bx(mx, mz, w + 0.3, d + 0.3, y0 + 3.5, y0 + 3.64, D);
     for (const z of [-2.6, 0, 2.6]) for (let k = 0; k < 6; k++) bx(mx - w / 2 - 0.03, mz + z, 0.05, 1.5, y0 + 1.4 + k * 0.2, y0 + 1.52 + k * 0.2, FARBE.eisen, { key: 'hDH' }); // Lüftungslamellen
@@ -99,7 +100,7 @@ export function buildCrane(kit, T, S, Y, o) {
   hit(x, t, 12.2, 2.44, o.container ? h - 2.6 : h, h + 0.5, { cam: false });
 
   // ---------------------------------------------------------- Treppenturm am Landbein (Ostseite)
-  const ax = [x + 8.0, x + 9.15]; const bxs = [x + 9.25, x + 10.4]; const nz = [404.6, 405.7]; const sz = [410.2, 411.4];
+  const ax = [x + 8.0, x + 9.15]; const bxs = [x + 9.25, x + 10.4]; const nz = [404.6 + CDZ, 405.7 + CDZ]; const sz = [410.2 + CDZ, 411.4 + CDZ];
   for (let k = 0; k < 9; k++) {
     const y0 = Y + k * 3; const up = k % 2 === 0; const L = up ? ax : bxs;
     if (up) S.flight(L[0], L[1], sz[0], nz[1], y0, y0 + 3); else S.flight(L[0], L[1], nz[1], sz[0], y0, y0 + 3);

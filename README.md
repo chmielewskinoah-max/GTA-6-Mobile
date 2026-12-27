@@ -12,7 +12,9 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 - **Leitern** (seit 0.59.0): An Hafen und Fluss führen 25 Leitern aus dem Wasser. Hinschwimmen genügt, die Figur greift zu und klettert Sprosse für Sprosse; Joystick hoch/runter, Sprint = schneller, Springen = loslassen. Von oben bringt die Taste „Leiter“ wieder hinunter. Beim Schwimmen zeigt ein Pfeil die nächste Leiter
 - **Hochklettern** (seit 0.64.0): Vor einem Hindernis **zweimal Springen** drücken – die Figur streckt die Hände hoch, greift die Kante und zieht sich hinauf. Geht im ganzen Spiel bis etwa 3 m: Zäune, Mauern, Container, Autos, niedrige Dächer; gestapelte Container Stufe für Stufe. Über dünne Zäune steigt sie drüber und lässt sich auf der anderen Seite herunter
 - **Drahtzäune, Tore und Schranken zum Umfahren** (seit 0.64.0): am Hafen und am Flugplatz. Jedes Zaunfeld reißt einzeln ab und fliegt scheppernd davon, das Auto wird etwas langsamer. Ist man eine Weile weit genug weg, steht alles wieder
-- **Hafen** (0.59.0–0.63.0 komplett neu gebaut): Kaimauer aus Schalbeton mit Algenkante, Fendern, Reifen, Reibehölzern, Pollern und Rettungsringen, Betonboden mit Kranschienen und Rinnen
+- **Hafen** (0.59.0–0.63.0 komplett neu gebaut, seit 0.65.0 gut 60 % größer): von Norden nach Süden Fischerpier mit Leuchtturm, ruhiges Fischereibecken, Mittelpier, tiefes Containerbecken und langer Containerpier; Kaimauer aus Schalbeton mit Algenkante, Fendern, Reifen, Reibehölzern, Pollern und Rettungsringen
+  - **Weite Asphaltflächen** (seit 0.65.0) mit Fahrspuren, Pfeilen, Parkplätzen, Lkw-Warteplätzen und Sperrflächen; Betonplatten nur noch an der Kaikante und auf den Piers
+  - **Weiche Übergänge** (seit 0.65.0): Grünstreifen mit Bäumen zur Hafenstraße, breite Zufahrt vom Südring zum Terminal, im Süden ausgefranster Asphalt, Schotter, Dünen mit Gras, große Steine am Wasser und ein Strandweg, den man auch mit dem Auto fahren kann
   - **Zwei Containerkräne zum Hinaufgehen** (seit 0.60.0): neun Treppenläufe am Bein, Laufsteg auf 27 m Höhe bis zur Spitze über dem Wasser, Fahrerkabine mit Glasboden über dem Schiff
   - **Containerterminal** (seit 0.60.0): Einfahrt mit Pförtnerhaus und Schranken, Zaun mit offenem Schiebetor, nummerierte Stellplätze, erfundene Reedereien, Greifstapler, Zugmaschine mit Auflieger, Gabelstapler und Lichtmasten
   - **Frachtschiff zum Betreten** (seit 0.61.0): 84 m lang, Landgang vom Kai aufs Deck, einmal rundherum von Heck bis Bug, Vordeck mit Ankerwinden, Außentreppen über drei Etagen bis in die Kommandobrücke mit Steuerrad, Bildschirmen, Kartentisch und Funkschrank
@@ -180,6 +182,12 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Großer Hafen, Teil 1 (0.65.0)**
+  - Gut 60 % mehr Fläche nach Süden und Osten; die Stadt bleibt unverändert
+  - **Zwei getrennte Becken:** Containerschiff, Kräne und Containerlager liegen jetzt im Süden an einem eigenen, längeren Pier, die Fischer haben ihr Becken im Norden für sich. Dazwischen ein neuer Mittelpier
+  - Asphaltflächen mit Markierungen, Flicken und Rissen, neuer Grünstreifen, neue Terminaleinfahrt am Ende des Südrings
+  - Südufer mit Dünen, Gras, Lattenzaun, Steinwurf, Strandgut und Strandweg
+  - Arbeiter, Möwen, Geräusche, Lichter und Karte sind mit umgezogen
 - **Klettern und Zäune (0.64.0)**
   - **Zweimal Springen = hochklettern**, im ganzen Spiel bis etwa 3 m Höhe, mit eigener Bewegung: Hände hoch, greifen, Füße an die Wand, aufstützen, Knie hoch, aufstehen
   - **Drahtzäune, Gittertore und Schranken** reißen ab, wenn man mit dem Auto dagegenfährt (ab etwa 11 km/h), mit Klappern und Nachscheppern; einzelne Pfosten knicken um. Nach einer Weile stehen sie wieder, wenn man weg ist
@@ -522,7 +530,10 @@ js/city/houses.js   Häuser je Viertel: Baustile, Höhen, Eckhäuser, Hochhäuse
 js/city/lots.js, plots.js  Grundstücke entlang der Straßen, freigehaltene Plätze (Werkstatt, Waffenläden)
 js/city/villas.js   Villenhügel: Grundstücke, Villen, Aussichtsplatz, Sternwarte
 js/city/sights.js, parks.js, coast.js  Besondere Orte, Parks und Strand
-js/city/harbor.js   Hafen: Kaimauer und Boden; ruft Kräne, Terminal, Schiff, Fischereihafen und Leuchtturm auf
+js/city/harbor.js   Hafen: Kaimauer und Hallen; ruft Boden, Ufer, Kräne, Terminal, Schiff, Fischereihafen und Leuchtturm auf
+js/city/hafenplan.js  Lageplan: Bodenbelag, Schiffsplatz, Verschiebung des Containerpiers, Tor
+js/city/hafenboden.js  Fahrspuren, Pfeile, Parkplätze, Kranschienen, Rinnen, Flicken
+js/city/suedufer.js  Ränder zum Land: Asphaltkante, Steine, Dünengras, Lattenzaun, Strandgut, Grünstreifen
 js/city/kran.js, stege.js  Begehbare Containerkräne, Baukasten für Stahltreppen, Laufstege und Geländer
 js/city/schiff.js  Begehbares Frachtschiff mit Aufbau, Außentreppen und Kommandobrücke
 js/city/fischerei.js  Fischereihafen: Tor, Fischhalle, Markt, Wärterhaus, Arbeitskante, Bootssteg

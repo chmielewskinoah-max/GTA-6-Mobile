@@ -544,7 +544,7 @@ export class Ambience {
     if (this.uferT <= 0) { this.uferT = 0.8; this.nass = home ? 0 : this.ufer(c); }
     set(G.sea.gain, L.SEA * this.nass * (0.75 + 0.5 * this.gust + W.storm), 0.9);
     // Hafen: 1 auf den Kais, 0 ab gut 150 m
-    const hafen = home ? 0 : clamp(1.25 - Math.hypot(Math.max(560 - c.x, 0, c.x - 690), Math.max(300 - c.z, 0, c.z - 420)) / 120) * clamp(1 - (c.y - 40) / 90);
+    const hafen = home ? 0 : clamp(1.25 - Math.hypot(Math.max(560 - c.x, 0, c.x - 712), Math.max(300 - c.z, 0, c.z - 506)) / 120) * clamp(1 - (c.y - 40) / 90);
     set(G.muffle.frequency, room ? 620 : 19000, 0.12);
     set(G.outdoor.gain, room ? (home ? 0.4 : 0.55) : 1, 0.12);
 

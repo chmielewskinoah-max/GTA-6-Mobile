@@ -629,7 +629,7 @@ export class Nature {
     const M = (o) => list.push(F({ wide: 8, flap: 7, glide: 0.72, size: 0.62, hell: 2.1, far: 420, ...o }));
     M({ x: 642, z: 319, r: 24, y: 17.5, n: 8, spread: 70, speed: 8 });
     M({ x: 716, z: 330, r: 26, y: 13, n: 6, spread: 70, speed: 8.5 });
-    M({ x: 712, z: 392, r: 20, y: 9, n: 4, spread: 60, speed: 8 });
+    M({ x: 722, z: 455, r: 20, y: 9, n: 4, spread: 60, speed: 8 });
     if (ski) {
       list.push(
         F({ x: -1760, z: -10, r: 60, y: H(-1760, -10) + 34, n: 8, spread: 40, wide: 8, speed: 10, flap: 9, glide: 0.6, size: 0.4, color: '#2c2c33' }),
