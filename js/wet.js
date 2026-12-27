@@ -44,7 +44,9 @@ export function wetSurface(mat, { puddles = 1, dark = 0.55, gloss = 0.36, macro 
         // Pfützen wachsen mit der Nässe
         wetPud = ${puddles.toFixed(2)} * smoothstep(0.70, 0.78, n + 0.13 * uWet) * uWet;
         diffuseColor.rgb *= mix(1.0, ${dark.toFixed(2)}, uWet * (0.75 + 0.25 * n)) * (1.0 - 0.45 * wetPud);
-        roughnessFactor = mix(roughnessFactor, mix(${gloss.toFixed(2)} + 0.25 * n, 0.045, wetPud), uWet);
+        // aus der Ferne sind Pfützen nur noch feucht: sonst glitzern sie von oben als harte weiße Splitter
+        float glatt = mix(0.045, 0.42, smoothstep(22.0, 120.0, length(vViewPosition)));
+        roughnessFactor = mix(roughnessFactor, mix(${gloss.toFixed(2)} + 0.25 * n, glatt, wetPud), uWet);
       }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       if (wetPud > 0.2 && uWetRain > 0.05) {

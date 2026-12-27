@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { imNebel } from './nebellicht.js';
 import { glowTexture } from './textures.js';
 
 // Effekte für Schäden: Rauch, Feuer, Funken, Wasser, Blätter (Partikel), kleine Trümmer
@@ -591,7 +592,7 @@ const TRACER_LEN = 5;       // Länge des Leuchtstreifens (m)
 class Tracers {
   constructor(scene, cap = 40) {
     const geo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0, -0.5); // Kopf vorne (z = 0), Schweif nach hinten
-    const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+    const mat = imNebel(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
     this.mesh = new THREE.InstancedMesh(geo, mat, cap);
     this.mesh.frustumCulled = false;
     this.mesh.userData.effect = true; // auch in der Wohnung zeichnen (rooms.js)

@@ -44,7 +44,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - Im Tacho oben ein Drehzahlband (rechts der rote Bereich, blinkt am Begrenzer) und daneben der Gang (R = rückwärts). Die Karosserie neigt sich mit: beim Gasgeben geht das Heck runter, beim Bremsen taucht die Nase ein (beim SUV deutlicher)
 - **Motorsound** (synthetisch erzeugt, keine Sounddateien; seit 0.53.0 tiefer und mächtiger): jedes Modell klingt anders – V8 (Fiamma, Apex R), V12 (Saetta), Sechszylinder-Boxer (Sprint RS), 16 Zylinder (Orage), blubbernder V8 (Vulcano). Echter Bass für Kopfhörer, dazu tiefe Obertöne, die auch Handy- und iPad-Lautsprecher wiedergeben. Leerlauf, Hochdrehen unter Last, Schaltpausen, Zwischengas, Begrenzer-Stottern bei der Launch Control. **Pops & Bangs hat ab Werk kein Auto mehr** – die gibt es als Software in der Werkstatt, ebenso eine Auspuffanlage. Mit eingebautem Turbo hört man Pfeifen und Abblasen. Lautstärke im Menü einstellbar (0 = aus); auf iPhone/iPad ist der Ton erst nach dem ersten Tippen zu hören, seit 0.54.1 auch im Stummmodus (Einstellung „Ton auch im Stummmodus“, ab iOS/iPadOS 17; Musik aus anderen Apps hält dafür an). Im Menü/Pause ist der Ton aus. Nur das eigene Auto ist zu hören, nicht der Verkehr
 - Tag-Nacht-Zyklus (24 h = 10 min, abschaltbar, 4 Tageszeiten wählbar): Wolkenhimmel, pink-lila Sonnenuntergang, Sterne, beleuchtete Fenster, Laternen und echte Scheinwerfer bei Nacht (Lichtkegel beleuchtet Straße und Umgebung, Rücklichter, Bremslichter)
-- Autos: parkende Wagen am Straßenrand und fließender Verkehr (Rechtsverkehr, Abbiegen an Kreuzungen, Bremsen vor Hindernissen)
+- Autos: parkende Wagen am Straßenrand und fließender Verkehr (Rechtsverkehr, Abbiegen an Kreuzungen, Bremsen vor Hindernissen); angerempelte Autos fahren nach ein paar Sekunden weiter
 - Sechs eigene Sportwagen (frei erfundene Marken, jedes Modell mit eigener Karosserie und eigenen Erkennungsmerkmalen): Valtora Fiamma (Mittelmotor, S-Kanal in der Haube, runde Doppel-Rückleuchten), Ardenza Saetta (V12-Keil, Y-Leuchten, großer Flügel), Vossberg Sprint RS (Heckmotor, ovale Scheinwerfer, Leuchtband, Schwanenhals-Flügel), Ashcombe Apex R (Track-Hypercar, Tropfen-Kanzel, Glas in den Türen, Carbon-Flügel), Lamarque Orage (Hypercar, Hufeisen-Grill, Mittelgrat auf der Haube, Chrom-C-Linie, zweifarbig, fester Heckflügel), Ardenza Vulcano (Sport-SUV, hohe Front mit Trapez-Grill und Y-Scheinwerfern, abfallendes Dach mit Spoiler, kantige Radlauf-Verkleidungen). Gewölbte Hauben, spiegelnde Scheiben. Leistung, Höchstgeschwindigkeit und Fahrverhalten orientieren sich an echten Fahrzeugklassen; der Modellname erscheint beim Einsteigen
 - Detailstufen: Autos in der Nähe der Kamera (bis ca. 45 m) werden mit vollem Modell (Innenraum, Felgen mit Bremssätteln, Lüftungsgitter, Schatten) gezeichnet, weiter entfernte vereinfacht, ab etwa 120 m als schlichte Hülle
 - Tacho: zeigt das 1,5-Fache der Geschwindigkeit in der Spielwelt (300 km/h auf dem Tacho = 200 km/h in der Stadt). Beschleunigungszeiten liegen bei etwa 70 % der echten Werte; Teilgas begrenzt die Geschwindigkeit
@@ -190,6 +190,17 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schnee bremst nur noch halb so stark**: Die Haftung im Tiefschnee steigt von 42 % auf 71 %, auf geräumtem Schnee von 65 % auf 82,5 % (trockener Asphalt = 100 %). Von 0 auf 60 km/h im Tiefschnee jetzt 1,7 statt 2,9 s, Bremsweg aus 60 km/h 4,9 statt 7,5 m
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
+
+- **Aufgeräumt (0.72.0)** – Fehler, die auf den iPad-Bildern zu sehen waren
+  - Autos werden an Kaikanten und Ufermauern nicht mehr in den Himmel geschleudert: Sie prallen an der Mauer ab.
+  - Am Villenhügel steckt kein Auto mehr halb im Gehweg. Der Rand hat jetzt eine Stützmauer und trägt überall.
+  - Angerempelte Autos bleiben nicht mehr quer stehen: Nach ein paar Sekunden fahren sie in einem Bogen auf ihre Spur zurück. Totalschäden bleiben stehen.
+  - Keine Palmen mehr auf der Strandpromenade, die einzelne Laterne am Tanklager steht am Rand statt in der Fahrspur, der Tanklaster steht mit allen Rädern auf dem Boden, niemand versinkt mehr im Nordkai.
+  - Die Promenade endet an der Flussmündung mit einer Mauer, einem Geländer und Felsbrocken statt wie eine Rutsche im Wasser.
+  - Spalt zwischen Brücke und Kai geschlossen, keine doppelten Wasserflächen und hellen Vierecke mehr.
+  - Rund 70 kleine Löcher am Bordstein in der ganzen Stadt geschlossen.
+  - Bei Regen und Nebel gibt es von oben keine weißen Punkte und Splitter mehr (Laternenlicht und Pfützen).
+  - 29 Laternen am Hafen und in den Hügeln beleuchten nachts jetzt wirklich den Boden; die großen Lichtmasten werfen keinen Schatten mehr, solange sie leuchten.
 
 - **Boote zum Betreten (0.71.0)**
   - Alle Boote im Fischereihafen neu und viel detaillierter: Kutter mit Netztrommel, Krabbenkutter mit hochgestellten Netzen, Yacht mit Festdach, Schlauchboot, Motorboot, Segelboot und Ruderboot; verschiedene Farben und Namen
@@ -681,6 +692,7 @@ js/stops.js         Bushaltestellen
 js/scenes.js        Kleine Szenen am Straßenrand (Lieferwagen, Panne, Polizeikontrolle)
 js/weather.js       Wetterlagen, Regen/Schnee-Teilchenfeld, Blitze, Regenbogen, Gischt
 js/wet.js           Nasse Fahrbahnen und Pfützen (Zusatz im Straßen-Shader)
+js/nebellicht.js    Licht im Dunst: Lichtflecke und Leuchtpunkte werden im Nebel dunkler statt weiß
 js/places.js        Ortsnamen zu Koordinaten (für Statistik, Nachrichten und Fotos)
 js/stats.js         Statistik, Ereignisse (Sprung, Raserei, Drift …) und Erfolge
 js/messages.js      Kontakte und Nachrichten, Reaktionen auf Ereignisse

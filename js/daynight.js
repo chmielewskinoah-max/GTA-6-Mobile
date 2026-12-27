@@ -324,6 +324,7 @@ export class DayNight {
     nl.lampHeads.color.setRGB(0.2 + lit * 2.6, 0.2 + lit * 2.1, 0.2 + lit * 1.5);
     nl.pools.material.opacity = lit * 0.75;
     nl.pools.visible = lit > 0.02;
+    for (const m of nl.masts || []) m.castShadow = lit < 0.3; // wer selbst leuchtet, wirft keinen Schatten
     for (const p of nl.points || []) {
       p.material.opacity = n;
       p.visible = n > 0.04;

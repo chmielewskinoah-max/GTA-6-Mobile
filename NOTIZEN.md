@@ -1072,6 +1072,21 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - **Kamera:** Körper mit `blick` halten nur die Kamera im Steuerhaus (Türöffnung). `world.stufe` erkennt senkrechte Geländestufen (Kaimauer), die Kamera bleibt davor.
 - **Leute an Bord:** `ORTE` in hafenleben.js mit `boot` (Name), `p` (Bootsmaße) und `h` (Blick, 0 = zum Bug).
 
+### Kanten, Rempler, Licht im Dunst (0.72.0)
+
+- **Senkrechte Kanten** (traffic.js): `groundPose()` ersetzt Bodenpunkte, die steiler als `KANTE` von der Mitte abweichen, und meldet die Stufe in `_pose.stufe`; `vertical()` begrenzt das Steigen auf `MAX_STEIG`.
+  `wand()` schiebt Autos von Kaimauern weg und muss **vor** `vertical()` laufen, sonst springt das Auto aus dem Flussbett auf den Kai.
+- **Rempler** (drivers.js): `freeCar()` merkt sich `rempler`, `resume()` sucht nach `HALT` Sekunden einen Bogen zurück auf eine Spur. Der Bogen ist ein eigener Abbiegeweg (`mode: 'turn'`), Bremsen und Lenken laufen also wie an jeder Kreuzung.
+  Ist vorn nichts frei, setzt das Auto zurück. Wer ein Auto übernimmt (`takeOver`), löscht `rempler`.
+- **Gehwege im Umland** (roads.js): `net.steigAt()` sagt, wo der Gehweg trägt; `stuetzmauer()` baut die Mauer darunter.
+- **RIM mit `kai: true`** (plan.js) = Uferstreifen ohne Gehweg: unter dem Nordkai und an der Mündung (`anMuendung`). Dort gilt die Kaifläche bzw. der Strand. `promenadeEnde()` in ground.js baut den Abschluss.
+- **Straßenflächen** (ground.js) entstehen aus 4-m-Kacheln. Gemischte Zellen werden an Mitte und Ecken geprüft; nur mit der Mitte blieben schmale Löcher am Bordstein.
+- **Addiertes Licht** (Lichtflecke, Scheinwerferkegel, Leuchtpunkte) immer durch `imNebel()` aus js/nebellicht.js schicken, sonst addiert der Nebel seine helle Farbe und es entstehen weiße Punkte.
+- **Pfützen** (wet.js) werden mit der Entfernung rauer; spiegelglatt glitzern sie von oben als weiße Splitter.
+- **Laternen auf Kaiflächen:** Der Lichtfleck folgt nur dann dem Gelände, wenn die Laterne genau auf Gehweghöhe steht, sonst liegt er auf der Höhe der Laterne.
+- **Schatten:** Key `hHN` (Lichtmasten) wirft nur Schatten, solange die Lampen aus sind (daynight.js, `nl.masts`); `hG` (Leuchtflächen) nie. Neue Keys gehören in `LAYOUT` (builder.js) **und** `houseMaterials` (build.js). In world.js heißt der Key `<key>_<x>_<z>`, also mit `startsWith` prüfen.
+- Prüfen: `ft2.js` (Zufallsfahrten), `remp.js` (Rempler), `stau.js` (Stau), `lochstadt.js` (Löcher im Boden), `lamp.js` (Lichtflecke), `pfu.js` und `regen.js` (Regen von oben).
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

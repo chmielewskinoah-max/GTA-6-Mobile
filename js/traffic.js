@@ -1,5 +1,6 @@
 import { passCount } from './instpool.js';
 import * as THREE from 'three';
+import { imNebel } from './nebellicht.js';
 import { buildCarTypes, carMaterials, driverGeometries, wheelLoGeometry, DRIVER_SCALE } from './cars.js';
 import { beamTexture, glowTexture } from './textures.js';
 import { mulberry32 } from './textures.js';
@@ -25,6 +26,9 @@ const LOD_STEP = 0.2;      // Sekunden zwischen zwei Prüfungen
 const PARTS = ['paint', 'glass', 'trim', 'lights'];
 // Gelände und Highway
 const GRAV = 16;           // Schwerkraft für Autos (m/s², etwas mehr als echt – Sprünge wirken satter)
+const KANTE = 1.3;         // steiler als das (gut 50°) ist keine Rampe mehr, sondern eine Wand oder Kante
+const MAX_STEIG = 14;      // schneller geht es über keine Kuppe nach oben (m/s)
+const ECKEN = [[-1, 1], [0, 1], [1, 1], [-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0]]; // Ecken und Kanten des Autos (quer, längs)
 const HW_SPAWN_MIN = 70;   // Highway-Verkehr erscheint in diesem Abstand ...
 const HW_SPAWN_MAX = 280;
 const HW_DESPAWN = 340;    // ... und verschwindet erst weiter weg (lange Sichtachsen)
@@ -188,7 +192,7 @@ function matrixStore(n) {
   };
 }
 const _flags = [];
-const _pose = { y: 0, pitch: 0, roll: 0, roof: false };
+const _pose = { y: 0, pitch: 0, roll: 0, roof: false, stufe: false };
 const NO_BREAK = [0, 0, 0, 0];
 const _v1 = { x: 0, z: 0 };
 const _v2 = { x: 0, z: 0 };
@@ -354,10 +358,10 @@ export class Traffic {
     this.lodTimer = 0;
     this.lightsMat = mats.lights;
     // Scheinwerferkegel auf der Straße (nachts) – ein Platz pro Auto
-    this.beamMat = new THREE.MeshBasicMaterial({
+    this.beamMat = imNebel(new THREE.MeshBasicMaterial({
       map: beamTexture(), color: 0xffe9c4, transparent: true, opacity: 0, blending: THREE.AdditiveBlending,
       depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8,
-    });
+    }));
     // Kegel beginnt an der Stoßstange und reicht 18 m nach vorne
     this.beams = new THREE.InstancedMesh(new THREE.PlaneGeometry(7, 18).rotateX(-Math.PI / 2).translate(0, 0.05, 9), this.beamMat, all.length);
     this.beams.frustumCulled = false;
@@ -379,10 +383,10 @@ export class Traffic {
     const gGeo = new THREE.BufferGeometry();
     gGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(maxGlows * 3), 3).setUsage(THREE.DynamicDrawUsage));
     gGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(maxGlows * 3), 3).setUsage(THREE.DynamicDrawUsage));
-    this.glowMat = new THREE.PointsMaterial({
+    this.glowMat = imNebel(new THREE.PointsMaterial({
       map: glowTexture(), size: 1.1, sizeAttenuation: true, vertexColors: true, transparent: true,
       blending: THREE.AdditiveBlending, depthWrite: false, opacity: 1,
-    });
+    }));
     this.glows = new THREE.Points(gGeo, this.glowMat);
     this.glows.frustumCulled = false;
     this.glows.renderOrder = 3;
@@ -1012,12 +1016,20 @@ export class Traffic {
           car.stuck = 0;
           if (!this.trySpawn(car, pp, true)) { this.deactivate(car); continue; }
         }
-      } else if (Math.abs(car.speed) > 0.01 || car.air || Math.abs(car.slip || 0) > 0.01 || Math.abs(car.yawRate || 0) > 0.01) {
+      } else if (Math.abs(car.speed) > (car.rempler ? 0.3 : 0.01) || car.air || Math.abs(car.slip || 0) > (car.rempler ? 0.2 : 0.01) || Math.abs(car.yawRate || 0) > (car.rempler ? 0.1 : 0.01)) {
         // verlassenes / angefahrenes Auto rollt aus (in Teilschritten, damit es nicht durch Wände rutscht)
         const v = Math.hypot(car.speed, car.slip || 0);
         const steps = Math.min(4, Math.max(1, Math.ceil((v * dt) / 0.8)));
         for (let i = 0; i < steps; i++) this.physics(car, dt / steps, 0, 0, true);
         if (v > 2.5) this.hitPeople(car, npcs);
+      } else if (car.rempler && car.driver && !car.parked && !car.scene && !(car.dmg && (car.dmg.dead || car.dmg.fire))) {
+        car.speed = car.slip = car.yawRate = 0; // Fuß auf der Bremse
+        this.city.resume(car, dt); // Fahrer fährt nach dem Schreck weiter
+        if (!car.ai && car.versuch > 12 && !this.frustum.containsPoint(_p.set(car.x, 1, car.z))) { // hängt fest: außer Sicht neu einsetzen
+          car.versuch = 0;
+          if (!this.trySpawn(car, pp, true)) this.deactivate(car);
+          continue;
+        }
       }
       this.writeMatrices(car);
     }
@@ -1237,6 +1249,7 @@ export class Traffic {
     c.mode = 'free';
     c.plan = null;
     c.speed = 0;
+    c.rempler = false;
     if (c.parked && !this.dynamic.includes(c)) this.dynamic.push(c);
   }
 
@@ -1519,6 +1532,7 @@ export class Traffic {
     // Seitenneigung (SUV deutlich, Sportwagen kaum)
     const rollTarget = THREE.MathUtils.clamp(H.roll * 0.25 * sp * c.yawRate, -0.07, 0.07);
     c.roll = (c.roll || 0) + (rollTarget - (c.roll || 0)) * Math.min(1, dt * 6);
+    this.wand(c, t, safe, dt);
     // Boden: Hügel, Brücken, Bordsteine – über Kuppen hebt das Auto ab
     const land = this.vertical(c, dt);
     if (land > 7.5) this.landed(c, land);
@@ -1597,6 +1611,80 @@ export class Traffic {
       }
     }
     return worst;
+  }
+
+  /**
+   * Senkrechte Wände im Gelände (Kaimauer, Flussmauer, Stützmauer) von unten: Ragt eine Ecke des Autos in
+   * Boden, der weit über den Rädern liegt, prallt es ab, statt hinaufzuspringen.
+   */
+  wand(c, t, safe, dt) {
+    const W = this.world;
+    const yh = (c.y || 0) + 1.2;
+    const hoch = (c.y || 0) + 1.1;
+    const fx = Math.sin(c.heading);
+    const fz = Math.cos(c.heading);
+    const l = t.length / 2 - 0.15;
+    const w = t.width / 2 - 0.1;
+    // Wand heißt: Boden weit über den Rädern, und auf dem Weg von der Wagenmitte dorthin geht es senkrecht hinauf
+    const mitte = W.groundHeightAt(c.x, c.z, yh);
+    const zu = (x, z) => {
+      const g = W.groundHeightAt(x, z, yh);
+      if (g <= hoch) return false;
+      let vor = mitte;
+      for (let i = 1; i <= 5; i++) {
+        const q = i === 5 ? g : W.groundHeightAt(c.x + (x - c.x) * i * 0.2, c.z + (z - c.z) * i * 0.2, yh);
+        if (q - vor > 0.8) return true;
+        vor = q;
+      }
+      return false;
+    };
+    if (mitte > hoch + 0.3) { // Mitte schon in der Wand (sehr schnell): zurück auf die letzte freie Stelle
+      if (W.groundHeightAt(safe.x, safe.z, yh) > hoch + 0.3) { // von etwas anderem hineingeschoben: nächste freie Stelle
+        for (let q = 0.5; q < 5; q += 0.5) {
+          for (let k = 0; k < 12; k++) {
+            const x = c.x + Math.sin(k * 0.5236) * q;
+            const z = c.z + Math.cos(k * 0.5236) * q;
+            if (W.groundHeightAt(x, z, yh) > hoch) continue;
+            c.x = x; c.z = z; c.speed *= 0.5; c.slip = 0;
+            return;
+          }
+        }
+        return;
+      }
+      const nx = safe.x - c.x;
+      const nz = safe.z - c.z;
+      const n = Math.hypot(nx, nz) || 1;
+      c.x = safe.x; c.z = safe.z;
+      this.contact(c, null, c.x - (nx / n) * l, c.z - (nz / n) * l, nx / n, nz / n);
+      return;
+    }
+    for (const [a, b] of ECKEN) {
+      const lx = a * w;
+      const lz = b * l;
+      const px = c.x + fx * lz + fz * lx;
+      const pz = c.z + fz * lz - fx * lx;
+      if (!zu(px, pz)) continue;
+      // Richtung ins Freie: dorthin, wo der Boden rundum tief liegt
+      let nx = 0;
+      let nz = 0;
+      for (let k = 0; k < 8; k++) {
+        const ex = Math.sin(k * 0.7854);
+        const ez = Math.cos(k * 0.7854);
+        if (!zu(px + ex * 0.8, pz + ez * 0.8)) { nx += ex; nz += ez; }
+      }
+      let n = Math.hypot(nx, nz);
+      if (n < 0.3) { nx = c.x - px; nz = c.z - pz; n = Math.hypot(nx, nz) || 1; }
+      nx /= n;
+      nz /= n;
+      let tief = 0.1;
+      const max = 0.15 + Math.hypot(c.speed, c.slip || 0) * dt * 1.5;
+      while (tief < max && zu(px + nx * tief, pz + nz * tief)) tief += 0.1;
+      c.x += nx * tief;
+      c.z += nz * tief;
+      this.contact(c, null, px, pz, nx, nz);
+    }
+    // enger Spalt: nicht von der einen Wand in die andere schieben
+    if (W.groundHeightAt(c.x, c.z, yh) > hoch + 0.3) { c.x = safe.x; c.z = safe.z; }
   }
 
   /** Dach/Haube berührt die Unterseite einer Brücke (vorne, Mitte oder hinten)? */
@@ -1700,6 +1788,8 @@ export class Traffic {
     if (o.player) return;
     if (o.ai) {
       this.release(o);
+      o.rempler = true;
+      o.schreck = undefined;
       o.ai = false;
       o.mode = 'free';
       o.plan = null;
@@ -1953,10 +2043,30 @@ export class Traffic {
     const yh = (yHint || 0) + 1.2;
     _pose.roof = false;
     const ramp = c.onRoof ? 1 : 0;
-    const gF = this.groundAt(c.x + fx * hb, c.z + fz * hb, yh, ramp);
-    const gR = this.groundAt(c.x - fx * hb, c.z - fz * hb, yh, ramp);
-    const gL = this.groundAt(c.x + fz * ht, c.z - fx * ht, yh, ramp);
-    const gRt = this.groundAt(c.x - fz * ht, c.z + fx * ht, yh, ramp);
+    let gF = this.groundAt(c.x + fx * hb, c.z + fz * hb, yh, ramp);
+    let gR = this.groundAt(c.x - fx * hb, c.z - fz * hb, yh, ramp);
+    let gL = this.groundAt(c.x + fz * ht, c.z - fx * ht, yh, ramp);
+    let gRt = this.groundAt(c.x - fz * ht, c.z + fx * ht, yh, ramp);
+    _pose.stufe = false;
+    const lo = Math.min(gF, gR, gL, gRt);
+    const hi = Math.max(gF, gR, gL, gRt);
+    if (hi - lo > 0.3) {
+      // Kaikante, Mauer, Absatz: Was höher als erreichbar oder viel tiefer als die Wagenmitte liegt,
+      // trägt kein Rad – sonst gälte die Kante als Rampe und das Auto flöge in den Himmel.
+      const gM = this.groundAt(c.x, c.z, yh, ramp);
+      const kante = (g, d) => (Math.abs(g - gM) > KANTE * d + 0.5 ? gM + (g < gM ? -0.12 : 0) : g);
+      gF = kante(gF, hb); gR = kante(gR, hb); gL = kante(gL, ht); gRt = kante(gRt, ht);
+      // ein senkrechter Absatz (hoher Bordstein, Terrassenrand) ist keine Sprungschanze
+      const d = Math.abs(gF - gR);
+      if (d > 0.3) {
+        let vor = gR;
+        for (let i = -3; i <= 4; i++) {
+          const q = i === 4 ? gF : i === 0 ? gM : kante(this.groundAt(c.x + fx * hb * i * 0.25, c.z + fz * hb * i * 0.25, yh, ramp), hb * Math.abs(i) * 0.25);
+          if (Math.abs(q - vor) > Math.max(0.3, 0.45 * d)) _pose.stufe = true;
+          vor = q;
+        }
+      }
+    }
     _pose.y = Math.max((gF + gR) / 2, (gL + gRt) / 2);
     _pose.pitch = Math.atan2(gF - gR, t.base);
     _pose.roll = Math.atan2(gL - gRt, 2 * ht);
@@ -1995,6 +2105,8 @@ export class Traffic {
     let slopeVy = c.speed * Math.tan(g.pitch);
     // steile Dachwölbung ist keine Sprungschanze
     if (g.roof) slopeVy = THREE.MathUtils.clamp(slopeVy, -8, 8);
+    else if (g.stufe) slopeVy = THREE.MathUtils.clamp(slopeVy, -3, 3);
+    else if (slopeVy > MAX_STEIG) slopeVy = MAX_STEIG;
     let impact = 0;
     const k = Math.min(1, dt * 14);
     if (c.air) {

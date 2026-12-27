@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { imNebel } from './nebellicht.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RIMS, SPOILERS, LOWERING } from './tuning.js';
 
@@ -154,10 +155,10 @@ export function neonGroup(t, hex) {
   const L = t.length;
   const group = new THREE.Group();
   const col = new THREE.Color(hex);
-  const glow = new THREE.MeshBasicMaterial({
+  const glow = imNebel(new THREE.MeshBasicMaterial({
     map: neonTexture(), color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, toneMapped: false,
-  });
+  }));
   const plane = new THREE.PlaneGeometry(W * 2.3, L * 1.6);
   plane.rotateX(-Math.PI / 2);
   const pm = new THREE.Mesh(plane, glow);

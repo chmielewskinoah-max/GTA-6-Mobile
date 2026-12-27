@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { imNebel } from './nebellicht.js';
 import { planVillas } from './city/villas.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SITES, AIRFIELD, TURBINES, POND, GORGE, WORLD } from './layout.js';
@@ -944,10 +945,10 @@ export function buildOutskirts(scene, renderer, ctx) {
   const gGeo = new THREE.BufferGeometry();
   gGeo.setAttribute('position', new THREE.Float32BufferAttribute(glows.flatMap((g) => [g.x, g.y, g.z]), 3));
   gGeo.setAttribute('color', new THREE.Float32BufferAttribute(glows.flatMap((g) => g.c), 3));
-  const glowMat = new THREE.PointsMaterial({
+  const glowMat = imNebel(new THREE.PointsMaterial({
     map: TX.glowTexture(), size: 2.2, sizeAttenuation: true, vertexColors: true, transparent: true,
     blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
-  });
+  }));
   const glowPts = new THREE.Points(gGeo, glowMat);
   glowPts.visible = false;
   scene.add(glowPts);

@@ -14,6 +14,11 @@ const _b = {};
 const px = new Float32Array(N + 1);
 const pz = new Float32Array(N + 1);
 
+const _g = {};
+const _k = {};
+const _auto = { x: 0, y: 0, z: 0 };
+const HALT = 4;            // so lange steht ein angerempeltes Auto, bevor es weiterfährt (s)
+
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 export class CityDrivers {
@@ -84,7 +89,7 @@ export class CityDrivers {
       T.resetDamage(car);
       Object.assign(car, {
         active: true, ai: true, driver: true, locked: false, broken: false, player: false,
-        pitch: 0, groll: 0, air: false, vy: 0, road: null, steer: 0, plan: null, hold: null, block: null,
+        pitch: 0, groll: 0, air: false, vy: 0, road: null, steer: 0, plan: null, hold: null, block: null, hub: 0, rempler: false,
         speedF: 0.78 + r() * 0.24, speed: 5, x: p.x, z: p.z, y, stuck: 0,
       });
       this.enter(car, e, dir, s, lane);
@@ -114,8 +119,119 @@ export class CityDrivers {
     const a = this.H(p.x + fx, p.z + fz);
     const b = this.H(p.x - fx, p.z - fz);
     car.y = (a + b) / 2;
+    if (car.hub) { // nach einem Rempler vom Bordstein herunter: Höhe weich angleichen
+      car.y += car.hub;
+      car.hub = Math.abs(car.hub) < 0.01 ? 0 : car.hub * 0.92;
+    }
     car.pitch = Math.atan2(a - b, 2.8);
     car.groll = 0;
+  }
+
+  // ---------- Nach einem Rempler ----------
+
+  /**
+   * Angerempeltes Auto mit Fahrer: steht kurz, sucht dann einen Bogen zurück auf eine passende Spur und
+   * fährt weiter (sonst blieben die Autos quer auf der Kreuzung stehen und der Verkehr staute sich).
+   */
+  resume(car, dt) {
+    car.schreck = (car.schreck ?? HALT * (0.7 + this.T.rand() * 0.8)) - dt;
+    if (car.schreck > 0) return;
+    if (this.wayBack(car)) { car.schreck = undefined; car.versuch = 0; return; }
+    // kein Weg nach vorn frei: ein Stück zurücksetzen, wenn dahinter Platz ist, und noch einmal schauen
+    car.versuch = (car.versuch || 0) + 1;
+    car.schreck = 1.6;
+    if (car.versuch % 2 && this.clear(car, -1)) car.speed = -4.2;
+  }
+
+  /** Platz am Auto entlang (dir 1 vorn, −1 hinten)? */
+  clear(car, dir) {
+    const l = this.T.types[car.type].length / 2;
+    for (const d of [l + 0.6, l + 2.2, l + 3.6]) if (!this.empty(car, car.x + Math.sin(car.heading) * d * dir, car.z + Math.cos(car.heading) * d * dir)) return false;
+    return true;
+  }
+
+  /** Steht an dieser Stelle nichts im Weg (Mauern, Pfosten, stehende Autos) und ist es eben? */
+  empty(car, x, z) {
+    const T = this.T;
+    if (Math.abs(this.H(x, z) - (car.y || 0)) > 1.1) return false;
+    _auto.x = x; _auto.y = (car.y || 0) + 0.5; _auto.z = z;
+    T.world.resolveCollisions(_auto, 0.85, 1, 0);
+    if (Math.abs(_auto.x - x) + Math.abs(_auto.z - z) > 0.02) return false;
+    for (const l of [T.parked, T.cars]) for (const o of l) {
+      if (o === car || o.ai || !(o.parked || o.active) || Math.abs(o.x - x) > 5 || Math.abs(o.z - z) > 5 || Math.abs((o.y || 0) - (car.y || 0)) > 3) continue;
+      const hx = Math.sin(o.heading); const hz = Math.cos(o.heading); const dx = x - o.x; const dz = z - o.z; const t = T.types[o.type];
+      if (Math.abs(dx * hx + dz * hz) < t.length / 2 + 0.8 && Math.abs(dx * hz - dz * hx) < t.width / 2 + 0.85) return false;
+    }
+    return true;
+  }
+
+  wayBack(car) {
+    const net = this.net;
+    const fx = Math.sin(car.heading);
+    const fz = Math.cos(car.heading);
+    const list = [];
+    net.near(car.x, car.z, 24, (e, s) => {
+      if (s < e.m0 + 1 || s > e.len - e.m1 - 9) return false;
+      for (const dir of e.oneway ? [e.oneway] : [1, -1]) {
+        for (let i = 0; i < e.lanes.length; i++) {
+          const p = net.at(e, s, dir, e.lanes[i], _g);
+          const dx = p.x - car.x;
+          const dz = p.z - car.z;
+          const d = Math.hypot(dx, dz);
+          const f = dx * fx + dz * fz;
+          const c = p.tx * fx + p.tz * fz;
+          if (d < 7 || f < d * 0.45 || c < -0.35) continue;
+          list.push({ e, s, dir, lane: i, d, w: d * 0.12 + (1 - c) * 2 + (1 - f / d) * 3 });
+        }
+      }
+      return false;
+    });
+    list.sort((a, b) => a.w - b.w);
+    let tries = 0;
+    for (const q of list) {
+      if (tries >= 10) break;
+      if (!this.free(q.e, q.dir, q.lane, q.s, 9)) continue;
+      const T = this.arc(car, net.at(q.e, q.s, q.dir, q.e.lanes[q.lane], {}), fx, fz);
+      if (!T) continue;
+      tries++;
+      let ok = true;
+      for (let d = 1.5; d < T.len && ok; d += 1.4) { const p = net.onTurn(T, d, _k); ok = this.empty(car, p.x, p.z); }
+      if (!ok) continue;
+      const fwd = q.dir > 0;
+      T.cutB = fwd ? q.s : q.e.len - q.s;
+      Object.assign(car, {
+        ai: true, mode: 'turn', turn: T, t: 0, opt: { kind: 0, arm: { e: q.e, fwd } }, lb: q.lane, laneF: q.lane, laneI: q.lane,
+        speed: 0, slip: 0, yawRate: 0, drift: 0, spinOut: 0, air: false, vy: 0, road: null, hold: null, block: null, stuck: 0, wait: 0,
+        rempler: false, hub: (car.y || 0) - this.H(car.x, car.z), speedF: car.speedF || 0.85,
+      });
+      return true;
+    }
+    return false;
+  }
+
+  /** Bogen vom Auto zum Punkt q auf der Spur (wie net.turn), null wenn zu eng */
+  arc(car, q, fx, fz) {
+    const D = Math.hypot(q.x - car.x, q.z - car.z);
+    const k = D * 0.42;
+    const N = 14;
+    const T = { n: N + 1, x: new Float32Array(N + 1), z: new Float32Array(N + 1), s: new Float32Array(N + 1), len: 0, v: 4.2, cutA: 0, cutB: 0, p: { tx: fx, tz: fz }, q };
+    let h = 0;
+    for (let i = 0; i <= N; i++) {
+      const t = i / N;
+      const m = 1 - t;
+      T.x[i] = m * m * m * car.x + 3 * m * m * t * (car.x + fx * k) + 3 * m * t * t * (q.x - q.tx * k) + t * t * t * q.x;
+      T.z[i] = m * m * m * car.z + 3 * m * m * t * (car.z + fz * k) + 3 * m * t * t * (q.z - q.tz * k) + t * t * t * q.z;
+      if (!i) continue;
+      const dx = T.x[i] - T.x[i - 1];
+      const dz = T.z[i] - T.z[i - 1];
+      const l = Math.hypot(dx, dz);
+      T.s[i] = T.s[i - 1] + l;
+      const a = Math.atan2(dx, dz);
+      if (i > 1) { const w = a - h; if (Math.abs(Math.atan2(Math.sin(w), Math.cos(w))) > l / 3.4 + 0.02) return null; } // Wendekreis
+      h = a;
+    }
+    T.len = T.s[N];
+    return T;
   }
 
   /** Punkt auf dem Weg in der Entfernung d voraus */

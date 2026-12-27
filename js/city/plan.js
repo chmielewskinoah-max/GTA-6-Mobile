@@ -367,7 +367,9 @@ export const RIM = [];
     const a = outerCurb[i];
     const b = outerCurb[j];
     const offen = a[1] > 267 && b[1] > 267 && a[1] < 272 && Math.min(a[0], b[0]) > ZUFAHRT.x0 && Math.max(a[0], b[0]) < ZUFAHRT.x1 - 1;
-    RIM.push({ a, b, c: out[j], d: out[i], water: e >= 0 && !!FULL.edges[e].line.water, offen });
+    const water = e >= 0 && !!FULL.edges[e].line.water;
+    // kai: Uferstreifen ohne Gehweg – unter dem Nordkai gilt die Kaifläche, an der Mündung endet die Promenade am Strand
+    RIM.push({ a, b, c: out[j], d: out[i], water, offen, kai: water && (amNordkai(b[0], b[1]) || anMuendung(a[0], a[1])) });
   }
 }
 export const OUTER_CURB = outerCurb;
@@ -414,7 +416,7 @@ const mixed = new Map(); // Zelle → [Blocknummern / 'R'-Viereckindizes]
         let l = mixed.get(q);
         if (!l) { // was vorher die ganze Zelle füllte, gehört weiter dazu
           l = raster[q] >= 10 ? [raster[q] - 10] : [];
-          if (raster[q] === 3) { const r = RIM.findIndex((o) => !o.offen && inPoly([o.a, o.b, o.c, o.d], c + BOX.x0 + 0.5, d + BOX.z0 + 0.5)); if (r >= 0) l.push(-1 - r); }
+          if (raster[q] === 3) { const r = RIM.findIndex((o) => !o.offen && !o.kai && inPoly([o.a, o.b, o.c, o.d], c + BOX.x0 + 0.5, d + BOX.z0 + 0.5)); if (r >= 0) l.push(-1 - r); }
           mixed.set(q, l);
         }
         raster[q] = -1;
@@ -423,7 +425,7 @@ const mixed = new Map(); // Zelle → [Blocknummern / 'R'-Viereckindizes]
     }
   };
   fill(outerCurb, 1);
-  RIM.forEach((r) => { if (!r.offen) fill([r.a, r.b, r.c, r.d], 3, 0); });
+  RIM.forEach((r) => { if (!r.offen && !r.kai) fill([r.a, r.b, r.c, r.d], 3, 0); });
   // Fluss: beide Ufer sind versetzte Linien
   const rl = offset(river.P, river.hw);
   const rr = offset(river.P, -river.hw).reverse();
@@ -446,18 +448,21 @@ const mixed = new Map(); // Zelle → [Blocknummern / 'R'-Viereckindizes]
   }
   BLOCKS.forEach((b) => fill(b.poly, b.id + 10));
   // der Gehweg liegt auf dem Rand der Hafenfläche
-  for (const b of BLOCKS) if (b.slab) for (const r of RIM) if (!r.offen) fill([r.a, r.b, r.c, r.d], 3, b.id + 10);
+  for (const b of BLOCKS) if (b.slab) for (const r of RIM) if (!r.offen && !r.kai) fill([r.a, r.b, r.c, r.d], 3, b.id + 10);
   BLOCKS.forEach((b) => edge(b.poly, b.id));
-  RIM.forEach((r, i) => { if (!r.offen) edge([r.a, r.b, r.c, r.d], -1 - i); });
+  RIM.forEach((r, i) => { if (!r.offen && !r.kai) edge([r.a, r.b, r.c, r.d], -1 - i); });
 }
 
 /** Höhe des Hafenkais: eben, an der Hafenstraße eine Rampe auf Straßenhöhe (südlich der Straße ganz eben, an der offenen Lagerhalle kürzer) */
 export const SLAB_Y = 1.7;
+export const STELLPLATZ = 1.64;
 /** Länge der Auffahrt vom Straßenrand auf die Höhe des Kais */
 const AUFFAHRT = 17;
 export const slabHeight = (H, x, z) => {
   const halle = smooth(338, 347, z) * (1 - smooth(397, 406, z));
-  const h = lerp(H(Math.min(x, 556), z), SLAB_Y, Math.max(smooth(533.5, lerp(549, 541, halle), x), smooth(442, 456, z)));
+  let h = lerp(H(Math.min(x, 556), z), SLAB_Y, Math.max(smooth(533.5, lerp(549, 541, halle), x), smooth(442, 456, z)));
+  // Stellplatz des Tanklastzugs: eben, damit alle Räder aufstehen
+  if (z > 441 && z < 454 && x > 525 && x < 553) h = lerp(h, STELLPLATZ - CURB, smooth(441, 445, z) * (1 - smooth(450, 454, z)) * smooth(525, 529.5, x) * (1 - smooth(549, 553, x)));
   if (z > 290) return h;
   // Norden: Auffahrt von Westufer und Strandpromenade, an der Zufahrt auf den abgesenkten Bordstein
   const { d, x: rx, z: rz } = lageZu(NORDRAND, x, z);
@@ -469,7 +474,9 @@ export const kaiEben = (x, z) => (x > 556 || z > 457) && (z > 292 || lageZu(NORD
 /** Liegt der Punkt unter dem Rand des Gehwegs am Nordrand des Hafens? */
 export const unterGehweg = (x, z) => z < 274 && x < 630 && !(x > ZUFAHRT.x0 && x < ZUFAHRT.x1) && lageZu(NORDRAND, x, z).d < (x > ZUFAHRT.x1 ? 2 : 0.9);
 /** Stück des Randes (Gehweg, Ufermauer), das der Nordkai ersetzt */
-export const amNordkai = (x, z) => x > 628.6 && z > 248 && z < 262;
+/** Flussmündung am Strand, hinter dem Ende der Promenade */
+export function anMuendung(x, z) { return x > 645.9 && z > 212 && z < 236; }
+export function amNordkai(x, z) { return x > 628.6 && z > 248 && z < 262; }
 
 /** Brücke über dem Fluss: { line, d, x, z, tx, tz } wenn (x, z) auf Fahrbahn oder Brückengehweg liegt, sonst null */
 export function bridgeAt(x, z, m = 0) {

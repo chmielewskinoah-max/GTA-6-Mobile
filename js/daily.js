@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { imNebel } from './nebellicht.js';
 import { carsAt, peopleAt, liftsRun, groomersRun } from './schedule.js';
 import { ALPS } from './layout.js';
 import { beamTexture } from './textures.js';
@@ -96,7 +97,7 @@ export class Daily {
     // Pistenraupen
     this.crew = [];
     const list = rides?.list.filter((r) => r.kind === 'groomer') || [];
-    this.beamMat = new THREE.MeshBasicMaterial({ map: beamTexture(), color: 0xfff0cf, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 });
+    this.beamMat = imNebel(new THREE.MeshBasicMaterial({ map: beamTexture(), color: 0xfff0cf, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 }));
     const beamGeo = new THREE.PlaneGeometry(11, 24, 1, 6).rotateX(-Math.PI / 2).translate(0, 0.3, 14.6);
     list.forEach((r, i) => {
       const piste = ALPS.pistes.find((p) => p.n === ROUTES[i % ROUTES.length]);

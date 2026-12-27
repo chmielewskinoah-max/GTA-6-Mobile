@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { imNebel } from './nebellicht.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, cyl, paint, place } from './geom.js';
 import { canvasTexture, glowTexture } from './textures.js';
@@ -367,7 +368,7 @@ export class Festive {
       glows.push(new THREE.PlaneGeometry(8, 8).rotateX(-Math.PI / 2).translate(st.x - 2.6, gy(st.x - 2.6, st.z) + 0.05, st.z));
     }
     {
-      const glow = new THREE.Mesh(mergeGeometries(glows), new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0xffa64a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -10 }));
+      const glow = new THREE.Mesh(mergeGeometries(glows), imNebel(new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0xffa64a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -10 })));
       glow.renderOrder = 2;
       glow.userData.outdoor = true;
       scene.add(glow);

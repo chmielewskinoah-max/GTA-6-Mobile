@@ -1,4 +1,4 @@
-import { SEA, coastX } from './plan.js';
+import { AT, SEA, coastX, whatAt } from './plan.js';
 import { rgb } from './builder.js';
 import { railCollider } from './ground.js';
 import { buildLadders } from './ladders.js';
@@ -30,7 +30,12 @@ export function buildCoast(kit) {
       }
     }
     // Palmen am oberen Strand
-    for (let z = -340; z < 190; z += rnd(7, 19)) { const x = coastX(z) - rnd(50, 59); if (!skip(z) && sand(x, z) > -0.4) out.sandPalms.push([x, z, rnd(0.85, 1.3), sand(x, z)]); }
+    for (let z = -340; z < 190; z += rnd(7, 19)) { const x = coastX(z) - rnd(50, 59); if (skip(z) || sand(x, z) <= -0.4) continue;
+      const k = rnd(0.85, 1.3);
+      // nicht auf Fahrbahn oder Gehweg der Promenade
+      if ([[0, 0], [1.3, 0], [-1.3, 0], [0, 1.3], [0, -1.3]].some(([a, b]) => { const w = whatAt(x + a, z + b); return w === AT.ROAD || w === AT.WALK || w === AT.BRIDGE; })) continue;
+      out.sandPalms.push([x, z, k, sand(x, z)]);
+    }
     // Rettungstürme
     for (const [z, n] of [[-292, 1], [-168, 2], [22, 3], [142, 4]]) {
       const x = coastX(z) - 21; chunk(x, z); const y = sand(x, z); const F = frame(x, z, 0); const c = [COL[0], COL[2], COL[1], COL[3]][n - 1];

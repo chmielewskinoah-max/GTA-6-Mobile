@@ -389,6 +389,28 @@ export function buildRoadNetwork() {
       }
       return y;
     },
+    /**
+     * Gehweg am Hang (Panoramastraße): Er trägt auch dort, wo das Gelände darunter schon abfällt.
+     * Höhe oder null. road.steig[Seite] füllt buildRoadMeshes.
+     */
+    steigAt(x, z) {
+      const b = this.steigBox;
+      if (!b || x < b[0] || x > b[1] || z < b[2] || z > b[3] || !scan(flat, x, z)) return null;
+      let y = null;
+      for (let ri = 0; ri < nr; ri++) {
+        const r = list[ri];
+        if (!r.steig || bestD[ri] === Infinity) continue;
+        const e = bestD[ri] - bestW[ri];
+        if (e < 0 || e > GEHWEG) continue;
+        const i = bestI[ri];
+        const seite = (x - r.x[i]) * -r.tz[i] + (z - r.z[i]) * r.tx[i] > 0 ? 1 : 0;
+        const st = r.steig[seite];
+        if (!st[i] || (bestT[ri] < 0 && !st[i - 1]) || (bestT[ri] > 1 && !st[i + 1])) continue; // Enden
+        const h = r.y[i] + (r.y[i + 1] - r.y[i]) * Math.min(1, Math.max(0, bestT[ri])) + LAYER_Y[r.def.layer] + 0.035;
+        if (y === null || h > y) y = h;
+      }
+      return y;
+    },
     /** Abstand zur nächsten Brücke (für Bäume usw.). */
     bridgeDist(x, z) {
       if (!scan(decks, x, z)) return Infinity;
@@ -593,6 +615,39 @@ function pieces(i0, i1, max = 90) {
 }
 
 const LAYER_Y = [0.02, 0.03, 0.04, 0.05, 0.06];
+const GEHWEG = 2.6; // Breite der Gehwege im Umland
+
+/** Stützmauer unter der Außenkante eines Gehwegs, wo das Gelände daneben tiefer liegt (mit Stirnseiten). */
+function stuetzmauer(road, i0, i1, side, y0, heightAt) {
+  const pos = [];
+  const nor = [];
+  const uv = [];
+  const at = (i, o) => [road.x[i] - road.tz[i] * side * o, road.z[i] + road.tx[i] * side * o];
+  const quad = (a, ya, b, yb, u, v, n) => {
+    const P = [[a[0], ya, a[1], u, 0], [b[0], yb, b[1], v, 0], [a[0], ya - a[2], a[1], u, a[2]], [b[0], yb - b[2], b[1], v, b[2]]];
+    for (const k of side > 0 ? [0, 1, 2, 1, 3, 2] : [0, 2, 1, 1, 2, 3]) {
+      pos.push(P[k][0], P[k][1], P[k][2]);
+      nor.push(...n);
+      uv.push(P[k][3] / 2, -P[k][4] / 2);
+    }
+  };
+  const tief = (i, o) => { const p = at(i, o); const y = road.y[i] + y0; let t = 0; for (const q of [o, o + 0.5]) { const w = at(i, q); t = Math.max(t, y - heightAt(w[0], w[1])); } return [...p, t > 0.06 ? t + 0.35 : 0]; };
+  for (let i = i0; i < i1; i++) {
+    const a = tief(i, road.hw[i] + GEHWEG);
+    const b = tief(i + 1, road.hw[i + 1] + GEHWEG);
+    if (a[2] || b[2]) quad(a, road.y[i] + y0, b, road.y[i + 1] + y0, i * road.ds, (i + 1) * road.ds, [-road.tz[i] * side, 0, road.tx[i] * side]);
+  }
+  for (const [i, s] of [[i0, -1], [i1, 1]]) {
+    const a = tief(i, road.hw[i]);
+    const b = tief(i, road.hw[i] + GEHWEG);
+    a[2] = b[2] = Math.max(a[2], b[2]);
+    if (!b[2]) continue;
+    const y = road.y[i] + y0;
+    const n = [road.tx[i] * s, 0, road.tz[i] * s];
+    if (s > 0) quad(b, y, a, y, 0, GEHWEG, n); else quad(a, y, b, y, 0, GEHWEG, n);
+  }
+  return pos.length ? geometry(pos, nor, uv) : null;
+}
 
 /**
  * Baut alle Straßen-Meshes und gibt Kollisionen, Laternen und Gehwege zurück.
@@ -700,6 +755,12 @@ export function buildRoadMeshes(net, mats, put, heightAt) {
 
     // ---------- Gehwege, Laternen, Fußwege (Vorstadt) ----------
     if (def.walk) {
+      const hang = road.name === 'panorama';
+      if (hang) {
+        road.steig = [new Uint8Array(road.n), new Uint8Array(road.n)];
+        const b = net.steigBox = [Infinity, -Infinity, Infinity, -Infinity];
+        for (let i = 0; i < road.n; i++) { b[0] = Math.min(b[0], road.x[i] - 10); b[1] = Math.max(b[1], road.x[i] + 10); b[2] = Math.min(b[2], road.z[i] - 10); b[3] = Math.max(b[3], road.z[i] + 10); }
+      }
       for (const [w0, w1] of def.walk) {
         const s0 = w0 < 0 ? L + w0 : w0;
         const s1 = w0 < 0 ? L + w1 : Math.min(L, w1);
@@ -715,6 +776,11 @@ export function buildRoadMeshes(net, mats, put, heightAt) {
             return Math.abs(road.x[i] + rx * side * road.hw[i]) > 207.5 || Math.abs(road.z[i] + rz * side * road.hw[i]) > 207.5;
           };
           for (const [a, b] of runs(i1 - i0 + 1, (k) => clear(i0 + k), 3)) {
+            if (hang) {
+              for (let i = i0 + a; i < i0 + b; i++) road.steig[side > 0 ? 1 : 0][i] = 1;
+              const m = stuetzmauer(road, i0 + a, i0 + b, side, ly + 0.035, heightAt);
+              if (m) put(...mid(road, i0 + a, i0 + b), 'curb', mats.curb, m);
+            }
             for (const [c, d] of pieces(i0 + a, i0 + b)) {
               const inner = (i) => (side > 0 ? road.hw[i] : -road.hw[i] - 2.6);
               const outer = (i) => (side > 0 ? road.hw[i] + 2.6 : -road.hw[i]);

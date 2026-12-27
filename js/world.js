@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { imNebel } from './nebellicht.js';
 import { wetSurface } from './wet.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { teileEcken } from './sparsam.js';
@@ -296,8 +297,11 @@ export function buildWorld(scene, renderer) {
     const heightFn = (x, z) => {
       const h = plan.pads.influence(x, z, net.influence(x, z, x > -240 ? cityHeight(x, z) : carveWater(x, z, baseHeight(x, z))));
       // die Fahrbahn selbst bleibt exakt auf Straßenhöhe (Grundstücke daneben dürfen sie nicht anheben)
-      const r = net.nearest(x, z, 3);
-      return r ? h + (r.y - h) * (1 - smooth(0, 3, r.edge)) : h;
+      // (mit Gehweg: auch der liegt auf Straßenhöhe auf, erst dahinter fällt oder steigt das Gelände)
+      const r = net.nearest(x, z, 5.4);
+      if (!r) return h;
+      const g = r.road.def.walk && r.road.def.walk[0][1] > 1e8 ? 3 : 0;
+      return h + (r.y - h) * (1 - smooth(g, g ? 5.4 : 3, r.edge));
     };
 
     // Bodenfarben (Vertexfarben × neutrale Bodentextur)
@@ -345,7 +349,7 @@ export function buildWorld(scene, renderer) {
         // Strand: heller Sand, zum Wasser hin nass und dunkler
         const d = x - coastX(z);
         const s = smooth(-66 + 8 * vnoise(x / 9, z / 9), -52, d) * (1 - smooth(3.5, 6, h)) * (1 - smooth(-560, -640, z) * 0.0);
-        if (s > 0) tc.lerp(sc.set('#e6d3a3').lerp(MUD, 0.45 * smooth(-3.0, -4.2, h)).lerp(sc2.set('#5f7f7a'), smooth(-4.4, -8, h)), s);
+        if (s > 0) tc.lerp(sc.set('#e6d3a3').lerp(MUD, 0.45 * smooth(-3.0, -4.2, h)).lerp(sc2.set('#4f5c4e'), smooth(-4.05, -4.9, h)), s);
       }
       if (x > 496 && x < 616 && z > 440 && z < 566) {
         // Rand der Hafenfläche: Schotter, der nach außen in Wiese und Sand übergeht
@@ -444,7 +448,7 @@ export function buildWorld(scene, renderer) {
       },
     });
 
-    const FLAT = /^(c[A-Z]|h[SBX]|road|mark|sidewalk|curb|lot|dirtLot|field|reeds|glassIn)/; // werfen keine Schatten
+    const FLAT = /^(c[A-Z]|h[SBXG]|road|mark|sidewalk|curb|lot|dirtLot|field|reeds|glassIn)/; // werfen keine Schatten
     const meshes = [];
     for (const b of ob.values()) {
       const geo = teileEcken(mergeGeometries(b.geos));
@@ -454,6 +458,7 @@ export function buildWorld(scene, renderer) {
       m.receiveShadow = true;
       m.name = b.key;
       m.castShadow = !FLAT.test(b.key);
+      if (b.key.startsWith('hHN')) (nightLights.masts ||= []).push(m);
       m.matrixAutoUpdate = false;
       scene.add(m);
       const o = { m, x0: b.ci * b.cell, z0: b.cj * b.cell, x1: (b.ci + 1) * b.cell, z1: (b.cj + 1) * b.cell, far: b.key.startsWith('hD') ? (b.key === 'hDH' && b.cj === 5 ? 95 : 170) : b.key.startsWith('hS') ? 260 : Infinity }; // feine Hausteile nur in der Nähe
@@ -569,10 +574,10 @@ export function buildWorld(scene, renderer) {
   // Bauart 0: moderner Mast mit Ausleger, 1: alte Laterne (Altstadt, Park, Kai)
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x3a3d42, roughness: 0.45, metalness: 0.7 });
   const headMat = new THREE.MeshBasicMaterial({ color: 0x333333 });
-  const poolMat = new THREE.MeshBasicMaterial({
+  const poolMat = imNebel(new THREE.MeshBasicMaterial({
     map: TX.glowTexture(), color: 0xffc98a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending,
     depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8,
-  });
+  }));
   // Lichtkegel auf dem Boden (nur nachts sichtbar), für beide Bauarten ein Netz; dazu die großen der Lichtmasten am Hafen
   const bigPools = outer.city.houses.live.pools || [];
   const pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(11, 11).rotateX(-Math.PI / 2), poolMat, lampSpots.length + bigPools.length);
@@ -603,7 +608,7 @@ export function buildWorld(scene, renderer) {
       dummy.position.set(0, 0, out).applyMatrix4(dummy.matrix);
       dummy.position.y = y + 0.02;
       dummy.rotation.set(0, 0, 0);
-      if (x > -215 && Math.abs(lampH(x, z) - y) < 0.6) {
+      if (x > -215 && Math.abs(lampH(x, z) + CURB - y) < 0.03) { // Laterne am Gehweg (auf Kai, Plätzen und Steg gilt die Höhe der Laterne)
         const px = dummy.position.x;
         const pz = dummy.position.z;
         dummy.position.y = lampH(px, pz) + CURB + 0.02;
@@ -746,6 +751,8 @@ export function buildWorld(scene, renderer) {
     if (deck !== null && deck > h && y >= deck - 1.5) return deck;
     const v = outer.plan.villas.deckAt(x, z, y); // Terrassen am Villenhügel
     if (v !== null && v > h) return v;
+    const steig = net.steigAt(x, z); // Gehweg am Hang mit Stützmauer
+    if (steig !== null && steig > h) return steig;
     return fieldTop(x, z, h + skiPlan.surfaceAt(x, z));
   }
 

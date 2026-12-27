@@ -1,6 +1,7 @@
 import { polyCollider } from '../polybox.js';
 import { rgb } from './builder.js';
 import { wagenKit } from './fahrzeuge.js';
+import { STELLPLATZ } from './plan.js';
 import { FARBE } from './hafenteile.js';
 
 // Tanklager südlich der Einfahrt: Schutzwall mit Übersteigtreppe, zwei große Tanks (einer mit Wendeltreppe bis
@@ -149,13 +150,13 @@ export function buildTanks(kit, T, S, Y) {
     hit(x - 0.25, x + 0.25, 459.8, BR.z - 0.9, -1, 1.2);
     B.at(x - 1, 465.6); T.decal('feuer', [x - 0.24, Y + 1.7, 465.6], [0, 0, 1], [0, 1, 0], 0.6, 0.6); T.block('stahl', x - 0.21, 465.6, 0, 1, 0.62, 0.03, Y + 1.39, Y + 2.01, FARBE.zink); T.pipe('stahl', [x - 0.2, Y, 465.6], [x - 0.2, Y + 1.5, 465.6], 0.03, 6, FARBE.zink);
   }
-  // Leuchten: Mast im Süden, Flutlicht am Tank
-  (live.pools ||= []).push([541, 451, 13, Y], [540.6, 480, 13, Y], [599, 462, 11, Y]); live.lamps.push([519.4, 476, Math.PI / 2, Y, 0], [546.6, 490, -Math.PI / 2, Y, 0]);
+  // Leuchten: am Westrand der Umfahrt und innen am Schutzwall (nicht auf der Fahrbahn), Flutlicht am Tank
+  (live.pools ||= []).push([541, 451, 13, Y], [540.6, 480, 13, Y], [599, 462, 11, Y]); live.lamps.push([516.6, 476, Math.PI / 2, Y, 0], [543.7, 487.6, Math.PI / 2, Y, 0]);
   tanklaster(540.8, 447.2);
 
   /** Tanklastzug mit langer Haube, fährt nach Osten; x = Sattelplatte */
   function tanklaster(x, z) {
-    const W = wagenKit(kit, T, Y - 0.06); const F = W.lokal(x, z, [1, 0]); W.melde('tankzug', x, z, [1, 0]);
+    const W = wagenKit(kit, T, STELLPLATZ - 0.015); const F = W.lokal(x, z, [1, 0]); W.melde('tankzug', x, z, [1, 0]);
     for (const s of [-1, 1]) T.decal('tankzug', F.p(-5.2, s * 1.214, 2.34), [s, 0, 0], [0, 1, 0], 2.9, 0.34);
     F.stop(-9.7, 0.95, 1.2, -1, 3.4); F.stop(0.95, 3.95, 1.1, -1, 3.2); F.stop(3.95, 6.2, 1.2, -1, 1.95);
   }

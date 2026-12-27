@@ -60,16 +60,16 @@ export function buildTerminal(kit, T, Y) {
     F.stop(6.95, 9.7, 1.25, -1, 3.7); F.stop(3.4, 6.95, 1.2, -1, 1.1); F.stop(-6.2, -1.5, 1.2, -1, 1.42);
   }
 
-  /** Lichtmast, 24 m, mit Kranz aus sechs Flutern */
+  /** Lichtmast, 24 m, mit Kranz aus sechs Flutern. Key 'hHN': wirft nur Schatten, solange die Lampen aus sind */
   function mast(x, z, a0) {
-    B.at(x, z); const h = 24;
-    T.block('beton', x, z, 1, 0, 1.3, 1.3, Y, Y + 0.45, FARBE.beton); T.drum('stahl', x, z, [[0.34, Y + 0.45], [0.3, Y + 6], [0.22, Y + 15], [0.15, Y + h]], 12, FARBE.zink);
+    B.at(x, z); const h = 24; const N = { key: 'hHN' };
+    T.block('beton', x, z, 1, 0, 1.3, 1.3, Y, Y + 0.45, FARBE.beton); T.drum('stahl', x, z, [[0.34, Y + 0.45], [0.3, Y + 6], [0.22, Y + 15], [0.15, Y + h]], 12, FARBE.zink, N);
     T.block('stahl', x, z - 0.3, 1, 0, 0.34, 0.06, Y + 1.0, Y + 1.9, tone(FARBE.zink, 0.8), { key: 'hDH' }); T.number(Math.round(x) % 9, [x, Y + 2.5, z + 0.335], [1, 0, 0], [0, 1, 0], 0.5, [0.15, 0.15, 0.16]);
-    T.ring('stahl', [x, Y + h - 0.2, z], [0, 1, 0], 1.15, 0.05, 18, 6, FARBE.zink, { key: 'hH' });
+    T.ring('stahl', [x, Y + h - 0.2, z], [0, 1, 0], 1.15, 0.05, 18, 6, FARBE.zink, N);
     for (let i = 0; i < 6; i++) {
       const w = a0 + (i / 6) * Math.PI * 2; const c = Math.cos(w); const s = Math.sin(w);
-      T.pipe('stahl', [x, Y + h - 0.2, z], [x + c * 1.15, Y + h - 0.2, z + s * 1.15], 0.035, 5, FARBE.zink);
-      const a = [x + c * 1.15, Y + h - 0.05, z + s * 1.15]; const b = [x + c * 1.5, Y + h - 0.4, z + s * 1.5]; T.balken('stahl', a, b, 0.62, 0.42, FARBE.eisen);
+      T.pipe('stahl', [x, Y + h - 0.2, z], [x + c * 1.15, Y + h - 0.2, z + s * 1.15], 0.035, 5, FARBE.zink, N);
+      const a = [x + c * 1.15, Y + h - 0.05, z + s * 1.15]; const b = [x + c * 1.5, Y + h - 0.4, z + s * 1.5]; T.balken('stahl', a, b, 0.62, 0.42, FARBE.eisen, N);
       const n = [c * 0.71, -0.71, s * 0.71]; const r = [-s, 0, c]; const o = [c * 0.71, 0.71, s * 0.71]; const m = [0, 1, 2].map((k) => b[k] + n[k] * 0.015); const q = (e, t) => [0, 1, 2].map((k) => m[k] + r[k] * e * 0.27 + o[k] * t * 0.17); B.quad('hG', q(1, -1), q(-1, -1), q(-1, 1), q(1, 1), [1, 0.97, 0.88]);
     }
     hit(x - 0.65, x + 0.65, z - 0.65, z + 0.65, Y - 1, Y + 0.45); hit(x - 0.3, x + 0.3, z - 0.3, z + 0.3, Y, Y + h, { cam: false });

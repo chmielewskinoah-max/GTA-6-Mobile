@@ -20,6 +20,19 @@ const PH = (1 + Math.sqrt(5)) / 2;
 const ECK = [[-1, PH, 0], [1, PH, 0], [-1, -PH, 0], [1, -PH, 0], [0, -1, PH], [0, 1, PH], [0, -1, -PH], [0, 1, -PH], [PH, 0, -1], [PH, 0, 1], [-PH, 0, -1], [-PH, 0, 1]].map((p) => p.map((v) => v / Math.hypot(1, PH)));
 const FL = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
 
+/** Kantige Felsbrocken; y = Bodenhöhe an der Stelle */
+export function steinKit(kit, T, y) {
+  const { B, colliders, rnd, tone, pick } = kit;
+  const FELS = ['#cfc9bc', '#b9b5ac', '#ded6c6', '#a9a69f', '#d2c6b4'].map(rgb);
+  /** kantiger Brocken: verbeultes Zwanzigeck, r = halbe Größe, sy = flach; fest = Hindernis */
+  return (x, z, r, { sy = 0.72, tief = 0.35, key = 'hH', fest = r > 0.55, h = y(x, z) } = {}) => {
+    B.at(x, z); const c = tone(pick(FELS), rnd(0.88, 1.12)); const a = rnd(0, 6.28); const ca = Math.cos(a); const sa = Math.sin(a); const sx = rnd(0.85, 1.3); const y0 = h + r * sy * (1 - 2 * tief);
+    const P = ECK.map(([px, py, pz]) => { const k = r * rnd(0.82, 1.14); const qx = px * k * sx; const qz = pz * k; return [x + qx * ca - qz * sa, y0 + py * k * sy, z + qx * sa + qz * ca]; });
+    for (const [i, j, k] of FL) { if (Math.max(P[i][1], P[j][1], P[k][1]) < h - 0.6) continue; const u = 0.35 * r; T.face('beton', P[i], P[j], P[k], P[k], c, { key, uv: [0, 0, u, 0, u / 2, u, u / 2, u] }); }
+    if (fest) { const w = r * 0.78; colliders.push({ minX: x - w * sx, maxX: x + w * sx, minZ: z - w, maxZ: z + w, minY: h - 2, maxY: y0 + r * sy * 0.72, cam: false }); }
+  };
+}
+
 /** Büsche und Beete mit Bordstein auf der Kaifläche */
 export function gruenKit(kit, T) {
   const { B, H, rnd, pick, tone, bag } = kit;
@@ -74,14 +87,7 @@ export function buildShore(kit, T, Y) {
   rand(X0, 446, X0, S, -1, 0, () => false);
 
   // ---------------------------------------------------------- Steine
-  const FELS = ['#cfc9bc', '#b9b5ac', '#ded6c6', '#a9a69f', '#d2c6b4'].map(rgb);
-  /** kantiger Brocken: verbeultes Zwanzigeck, r = halbe Größe, sy = flach; fest = Hindernis */
-  const stein = (x, z, r, { sy = 0.72, tief = 0.35, key = 'hH', fest = r > 0.55, h = y(x, z) } = {}) => {
-    B.at(x, z); const c = tone(pick(FELS), rnd(0.88, 1.12)); const a = rnd(0, 6.28); const ca = Math.cos(a); const sa = Math.sin(a); const sx = rnd(0.85, 1.3); const y0 = h + r * sy * (1 - 2 * tief);
-    const P = ECK.map(([px, py, pz]) => { const k = r * rnd(0.82, 1.14); const qx = px * k * sx; const qz = pz * k; return [x + qx * ca - qz * sa, y0 + py * k * sy, z + qx * sa + qz * ca]; });
-    for (const [i, j, k] of FL) { if (Math.max(P[i][1], P[j][1], P[k][1]) < h - 0.6) continue; const u = 0.35 * r; T.face('beton', P[i], P[j], P[k], P[k], c, { key, uv: [0, 0, u, 0, u / 2, u, u / 2, u] }); }
-    if (fest) { const w = r * 0.78; colliders.push({ minX: x - w * sx, maxX: x + w * sx, minZ: z - w, maxZ: z + w, minY: h - 2, maxY: y0 + r * sy * 0.72, cam: false }); }
-  };
+  const stein = steinKit(kit, T, y);
   // Steinwurf an der Ostecke, wo das Land steil ins Wasser fällt
   for (let i = 0; i < 46; i++) { const x = 604.9 + rnd(0, 7.5); const z = rnd(507.5, 538); if (z < 509 && x < 606) continue; stein(x, z, rnd(0.7, 1.5) * (x > 609 ? 1.15 : 1), { tief: 0.3 }); }
   for (let i = 0; i < 30; i++) { const z = 538 + rnd(0, 26); stein(603 - (z - 538) * 0.55 + rnd(-3, 4), z, rnd(0.3, 0.95)); }

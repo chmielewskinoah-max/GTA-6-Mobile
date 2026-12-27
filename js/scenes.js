@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { imNebel } from './nebellicht.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { inTown } from './city/where.js';
 import { buildTemplate } from './character.js';
@@ -120,7 +121,7 @@ export class Scenes {
     const bar = [tint(box(1.15, 0.05, 0.3), '#1c1d20'), tint(box(0.3, 0.12, 0.26).translate(0, 0.085, 0), '#e9ecef')];
     for (const s of [-1, 1]) bar.push(tint(box(0.4, 0.13, 0.27).translate(s * 0.37, 0.09, 0), '#1f4fd8'));
     this.bar = mesh(mergeGeometries(bar), mat);
-    this.blueMat = new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0x2a5cff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+    this.blueMat = imNebel(new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0x2a5cff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }));
     this.blue = mesh(new THREE.PlaneGeometry(17, 17).rotateX(-Math.PI / 2), this.blueMat);
     this.blue.renderOrder = 2;
     this.roof = this.roofOf(SUV);

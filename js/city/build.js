@@ -64,6 +64,7 @@ function houseMaterials(renderer, nightLights) {
   return {
     hH: hafen.teile,
     hDH: hafen.teile,
+    hHN: hafen.teile, // Lichtmasten: nachts ohne Schatten
     hB: hafen.boden,
     hS: signMaterial(renderer, canvasTexture),
     hX: new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.2, roughness: 0.06, metalness: 0.3, depthWrite: false }),
@@ -91,15 +92,34 @@ function water(bag) {
   const y = SEA;
   const rect = (x0, z0, x1, z1) => bag.quad('cWater', [x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0]);
   for (let x = 560; x < 4400; x += x < 1000 ? 220 : 850) for (let z = -3400; z < 3400; z += 850) rect(x, z, x + (x < 1000 ? 220 : 850), z + 850);
-  rect(-165, -300, -20, -170);
+  const SEE = [-165, -300, -20, -170];
+  rect(...SEE);
+  // Der Fluss endet genau am Rand von Meer und See: Zwei Wasserflächen übereinander sähe man als helle Streifen
+  const halb = (Q, i, w, s) => { // Vieleck an einer Geraden schneiden (Achse i, Wert w, Seite s)
+    const out = [];
+    Q.forEach((p, k) => {
+      const q = Q[(k + 1) % Q.length];
+      const d = (p[i] - w) * s;
+      const e = (q[i] - w) * s;
+      if (d >= 0) out.push(p);
+      if (d * e < 0) out.push(p.map((v, n) => v + (q[n] - v) * (d / (d - e))));
+    });
+    return out;
+  };
+  const flaeche = (Q) => { for (let i = 1; i + 1 < Q.length; i += 2) bag.quad('cWater', Q[0], Q[i], Q[i + 1], Q[Math.min(i + 2, Q.length - 1)]); };
   const P = resample(RIVER_LINE, 8);
   const A = offset(P, -RIVER_HW - 20);
   const B = offset(P, RIVER_HW + 20);
   for (let i = 0; i + 1 < P.length; i++) {
     const w = P[i][1] < -108 ? 1 : (RIVER_HW + 0.1) / (RIVER_HW + 20);
     const m = (a, p) => [p[0] + (a[0] - p[0]) * w, y, p[1] + (a[1] - p[1]) * w];
-    if (P[i][0] > 600) continue;
-    bag.quad('cWater', m(B[i], P[i]), m(B[i + 1], P[i + 1]), m(A[i + 1], P[i + 1]), m(A[i], P[i]));
+    let Q = halb([m(B[i], P[i]), m(B[i + 1], P[i + 1]), m(A[i + 1], P[i + 1]), m(A[i], P[i])], 0, 560, -1);
+    for (const [k, v, s] of [[0, SEE[0], -1], [0, SEE[2], 1], [2, SEE[1], -1], [2, SEE[3], 1]]) {
+      const aussen = halb(Q, k, v, s);
+      if (aussen.length > 2) flaeche(aussen);
+      Q = halb(Q, k, v, -s);
+      if (Q.length < 3) break;
+    }
   }
 }
 

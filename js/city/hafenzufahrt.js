@@ -3,7 +3,8 @@ import { rgb } from './builder.js';
 import { FARBE } from './hafenteile.js';
 import { aufDreiecken, kaiGrund } from './hafenplan.js';
 import { CURB } from './plan.js';
-import { gruenKit } from './suedufer.js';
+import { mulberry32 } from '../textures.js';
+import { gruenKit, steinKit } from './suedufer.js';
 
 // Nordrand des Hafens: Zufahrt von der Strandpromenade mit Hafenschild, Grünstreifen am Gehweg und
 // Sitzplätze am Nordkai. Umriss: NORDRAND, ZUFAHRT und NORDKAI in streets.js, Linien am Boden: hafenboden.js.
@@ -53,5 +54,16 @@ export function buildEntry(kit, T, Y) {
   for (const z of [257.6, 261.6]) live.props.push(['bench', 645.4, z, Math.PI / 2, kai(645.4, z)]);
   live.props.push(['bench', 638.8, 267, 0.38, kai(638.8, 267)], ['trash', 645.6, 259.6, Math.PI / 2, kai(645.6, 259.6)], ['raeder', 632.4, 259.8, Math.PI / 2, kai(632.4, 259.8)]);
   for (const [x, z] of [[640.6, 256.2], [636.2, 256], [614.6, 284.6]]) live.props.push(['kuebel', x, z, 0, kai(x, z)]);
+  // ---------- Steinwurf an der Flussmündung: Am Ende der Promenade fällt der Strand steil ins Wasser
+  {
+    const R = mulberry32(4711); const eigen = (a, b) => a + (b - a) * R();
+    const stein = steinKit({ ...kit, rnd: eigen, pick: (L) => L[(R() * L.length) | 0] }, T, () => 0);
+    for (let x = 646.5; x < 653; x += eigen(0.9, 1.3)) { // oben auf der Kante
+      stein(x, 227.15 + eigen(-0.2, 0.2), eigen(0.6, 0.9), { h: Math.max(-4.3, -0.5 - Math.max(0, x - 647.4) * 1.05), tief: 0.42 });
+    }
+    for (const [z0, h, x0] of [[228.7, -3.3, 646.2], [229.5, -4.15, 645.6], [230.5, -4.5, 646.4]]) for (let x = x0; x < 653.4; x += eigen(1.1, 1.6)) { // am Wasser
+      stein(x, z0 + eigen(-0.25, 0.25), eigen(0.8, 1.2), { h: h - Math.max(0, x - 650) * 0.25, tief: 0.4, key: 'hH' });
+    }
+  }
   void Y;
 }
