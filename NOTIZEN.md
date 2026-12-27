@@ -895,7 +895,8 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - **Wer die Beine anders bewegt, gewinnt**: Der FigRig vergleicht die Beinwinkel des Spielgerüsts mit `W.mark`. Hat jemand anders sie
   gedreht (Einsteigen, Ski, Hinfallen, Fotopose), gilt die Vorgabe nicht mehr. Danach blendet der Gang in 0,16 s wieder ein.
 - **Schrittgeräusche**: `rig.anim.phase` hat dieselbe Bedeutung wie früher (linker Fuß setzt bei 0,65 π auf).
-- **Gelände**: je Bild wird der Boden unter einem Fuß abgefragt (`supportBelow`). Höhensprünge der Figur (Stufen) gleicht `step` weich aus.
+- **Gelände**: je Bild wird der Boden unter einem Fuß abgefragt (`supportBelow`). `base` ist die weiche
+  Bodenhöhe unter der Hüfte (Welt), damit sie an Bordsteinen und Stufen nicht hüpft; der schwingende Fuß schaut ein Stück voraus.
 - **Saum**: `saumL`/`saumR` sind zwei Hilfsgelenke am Oberschenkel (nur in kopf.fig, siehe export.py). Beugt sich die Hüfte, schiebt der FigRig
   sie nach vorn – sonst staucht sich das Hemd in der Leiste.
 

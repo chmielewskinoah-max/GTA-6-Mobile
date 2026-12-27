@@ -69,11 +69,10 @@ export class Gang {
     this.lead = 'L';        // vorderes Bein im Sprung
     this.crouch = 0; this.crouchV = 0; // Landung abfedern
     this.turn = 0; this.heading = null;
-    this.step = 0;          // Höhensprung (Stufe), der gerade ausgeglichen wird
+    this.low = 0;           // so viel tiefer (oder höher) als die Figur ist der Boden, dem die Hüfte folgt
+    this.base = 0;          // dieselbe Höhe in der Welt
     this.gy = { L: 0, R: 0, first: true }; // Bodenhöhe unter den Füßen (Welt)
     this.slope = 0;
-    this.wasGround = true;
-    this.lastY = null;
     this.tick = 0;
     this.end = {};
     this.out = { z: 0, y: 0, pitch: 0, toe: 0 };
@@ -263,7 +262,7 @@ export class Gang {
       F.toe = toe;
       F.yaw = yaw;
     }
-    this.floor(dt, o, m);
+    this.floor(dt, o, m, fL);
 
     // ---- Becken
     const k = 1 - air;
@@ -272,7 +271,7 @@ export class Gang {
     const cr = this.crouch;
     const run = soft(2.2, 4.5, vs);
     let y = mix(this.len - 0.0055 + breath * 0.0012, this.height(fL), m) - cr;
-    y += this.low * k + this.step;
+    y += this.low;
     // Vorlage beim Beschleunigen und Bremsen, Neigung in die Kurve
     const push = clamp(this.az * 0.0125, -0.13, 0.17) * k;
     const armed = Math.max(rig.armL.grip?.w || 0, rig.armR.grip?.w || 0);
@@ -335,20 +334,12 @@ export class Gang {
   }
 
   /** Boden unter den Füßen: Schrägen, Stufen, Bordsteine */
-  floor(dt, o, m) {
+  floor(dt, o, m, fL) {
     const { W, gy } = this;
     const flat = !o.ground || !o.onGround;
-    // Höhensprung der Figur (Stufe hinauf/hinab) nicht mitmachen, sondern weich nachziehen
-    if (this.lastY !== null && o.onGround && this.wasGround && !flat) {
-      const dy = o.y - this.lastY;
-      if (Math.abs(dy) > 0.035 + this.vs * dt * 0.7 && Math.abs(dy) < 0.6) this.step -= dy;
-    }
-    this.lastY = o.y;
-    this.wasGround = o.onGround;
-    this.step = clamp(damp(this.step, 0, 11, dt), -0.4, 0.4);
     if (flat) {
       gy.first = true;
-      this.low = 0;
+      this.low = damp(this.low, 0, 14, dt);
       this.slope = damp(this.slope, 0, 10, dt);
       return;
     }
@@ -361,9 +352,12 @@ export class Gang {
     for (const s of ['L', 'R']) {
       if (!gy.first && (this.tick & 1) === (s === 'L' ? 0 : 1)) continue; // je Bild nur ein Fuß
       const p = W[s].p;
-      gy[s + 't'] = o.y + clamp(at(p.x, p.z + 0.05), -0.3, 0.3);
+      let h = at(p.x, p.z + 0.05);
+      // der schwingende Fuß schaut voraus und hebt sich vor Bordsteinen und Stufen rechtzeitig
+      if (m > 0.5 && this.fwd > 0.5 && (s === 'L' ? fL : (fL + 0.5) % 1) > this.g.D) h = Math.max(h, at(p.x, p.z + 0.16 + 0.045 * this.vs));
+      gy[s + 't'] = o.y + clamp(h, -0.3, 0.3);
     }
-    if (gy.first) { gy.L = gy.Lt; gy.R = gy.Rt; gy.first = false; }
+    if (gy.first) { gy.L = gy.Lt; gy.R = gy.Rt; gy.first = false; this.base = o.y + this.low; }
     // Neigung in Blickrichtung (nur auf glattem Gelände, nicht an Stufen)
     if ((this.tick & 3) === 0) {
       const a = at(0, 0.3);
@@ -371,7 +365,7 @@ export class Gang {
       this.slopeT = Math.abs(a + b) < 0.035 ? clamp((a - b) / 0.6, -0.5, 0.5) : 0;
     }
     this.slope = damp(this.slope, this.slopeT || 0, 10, dt);
-    const rate = 1 - Math.exp(-(10 + 3 * this.vs) * dt);
+    const rate = 1 - Math.exp(-(20 + 5 * this.vs) * dt);
     const l = {};
     for (const s of ['L', 'R']) {
       gy[s] += (gy[s + 't'] - gy[s]) * rate;
@@ -379,7 +373,11 @@ export class Gang {
       W[s].p.y += l[s];
       W[s].pitch += Math.atan(this.slope);
     }
-    this.low = Math.min(l.L, l.R) * mix(0.95, 0.75, m);
+    // Körperhöhe folgt dem tieferen Fuß, aber weich (Höhensprünge der Figur an Stufen macht die Hüfte nicht mit)
+    this.base += this.slope * this.vz * dt;
+    this.base = damp(this.base, o.y + Math.min(l.L, l.R) * mix(0.95, 0.75, m), 13 + 1.6 * this.vs, dt);
+    this.base = o.y + clamp(this.base - o.y, -0.35, 0.35);
+    this.low = this.base - o.y;
   }
 
   /** Absprung und Landung erkennen */
