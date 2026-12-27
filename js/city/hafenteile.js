@@ -165,7 +165,7 @@ export function hafenKit({ B, V, tone, rnd, pick, colliders }) {
 
 /** Name → [u0, v0, u1, v1] im gemeinsamen Bogen */
 export const SCHILD = {};
-const BOGEN = [2048, 1152];
+const BOGEN = [2048, 1472];
 
 const LIST = [];
 const add = (name, w, h, draw) => LIST.push({ name, w, h, draw });
@@ -234,6 +234,15 @@ add('tafel', 190, 230, (g, w, h, R) => { kreide(g, w, h, R); text(g, 'HEUTE', w 
 add('auktion', 300, 170, (g, w, h) => { g.fillStyle = '#15191b'; g.beginPath(); g.roundRect(0, 0, w, h, 8); g.fill(); text(g, 'LOS 14 · HERING', w / 2, 32, 27, '#ffb84a', w - 24); text(g, '42 KG', 76, 82, 40, '#7dff9a', 130); text(g, '1,85', 214, 82, 54, '#ff5b46', 130); g.fillStyle = '#ffb84a'; for (let i = 0; i < 24; i++) g.fillRect(14 + i * 11.5, 122, 8, i < 15 ? 26 : 5); });
 add('kuehl', 200, 56, (g, w, h) => { plate(g, w, h, '#f2efe6', '#1f5c9c'); text(g, 'KÜHLRAUM', w / 2, h / 2 + 2, 34, '#1f5c9c', w - 26); });
 add('steg', 260, 64, (g, w, h) => { plate(g, w, h, '#1d4f6e', '#f3f0e4'); text(g, 'BOOTSSTEG', w / 2, h / 2 + 2, 38, '#f3f0e4', w - 30); });
+// Seebrücke: Tafeln am Eingangsbogen
+const bogenschild = (g, w, h, oben, unten) => {
+  g.fillStyle = '#a83a30'; g.fillRect(0, 0, w, h); g.strokeStyle = '#f0d488'; g.lineWidth = 5; g.beginPath(); g.roundRect(9, 9, w - 18, h - 18, 16); g.stroke();
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.font = '700 92px Georgia, "Times New Roman", serif'; g.lineWidth = 9; g.strokeStyle = '#4a1512'; g.strokeText(oben, w / 2 + 3, h * 0.42 + 4, w - 70); g.fillStyle = '#fbf0d4'; g.fillText(oben, w / 2, h * 0.42, w - 70);
+  g.font = 'italic 600 30px Georgia, "Times New Roman", serif'; g.fillStyle = '#f0cf86'; g.fillText(unten, w / 2, h * 0.79, w - 90);
+  for (const s of [-1, 1]) { g.fillStyle = '#e8c878'; g.beginPath(); for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2 - Math.PI / 2; const r = i % 2 ? 9 : 22; g.lineTo(w / 2 + s * (w / 2 - 44) + Math.cos(a) * r, h * 0.79 + Math.sin(a) * r); } g.fill(); }
+};
+add('bogen', 720, 156, (g, w, h) => bogenschild(g, w, h, 'SEEBRÜCKE', 'Riesenrad  ·  Buden  ·  Café am Meer'));
+add('bogen2', 720, 156, (g, w, h) => bogenschild(g, w, h, 'AUF WIEDERSEHEN', 'Bis bald an der Strandpromenade'));
 // Flecken und Spuren am Boden (weich)
 const soft = (g, x, y, rx, ry, a, col = '18,16,14') => { g.save(); g.translate(x, y); g.scale(rx, ry); const q = g.createRadialGradient(0, 0, 0, 0, 0, 1); q.addColorStop(0, `rgba(${col},${a})`); q.addColorStop(0.6, `rgba(${col},${a * 0.7})`); q.addColorStop(1, `rgba(${col},0)`); g.fillStyle = q; g.fillRect(-1, -1, 2, 2); g.restore(); };
 for (let k = 0; k < 3; k++) add(`oel${k}`, 160, 160, (g, w, h, R) => { for (let i = 0; i < 9; i++) { const r = 12 + R() * 30; soft(g, 50 + R() * 60, 50 + R() * 60, r, r * (0.7 + R() * 0.5), 0.25 + R() * 0.3); } for (let i = 0; i < 24; i++) { const r = 1.5 + R() * 4; soft(g, 14 + R() * 132, 14 + R() * 132, r, r, 0.6); } });

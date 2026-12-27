@@ -191,6 +191,13 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Seebrücke (0.73.0)** – der Steg mit dem Riesenrad ist neu gebaut, im Stil alter Seebäder
+  - **190 m lang**, die Plattform am Ende ist gut doppelt so groß (64 × 60 m). Auf halber Strecke liegt ein **Budenplatz**
+  - **Eingangsbogen** mit zwei Türmchen, Kupferdächern, Fahnen und Glühbirnen; das Schild leuchtet nachts
+  - **Echte Holzbohlen**, eine Fahrspur in der Mitte, weißes Geländer mit goldenen Kugeln, Laternen mit drei Glaskugeln, **Lichterketten** über dem ganzen Steg
+  - **Unterbau zum Anschauen**: Pfähle, Balken und Streben, unten vom Wasser dunkel; man kann darunter hindurchschwimmen
+  - **Treppen zum Strand** auf beiden Seiten, ein **Angelsteg** dicht über dem Wasser und drei Leitern aus dem Wasser
+  - Autos kommen weiter durch den Bogen hinauf, jetzt über eine sanfte Rampe. Die Seebrücke ist auch auf der Karte zu sehen
 - **Aufgeräumt (0.72.0)** – Fehler, die auf den iPad-Bildern zu sehen waren
   - Autos werden an Kaikanten und Ufermauern nicht mehr in den Himmel geschleudert: Sie prallen an der Mauer ab.
   - Am Villenhügel steckt kein Auto mehr halb im Gehweg. Der Rand hat jetzt eine Stützmauer und trägt überall.
@@ -593,6 +600,7 @@ js/city/houses.js   Häuser je Viertel: Baustile, Höhen, Eckhäuser, Hochhäuse
 js/city/lots.js, plots.js  Grundstücke entlang der Straßen, freigehaltene Plätze (Werkstatt, Waffenläden)
 js/city/villas.js   Villenhügel: Grundstücke, Villen, Aussichtsplatz, Sternwarte
 js/city/sights.js, parks.js, coast.js  Besondere Orte, Parks und Strand
+js/city/stegplan.js, seebruecke.js  Seebrücke: Lageplan mit Höhen, Bau (Bohlen, Pfähle, Geländer, Bogen, Lichterketten)
 js/city/harbor.js   Hafen: Kaimauer und Hallen; ruft Boden, Ufer, Kräne, Terminal, Schiff, Fischereihafen und Leuchtturm auf
 js/city/hafenplan.js  Lageplan: Bodenbelag, Schiffsplatz, Verschiebung des Containerpiers, Tor
 js/city/hafenboden.js  Fahrspuren, Pfeile, Parkplätze, Kranschienen, Rinnen, Flicken

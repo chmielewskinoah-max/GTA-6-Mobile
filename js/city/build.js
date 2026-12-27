@@ -66,7 +66,7 @@ function houseMaterials(renderer, nightLights) {
     hDH: hafen.teile,
     hHN: hafen.teile, // Lichtmasten: nachts ohne Schatten
     hB: hafen.boden,
-    hS: signMaterial(renderer, canvasTexture),
+    ...schilder(renderer, nightLights),
     hX: new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.2, roughness: 0.06, metalness: 0.3, depthWrite: false }),
     hF: facadeMaterial(renderer, nightLights.city),
     hR: wetSurface(new THREE.MeshStandardMaterial({ map: roofTexture(renderer), vertexColors: true, roughness: 0.95 }), { puddles: 0.5 }),
@@ -76,6 +76,15 @@ function houseMaterials(renderer, nightLights) {
     hW: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, metalness: 0.1 }),
     hD: bounceLight(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }), nightLights.city),
   };
+}
+
+/** Aufschriften: einfache (hS) und beleuchtete Tafeln (hL) aus demselben Bogen */
+function schilder(renderer, nightLights) {
+  const hS = signMaterial(renderer, canvasTexture);
+  const hL = hS.clone();
+  Object.assign(hL, { emissive: new THREE.Color(0xfff0d8), emissiveMap: hS.map, emissiveIntensity: 0 });
+  nightLights.windows.push(hL);
+  return { hS, hL };
 }
 
 /** Fenster und Lampen, die nachts in ihrer eigenen Farbe leuchten */

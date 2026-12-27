@@ -7,6 +7,7 @@
 //     Entstehen erst, wenn sie gebraucht werden, und bleiben im Zwischenspeicher.
 //  3. Pro Bild: Kacheln gedreht zeichnen, dazu Pfeil, Norden und Symbole.
 
+import { RAND, PIER } from './city/stegplan.js';
 import { BOX, RIVER_LINE, RIVER_HW, LAKE, coastX, riverDist, lakeDist, nearCity } from './city/plan.js';
 import { drawWaypoint, ROUTE_COLOR, ROUTE_EDGE } from './navi.js';
 import { WORLD, AIRFIELD, POND, GORGE, ALPS } from './layout.js';
@@ -190,6 +191,14 @@ export class Minimap {
     g.lineWidth = 1.6;
     g.stroke();
     if (!near) return;
+    if (hit(PIER.x0, PIER.x1, PIER.z - 31, PIER.z + 31)) { // Seebrücke
+      path([...RAND.map(([x, v]) => [x, PIER.z + v]), ...[...RAND].reverse().map(([x, v]) => [x, PIER.z - v])], true);
+      g.fillStyle = '#c8a878';
+      g.fill();
+      g.strokeStyle = '#7d6242';
+      g.lineWidth = 1.2;
+      g.stroke();
+    }
     // Straßen: erst alle Ränder, dann die Fahrbahnen
     for (const pass of [0, 1]) {
       g.strokeStyle = pass ? COL.road : COL.roadCase;

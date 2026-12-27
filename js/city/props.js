@@ -117,3 +117,16 @@ export function lanternGeometry() {
     head: new THREE.CylinderGeometry(0.19, 0.12, 0.42, 6).translate(0, 3.9, 0),
   };
 }
+
+/** Laterne der Seebrücke: Gusseisen mit Sockel, zwei geschwungenen Armen und drei Milchglaskugeln (Köpfe) */
+export function pierLantern() {
+  const c = (r0, r1, h, y, n = 8, x = 0) => new THREE.CylinderGeometry(r0, r1, h, n).translate(x, y + h / 2, 0);
+  const G = [c(0.2, 0.24, 0.16, 0, 8), c(0.13, 0.19, 0.34, 0.16, 8), c(0.15, 0.15, 0.06, 0.5, 8), c(0.055, 0.085, 2.6, 0.56, 8), c(0.1, 0.1, 0.05, 1.3, 8), c(0.1, 0.06, 0.12, 3.1, 8), c(0.045, 0.05, 0.62, 3.2, 6), c(0.11, 0.05, 0.1, 3.8, 8)];
+  for (const s of [-1, 1]) {
+    const bogen = new THREE.QuadraticBezierCurve3(new THREE.Vector3(s * 0.05, 3.18, 0), new THREE.Vector3(s * 0.5, 2.92, 0), new THREE.Vector3(s * 0.56, 3.42, 0));
+    G.push(new THREE.TubeGeometry(bogen, 6, 0.026, 5), c(0.1, 0.05, 0.09, 3.4, 8, s * 0.56));
+    G.push(new THREE.TorusGeometry(0.11, 0.018, 4, 8).translate(s * 0.2, 3.3, 0));
+  }
+  const kugel = (x, y, r) => new THREE.SphereGeometry(r, 10, 7).translate(x, y, 0);
+  return { pole: mergeGeometries(G.map((g) => (g.index ? g.toNonIndexed() : g))), head: mergeGeometries([kugel(0, 4.08, 0.2), kugel(-0.56, 3.65, 0.17), kugel(0.56, 3.65, 0.17)]) };
+}

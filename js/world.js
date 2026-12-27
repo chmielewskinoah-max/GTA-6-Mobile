@@ -29,7 +29,8 @@ import { buildCity, cityGround } from './city/build.js';
 import { PLOTS } from './city/plots.js';
 import { HOME_AT, SLABS } from './city/streets.js';
 import { streetSide } from './city/street.js';
-import { CITY_PROPS, lanternGeometry } from './city/props.js';
+import { CITY_PROPS, lanternGeometry, pierLantern } from './city/props.js';
+import { stegAt } from './city/stegplan.js';
 
 // Setzt die Welt zusammen: Stadt (js/city/), rundherum Gelände mit Hügeln, Straßen und
 // dem Umland (terrain.js, roads.js, outskirts.js), dazu Werkstatt, Laternen und Stadtmöbel.
@@ -448,7 +449,7 @@ export function buildWorld(scene, renderer) {
       },
     });
 
-    const FLAT = /^(c[A-Z]|h[SBXG]|road|mark|sidewalk|curb|lot|dirtLot|field|reeds|glassIn)/; // werfen keine Schatten
+    const FLAT = /^(c[A-Z]|h[SLBXG]|road|mark|sidewalk|curb|lot|dirtLot|field|reeds|glassIn)/; // werfen keine Schatten
     const meshes = [];
     for (const b of ob.values()) {
       const geo = teileEcken(mergeGeometries(b.geos));
@@ -461,7 +462,7 @@ export function buildWorld(scene, renderer) {
       if (b.key.startsWith('hHN')) (nightLights.masts ||= []).push(m);
       m.matrixAutoUpdate = false;
       scene.add(m);
-      const o = { m, x0: b.ci * b.cell, z0: b.cj * b.cell, x1: (b.ci + 1) * b.cell, z1: (b.cj + 1) * b.cell, far: b.key.startsWith('hD') ? (b.key === 'hDH' && b.cj === 5 ? 95 : 170) : b.key.startsWith('hS') ? 260 : Infinity }; // feine Hausteile nur in der Nähe
+      const o = { m, x0: b.ci * b.cell, z0: b.cj * b.cell, x1: (b.ci + 1) * b.cell, z1: (b.cj + 1) * b.cell, far: b.key.startsWith('hD') ? (b.key === 'hDH' && b.cj === 5 ? 95 : 170) : /^h[SL]/.test(b.key) ? 260 : Infinity }; // feine Hausteile nur in der Nähe
       if (o.far < Infinity) { // echte Ausdehnung: der Hafen teilt seine Teile anders ein als in Kacheln
         geo.computeBoundingBox();
         const q = geo.boundingBox;
@@ -585,17 +586,19 @@ export function buildWorld(scene, renderer) {
   pools.visible = false;
   scene.add(pools);
   const lantern = lanternGeometry();
+  const kugeln = pierLantern(); // Seebrücke: drei Kugeln auf grünem Gusseisen
+  const gussMat = new THREE.MeshStandardMaterial({ color: 0x2b5a53, roughness: 0.5, metalness: 0.35 });
   const lampH = outer.city.H;
   let poolN = 0;
   const thin = (r0, r1, h, y) => new THREE.CylinderGeometry(r0, r1, h, 4, 1, true).translate(0, y, 0);
-  const lampFar = [mergeGeometries([thin(0.05, 0.09, 5.9, 2.95), new THREE.BoxGeometry(0.3, 0.12, 1.55).translate(0, 5.85, 0.8)]), mergeGeometries([thin(0.05, 0.1, 3.6, 1.8), thin(0.04, 0.24, 0.22, 4.2)])];
-  for (const [kind, geo, headGeo2, height, out] of [[0, lampGeo, new THREE.BoxGeometry(0.26, 0.04, 0.5).translate(0, 5.78, 1.3), 6, 1.3], [1, lantern.pole, lantern.head, 4.3, 0]]) {
+  const lampFar = [mergeGeometries([thin(0.05, 0.09, 5.9, 2.95), new THREE.BoxGeometry(0.3, 0.12, 1.55).translate(0, 5.85, 0.8)]), mergeGeometries([thin(0.05, 0.1, 3.6, 1.8), thin(0.04, 0.24, 0.22, 4.2)]), mergeGeometries([thin(0.06, 0.12, 4.0, 2.0), new THREE.BoxGeometry(1.1, 0.05, 0.05).translate(0, 3.5, 0)])];
+  for (const [kind, geo, headGeo2, height, out] of [[0, lampGeo, new THREE.BoxGeometry(0.26, 0.04, 0.5).translate(0, 5.78, 1.3), 6, 1.3], [1, lantern.pole, lantern.head, 4.3, 0], [2, kugeln.pole, kugeln.head, 4.4, 0]]) {
     const list = lampSpots.filter((q) => (q[4] || 0) === kind);
     if (!list.length) continue;
-    const poles = instPools.add({ n: list.length, cy: height / 2, r: height * 0.58, lod: 78, receive: false, parts: [{ hi: geo, lo: lampFar[kind], mat: poleMat, shadow: true }] });
+    const poles = instPools.add({ n: list.length, cy: height / 2, r: height * 0.58, lod: 78, receive: false, parts: [{ hi: geo, lo: lampFar[kind], mat: kind === 2 ? gussMat : poleMat, shadow: true }] });
     const heads = new THREE.InstancedMesh(headGeo2, headMat, list.length); // leuchtende Köpfe
     scene.add(heads);
-    const piece = paintGeo(geo.clone(), '#3a3d42'); // Laternen brechen ab, wenn ein Auto schnell genug dagegen fährt
+    const piece = paintGeo(geo.clone(), kind === 2 ? '#2b5a53' : '#3a3d42'); // Laternen brechen ab, wenn ein Auto schnell genug dagegen fährt
     list.forEach(([x, z, rot, y], i) => {
       dummy.position.set(x, y, z);
       dummy.rotation.y = rot;
@@ -687,7 +690,9 @@ export function buildWorld(scene, renderer) {
     };
     const [city, air, ski] = liveSpots.flags;
     for (const s of [-1, 1]) poleAt(city, home.door.x + Math.sin(home.rot) * 1.2 + Math.cos(home.rot) * s * 5.2, home.door.z + Math.cos(home.rot) * 1.2 - Math.sin(home.rot) * s * 5.2, 6.5, { art: 'split', c: ['#23262b', '#e6c26a', '#f4efe2'] });
-    (outer.city.houses.live.flags || []).forEach((f, i) => poleAt(city, f.x, f.z, f.h, f.fix ? { art: 'split', c: ['#a8412f', '#f7f3ea', '#e6b43a'], yy: f.y } : [{ art: 'tri', c: ['#1f4f7a', '#f7f3ea', '#e6b43a'] }, { art: 'split', c: ['#e6b43a', '#1f4f7a', '#f7f3ea'] }][i % 2]));
+    const seebruecke = (outer.city.houses.live.flags || []).filter((f) => f.steg); // eigene Masten auf Bohlen und Türmen
+    seebruecke.forEach((f, i) => { city.push({ x: f.x, z: f.z, y: f.y + f.h, base: f.steg === 2 ? null : f.y, w: f.steg === 2 ? 1.5 : 2.1, h: f.steg === 2 ? 0.9 : 1.3, art: i % 2 ? 'split' : 'tri', c: i % 2 ? ['#c8452f', '#f7f3ea', '#2f6f68'] : ['#2f6f68', '#f7f3ea', '#c8452f'] }); if (f.steg === 1) colliders.push({ minX: f.x - 0.09, maxX: f.x + 0.09, minZ: f.z - 0.09, maxZ: f.z + 0.09, minY: f.y - 1, maxY: f.y + f.h, cam: false, camPush: true }); });
+    (outer.city.houses.live.flags || []).filter((f) => !f.steg).forEach((f, i) => poleAt(city, f.x, f.z, f.h, f.fix ? { art: 'split', c: ['#a8412f', '#f7f3ea', '#e6b43a'], yy: f.y } : [{ art: 'tri', c: ['#1f4f7a', '#f7f3ea', '#e6b43a'] }, { art: 'split', c: ['#e6b43a', '#1f4f7a', '#f7f3ea'] }][i % 2]));
     for (let k = 0; k < 3; k++) poleAt(air, -977.5, 22 + k * 3.4, 8, [{ art: 'tri', c: ['#20456b', '#f4f4f0', '#e8862e'] }, { art: 'split', c: ['#e8862e', '#20456b', '#bfe4ff'] }, { art: 'tri', c: ['#f4f4f0', '#20456b', '#f4f4f0'] }][k]);
     air.push({ x: -1058, z: -230, y: AIRFIELD.y + 6.6, base: null, art: 'sock', c: ['#ff7a1c', '#f7f3ea'] });
     const sq = outer.plan.ski.square;
@@ -749,6 +754,8 @@ export function buildWorld(scene, renderer) {
     const h = terrain.heightAt(x, z);
     const deck = net.deckAt(x, z);
     if (deck !== null && deck > h && y >= deck - 1.5) return deck;
+    const steg = stegAt(x, z); // Seebrücke
+    if (steg !== null && steg > h && y >= steg - 1.5) return steg;
     const v = outer.plan.villas.deckAt(x, z, y); // Terrassen am Villenhügel
     if (v !== null && v > h) return v;
     const steig = net.steigAt(x, z); // Gehweg am Hang mit Stützmauer

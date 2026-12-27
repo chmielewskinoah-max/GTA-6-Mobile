@@ -31,6 +31,7 @@ const LAYOUT = {
   hHN: { uv: 2, tint: 3, lay: 1 },      // Lichtmasten: nachts ohne Schatten
   hB: { uv: 2, tint: 3, lay: 1 },       // dasselbe flach auf dem Boden (Linien, Schienen, Kanten), kein Schatten
   hX: { color: 3 },                     // klares Fensterglas (Kran, Schiff), kein Schatten
+  hL: { uv: 2, color: 3 },              // Aufschriften, die nachts leuchten
   hS: { uv: 2, color: 3 },              // Aufschriften und Flecken (hafenteile.js), durchsichtig
 };
 

@@ -1,17 +1,15 @@
-import { AT, SEA, coastX, whatAt } from './plan.js';
+import { AT, coastX, whatAt } from './plan.js';
 import { rgb } from './builder.js';
-import { railCollider } from './ground.js';
 import { buildLadders } from './ladders.js';
 import { buildHarbor } from './harbor.js';
-import { frame, HELL, HOLZ, GRAU, DUNKEL, ROT, TAU } from './sights.js';
+import { buildSeebruecke } from './seebruecke.js';
+import { PIER } from './stegplan.js';
+import { frame, HELL, HOLZ, GRAU, DUNKEL, TAU } from './sights.js';
 
 // Küste: Strand mit Seebrücke und Riesenrad. Der Hafen steht in harbor.js.
 
-/** Seebrücke: Achse z, Deckhöhe, Anfang, Plattform mit dem Riesenrad */
-export const PIER = { z: -56, y: 1.62, x0: 621.5, x1: 742, w: 11, end: 40, wheel: { x: 768, r: 18.5 } };
-
 export function buildCoast(kit) {
-  const { B, colliders, H, rnd, V, prism, place, solid, live, ngon, tone, spire, beam, out } = kit;
+  const { B, colliders, H, rnd, prism, place, solid, live, ngon, tone, spire, out } = kit;
   const sand = (x, z) => H(x, z);
   const COL = ['#d1493a', '#2f7fb5', '#e9b53c', '#3f9a78', '#f1efe8', '#7b5aa6'].map(rgb);
 
@@ -69,50 +67,10 @@ export function buildCoast(kit) {
     place('strand', 'Stadtstrand', 664, -150, '🏖️');
   }
 
-  // -------------------------------------------------------------- Seebrücke mit Riesenrad
-  {
-    const { z, y, x0, x1, w, end } = PIER;
-    const wood = tone(HOLZ, 1.25);
-    const deck = (ax, bx, hw, dz = 0) => {
-      const n = Math.max(1, Math.round((bx - ax) / 6));
-      for (let i = 0; i < n; i++) { const p = ax + ((bx - ax) * i) / n; const q = ax + ((bx - ax) * (i + 1)) / n; B.at(p, z); const c = tone(wood, i % 2 ? 0.96 : 1.04);
-        B.quad('hP', [p, y, z + dz + hw], [q, y, z + dz + hw], [q, y, z + dz - hw], [p, y, z + dz - hw], c); B.quad('hP', [p, y - 0.5, z + dz - hw], [q, y - 0.5, z + dz - hw], [q, y - 0.5, z + dz + hw], [p, y - 0.5, z + dz + hw], tone(HOLZ, 0.5));
-        for (let k = 1; k < 6; k++) { const u = p + ((q - p) * k) / 6; B.quad('hD', [u, y + 0.012, z + dz + hw], [u + 0.05, y + 0.012, z + dz + hw], [u + 0.05, y + 0.012, z + dz - hw], [u, y + 0.012, z + dz - hw], tone(HOLZ, 0.7)); }
-        for (const s of [-1, 1]) for (const f of hw > 12 ? [1, 0.35] : [1]) { const zz = z + dz + s * hw * 0.92 * f; const lo = Math.max(SEA - 9, sand(p + 1, zz) - 1); B.cyl(p + 1, zz, 0.28, 0.28, lo, y - 0.4, 7, tone(HOLZ, 0.6), 'hP', false); colliders.push({ minX: p + 0.7, maxX: p + 1.3, minZ: zz - 0.3, maxZ: zz + 0.3, minY: lo, maxY: y - 0.5, cam: false }); }
-        for (const s of [-1, 1]) { const zz = z + dz + s * hw; const [a, b] = s > 0 ? [p, q] : [q, p]; B.quad('hP', [a, y - 0.5, zz], [b, y - 0.5, zz], [b, y, zz], [a, y, zz], tone(HOLZ, 0.8)); } }
-      colliders.push({ minX: ax, maxX: bx, minZ: z + dz - hw, maxZ: z + dz + hw, minY: y - 0.5, maxY: y, cam: false });
-    };
-    const rail = (p, q) => {
-      const l = Math.hypot(q[0] - p[0], q[1] - p[1]); const ux = (q[0] - p[0]) / l; const uz = (q[1] - p[1]) / l; const n = Math.ceil(l / 2.4); const W = HELL; B.at(p[0], p[1]);
-      for (let i = 0; i <= n; i++) B.box(p[0] + ux * l * (i / n), p[1] + uz * l * (i / n), ux, uz, 0.1, 0.1, y - 0.1, y + 1.08, W);
-      for (const h of [0.35, 0.7, 1.05]) B.box((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, ux, uz, l, 0.06, y + h - 0.06, y + h, W, h > 1 ? 'hP' : 'hD', true);
-      for (let s = 0; s < l; s += 12) { const e = Math.min(l, s + 12); railCollider(colliders, [p[0] + ux * s, p[1] + uz * s], [p[0] + ux * e, p[1] + uz * e], y, y, 1.05); }
-    };
-    const hw = w / 2; const e0 = x1; const e1 = x1 + end; const eh = 21;
-    deck(x0, x1, hw); deck(e0, e1, eh);
-    // Rampe vom Gehweg
-    for (let i = 0; i < 4; i++) { const h = y - 0.09 * (4 - i); const P = [[x0 - 1.6 + i * 0.4, z - hw], [x0, z - hw], [x0, z + hw], [x0 - 1.6 + i * 0.4, z + hw]]; B.at(x0, z); prism(P, h - 0.4, h, wood, { hit: true }); }
-    rail([x0 + 1, z - hw], [x1, z - hw]); rail([x0 + 1, z + hw], [x1, z + hw]);
-    rail([e0, z - hw], [e0, z - eh]); rail([e0, z + hw], [e0, z + eh]); rail([e0, z - eh], [e1, z - eh]); rail([e0, z + eh], [e1, z + eh]); rail([e1, z - eh], [e1, z + eh]);
-    for (let x = x0 + 9; x < x1; x += 15) { live.lamps.push([x, z - hw + 0.5, 0, y, 1], [x + 7.5, z + hw - 0.5, 0, y, 1]); live.props.push(['bench', x + 4, z - hw + 0.8, Math.PI, y], ['bench', x + 11, z + hw - 0.8, 0, y]); }
-    for (const [x, d] of [[e0 + 4, -19], [e0 + 4, 19], [e1 - 4, -19], [e1 - 4, 19]]) live.lamps.push([x, z + d, 0, y, 1]);
-    // Kioske mit gestreiften Dächern
-    for (const [x, d, c, rot] of [[672, -3.4, COL[0], 0], [704, 3.4, COL[1], Math.PI], [e0 + 7, -14, COL[3], 0], [e0 + 7, 14, COL[2], Math.PI], [e0 + 15, -16, COL[1], 0]]) {
-      const F = frame(x, z + d, rot); B.at(x, z); const P = F.rect(0, 0, 4, 2.6); prism(P, y, y + 2.5, rgb('#f0e8d6'), { hit: true });
-      const q = F.p(0, 1.32); B.box(q[0], q[1], F.c, F.s, 3, 0.08, y + 1.05, y + 2.15, rgb('#efc77a'), 'hG'); const t = F.p(0, 1.5); B.box(t[0], t[1], F.c, F.s, 3.3, 0.5, y + 0.98, y + 1.05, HOLZ, 'hP', true);
-      for (let i = 0; i < 8; i++) { const u0 = -2.3 + (i * 4.6) / 8; const u1 = u0 + 4.6 / 8; const cc = i % 2 ? HELL : c; const a = (u, v, h) => V(F.p(u, v), h); B.quad('hP', a(u0, 2.3, y + 2.35), a(u1, 2.3, y + 2.35), a(u1, 0, y + 3.1), a(u0, 0, y + 3.1), cc); B.quad('hP', a(u1, -1.6, y + 2.5), a(u0, -1.6, y + 2.5), a(u0, 0, y + 3.1), a(u1, 0, y + 3.1), cc); B.quad('hP', a(u1, 2.3, y + 2.33), a(u0, 2.3, y + 2.33), a(u0, 0, y + 3.08), a(u1, 0, y + 3.08), tone(cc, 0.7)); }
-    }
-    // Stützen des Riesenrads (das Rad dreht sich, sightslive.js)
-    const wx = PIER.wheel.x; const r = PIER.wheel.r; const hub = y + r + 3.4; B.at(wx, z); const W = rgb('#e8ecee');
-    for (const s of [-1, 1]) { for (const d of [-9.5, 9.5]) { const p = [wx + s * 3.4, y, z + d]; const q = [wx + s * 2.0, hub, z]; beam(p, q, 0.42, W); colliders.push({ minX: p[0] - 0.6, maxX: p[0] + 0.6, minZ: p[2] - 0.8, maxZ: p[2] + 0.8, minY: y - 1, maxY: y + 4 }); } beam([wx + s * 2.75, y + 9, z - 5.6], [wx + s * 2.75, y + 9, z + 5.6], 0.2, W); }
-    prism(ngon(wx, z, 0.1, 4), hub, hub + 0.01, W); beam([wx - 2.4, hub, z], [wx + 2.4, hub, z], 0.6, ROT);
-    { const F = frame(wx, z, 0); prism(F.rect(0, 0, 7, 7), y, y + 0.5, tone(HOLZ, 0.95), { hit: true }); }
-    live.wheel = { x: wx, y: hub, z, r };
-    place('riesenrad', 'Riesenrad', wx, z, '🎡');
-  }
-
+  buildSeebruecke(kit); // Seebrücke mit Riesenrad: seebruecke.js
   buildHarbor(kit); // Hafen: harbor.js
   // Segelboote draußen
   for (let i = 0; i < 9; i++) live.boats.push({ kind: 'segel', x: 800 + (i % 3) * 95 + rnd(-30, 30), z: -420 + i * 105 + rnd(-30, 30), rot: rnd(0, 6), drift: 40 + rnd(0, 40) });
+  for (const b of live.boats) if (b.kind === 'segel' && Math.hypot(b.x - 780, b.z - PIER.z) < b.drift + 70) b.x = 780 + b.drift + 90; // Abstand zur Seebrücke
   buildLadders(B);
 }

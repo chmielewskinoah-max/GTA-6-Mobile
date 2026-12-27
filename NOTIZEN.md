@@ -1087,6 +1087,20 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - **Schatten:** Key `hHN` (Lichtmasten) wirft nur Schatten, solange die Lampen aus sind (daynight.js, `nl.masts`); `hG` (Leuchtflächen) nie. Neue Keys gehören in `LAYOUT` (builder.js) **und** `houseMaterials` (build.js). In world.js heißt der Key `<key>_<x>_<z>`, also mit `startsWith` prüfen.
 - Prüfen: `ft2.js` (Zufallsfahrten), `remp.js` (Rempler), `stau.js` (Stau), `lochstadt.js` (Löcher im Boden), `lamp.js` (Lichtflecke), `pfu.js` und `regen.js` (Regen von oben).
 
+### Seebrücke, Teil 1: Bauwerk (0.73.0)
+- **Lageplan** `js/city/stegplan.js`: `PIER` (Achse z = −56, Bohlen y = 2.1, Abschnitte, Treppen, Angelsteg), `RAND` = halbe Breite über x, `breite(x)`,
+  `stegHoehe(x, z)` (Rampe bis x = 631), `stegAt(x, z)` = Höhe oder null. `groundHeightAt` in world.js fragt `stegAt` wie eine Brücke ab
+  (nur wer höchstens 1,5 m darunter ist, steht oben). Darum fahren Autos dort wie auf Gelände; Collider reichen dafür nicht
+  (`groundAt` in traffic.js zählt Collider erst ab 0,4 m über dem Gelände).
+- **Bau** `js/city/seebruecke.js`, eigene Zufallsfolge (5601), damit Strand und Hafen gleich bleiben. `B.sector` → Kachel [4, 1] Steg, [4, 2] Kopf;
+  feine Teile [4, 3] bis x = 690, [4, 4] bis 748. Bis x = 656 Widerlager mit Seitenmauern (darunter kommt niemand), danach Pfahljoche.
+  Bohlen: Felder von 1 m Breite mit zufälligem Bildausschnitt und Ton, sonst sähe man die 2-m-Kachel. Pfähle: `pfahl()` dreht das Holzbild senkrecht.
+- **Neue Schlüssel und Arten**: `hL` = Aufschrift aus dem Schilderbogen, die nachts leuchtet (gleiche Textur als `emissiveMap`); Laterne Bauart 2 (`pierLantern`, props.js);
+  Fahnen mit `steg: 1` (eigener Mast) oder `steg: 2` (nur Fahne, Turmspitze) gehen an der Platzsuche vorbei, weil dort alles über Collidern liegt.
+- **Glühbirnen** (`birne`): Oktaeder mit Normalen nach oben, sonst sind sie tagsüber von unten schwarz.
+- Schilderbogen ist jetzt 2048 × 1472. Segelboote werden nachträglich aus dem Umkreis der Seebrücke geschoben (Zufallsfolge bleibt).
+- Bilder von feinen Teilen: Die Sichtweite richtet sich nach der **Figur**, nicht nach der freien Kamera.
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.
