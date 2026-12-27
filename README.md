@@ -199,6 +199,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - Nachts Licht im Steuerhaus und Positionslichter (rot, grün, weiß), bei Sturm schaukeln die Boote stärker
   - Kamera: unten an einer Kaimauer bleibt sie vor der Mauer und springt nicht mehr oben auf den Kai
   - Sparsam: volles Modell nur in der Nähe, Schatten vom einfachen Modell, Boote außerhalb des Bilds werden nicht gezeichnet
+  - Fehler behoben: in der Ecke des Fischereibeckens (Westseite) fehlte ein Streifen Wasser, dort sank man auf den Grund
 
 - **Containerheber bei der Arbeit (0.70.0)**
   - Komplett neues Modell: Zwillingsreifen, Laufbleche mit Geländer und Stufen, Motorhaube, Gegengewicht, Schläuche, zwei Hubzylinder, ausfahrbarer Arm und Greifrahmen mit Verriegelungen
