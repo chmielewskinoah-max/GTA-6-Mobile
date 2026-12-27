@@ -1,7 +1,6 @@
 import { BLOCKS, CURB, SEA, slabHeight } from './plan.js';
 import { inPoly } from './graph.js';
 import { shrink, rgb, L, G } from './builder.js';
-import { railCollider } from './ground.js';
 import { polyCollider } from '../polybox.js';
 import { addLadder } from '../leitern.js';
 import { hafenKit, FARBE } from './hafenteile.js';
@@ -9,7 +8,9 @@ import { stegKit } from './stege.js';
 import { buildCrane } from './kran.js';
 import { buildTerminal } from './terminal.js';
 import { buildShip } from './schiff.js';
-import { frame, STEIN, HELL, HOLZ, GRAU, DUNKEL, ROT } from './sights.js';
+import { buildFishery, STEG } from './fischerei.js';
+import { buildLighthouse } from './leuchtturm.js';
+import { frame, STEIN } from './sights.js';
 
 // Hafen: Kaimauer mit Kopfbalken, Fendern, Reifen, Pollern, Rettungsringen und Leitern, Boden mit Kranschienen,
 // Rinnen und Aufschriften; dazu Kräne, Container, Frachtschiff, Leuchtturm und Fischhalle.
@@ -22,13 +23,11 @@ const TIEF = -10.5;
 export function buildHarbor(kit) {
   const { B, colliders, H, rnd, pick, V, prism, place, solid, live, ngon, tone, beam, out } = kit;
   const T = hafenKit(kit);
-  const { container } = T;
   const b = BLOCKS.find((q) => q.use === 'hafen'); const Y = KAI;
   B.sector = (x, z) => [3, z < 359 ? 1 : 2]; // zwei Teile: Fischerei und Umschlag
   quay(kit, T, b);
   ground(kit, T);
   const gy = (x, z) => (x > 556 ? Y : slabHeight(H, x, z) + CURB);
-  const steel = rgb('#d0802c');
   buildTerminal(kit, T, Y);
   // Lagerhallen
   const lot = (F, u, v, w, d) => { const Q = F.rect(u, v, w, d); return [Q[0], Q[1], Q[2], Q[3]]; };
@@ -44,19 +43,10 @@ export function buildHarbor(kit) {
   buildCrane(kit, T, S, Y, { x: 632, t: 379, last: 15.5, nr: 1, farbe: rgb('#2f6d96'), container: rgb('#c4452f') });
   buildCrane(kit, T, S, Y, { x: 664, t: 376, last: 17, nr: 2, farbe: rgb('#2f6d96') });
   buildShip(kit, T, S, Y);
-  // Leuchtturm am Ende des Nordpiers
-  {
-    const x = 681; const z = 317; B.at(x, z); const s = ROT; prism(ngon(x, z, 4.2, 16), Y, Y + 0.8, STEIN, { hit: true });
-    const n = 5; for (let i = 0; i < n; i++) { const r = (t) => 2.6 - t * 0.85; B.cyl(x, z, r(i / n), r((i + 1) / n), Y + 0.8 + i * 3.6, Y + 0.8 + (i + 1) * 3.6, 18, i % 2 ? HELL : s, 'hP', false); }
-    const t = Y + 18.8; prism(ngon(x, z, 2.7, 16), t, t + 0.35, HELL); B.under(ngon(x, z, 2.7, 16), t, GRAU); for (const p of ngon(x, z, 2.55, 14)) B.box(p[0], p[1], 1, 0, 0.06, 0.06, t + 0.35, t + 1.3, DUNKEL, 'hD'); B.cyl(x, z, 1.25, 1.25, t + 0.35, t + 2.5, 12, rgb('#ffe9b0'), 'hG'); B.cyl(x, z, 1.7, 0.1, t + 2.5, t + 4, 12, s); solid(ngon(x, z, 2.5, 12), Y - 1, t + 0.3);
-    B.box(x - 2.55, z, 0, 1, 1.1, 0.2, Y + 0.8, Y + 3, tone(HOLZ, 0.7)); live.beam = { x, y: t + 1.4, z };
-    place('leuchtturm', 'Leuchtturm', x, z, '🗼');
-  }
-  // Fischhalle und Fischerboote am Nordpier
-  { const F = frame(628, 310.5, 0); const P = F.rect(0, 0, 26, 8); B.at(628, 310); prism(P, Y, Y + 4, rgb('#5f8ea3'), { hit: true }); for (let i = 0; i < 6; i++) { const q = F.p(-10.8 + i * 4.3, 4.05); B.box(q[0], q[1], 1, 0, 3, 0.1, Y + 0.1, Y + 3.1, i % 2 ? HELL : rgb('#46707f')); } B.gable(P, Y + 4, 2, rgb('#74797c'), rgb('#5f8ea3'), { over: 0.6, side: 0.4 }); }
-  for (const [x, z, r] of [[618, 334, 0], [634, 334.3, 0.04], [651, 334, -0.03], [667, 334.4, 0.03], [614, 300, 3.1], [640, 300.2, 3.16]]) { live.boats.push({ kind: 'fischer', x, z, rot: r }); colliders.push({ minX: x - 5, maxX: x + 5, minZ: z - 1.6, maxZ: z + 1.6, minY: SEA - 3, maxY: SEA + 1.1 }); }
-  // Kisten, Laternen
-  for (let i = 0; i < 26; i++) { const x = rnd(606, 672); const z = pick([322, 324, 326]) + rnd(-0.6, 0.6); const s = rnd(0.7, 1.1); B.at(x, z); B.box(x, z, Math.cos(i), Math.sin(i), s, s, Y, Y + s * 0.8, tone(HOLZ, rnd(0.8, 1.3))); colliders.push({ minX: x - s / 2, maxX: x + s / 2, minZ: z - s / 2, maxZ: z + s / 2, minY: Y - 1, maxY: Y + s * 0.8, cam: false }); }
+  // Fischereihafen und Leuchtturm auf dem Nordpier
+  buildFishery(kit, T, S, Y);
+  buildLighthouse(kit, T, S, Y, 681, 317);
+  // Laternen
   for (const [x, z] of [[600, 296], [601, 338], [601, 362], [601, 384], [600, 430], [640, 306], [668, 306], [640, 416], [672, 416], [575.4, 332.6], [582, 438]]) live.lamps.push([x, z, z > 390 ? Math.PI : -Math.PI / 2, Y, 0]);
   place('hafen', 'Hafen', 590, 345, '⚓');
   B.sector = null;
@@ -90,7 +80,8 @@ function quay(kit, T, b) {
     const mix = (Q, s) => { const a = Q[e.i]; const c = Q[(e.i + 1) % P.length]; const t = s / e.l; return [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t]; };
     const n = Math.max(1, Math.round(e.l / 12));
     const hits = (near(e.p)?.[1] || []).map((t) => t * e.l);
-    const frei = (s, r = 1.7) => s > 0.8 && s < e.l - 0.8 && hits.every((h) => Math.abs(h - s) > r);
+    const steg = e.p[0] === 604 && Math.abs(e.p[1] - 328) < 1 ? [STEG.z0 - 328, STEG.treppe - 328] : null; // Treppe zum Bootssteg
+    const frei = (s, r = 1.7) => s > 0.8 && s < e.l - 0.8 && hits.every((h) => Math.abs(h - s) > r) && !(steg && s > steg[0] - 0.7 && s < steg[1] + 0.9);
     for (let k = 0; k < n; k++) {
       const s0 = (e.l * k) / n; const s1 = (e.l * (k + 1)) / n; const m = e.at((s0 + s1) / 2, -1); B.at(m[0], m[1]);
       const a = e.at(s0); const c = e.at(s1); const ya = top(a); const yc = top(c); const u0 = s0 / 4 + e.i * 0.37;

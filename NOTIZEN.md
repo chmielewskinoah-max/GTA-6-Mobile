@@ -958,6 +958,20 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - Treppengeländer: `railCollider(…, { tief })` = wie weit das Hindernis unter das Geländer reicht. An Treppen in 1,3-m-Stücken, damit man darunter durchgehen kann.
 - Hindernisse in Schiff und Terminal haben `cam: true`, damit die Kamera nicht durch Wände fährt.
 
+### Fischereihafen und Leuchtturm (0.62.0, js/city/fischerei.js, leuchtturm.js, boote.js)
+
+- `buildFishery(kit, T, S, Y)` auf dem Nordpier: Tor x 607, Halle x 612–638, Markt x 642–668, Wärterhaus x 670–676, Fahrgasse bei z ≈ 317–323 frei halten.
+  `STEG` (exportiert) = Maße von Treppe und Bootssteg; harbor.js lässt dort Fender und Reifen weg.
+- `stand(x, z, s, farbe, art)`: s = Seite der Kunden (+1 Süden, −1 Norden), art = fisch | krabben | rauch | obst | blumen.
+- `live.interact` = Aktionspunkte im Freien (`{ x, z, y, r, label, id }`), world.js hängt sie an die Punkte der Innenräume, Wirkung in main.js.
+- `live.boats` mit `y` = Boot an Land (schaukelt nicht). `HAFENBOOTE` in boote.js, Farbe je Boot nur bei `bunt`.
+- **Leuchtturm:** Winkel 0 = Osten, wachsend nach Süden. Die Treppe besteht aus einer schrägen Lauffläche je Umlauf (`roof`), darüber Kopffreiheit beachten:
+  Das Geländer am Laternenboden hat `tief: 0`, sonst stößt der Kopf beim Hinuntergehen dagegen. Türsturz und Vorbau-Dach: `ceil` + `noPush`, sonst schiebt es die Kamera in die Wand.
+- **Kaimauer als Wand:** Der Boden des Kais ist Gelände. Wer unten auf Steg oder Boot dagegenlief, wurde nach oben gesetzt.
+  Darum liegen an Nordpier und Westwand schmale Hindernisse bis 0,35 m unter die Oberkante.
+- `leitern.front()`: gilt bis 0,6 m unter der Oberkante (vorher 0,9), sonst fasst man niedrige Badeleitern schwimmend nicht.
+- Test: `fw.js` (Halle, Markt, Turm hinauf und hinunter, Steg, Leiter).
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

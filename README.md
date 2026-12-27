@@ -9,11 +9,13 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Sechs Outfits** im Kleiderschrank der Wohnung (bleiben gespeichert): Lässig (Start), Streetwear, Sommer und Strand, Lederjacke und Jeans, Schick, Old Money
   - **Charakter-App im Handy** (seit 0.56.0, kostenlos): 7 Frisuren, 8 Haarfarben, 6 Bärte, 6 Hauttöne, 6 Augenfarben, 8 Regler fürs Gesicht (Kiefer, Kinn, Wangen, Nase, Lippen …) und 2 für den Körper. Die echte Figur steht daneben in einem Fotostudio: ziehen dreht, zwei Finger zoomen. Dazu Zufall, Rückgängig, Original und Lächeln; alles bleibt gespeichert
 - **Natürliche Bewegungen** (seit 0.57.0/0.58.0): Gehen, Rennen, Sprinten, Springen und Landen mit festen Füßen am Boden, dazu Wassertreten, Brustschwimmen und Kraulen
-- **Leitern** (seit 0.59.0): An Hafen und Fluss führen 24 Leitern aus dem Wasser. Hinschwimmen genügt, die Figur greift zu und klettert Sprosse für Sprosse; Joystick hoch/runter, Sprint = schneller, Springen = loslassen. Von oben bringt die Taste „Leiter“ wieder hinunter. Beim Schwimmen zeigt ein Pfeil die nächste Leiter
+- **Leitern** (seit 0.59.0): An Hafen und Fluss führen 25 Leitern aus dem Wasser. Hinschwimmen genügt, die Figur greift zu und klettert Sprosse für Sprosse; Joystick hoch/runter, Sprint = schneller, Springen = loslassen. Von oben bringt die Taste „Leiter“ wieder hinunter. Beim Schwimmen zeigt ein Pfeil die nächste Leiter
 - **Hafen im Umbau** (seit 0.59.0, wird Schritt für Schritt detaillierter): Kaimauer aus Schalbeton mit Algenkante, Fendern, Reifen, Reibehölzern, Pollern und Rettungsringen, Betonboden mit Kranschienen und Rinnen
   - **Zwei Containerkräne zum Hinaufgehen** (seit 0.60.0): neun Treppenläufe am Bein, Laufsteg auf 27 m Höhe bis zur Spitze über dem Wasser, Fahrerkabine mit Glasboden über dem Schiff
   - **Containerterminal** (seit 0.60.0): Einfahrt mit Pförtnerhaus und Schranken, Zaun mit offenem Schiebetor, nummerierte Stellplätze, erfundene Reedereien, Greifstapler, Zugmaschine mit Auflieger, Gabelstapler und Lichtmasten
   - **Frachtschiff zum Betreten** (seit 0.61.0): 84 m lang, Landgang vom Kai aufs Deck, einmal rundherum von Heck bis Bug, Vordeck mit Ankerwinden, Außentreppen über drei Etagen bis in die Kommandobrücke mit Steuerrad, Bildschirmen, Kartentisch und Funkschrank
+  - **Fischereihafen** (seit 0.62.0): offene Fischhalle mit Versteigerung, Filetiertisch, Kühlraum und Eismaschine, kleiner Fischmarkt mit fünf Ständen, Biertischen und Lichterketten, Imbiss „Krabben-Kajüte“ (Fischbrötchen füllt das Leben auf), Netze, Hummerkörbe und Bojen am Kai, Kutter und ein Bootssteg im Hafenbecken
+  - **Leuchtturm zum Hinaufgehen** (seit 0.62.0): Wendeltreppe mit 84 Stufen, Laternenraum mit großer Linse, Rundgang mit Aussicht über Hafen und Stadt
 - Physikalischer Himmel mit Umgebungslicht (IBL), Spiegelungen in Glasfassaden, Dunst
 - Prozedurale Texturen: Asphalt, Gehwegplatten, Rasen, Kiesdächer, 4 Fassadentypen (Putz, Backstein, Glas, Beton)
 - **Stadt mit eigenen Vierteln** (seit 0.51.0, etwa viermal so groß wie die alte): Hochhausviertel, Innenstadt, Altstadt, Weststadt, Fabrikviertel, Hafen, Strandviertel, Nordhang und Villenhügel – gebogene Straßen, Hügel, Fluss mit Brücken, Küste und Parks
@@ -174,6 +176,12 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Hafen, Teil 4: Fischereihafen (0.62.0)**
+  - Tor am Anfang des Piers, begehbare Fischhalle, Fischmarkt mit Ständen für Fisch, Krabben, Räucherfisch, Obst und Blumen, Sitzplätze unter Schirmen
+  - Imbiss „Krabben-Kajüte“: davorstellen und „Fischbrötchen essen“ – das Leben ist wieder voll
+  - Leuchtturm von innen: Wendeltreppe, Laternenraum, Rundgang mit Geländer
+  - Bootssteg im Hafenbecken mit Treppe vom Kai, Motorbooten, Jollen, Ruderbooten und Badeleiter; neue Fischkutter
+  - Vom Steg oder von einem Boot springt die Figur nicht mehr von selbst auf die hohe Kaimauer
 - **Hafen, Teil 3: Frachtschiff (0.61.0)**
   - Das Schiff ist komplett neu: runder Rumpf mit ausfallendem Bug, Schanzkleid, Rostläufern, Anker, Namen und Reederei, drei Ladeluken mit gestapelten Containern, Rettungsboot, Schornstein, Mast und Festmacherleinen
   - Begehbar über den Landgang: ganzes Deck, Vordeck und Heck, Außentreppen bis zur Brücke
@@ -498,9 +506,11 @@ js/city/houses.js   Häuser je Viertel: Baustile, Höhen, Eckhäuser, Hochhäuse
 js/city/lots.js, plots.js  Grundstücke entlang der Straßen, freigehaltene Plätze (Werkstatt, Waffenläden)
 js/city/villas.js   Villenhügel: Grundstücke, Villen, Aussichtsplatz, Sternwarte
 js/city/sights.js, parks.js, coast.js  Besondere Orte, Parks und Strand
-js/city/harbor.js   Hafen: Kaimauer, Boden, Leuchtturm; ruft Kräne, Terminal und Schiff auf
+js/city/harbor.js   Hafen: Kaimauer und Boden; ruft Kräne, Terminal, Schiff, Fischereihafen und Leuchtturm auf
 js/city/kran.js, stege.js  Begehbare Containerkräne, Baukasten für Stahltreppen, Laufstege und Geländer
 js/city/schiff.js  Begehbares Frachtschiff mit Aufbau, Außentreppen und Kommandobrücke
+js/city/fischerei.js  Fischereihafen: Tor, Fischhalle, Markt, Wärterhaus, Arbeitskante, Bootssteg
+js/city/leuchtturm.js, boote.js  Begehbarer Leuchtturm; Kutter, Motorboot und Jolle
 js/city/terminal.js  Containerlager, Hafenfahrzeuge, Lichtmasten, Zaun und Einfahrt
 js/city/hafentex.js, hafenteile.js  Oberflächen des Hafens (Beton, Stahl, Container, Holz …), Baukasten dafür und Schilderbogen
 js/city/ladders.js  Aussehen der Leitern

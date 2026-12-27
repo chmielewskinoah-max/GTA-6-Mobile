@@ -63,7 +63,7 @@ import { Festive } from './festive.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.61.0 · Hafen Teil 3';
+const VERSION = '0.62.0 · Hafen Teil 4';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 
@@ -334,7 +334,7 @@ survival.placeAtSpawn();
 // Aktionspunkte in Gebäuden: Essen im Diner, Kaffee im Terminal-Café
 carCtl.onInteract = (id) => {
   if (id === 'coffee' || id === 'home:coffee') stats.count('coffee');
-  if (['eat', 'coffee', 'hut', 'home:coffee', 'home:fridge'].includes(id)) player.happy(5); // schmeckt
+  if (['eat', 'coffee', 'hut', 'fischbrot', 'home:coffee', 'home:fridge'].includes(id)) player.happy(5); // schmeckt
   else if (id === 'home:sleep') stats.count('sleeps');
   if (id.startsWith('home:')) return apartment.action(id);
   if (id.startsWith('fest:')) return festive.action(id);
@@ -343,6 +343,11 @@ carCtl.onInteract = (id) => {
     survival.hp = 100;
     survival.sinceHurt = 999;
     survival.flash(id === 'eat' ? (full ? '🍔 Lecker!' : '🍔 Satt – Leben voll') : (full ? '☕ Frisch gebrüht!' : '☕ Gestärkt – Leben voll'));
+  } else if (id === 'fischbrot') {
+    const full = survival.hp >= 100;
+    survival.hp = 100;
+    survival.sinceHurt = 999;
+    survival.flash(full ? '🐟 Fischbrötchen – herrlich frisch!' : '🐟 Gestärkt – Leben voll');
   } else if (id === 'hut') {
     const full = survival.hp >= 100;
     survival.hp = 100;

@@ -59,7 +59,7 @@ export class Leitern {
 
   /** Leiter, an die man von vorn herangeht oder schwimmt */
   front(p, reach) {
-    const f = this.nearest(p.x, p.z, reach, (L) => p.y > L.y0 - 1.6 && p.y < L.y1 - 0.9);
+    const f = this.nearest(p.x, p.z, reach, (L) => p.y > L.y0 - 1.6 && p.y < L.y1 - 0.6);
     if (!f) return null;
     const { L } = f;
     return (p.x - L.x) * L.nx + (p.z - L.z) * L.nz > -0.1 ? L : null;

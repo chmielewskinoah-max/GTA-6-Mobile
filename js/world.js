@@ -1221,6 +1221,7 @@ export function buildWorld(scene, renderer) {
   // ---------- Innenräume ----------
   const interiors = outer.interiors || { zones: [], interactions: [], repairZones: [] };
   interiors.zones.push(...(outer.city.houses.live.zones || [])); // Kabinen und Räume am Hafen
+  interiors.interactions.push(...(outer.city.houses.live.interact || [])); // Imbiss am Fischmarkt
   /** Kameraabstand in einem Innenraum (0 = draußen). */
   function interiorAt(x, z, y) {
     let best = 0;
