@@ -65,7 +65,7 @@ import { Festive } from './festive.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.70.0 · Containerheber bei der Arbeit';
+const VERSION = '0.71.0 · Boote zum Betreten';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 

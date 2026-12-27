@@ -151,7 +151,10 @@ export class ThirdPersonCamera {
     // Kollision: Strahl vom Spieler zur Kamera gegen Gebäude prüfen (in Räumen näher dran)
     const dist0 = this.distance + (Math.min(this.aimDist, this.distance) - this.distance) * this.aim;
     const maxDist = (this.indoor ? Math.min(dist0, this.indoor) : dist0) + extraDist;
-    const hit = this.world.raycast(pv, this.dir, maxDist + CAM_RADIUS);
+    let hit = this.world.raycast(pv, this.dir, maxDist + CAM_RADIUS);
+    // unten an einer Kaimauer: vor der Mauer bleiben, nicht oben auf den Kai springen
+    const mauer = this.world.stufe ? this.world.stufe(pv, this.dir, maxDist + CAM_RADIUS) : null;
+    if (mauer !== null && (hit === null || mauer < hit)) hit = mauer;
     // Abstand zur Wand halten – auch wenn das sehr nah am Spieler bedeutet
     const wanted = hit === null ? maxDist : Math.max(Math.min(this.mode.minDist, maxDist), Math.min(maxDist, hit - CAM_RADIUS - 0.1));
     if (wanted < this.currentDist && !(this.mode.ride && hit === null)) {

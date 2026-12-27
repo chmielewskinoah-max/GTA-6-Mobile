@@ -3,6 +3,7 @@ import { rgb } from './builder.js';
 import { FARBE } from './hafenteile.js';
 import { addLadder } from '../leitern.js';
 import { polyCollider } from '../polybox.js';
+import { BOOTE, festes } from '../fahrzeuge/bootsform.js';
 
 // Fischereihafen auf dem Nordpier: Tor, offene Fischhalle, Markt mit Kiosk und Sitzplätzen, Wärterhaus,
 // Netze, Hummerkörbe und Bojen an der Kante, dazu der Bootssteg im Hafenbecken.
@@ -13,6 +14,16 @@ const GR = rgb('#5f6a6e');
 /** Kaikante des Nordpiers */
 const nord = (x) => 300 + ((x - 604) / 84) * 4;
 const sued = (x) => 328 + ((x - 604) / 84) * 2;
+// Liegeplätze am Fischerpier: s = +1 Becken, −1 offenes Meer; Leiter an der Mauer genau neben der offenen Pforte in der Bordwand
+const platz = (kind, x, s, rot, e) => { const K = BOOTE[kind]; const vorn = Math.cos(rot) > 0 ? 1 : -1; const g = K.pforten[0]; const wand = 0.62 + K.f.breiteBei((g[0] + g[1]) / 2, 9); return { kind, x, s, rot, z: s > 0 ? sued(x) + wand : nord(x) - wand, leiter: x + (vorn * (g[0] + g[1])) / 2, ...e }; };
+export const LIEGEPLATZ = [
+  platz('kutter', 616.8, 1, -0.024, { name: 'MÖWE', licht: true }),
+  platz('krabbe', 635.4, 1, Math.PI - 0.024, { name: 'KLABAUTER', licht: true }),
+  platz('kutter', 656.2, 1, -0.024, { name: 'SEESTERN', farbe: ['#2c5a44', '#d8a62a'] }),
+  platz('krabbe', 677.6, 1, -0.024, { name: 'NORDWIND', farbe: ['#24608a', '#f3f1ea'], licht: true }),
+  platz('krabbe', 621.5, -1, Math.PI - 0.048, { name: 'TÜMMLER', farbe: ['#22343e', '#d9a51e'] }),
+  platz('kutter', 655.5, -1, -0.048, { name: 'FLUNDER', farbe: ['#8f2f28', '#2f5f6f'], licht: true }),
+];
 /** Bootssteg: Treppe an der Kaimauer x = 604 */
 export const STEG = { z0: 340.2, z1: 341.6, treppe: 349.8, y: SEA + 0.55, x1: 633, b: 2.6 };
 
@@ -288,16 +299,25 @@ export function buildFishery(kit, T, S, Y) {
 
   // ---------------------------------------------------------------- Boote
   function boote() {
-    const fest = (kind, x, z, rot, l, b, h) => { live.boats.push({ kind, x, z, rot }); const c = Math.abs(Math.cos(rot)) > 0.7; const a = (c ? l : b) / 2; const d = (c ? b : l) / 2; colliders.push({ minX: x - a, maxX: x + a, minZ: z - d, maxZ: z + d, minY: SEA - 1.5, maxY: SEA + h, cam: false }); };
-    const K = [['fischer', 617.5, 0], ['kutter', 636.5, 0.02], ['fischer', 657.5, 3.15], ['kutter', 678.5, 0]];
-    for (const [k, x, r] of K) { const z = sued(x) + 2.75; fest(k, x, z, r, 10.6, 3.4, 0.62); leinen(x, z, 1); }
-    for (const [k, x, r] of [['kutter', 622, 3.14], ['fischer', 655, 3.18]]) { const z = nord(x) - 2.3; fest(k, x, z, r, 10.6, 3.4, 0.62); leinen(x, z, -1); }
-    const { treppe, b } = STEG; const m0 = treppe - 0.02; const m1 = m0 + b;
-    fest('jolle', 614.7, m1 + 4.6, Math.PI / 2, 5.6, 1.9, 0.3); fest('motor', 618.9, m1 + 4.4, Math.PI / 2, 5.0, 1.9, 0.25); fest('jolle', 626.7, m1 + 4.7, -Math.PI / 2, 5.6, 1.9, 0.3); fest('motor', 630.9, m1 + 4.4, Math.PI / 2, 5.0, 1.9, 0.25);
-    fest('motor', 620.7, m0 - 4.4, -Math.PI / 2, 5.0, 1.9, 0.25); fest('jolle', 624.9, m0 - 4.6, -Math.PI / 2, 5.6, 1.9, 0.3); fest('ruder', 611.5, m0 - 0.85, 0.05, 3.4, 1.3, 0.2); fest('ruder', 608.4, m1 + 0.85, 3.1, 3.4, 1.3, 0.2);
+    // Boot anlegen: rot = 0 heißt Bug nach +x. Die festen Körper (Deck, Bordwand, Steuerhaus …) bewegt js/boote.js mit.
+    const boot = (kind, x, z, rot, e = {}) => {
+      const b = { kind, x, z, rot, ...e }; const h = rot + Math.PI / 2; const c = Math.cos(h); const s = Math.sin(h);
+      b.koerper = festes(kind).map((k) => { const q = polyCollider(k.P.map(([u, v]) => [x + u * c + v * s, z - u * s + v * c]), SEA + k.y0, SEA + k.y1, { cam: !!k.cam }); q.boot = b; q.y0 = SEA + k.y0; q.y1 = SEA + k.y1; if (k.oben) q.ceil = q.noPush = true; if (k.blick) { q.solid = false; q.noPush = true; } return q; });
+      colliders.push(...b.koerper); live.boats.push(b); return b;
+    };
+    for (const b of LIEGEPLATZ) { const e = boot(b.kind, b.x, b.z, b.rot, b); leinen(e.x, e.z, b.s, b.kind, Math.cos(b.rot)); }
+    const { treppe, b } = STEG; const m0 = treppe - 0.02; const m1 = m0 + b; const O = Math.PI / 2;
+    boot('jolle', 614.72, m1 + 4.6, O, { name: 'LIESE' }); boot('motor', 618.85, m1 + 4.4, O, { name: 'WINDFANG' }); boot('jolle', 626.72, m1 + 4.7, -O, { name: 'ZUGVOGEL', farbe: ['#22314a', '#8a5f3c'] });
+    boot('kajuet', 631.25, m1 + 4.9, -O, { name: 'SONNTAG', licht: true }); boot('kajuet', 630.6, m0 - 1.62, 0, { name: 'HEIMWEH', farbe: ['#1d3f63', '#c9ced1'] });
+    boot('schlauch', 616.4, m0 - 1.32, Math.PI, { name: 'PLANSCH' }); boot('motor', 620.72, m0 - 4.6, -O, { name: 'KRÜMEL', farbe: ['#e6d3a3', '#7a2f1c'] }); boot('jolle', 624.88, m0 - 4.9, -O, { name: 'PÜTT', farbe: ['#7a2a2c', '#8a5f3c'] });
+    boot('ruder', 611.4, m0 - 0.95, 0.05); boot('ruder', 608.4, m1 + 0.95, 3.1, { farbe: ['#2f6a8a', '#e8dcc0'] });
+    // Vorleinen und Heckleinen der kleinen Boote zu den Klampen am Steg
+    const y = STEG.y + 0.1; const seil = (p, q, r = 0.014) => { const v = p.map((a, k) => (a + q[k]) / 2); v[1] -= 0.12; T.pipe('holz', p, v, r, 4, rgb('#d9d2c0'), NAH); T.pipe('holz', v, q, r, 4, rgb('#d9d2c0'), NAH); };
+    B.at(620, 352); for (const [p, q] of [[[615.3, SEA + 0.75, m1 + 1.9], [616.16, y, m1 + 3]], [[615.4, SEA + 0.75, m1 + 7.1], [616.16, y, m1 + 7]], [[618.2, SEA + 0.72, m1 + 6.2], [617.44, y, m1 + 7]], [[618.25, SEA + 0.8, m1 + 2.6], [617.44, y, m1 + 3]], [[627.35, SEA + 0.75, m1 + 7.4], [628.16, y, m1 + 7]], [[627.3, SEA + 0.75, m1 + 2.2], [628.16, y, m1 + 3]], [[630.0, SEA + 1.02, m1 + 1.6], [629.44, y, m1 + 3]], [[629.98, SEA + 1.02, m1 + 5.8], [629.44, y, m1 + 7]], [[627.3, SEA + 1.0, m0 - 0.36], [626, y, m0 + 0.18]], [[633.2, SEA + 1.25, m0 - 0.84], [631, y, m0 + 0.18]], [[614.2, SEA + 0.6, m0 - 0.6], [614, y, m0 + 0.18]], [[618.6, SEA + 0.55, m0 - 0.42], [620, y, m0 + 0.18]]]) seil(p, q);
   }
   /** Festmacher vom Kutter zu den Pollern; s = +1 Becken, −1 Meer */
-  function leinen(x, z, s) {
-    const TAU2 = rgb('#c9b07a'); B.at(x, z - s * 2); for (const [a, b] of [[4.6, 6.4], [-5.2, -6.6], [2.4, -0.6]]) { const zk = s > 0 ? sued(x + b) - 0.05 : nord(x + b) + 0.05; const p = [x + a, SEA + 1.35, z - s * (Math.abs(a) > 4 ? 0.9 : 1.75)]; const q = [x + b, Y + 0.05, zk]; let v = p; for (let i = 1; i <= 4; i++) { const t = i / 4; const n = [0, 1, 2].map((k) => p[k] + (q[k] - p[k]) * t); n[1] -= Math.sin(t * Math.PI) * 0.35; T.pipe('holz', v, n, 0.028, 5, TAU2, NAH); v = n; } T.pipe('holz', q, [q[0], Y + 0.12, zk - s * 0.55], 0.028, 5, TAU2, NAH); }
+  function leinen(x, z, s, kind, vorn) {
+    const f = BOOTE[kind].f; const L = BOOTE[kind].M.L / 2;
+    const TAU2 = rgb('#c9b07a'); B.at(x, z - s * 2); for (const [a, b] of [[L - 1.3, L + 0.9], [0.6 - L, -L - 0.7], [L - 3.6, 0.2]]) { const zk = s > 0 ? sued(x + b * vorn) - 0.05 : nord(x + b * vorn) + 0.05; const u = f.bei(a, 9); const p = [x + a * vorn, SEA + f.oben(u) + 0.03, z - s * (f.halb(u, 9) - 0.05)]; const q = [x + b * vorn, Y + 0.05, zk]; let v = p; for (let i = 1; i <= 4; i++) { const t = i / 4; const n = [0, 1, 2].map((k) => p[k] + (q[k] - p[k]) * t); n[1] -= Math.sin(t * Math.PI) * 0.35; T.pipe('holz', v, n, 0.028, 5, TAU2, NAH); v = n; } T.pipe('holz', q, [q[0], Y + 0.12, zk - s * 0.55], 0.028, 5, TAU2, NAH); }
   }
 }

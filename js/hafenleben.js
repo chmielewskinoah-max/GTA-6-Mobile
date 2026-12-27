@@ -166,6 +166,13 @@ const ORTE = [
   { x: 610.0, z: 307.9, h: W, wer: 'maler', fn: 'streichen', ding: ['rolle', 'farbe'], von: 8, bis: 17.5 },
   { x: 620.3, z: 324.3, h: 0.35, art: 'sit', wer: 'fischer3', fn: 'netz', ding: ['netz'], von: 7, bis: 18 },
   { x: 666.5, z: 303.72, h: S, wer: 'angler', fn: 'angeln', ding: ['angel', 'eimer'], von: 5.5, bis: 22 },
+  // Fischer an Bord: boot = Name, p = Platz auf dem Boot (x nach links, y über dem Wasser, z zum Bug), h = Blick zum Bug (0)
+  { boot: 'MÖWE', p: [1.08, 0.72, -3.2], h: -0.9, art: 'sit', wer: 'fischer3', fn: 'netz', ding: ['netz'], von: 6, bis: 19, wichtig: 1 },
+  { boot: 'KLABAUTER', p: [0.25, 0.8, 1.75], h: -2.2, wer: 'fischer1', fn: 'fegen', ding: ['besen'], von: 7, bis: 20, wichtig: 1 },
+  { boot: 'NORDWIND', p: [0.62, 0.8, 0.1], h: O, wer: 'fischer2', fn: 'filet', von: 5, bis: 17, nass: 1 },
+  { boot: 'NORDWIND', p: [0.36, 0.84, -2.58], h: 0, wer: 'matrose', fn: 'steuer', von: 5, bis: 22, nass: 1 },
+  { boot: 'FLUNDER', p: [-1.2, 0.72, -3.0], h: -2.0, wer: 'fischer2', fn: 'kaffee', ding: ['becher'], von: 6, bis: 21 },
+  { boot: 'SONNTAG', p: [0.5, 0.42, -3.42], h: 0, art: 'sit', fn: 'kaffee', ding: ['becher'], von: 9, bis: 20.5 },
   { x: 623.0, z: STEG.treppe - 7.7, h: S, y: STEG.y, bleibt: 1, fn: 'angeln', ding: ['angel', 'eimer'], von: 6, bis: 12 },
   // Terminal
   { x: 561.9, z: TOR.z, h: W, y: Y + 0.16, bleibt: 1, wer: 'pfoertner', fn: 'kaffee', ding: ['becher'], von: 0, bis: 24, nass: 1, wichtig: 1 },
@@ -274,6 +281,15 @@ export class HafenLeben {
     this.moewen = new Moewen(scene, [...(E.moewen || []), ...dach.filter((d) => d[1] > Y + 1), ...BODEN.map(([x, z]) => [x, Y, z, true])], MITTE);
     this.moewen.onFlug = (x, y, z) => { ambience.laut?.('fluegel', x, y, z, 45); if (Math.random() < 0.6) ambience.laut?.('moewe', x, y, z, 90); };
     for (const o of this.orte) if (o.dach) o.y = this.first(o.x, o.z);
+    this.boote = E.sights?.boote;
+    this.orte = this.orte.filter((o) => {
+      if (!o.boot) return true;
+      const b = o.B = this.boote?.alle.find((q) => q.name === o.boot);
+      if (!b) return false;
+      const c = Math.cos(b.h);
+      const s = Math.sin(b.h);
+      return Object.assign(o, { x: b.x + o.p[0] * c + o.p[2] * s, y: SEA + o.p[1], z: b.z - o.p[0] * s + o.p[2] * c, h: b.h + o.h, bleibt: 1 });
+    });
     // Stapler am Terminal und in der Lagerhalle, jeder mit Fahrer und Motorgeräusch
     const wagen = (fahrer, opt) => {
       const s = new Stapler({ scene, world, Y, ...opt });
@@ -501,6 +517,7 @@ export class HafenLeben {
       const n = o.npc;
       if (!n) continue;
       const A = n.act;
+      if (o.B && n.state === 'act') this.boote.ort(o.B, ...o.p, n.obj.position); // schaukelt mit dem Boot
       if (n.state === 'flee' && o.bleibt && o.weg) { // auf der Rampe: stehen bleiben, dann weiter
         n.state = 'act';
         n.act = o.akt;
@@ -649,6 +666,7 @@ export class HafenLeben {
     const cam = this.camera.position;
     const night = this.dayNight.night || 0;
     const t = this.t;
+    this.boote?.lichter(d, cam, night);
     if (this.da && this.lichtbogen > 0) {
       const w = this.orte.find((o) => o.id === 'schweisser');
       const k = this.lichtbogen;

@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { paintGeo } from '../breakables.js';
 import { canvasTexture } from '../textures.js';
 import { SEA } from './plan.js';
-import { HAFENBOOTE } from './boote.js';
+import { Boote } from '../boote.js';
 
 // Bewegliches an den besonderen Orten der Stadt: Turmuhren (gehen nach der Spielzeit), Brunnen,
 // Riesenrad, Boote, Leuchtfeuer und die wenigen Schilder. Wenige Netze, Lage kommt aus sights.js.
@@ -38,9 +38,7 @@ function hull(l, w, h, hex, inner = '#8a6a48', depth = 0.35) {
 const fix = (g) => { g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); return g; };
 
 const BOATS = {
-  ruder: { bob: 0.05, geo: () => [...hull(3.6, 1.35, 0.34, '#b5483a'), box(0.28, 0.05, 1.0, '#c69a63', -0.7, 0.3), box(0.28, 0.05, 1.1, '#c69a63', 0.4, 0.3), ...[-1, 1].map((s) => paintGeo(new THREE.CylinderGeometry(0.02, 0.02, 2.1, 5).rotateX(Math.PI / 2 - 0.12 * s).translate(0.1, 0.42, s * 0.95), '#d8c08a'))] },
   ente: { bob: 0.03, geo: () => [paintGeo(new THREE.SphereGeometry(0.2, 8, 6).scale(1.5, 0.8, 1).translate(0, 0.06, 0), '#8a7458'), paintGeo(new THREE.SphereGeometry(0.1, 7, 5).translate(0.26, 0.3, 0), '#2f6b4a'), cyl(0.05, 0.07, 0.2, 6, '#f1efe8', 0.22, 0.18), box(0.12, 0.035, 0.07, '#e0a92e', 0.39, 0.28)] },
-  ...HAFENBOOTE,
   segel: { bob: 0.16, geo: () => {
     const sail = (pts, hex) => { const p = []; const [a, b, c] = pts; p.push(...a, ...b, ...c, ...c, ...b, ...a); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); return paintGeo(fix(g), hex); };
     return [...hull(9, 2.8, 0.95, '#f4f2ec', '#b98a58', 0.7), box(3.2, 0.6, 1.5, '#f4f2ec', 0.2, 1.1), box(2.6, 0.24, 1.54, '#33454f', 0.2, 1.15), cyl(0.05, 0.08, 11.5, 6, '#d5d9dc', 0.8, 6.4), cyl(0.05, 0.05, 4.2, 6, '#d5d9dc', -1.3, 1.95).rotateZ(0), sail([[0.7, 2.1, 0], [0.7, 11.8, 0], [-3.4, 2.1, 0.5]], '#fbfaf5'), sail([[1.0, 10.6, 0], [4.3, 1.1, 0], [1.1, 1.8, 0.45]], '#f3ead2')];
@@ -57,6 +55,7 @@ export class SightsLive {
     this.fountains(scene);
     this.signs(scene, renderer, nightLights);
     this.boats(scene, plain);
+    this.boote = new Boote(scene, live.boats); // alles zum Draufsteigen: js/boote.js
     if (live.wheel) this.wheelBuild(scene, plain, nightLights);
     if (live.beam) this.beamBuild(scene);
     for (const b of live.beacons) nightLights.beacons.push({ ...b, p: (b.x * 0.13) % 1, s: 2 });
@@ -157,7 +156,6 @@ export class SightsLive {
       if (!list.length) continue;
       const im = new THREE.InstancedMesh(teileEcken(mergeGeometries(o.geo()), true), mat, list.length);
       im.castShadow = kind !== 'ente'; im.receiveShadow = true; im.frustumCulled = false;
-      if (kind === 'ruder' || o.bunt) list.forEach((_, i) => im.setColorAt(i, _c.set(['#ffffff', '#ffd9b0', '#c8ffd8', '#ffe9a8'][i % 4])));
       const c = list.reduce((s, b) => [s[0] + b.x / list.length, s[1] + b.z / list.length], [0, 0]);
       scene.add(im);
       this.fleet.push({ im, list, bob: o.bob, x: c[0], z: c[1], r: Math.max(...list.map((b) => Math.hypot(b.x - c[0], b.z - c[1]))) + 60 });
@@ -225,6 +223,7 @@ export class SightsLive {
     if (this.jetT) this.jetT.value = t % 1000;
     const min = Math.floor(hour * 60);
     if (this.dial && min !== this.minute) { this.minute = min; this.setClock(Math.floor(min / 60), min % 60); }
+    this.boote.update(dt, cam, night);
     for (const f of this.fleet) {
       const d = Math.hypot(cam.x - f.x, cam.z - f.z) - f.r;
       f.im.visible = d < 520;
@@ -233,8 +232,7 @@ export class SightsLive {
         let { x, z, rot } = b;
         if (b.drift) { const a = (t * (1.1 / (b.drift + 4))) + i * 2.1; x += Math.cos(a) * b.drift; z += Math.sin(a) * b.drift; rot = -a - Math.PI / 2; } // fährt langsam im Kreis
         _e.set(Math.sin(t * 0.9 + i * 1.7) * f.bob * 0.6, rot, Math.sin(t * 0.7 + i) * f.bob * 0.35, 'YXZ');
-        if (b.y !== undefined) _e.set(0, rot, 0); // steht an Land auf Böcken
-        f.im.setMatrixAt(i, _m.compose(_p.set(x, b.y ?? SEA + Math.sin(t * 1.1 + i * 2.3) * f.bob, z), _q.setFromEuler(_e), _s.setScalar(1)));
+        f.im.setMatrixAt(i, _m.compose(_p.set(x, SEA + Math.sin(t * 1.1 + i * 2.3) * f.bob, z), _q.setFromEuler(_e), _s.setScalar(1)));
       });
       f.im.instanceMatrix.needsUpdate = true;
     }

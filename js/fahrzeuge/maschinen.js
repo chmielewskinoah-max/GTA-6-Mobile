@@ -10,7 +10,7 @@ import { teileEcken } from '../sparsam.js';
 /** Stoffe: [Rauheit, Metall, Leuchten bei Nacht] */
 export const STOFF = {
   lack: [0.27, 0.12, 0], matt: [0.72, 0, 0], plastik: [0.5, 0, 0], gummi: [0.88, 0, 0], chrom: [0.12, 0.88, 0],
-  alu: [0.3, 0.85, 0], stahl: [0.46, 0.62, 0], stoff: [0.95, 0, 0], leder: [0.42, 0, 0], licht: [0.2, 0, 1], sanft: [0.3, 0, 0.45],
+  alu: [0.3, 0.85, 0], stahl: [0.46, 0.62, 0], stoff: [0.95, 0, 0], leder: [0.42, 0, 0], licht: [0.2, 0, 1], sanft: [0.3, 0, 0.45], innen: [0.7, 0, 0.14],
 };
 export const F = { schwarz: '#141617', dunkel: '#23272a', grau: '#5b6165', hell: '#c9ced1', chrom: '#dfe3e6', alu: '#c6cbce', gummi: '#17181a', gelb: '#e0a81c', amber: '#ff9a1a', rot: '#d0101c', weiss: '#f3f1ea', birne: '#fff1cf' };
 

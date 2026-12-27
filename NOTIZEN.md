@@ -964,7 +964,7 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
   `STEG` (exportiert) = Maße von Treppe und Bootssteg; harbor.js lässt dort Fender und Reifen weg.
 - `stand(x, z, s, farbe, art)`: s = Seite der Kunden (+1 Süden, −1 Norden), art = fisch | krabben | rauch | obst | blumen.
 - `live.interact` = Aktionspunkte im Freien (`{ x, z, y, r, label, id }`), world.js hängt sie an die Punkte der Innenräume, Wirkung in main.js.
-- `live.boats` mit `y` = Boot an Land (schaukelt nicht). `HAFENBOOTE` in boote.js, Farbe je Boot nur bei `bunt`.
+- `live.boats` mit `y` = Boot an Land (schaukelt nicht). Modelle und Bewegung seit 0.71.0 in js/boote.js.
 - **Leuchtturm:** Winkel 0 = Osten, wachsend nach Süden. Die Treppe besteht aus einer schrägen Lauffläche je Umlauf (`roof`), darüber Kopffreiheit beachten:
   Das Geländer am Laternenboden hat `tief: 0`, sonst stößt der Kopf beim Hinuntergehen dagegen. Türsturz und Vorbau-Dach: `ceil` + `noPush`, sonst schiebt es die Kamera in die Wand.
 - **Kaimauer als Wand:** Der Boden des Kais ist Gelände. Wer unten auf Steg oder Boot dagegenlief, wurde nach oben gesetzt.
@@ -1058,6 +1058,19 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - Ein Umsetzen ist eine Liste von Schritten (`runde()`): Ziel für Fahrzeug `x`, Reichweite `r` und Rahmenhöhe `u`; Winkel und Länge des Arms rechnet `armStellung`.
 - Der Container kommt über `Builder.lose()` aus dem Baukasten der Stadt (gleiche Oberfläche und Schrift wie die festen), Materialien über `live.stoffe`.
 - Prüfen: `hf.js` (Ablauf, Abstände, Anhalten, Spieler auf dem Container), `he.js` (Bilder).
+
+### Boote (0.71.0, js/boote.js, js/fahrzeuge/bootsform.js, bootsteile.js, bootsbau.js)
+
+- **bootsform.js** (ohne three.js): Rumpfform als Funktion (`oben`, `kiel`, `halb`, `laengs`, `punkt`, `bei`, `breiteBei`), Maße je Art in `BOOTE`, feste Körper über `festes(kind)`.
+  Bootsmaße: z = Bug, x = links (backbord), y über dem Wasser. Breiten an Deck immer auf Deckshöhe nehmen, oben an der Bordkante ist der Bug viel breiter.
+- **Anmelden:** `live.boats.push({ kind, x, z, rot, name, farbe: [Rumpf, Zier], licht, koerper })`; rot 0 = Bug nach +x. Neue Namen in `NAMEN` (js/boote.js, 16 Zeilen im Namensbild).
+- **Liegeplätze** der Kutter: `LIEGEPLATZ` in fischerei.js. harbor.js setzt daneben genau vor die offene Pforte eine Leiter; die Zufallsfolge der Kaimauer bleibt dabei gleich, sonst ändern sich Farben.
+- **Bewegung:** `lage()` rechnet Heben, Rollen, Stampfen; `b.hoch` und `b.kipp` (Ebene des Decks). Die festen Körper bewegen nur minY/maxY mit, die Schräge rechnet `supportAt` über `c.boot.kipp`.
+- **An Bord kommen:** Leiter → `updateLadder` fragt `world.bootAt` (Deck unter den Füßen); aus dem Wasser → `wasserKante` erlaubt Bordwände bis 1,6 m (`BORD`), `K.unten` = Deck hinter der Bordwand.
+- **Zeichnen:** `bild(camera)` vor jedem Bild (world.preRender, vor den Innenräumen). Nah-Netz enthält volles und einfaches Modell hintereinander, `setDrawRange` schaltet um:
+  im Schatten das einfache. sparsam.js zeichnet Schatten gesammelt, darum zurückschalten in `onBeforeRender`, nicht in `onAfterShadow`.
+- **Kamera:** Körper mit `blick` halten nur die Kamera im Steuerhaus (Türöffnung). `world.stufe` erkennt senkrechte Geländestufen (Kaimauer), die Kamera bleibt davor.
+- **Leute an Bord:** `ORTE` in hafenleben.js mit `boot` (Name), `p` (Bootsmaße) und `h` (Blick, 0 = zum Bug).
 
 ## Bekannte Probleme
 

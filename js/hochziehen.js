@@ -67,10 +67,13 @@ export function kante(world, p, boden, dx, dz) {
   if (drueber) _p.y = Math.max(boden, k.y - 1.1);
   const qx = _p.x;
   const qz = _p.z;
+  // dahinter liegt etwas Höheres als der Boden davor (Deck hinter der Bordwand): dort landen
+  const deck = drueber && k.c?.boot ? world.supportAt(qx, qz, k.y + 0.05) : -Infinity;
+  if (deck > _p.y) _p.y = deck;
   world.resolveCollisions(_p, 0.28, drueber ? 1.5 : 1.7, 0.3);
   const frei = Math.hypot(_p.x - qx, _p.z - qz) < 0.14 && (world.ceilingAt ? world.ceilingAt(qx, qz, k.y) : Infinity) > k.y + 1.8;
   if (!frei) return null;
-  return { x, z, y: k.y, nx, nz, tief, drueber, car: k.car || null, zaun: k.c?.brk?.type === 'zaun' };
+  return { x, z, y: k.y, nx, nz, tief, drueber, car: k.car || null, boot: k.c?.boot || null, unten: deck > -Infinity ? deck - k.y : null, zaun: k.c?.brk?.type === 'zaun' };
 }
 
 // ---------------------------------------------------------------- Bewegung
@@ -157,6 +160,11 @@ export class Hochziehen {
     J.los = mix(b1.los || 0, b2.los || 0, soft(k));
     if (i === 0) J.los = 0;
     if (this.K.drueber && J.z > 0) J.z += this.K.tief * clamp(J.z / 0.3, 0, 1);
+    const u = this.K.unten;
+    if (u !== null && u !== undefined) { // Füße auf das Deck, nicht hindurch
+      if (J.z > 0) J.y = Math.max(J.y, u);
+      for (const f of [J.l, J.r]) if (f[1] > 0.05) f[0] = Math.max(f[0], u);
+    }
     return J;
   }
 

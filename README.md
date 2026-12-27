@@ -28,6 +28,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Leben am Hafen** (seit 0.63.0): 29 feste Arbeitsplätze mit Uhrzeiten – Verkäufer an jedem Stand (schauen und winken dir zu), Gäste, Fischer beim Filetieren, Fegen, Netzflicken und Streichen, Kistenträger, Angler, Schweißer mit Lichtbogen, Vorarbeiter, Pförtner, Kapitän auf der Brücke, Matrose an Deck, nachts ein Wachmann mit Taschenlampe. Ein Gabelstapler fährt Paletten hin und her und hält an, wenn du im Weg stehst
   - **Neue Fahrzeuge** (seit 0.69.0): Tanklastzug mit langer Haube, Chromgrill, zwei hohen Auspuffrohren und Schlafkabine; Sattelzug mit hohem Fahrerhaus unter der Containerbrücke; Gabelstapler mit Hubmast, Ketten und Schläuchen, in der Halle offen mit Schutzdach, am Kai mit geschlossener Kabine. Die Fahrer sitzen richtig, lenken und schauen beim Rückwärtsfahren nach hinten
   - **Containerheber bei der Arbeit** (seit 0.70.0): neues, detailliertes Modell mit Teleskoparm, Hubzylindern, Greifrahmen und Kabine; der Fahrer setzt zwischen den Stapeln A4 und B4 immer wieder einen Container um und hält an, wenn jemand im Weg, unter der Last oder oben auf dem Container steht
+  - **Boote zum Betreten** (seit 0.71.0): zwei Arten von Fischkuttern, Yachten mit Festdach, Schlauchboot, Motorboote, Segelboote und Ruderboote, alle mit eigenen Farben und erfundenen Namen am Rumpf. Zu jedem Kutter führt eine Leiter von der Kaimauer direkt aufs Deck; auf jedes Boot kommt man auch aus dem Wasser. Durch die offene Tür geht es ins Steuerhaus mit Steuerrad, Radar, Instrumenten, Sitz und Lampe. Die Boote schaukeln (bei Sturm stärker), an Deck wird gearbeitet, nachts leuchten Fenster und Positionslichter
   - **Leben in den neuen Bereichen** (seit 0.67.0): im Büro der Lagerhalle wird getippt, zwischen den Regalen geprüft, Kartons wandern vom Auflieger auf die Rampe und ein zweiter Stapler setzt Paletten um; am Drehkran ein Kranführer oben auf der Galerie und ein Einweiser unten, Angler und Spaziergänger auf dem Mittelpier, Tankwarte an den Pumpen und auf dem Tankdach, ein Lkw-Fahrer mit Kaffee, auf dem Strandweg Spaziergänger und eine Joggerin. Nachts geht ein zweiter Wachmann durch die Halle, an Kränen und Tanks blinken rote Warnlichter
   - **Möwen und Geräusche** (seit 0.63.0): 20 Möwen auf Pollern, Pfählen und am Markt, die trippeln, picken und auffliegen, wenn man ihnen zu nah kommt; dazu Wellen am Kai, Möwenrufe, Schiffshorn, klappernde Leinen, Rückfahrpiepser. Nachts blinken rote und grüne Hafenlichter, und das Leuchtfeuer blitzt auf
 - Physikalischer Himmel mit Umgebungslicht (IBL), Spiegelungen in Glasfassaden, Dunst
@@ -189,6 +190,15 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schnee bremst nur noch halb so stark**: Die Haftung im Tiefschnee steigt von 42 % auf 71 %, auf geräumtem Schnee von 65 % auf 82,5 % (trockener Asphalt = 100 %). Von 0 auf 60 km/h im Tiefschnee jetzt 1,7 statt 2,9 s, Bremsweg aus 60 km/h 4,9 statt 7,5 m
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
+
+- **Boote zum Betreten (0.71.0)**
+  - Alle Boote im Fischereihafen neu und viel detaillierter: Kutter mit Netztrommel, Krabbenkutter mit hochgestellten Netzen, Yacht mit Festdach, Schlauchboot, Motorboot, Segelboot und Ruderboot; verschiedene Farben und Namen
+  - Leiter an der Kaimauer neben jedem Kutter, sie endet auf dem Deck; aus dem Wasser klettert man über die Bordwand oder durch die offene Pforte
+  - Steuerhaus der Kutter zum Hineingehen, die Kamera bleibt mit drin; durch die Fenster sieht man Steuerrad, Bildschirme und Sitz
+  - Fischer flicken Netze, fegen das Deck, sortieren den Fang und stehen am Steuer; ein Gast sitzt auf der Yacht
+  - Nachts Licht im Steuerhaus und Positionslichter (rot, grün, weiß), bei Sturm schaukeln die Boote stärker
+  - Kamera: unten an einer Kaimauer bleibt sie vor der Mauer und springt nicht mehr oben auf den Kai
+  - Sparsam: volles Modell nur in der Nähe, Schatten vom einfachen Modell, Boote außerhalb des Bilds werden nicht gezeichnet
 
 - **Containerheber bei der Arbeit (0.70.0)**
   - Komplett neues Modell: Zwillingsreifen, Laufbleche mit Geländer und Stufen, Motorhaube, Gegengewicht, Schläuche, zwei Hubzylinder, ausfahrbarer Arm und Greifrahmen mit Verriegelungen
@@ -580,14 +590,15 @@ js/city/tanklager.js  Tanks, Schutzwall, Wendeltreppe, Pumpen, Rohrbrücke, Verl
 js/city/lagerhalle.js  Offene Lagerhalle: Wände, Dach, Regale, Laderampe, Auflieger, Büro
 js/city/stueckgut.js  Paletten, Kisten, Fässer, Holz, Rohre, Stahlrollen
 js/city/fahrzeuge.js  Bauteile für stehende Hafenfahrzeuge, Anmeldung der Modelle aus js/fahrzeuge
-js/fahrzeuge/       Modelle: maschinen.js (Baukasten, Material), lkw.js (Zugmaschinen, Auflieger), staplerbau.js (Gabelstapler), heberbau.js (Containerheber)
+js/fahrzeuge/       Modelle: maschinen.js (Baukasten, Material), lkw.js (Zugmaschinen, Auflieger), staplerbau.js (Gabelstapler), heberbau.js (Containerheber), bootsform.js / bootsteile.js / bootsbau.js (Boote: Form und feste Körper, Bauteile, Modelle)
 js/heber.js         Containerheber: Ablauf, Bewegung des Arms, Anhalten vor Personen
 js/hafenfahrzeuge.js  Stellt Lastwagen und geparkte Stapler auf (nah genau, fern einfach)
 js/city/kran.js, stege.js  Begehbare Containerkräne, Baukasten für Stahltreppen, Laufstege und Geländer
 js/city/schiff.js  Begehbares Frachtschiff mit Aufbau, Außentreppen und Kommandobrücke
 js/city/fischerei.js  Fischereihafen: Tor, Fischhalle, Markt, Wärterhaus, Arbeitskante, Bootssteg
 js/city/hafenzufahrt.js  Zufahrt von der Strandpromenade: Grünstreifen, Schild, Bänke am Nordkai
-js/city/leuchtturm.js, boote.js  Begehbarer Leuchtturm; Kutter, Motorboot und Jolle
+js/boote.js         Boote auf dem Wasser: nah und fern, Farben, Namen, Schaukeln, Lichter
+js/city/leuchtturm.js  Begehbarer Leuchtturm
 js/city/terminal.js  Containerlager, Hafenfahrzeuge, Lichtmasten, Zaun und Einfahrt
 js/city/hafentex.js, hafenteile.js  Oberflächen des Hafens (Beton, Stahl, Container, Holz …), Baukasten dafür und Schilderbogen
 js/city/ladders.js  Aussehen der Leitern

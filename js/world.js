@@ -978,9 +978,20 @@ export function buildWorld(scene, renderer) {
         // Auto auf einem gewölbten Dach: höhere Stellen wie an einem Hang hinauf
         if (top > yMax && !(ramp && c.ramp && top <= yMax + ramp)) continue;
       }
+      if (c.boot) { const k = c.boot.kipp; top += (x - k.x) * k.a + (z - k.z) * k.b; } // schaukelndes Deck
       best = top;
     }
     return best;
+  }
+
+  /** Boot, auf dessen Deck man an dieser Stelle steht (Deck höchstens yMax hoch): { boot, y } oder null */
+  function bootAt(x, z, yMax) {
+    let best = null;
+    for (const c of nearby(x, z)) {
+      if (!c.boot || c.ceil || c.maxY > yMax || (best && c.maxY <= best.maxY) || !overPoly(c, x, z, 0.1)) continue;
+      best = c;
+    }
+    return best ? { boot: best.boot, y: best.maxY + (x - best.boot.kipp.x) * best.boot.kipp.a + (z - best.boot.kipp.z) * best.boot.kipp.b } : null;
   }
 
   /**
@@ -1113,6 +1124,22 @@ export function buildWorld(scene, renderer) {
       return true;
     }
     return false;
+  }
+
+  /** Läuft der Strahl in eine senkrechte Geländestufe (Kaimauer, Ufermauer)? Abstand bis dorthin oder null. */
+  function stufe(o, dir, max) {
+    let b = max;
+    let gb = groundHeightAt(o.x + dir.x * b, o.z + dir.z * b, o.y + dir.y * b);
+    if (gb < o.y + dir.y * b - 0.25) return null; // Kamera frei über dem Boden
+    let a = 0;
+    let ga = groundHeightAt(o.x, o.z, o.y);
+    for (let i = 0; i < 7; i++) {
+      const m = (a + b) / 2;
+      const y = o.y + dir.y * m;
+      const g = groundHeightAt(o.x + dir.x * m, o.z + dir.z * m, y);
+      if (g > y - 0.1) { b = m; gb = g; } else { a = m; ga = g; }
+    }
+    return gb - ga > 1.3 ? b : null; // sanfter Hang: wie bisher darüber hinweg
   }
 
   /** Hält die Kamera (als kleine Kugel) aus Gebäuden, Stämmen und Baumkronen heraus. */
@@ -1399,6 +1426,8 @@ export function buildWorld(scene, renderer) {
     metalAt,
     supportAt,
     oberkante,
+    bootAt,
+    stufe,
     ceilingAt,
     coverGrid,
     carSupport: null, // (x, z, yMax) → { y, car } – Autodächer (setzt main.js)
@@ -1420,6 +1449,7 @@ export function buildWorld(scene, renderer) {
     instPools,
     /** direkt vor bzw. nach dem Zeichnen aufrufen; gibt den engen Sichtkegel zurück (Blick aus einem Raum) oder null */
     preRender(cam) {
+      sightsLive.boote.bild(cam); // vor rooms: das blendet drinnen wieder aus
       const narrow = rooms.preRender(cam);
       if (rooms.inside?.detached) return null;
       instPools.cull(cam, narrow, rooms.sealed);

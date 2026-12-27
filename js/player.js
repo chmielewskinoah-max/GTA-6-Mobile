@@ -19,6 +19,7 @@ const LAND_SNAP = 0.15;   // beim Herunterfallen so knapp über einer Fläche: s
 const SWIM_DEPTH = 1.25;   // ab dieser Wassertiefe wird geschwommen
 const SWIM_SPEED = 2.7;
 const SWIM_FAST = 4.6;
+const BORD = 1.6;             // Bordwand eines Boots: so hoch über dem Wasser kommt man noch hinüber
 export const NIEDRIG = 1.25;  // so hoch über dem Wasser zieht man sich ohne Leiter hinauf (Steg, Boot, flache Kante)
 const BODY_HEIGHT = 1.95;  // Kopfhöhe für Kollisionen (Flügel, Leitwerke)
 
@@ -392,7 +393,7 @@ export class Player {
     const dz = mag > 0.3 ? mz / mag : Math.cos(this.heading);
     _probe.set(p.x, wl - 1.5, p.z);
     const K = kante(world, _probe, wl - 1.5, dx, dz);
-    if (!K || K.car || K.drueber || K.y < wl - 0.1 || K.y > wl + NIEDRIG) return null;
+    if (!K || K.car || (K.drueber && !K.boot) || K.y < wl - 0.1 || K.y > wl + (K.boot ? BORD : NIEDRIG)) return null;
     // von allein nur, wenn man wirklich darauf zuschwimmt und schon davor ist
     if (!jump && (dx * K.nx + dz * K.nz < 0.7 || (K.x - p.x) * K.nx + (K.z - p.z) * K.nz > 0.8)) return null;
     return K;
@@ -487,6 +488,7 @@ export class Player {
     // Auto fährt weg oder jemand hat die Figur versetzt: loslassen
     if (K.car && Math.hypot(K.car.x - K.c0.x, K.car.z - K.c0.z) > 0.25) return this.lassLos();
     if (Math.hypot(p.x - K.x, p.z - K.z) > 2.5) return this.lassLos();
+    if (K.boot) { K.fest ??= K.y - K.boot.hoch; K.y = K.fest + K.boot.hoch; } // das Boot schaukelt
     const J = Z.schritt(dt);
     p.set(K.x + K.nx * J.z, K.y + J.y, K.z + K.nz * J.z);
     this.heading = lerpAngle(this.heading, Math.atan2(K.nx, K.nz), 1 - Math.exp(-14 * dt));
@@ -618,6 +620,15 @@ export class Player {
       const wl = world.waterLevelAt ? world.waterLevelAt(p.x, p.z) : null;
       if (wl !== null && A.v < 0 && p.y < wl - 1.25 && world.waterDepthAt(p.x, p.z, p.y) > SWIM_DEPTH) return this.dropLadder();
       if (end === 'bottom' && want < 0) { this.dropLadder(); return; }
+      // unter der Leiter liegt ein Boot: auf dem Deck absteigen
+      const deck = want < 0 && !A.top && world.bootAt ? world.bootAt(p.x, p.z, p.y + 0.3) : null;
+      if (deck && deck.y > p.y - 0.02) {
+        this.dropLadder();
+        p.y = deck.y;
+        this.velocity.set(0, 0, 0);
+        this.onGround = true;
+        return;
+      }
     }
     this.velocity.set(0, 0, 0);
     this.onGround = true;

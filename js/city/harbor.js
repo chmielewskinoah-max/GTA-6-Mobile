@@ -7,7 +7,7 @@ import { stegKit } from './stege.js';
 import { buildCrane } from './kran.js';
 import { buildTerminal } from './terminal.js';
 import { buildShip } from './schiff.js';
-import { buildFishery, STEG } from './fischerei.js';
+import { buildFishery, LIEGEPLATZ, STEG } from './fischerei.js';
 import { buildLighthouse } from './leuchtturm.js';
 import { buildYard } from './hafenboden.js';
 import { buildShore } from './suedufer.js';
@@ -108,9 +108,12 @@ function quay(kit, T, b) {
   for (const e of E) {
     const mix = (Q, s) => { const a = Q[e.i]; const c = Q[(e.i + 1) % P.length]; const t = s / e.l; return [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t]; };
     const n = Math.max(1, Math.round(e.l / 12));
-    const hits = (near(e.p)?.[1] || []).map((t) => t * e.l);
+    const alt = (near(e.p)?.[1] || []).map((t) => t * e.l);
+    // dazu eine Leiter neben jedem Kutter: führt genau auf sein Deck
+    const pier = e.p[0] === 688 && e.p[1] === 330 ? 1 : e.p[0] === 604 && e.p[1] === 300 ? -1 : 0;
+    const hits = [...alt, ...LIEGEPLATZ.filter((b) => b.s === pier).map((b) => (Math.abs(b.leiter - e.p[0]) / Math.abs(e.q[0] - e.p[0])) * e.l)];
     const steg = e.p[0] === 604 && Math.abs(e.p[1] - 328) < 1 ? [STEG.z0 - 328, STEG.treppe - 328] : null; // Treppe zum Bootssteg
-    const frei = (s, r = 1.7) => s > 0.8 && s < e.l - 0.8 && hits.every((h) => Math.abs(h - s) > r) && !(steg && s > steg[0] - 0.7 && s < steg[1] + 0.9);
+    const frei = (s, r = 1.7, H = hits) => s > 0.8 && s < e.l - 0.8 && H.every((h) => Math.abs(h - s) > r) && !(steg && s > steg[0] - 0.7 && s < steg[1] + 0.9);
     for (let k = 0; k < n; k++) {
       const s0 = (e.l * k) / n; const s1 = (e.l * (k + 1)) / n; const m = e.at((s0 + s1) / 2, -1); B.at(m[0], m[1]);
       const a = e.at(s0); const c = e.at(s1); const ya = top(a); const yc = top(c); const u0 = s0 / 4 + e.i * 0.37;
@@ -155,7 +158,7 @@ function quay(kit, T, b) {
     } else if (fisch) {
       // Reibehölzer
       for (let s = 2; s < e.l - 1; s += 3.1) {
-        if (!frei(s, 1.1)) continue;
+        if (!frei(s, 1.1)) { if (frei(s, 1.1, alt)) { rnd(0, 1); rnd(0, 1); } continue; } // Zufallsfolge bleibt gleich
         const p = e.at(s, 0.31); at(s);
         T.block('holz', p[0], p[1], e.u[0], e.u[1], 0.34, 0.34, -7, KAI + 0.42 + rnd(-0.05, 0.05), tone(FARBE.holz, rnd(0.55, 0.8)), { turn: true });
         for (const y of [KAI - 0.5, KAI - 2.6]) { const q = e.at(s, 0.24); T.block('stahl', q[0], q[1], e.u[0], e.u[1], 0.42, 0.52, y - 0.05, y + 0.05, FARBE.eisen, { key: 'hDH', bottom: true }); }
@@ -164,7 +167,7 @@ function quay(kit, T, b) {
       // Reifen an Ketten
       let k = 0;
       for (let s = 3.4; s < e.l - 2; s += 6.6, k++) {
-        if (!frei(s, 1.5)) continue;
+        if (!frei(s, 1.5)) { if (frei(s, 1.5, alt)) rnd(0, 1); continue; }
         at(s); const big = k % 3 === 1; const R = big ? 0.52 : 0.4; const r = big ? 0.19 : 0.145; const y = SEA + 2.3 + rnd(-0.25, 0.35);
         T.ring('stahl', bei(s, r + 0.02, y), wn, R, r, 14, 7, FARBE.gummi, { key: 'hDH' });
         for (const d of [-1, 1]) T.chain(bei(s + d * 0.16, r + 0.02, y + R), bei(s + d * 0.34, 0.16, yq - 0.4));
