@@ -67,8 +67,8 @@ export function hafenKit({ B, V, tone, rnd, pick, colliders }) {
     const at = (p, n, k) => [p[0] + n[0] * k, p[1] + n[1] * k, p[2] + n[2] * k];
     for (let j = 0; j < seg; j++) {
       const p = N(j); const q = N(j + 1); const u = (j * TAU * r) / seg / mu; const w = ((j + 1) * TAU * r) / seg / mu;
-      B.smooth(key, [at(a, p, r), at(b, p, r1), at(b, q, r1), at(a, q, r)], [p, p, q, q], color, [u, 0, u, l / mv, w, l / mv, w, 0]);
-      if (ends) { B.tri(key, b, at(b, q, r1), at(b, p, r1), color, [0, 0, 0.1, 0, 0.1, 0.1]); B.tri(key, a, at(a, p, r), at(a, q, r), color, [0, 0, 0.1, 0, 0.1, 0.1]); }
+      B.smooth(key, [at(a, p, r), at(a, q, r), at(b, q, r1), at(b, p, r1)], [p, q, q, p], color, [u, 0, w, 0, w, l / mv, u, l / mv]);
+      if (ends) { B.tri(key, b, at(b, p, r1), at(b, q, r1), color, [0, 0, 0.1, 0, 0.1, 0.1]); B.tri(key, a, at(a, q, r), at(a, p, r), color, [0, 0, 0.1, 0, 0.1, 0.1]); }
     }
   }
   /** Balken zwischen zwei Raumpunkten, w breit (waagerecht), h hoch; Enden geschlossen */

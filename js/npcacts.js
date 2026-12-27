@@ -231,7 +231,7 @@ export class Acts {
     }
   }
 
-  /** Hin und her gehen: A.path = [Start, …, Ziel] (Punkte [x, z, Pause]), auf dem Hinweg mit Kiste (A.free = ohne). */
+  /** Hin und her gehen: A.path = [Start, …, Ziel] (Punkte [x, z, Pause]), auf dem Hinweg mit Kiste (A.free = ohne, A.y = feste Höhe, z. B. auf einer Rampe). */
   work(npc, dt, pp, dist) {
     const A = npc.act;
     const p = npc.obj.position;
@@ -262,7 +262,7 @@ export class Acts {
     npc.curSpeed += (want - npc.curSpeed) * (1 - Math.exp(-6 * dt));
     p.x += Math.sin(npc.heading) * npc.curSpeed * dt;
     p.z += Math.cos(npc.heading) * npc.curSpeed * dt;
-    p.y += (this.world.groundHeightAt(p.x, p.z, p.y + 0.5) - p.y) * Math.min(1, dt * 14);
+    p.y += ((A.y ?? this.world.groundHeightAt(p.x, p.z, p.y + 0.5)) - p.y) * Math.min(1, dt * 14);
     npc.obj.rotation.y = npc.heading;
     if (dist > 70) return;
     animateRig(npc.rig, dt, npc.curSpeed, true);

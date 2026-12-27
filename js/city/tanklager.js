@@ -75,6 +75,8 @@ export function buildTanks(kit, T, S, Y) {
     const M = 16; const L = []; for (let i = 0; i <= M; i++) L.push(P(W(i / M), RA - 0.03, Y + (h * i) / M));
     for (let i = 0; i < M; i++) { const a = L[i]; const b = L[i + 1]; B.at(a[0], a[2]); const u = (p, d) => [p[0], p[1] + d, p[2]]; T.face('stahl', u(b, -0.24), u(a, -0.24), u(a, 0.06), u(b, 0.06), G); T.face('stahl', u(a, -0.24), u(b, -0.24), u(b, 0.06), u(a, 0.06), G);
       if (i % 2) { const t = W(i / M); T.balken('stahl', P(t, r, a[1] - 0.75), P(t, RA - 0.05, a[1] - 0.2), 0.06, 0.08, G); T.balken('stahl', P(t, r, a[1] - 0.18), P(t, RA - 0.05, a[1] - 0.18), 0.05, 0.07, G); } }
+    // Leuchten an der Tankwand über der Treppe
+    for (const i of [2, 6, 10, 14]) { const t = W(i / M); const q = P(t, r + 0.12, Y + (h * i) / M + 2.05); B.at(q[0], q[2]); T.pipe('stahl', P(t, r - 0.02, q[1] + 0.05), q.map((v, k) => (k === 1 ? v + 0.05 : v)), 0.04, 6, tone(GRAU, 0.7), NAH); B.cyl(q[0], q[2], 0.08, 0.09, q[1] - 0.09, q[1] + 0.06, 8, [1, 0.86, 0.58], 'hG'); }
     // darunter (Unterseite aus der Ferne): schmales Band
     S.rail(L.slice(0, -1).concat([P(W(1) + 0.012, RA - 0.03, y1)]));
     const dreh = (px, pz) => { const q = Math.hypot(px - x, pz - z); if (q < r - 0.4 || q > RA + 0.05) return null; const w = (((A0 - Math.atan2(pz - z, px - x)) % TAU) + TAU) % TAU; return w > UM + 0.16 ? null : Y + h * Math.min(1, w / UM); };
@@ -89,7 +91,7 @@ export function buildTanks(kit, T, S, Y) {
     rand(TANK, [[(e0 + e1) / 2, 0.11], [Math.PI / 2, 0.085]]); rand(T2, [[-Math.PI / 2, 0.085]]);
     S.plate([x - 0.6, z + r - 0.35, x + 0.6, T2.z - T2.r + 0.35], y1 + 0.03, { zu: 'wo' });
     (live.metall ||= []).push([x - RA, z - RA, x + RA, T2.z + T2.r, Y + 0.25]);
-    { const a = P(-2.4, r - 0.9, 0); T.pipe('stahl', [a[0], y1, a[2]], [a[0], y1 + 2.6, a[2]], 0.03, 6, FARBE.zink); B.cyl(a[0], a[2], 0.1, 0.09, y1 + 2.56, y1 + 2.76, 8, [1, 0.13, 0.08], 'hG'); }
+    { const a = P(-2.4, r - 0.9, 0); T.pipe('stahl', [a[0], y1, a[2]], [a[0], y1 + 2.6, a[2]], 0.03, 6, FARBE.zink); B.cyl(a[0], a[2], 0.1, 0.09, y1 + 2.56, y1 + 2.76, 8, [1, 0.13, 0.08], 'hG'); live.beacons.push({ x: a[0], y: y1 + 2.66, z: a[2] }); }
     (live.sitz ||= []).push([T2.x + 3, Y + T2.h + 0.42, T2.z + 2], [T4.x, Y + T4.h + 0.95, T4.z]);
   }
 
@@ -148,7 +150,7 @@ export function buildTanks(kit, T, S, Y) {
     B.at(x - 1, 465.6); T.decal('feuer', [x - 0.24, Y + 1.7, 465.6], [0, 0, 1], [0, 1, 0], 0.6, 0.6); T.block('stahl', x - 0.21, 465.6, 0, 1, 0.62, 0.03, Y + 1.39, Y + 2.01, FARBE.zink); T.pipe('stahl', [x - 0.2, Y, 465.6], [x - 0.2, Y + 1.5, 465.6], 0.03, 6, FARBE.zink);
   }
   // Leuchten: Mast im Süden, Flutlicht am Tank
-  live.lamps.push([519.4, 476, Math.PI / 2, Y, 0], [546.6, 490, -Math.PI / 2, Y, 0]);
+  (live.pools ||= []).push([541, 451, 13, Y], [540.6, 480, 13, Y], [599, 462, 11, Y]); live.lamps.push([519.4, 476, Math.PI / 2, Y, 0], [546.6, 490, -Math.PI / 2, Y, 0]);
   tanklaster(539, 447.2 - 1.8 * 2 + 3.6);
 
   /** Tanklaster, fährt nach Osten */

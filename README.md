@@ -24,6 +24,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Fischereihafen** (seit 0.62.0): offene Fischhalle mit Versteigerung, Filetiertisch, Kühlraum und Eismaschine, kleiner Fischmarkt mit fünf Ständen, Biertischen und Lichterketten, Imbiss „Krabben-Kajüte“ (Fischbrötchen füllt das Leben auf), Netze, Hummerkörbe und Bojen am Kai, Kutter und ein Bootssteg im Hafenbecken
   - **Leuchtturm zum Hinaufgehen** (seit 0.62.0): Wendeltreppe mit 84 Stufen, Laternenraum mit großer Linse, Rundgang mit Aussicht über Hafen und Stadt
   - **Leben am Hafen** (seit 0.63.0): 29 feste Arbeitsplätze mit Uhrzeiten – Verkäufer an jedem Stand (schauen und winken dir zu), Gäste, Fischer beim Filetieren, Fegen, Netzflicken und Streichen, Kistenträger, Angler, Schweißer mit Lichtbogen, Vorarbeiter, Pförtner, Kapitän auf der Brücke, Matrose an Deck, nachts ein Wachmann mit Taschenlampe. Ein Gabelstapler fährt Paletten hin und her und hält an, wenn du im Weg stehst
+  - **Leben in den neuen Bereichen** (seit 0.67.0): im Büro der Lagerhalle wird getippt, zwischen den Regalen geprüft, Kartons wandern vom Auflieger auf die Rampe und ein zweiter Stapler setzt Paletten um; am Drehkran ein Kranführer oben auf der Galerie und ein Einweiser unten, Angler und Spaziergänger auf dem Mittelpier, Tankwarte an den Pumpen und auf dem Tankdach, ein Lkw-Fahrer mit Kaffee, auf dem Strandweg Spaziergänger und eine Joggerin. Nachts geht ein zweiter Wachmann durch die Halle, an Kränen und Tanks blinken rote Warnlichter
   - **Möwen und Geräusche** (seit 0.63.0): 20 Möwen auf Pollern, Pfählen und am Markt, die trippeln, picken und auffliegen, wenn man ihnen zu nah kommt; dazu Wellen am Kai, Möwenrufe, Schiffshorn, klappernde Leinen, Rückfahrpiepser. Nachts blinken rote und grüne Hafenlichter, und das Leuchtfeuer blitzt auf
 - Physikalischer Himmel mit Umgebungslicht (IBL), Spiegelungen in Glasfassaden, Dunst
 - Prozedurale Texturen: Asphalt, Gehwegplatten, Rasen, Kiesdächer, 4 Fassadentypen (Putz, Backstein, Glas, Beton)
@@ -184,6 +185,13 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schnee bremst nur noch halb so stark**: Die Haftung im Tiefschnee steigt von 42 % auf 71 %, auf geräumtem Schnee von 65 % auf 82,5 % (trockener Asphalt = 100 %). Von 0 auf 60 km/h im Tiefschnee jetzt 1,7 statt 2,9 s, Bremsweg aus 60 km/h 4,9 statt 7,5 m
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
+
+- **Großer Hafen, Teil 3: Leben und Feinschliff (0.67.0)**
+  - 18 neue Arbeitsplätze und Wege: Lagerhalle, Drehkran, Mittelpier, Tanklager und Strandweg
+  - Zweiter fahrender Gabelstapler in der Lagerhalle, hält für dich und dein Auto an
+  - Nachts rote Warnlichter an Kränen und Tanks, Lampen an der Tanktreppe, Rundgang durch die Halle
+  - Pumpen im Tanklager brummen leise
+  - Behoben: alle Rohre, Geländer und Masten am Hafen zeigten ihre Innenseite und sehen jetzt rund und glänzend aus; getragene Fischkisten waren schwarz
 
 - **Großer Hafen, Teil 2 (0.66.0)**
   - Alter Drehkran auf dem Mittelpier, begehbar bis zum Maschinenhaus, mit Gitterausleger, Haken und Stückgut ringsum

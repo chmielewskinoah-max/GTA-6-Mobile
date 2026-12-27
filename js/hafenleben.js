@@ -7,16 +7,18 @@ import { DECK } from './city/schiff.js';
 import { SEA } from './city/plan.js';
 import { STEG } from './city/fischerei.js';
 import { SCHIFF, TOR } from './city/hafenplan.js';
+import { TANK } from './city/tanklager.js';
 import { canvasTexture, glowTexture } from './textures.js';
 import { Moewen } from './moewen.js';
 import { Stapler } from './stapler.js';
 
 // Leben am Hafen: Verkäufer an den Ständen, Arbeiter in der Halle und im Terminal, Besatzung auf dem
-// Frachter, Angler und Besucher – jeder mit festem Platz und eigener Arbeitszeit. Dazu Möwen, der
-// fahrende Gabelstapler, Schweißfunken, Hafenlichter und die Geräuschquellen (ambience.js).
+// Frachter, in der Lagerhalle, am alten Kran und im Tanklager, Angler und Besucher – jeder mit festem Platz
+// und eigener Arbeitszeit. Dazu Möwen, zwei fahrende Gabelstapler, Schweißfunken, Hafenlichter und die Geräuschquellen (ambience.js).
 // Gerechnet wird nur, wenn der Spieler in der Nähe ist; Figuren kommen und gehen außer Sicht.
 
 const Y = KAI;
+const FLAECHE = [[556, 300, 712, 506], [519, 338, 604, 512], [544, 512, 576, 566]]; // Hafengelände (x0, z0, x1, z1)
 const HIN = 82;          // so nah werden Plätze besetzt
 const WEG = 105;         // so weit weg werden sie geräumt
 const MITTE = [632, 356];
@@ -54,8 +56,11 @@ const POSE = {
   essen(t, A) { const b = sin(t * 0.8) > 0.35; return neu({ aR: b ? -0.95 : -0.62, eR: b ? -2.0 : -1.25, zR: 0.06, aL: A.kind === 'sit' ? -0.72 : -0.5, eL: A.kind === 'sit' ? -0.75 : -1.2, headX: b ? 0.16 : 0.05 + sin(t * 7) * 0.02, headY: b ? 0 : sin(t * 0.5) * 0.45 }); },
   kaffee(t) { const b = sin(t * 0.47) > 0.72; return neu({ aR: b ? -0.95 : -0.42, eR: b ? -1.95 : -1.35, zR: 0.02, aL: -0.06, eL: -0.25, headX: b ? -0.12 : 0, headY: b ? 0 : sin(t * 0.31) * 0.7 }); },
   steuer: (t) => neu({ aL: -0.82 + sin(t * 0.9) * 0.04, aR: -0.82 - sin(t * 0.9) * 0.04, eL: -0.6, eR: -0.6, upX: 0.05, headY: sin(t * 0.33) * 0.7, headX: 0 }),
+  schauen: (t) => neu({ upX: 0.02, headX: -0.06, headY: sin(t * 0.27) * 0.75, aL: -0.4, aR: -0.4, eL: -1.75, eR: -1.65, zL: -0.12, zR: 0.12 }),
   lehnen: (t) => neu({ upX: 0.34, aL: -1.0, aR: -1.0, eL: -0.62, eR: -0.62, zL: -0.1, zR: 0.1, headX: -0.2, headY: sin(t * 0.29) * 0.7, thL: -0.16, thR: 0.12, hips: 0.94 }),
   ducken: (t) => neu({ hips: 0.62, thL: -1.35, thR: -1.1, knL: 1.95, knR: 1.75, upX: 0.55, headX: 0.45, headY: sin(t * 1.3) * 0.3, aL: -2.3, aR: -2.3, eL: -1.9, eR: -1.9, zL: -0.1, zR: 0.1 }),
+  tippen(t) { const l = (t % 13) > 10; return neu({ upX: l ? -0.06 : 0.1, headX: l ? -0.05 : 0.2, headY: l ? 0.5 : sin(t * 0.6) * 0.12, aL: l ? -0.5 : -0.78, eL: (l ? -1.3 : -0.92) + sin(t * 11) * (l ? 0 : 0.04), aR: l ? -0.95 : -0.78, eR: l ? -2.0 : -0.92 + sin(t * 9 + 1) * 0.04, zL: -0.06, zR: 0.06 }); },
+  einweisen(t) { const c = (t % 15) / 15; const h = c < 0.4; const s = c > 0.72; return neu({ headX: s ? 0 : -0.42, headY: sin(t * 0.4) * 0.15, upX: -0.04, aR: h ? -2.75 + sin(t * 3.4) * 0.12 : s ? -0.2 : -1.5, eR: h ? -0.35 + sin(t * 3.4 + 0.8) * 0.3 : -0.25, zR: h ? -0.1 : -0.2 - (s ? 0 : 0.5 + sin(t * 2.6) * 0.25), aL: h ? -0.1 : s ? -0.25 : -1.5, eL: -0.25, zL: s ? 0.1 : h ? 0.1 : 0.7 + sin(t * 2.6) * 0.25 }); },
   fahrer: (t, A) => neu({ thL: -1.35, thR: -1.35, knL: 1.2, knR: 1.2, upX: 0.02, aL: -0.95, eL: -0.6, zL: 0.02, aR: -0.85, eR: -0.6, zR: -0.04, headX: 0.05, headY: A.rueck ? 1.15 : clamp(A.blick || 0, -0.7, 0.7) }),
 };
 
@@ -68,8 +73,9 @@ const BAU = {
     const g = [T(move(box(0.62, 0.03, 0.42), 0, 0.02, 0), '#2f6ea3'), T(move(box(0.56, 0.14, 0.36), 0, 0.12, 0), '#e8f1f3')];
     for (const s of [-1, 1]) g.push(T(move(box(0.62, 0.22, 0.025), 0, 0.11, s * 0.2), '#2f6ea3'), T(move(box(0.025, 0.22, 0.42), s * 0.3, 0.11, 0), '#2a6293'));
     for (let i = 0; i < 6; i++) g.push(T(move(new THREE.SphereGeometry(0.05, 6, 4).scale(0.7, 0.6, 2.6), -0.22 + i * 0.09, 0.2, (i % 2) * 0.06 - 0.03, 0, (i % 3) * 0.3 - 0.3), i % 2 ? '#8fa3ad' : '#b9c4c9'));
-    return move(mergeGeometries(g), 0, 1.02, 0.44);
+    return mergeGeometries(g).translate(0, 1.02, 0.44); // nicht move(): das wirft die Farben weg
   }],
+  karton: ['root', () => mergeGeometries([T(move(box(0.58, 0.4, 0.42), 0, 0.2, 0), '#c49a62'), T(move(box(0.585, 0.403, 0.07), 0, 0.2, 0), '#e2d0a6'), T(move(box(0.16, 0.12, 0.424), 0.16, 0.14, 0), '#f1eee4')]).translate(0, 0.98, 0.44)],
   messer: ['armR', () => mergeGeometries([T(move(box(0.022, 0.12, 0.03), 0, -0.36, 0.02), '#1d1f20'), T(move(box(0.006, 0.22, 0.032), 0, -0.52, 0.02), '#dfe5e8')])],
   besen: ['upper', () => {
     const g = [T(beam([-0.12, 0.42, 0.26], [0.04, -0.86, 0.74], 0.028), '#c79a5c'), T(move(box(0.42, 0.05, 0.08), 0.045, -0.87, 0.75, 0.3), '#7a4b2a'), T(move(box(0.41, 0.07, 0.07), 0.05, -0.92, 0.77, 0.3), '#c23a26')];
@@ -151,7 +157,7 @@ const ORTE = [
   // Fischhalle
   { x: 619.15, z: 306.22, h: S, y: Y + 0.03, wer: 'schuerze1', fn: 'filet', ding: ['messer'], von: 4.5, bis: 15, nass: 1 },
   { x: 620.7, z: 306.22, h: S, y: Y + 0.03, wer: 'schuerze2', fn: 'filet', ding: ['messer'], von: 5, bis: 14, nass: 1 },
-  { art: 'work', weg: [[624.6, 322.6], [624.6, 312.7]], traegt: 1, wer: 'fischer1', von: 4.5, bis: 17, nass: 1 },
+  { art: 'work', weg: [[624.6, 322.6], [624.6, 312.7]], traegt: 'kiste', wer: 'fischer1', von: 4.5, bis: 17, nass: 1 },
   { x: 618.3, z: 312.1, h: 2.4, y: Y + 0.03, wer: 'fischer2', fn: 'fegen', ding: ['besen'], von: 12, bis: 20, nass: 1 },
   // Arbeit am Becken und am Boot
   { x: 610.0, z: 307.9, h: W, wer: 'maler', fn: 'streichen', ding: ['rolle', 'farbe'], von: 8, bis: 17.5 },
@@ -164,7 +170,31 @@ const ORTE = [
   { x: 603.2, z: 477.0, h: -2.2, wer: 'chef', fn: 'liste', ding: ['brett', 'stift'], von: 6, bis: 22, nass: 1, wichtig: 1 },
   { x: 634.0, z: 476.6, h: -2.6, wer: 'dock1', fn: 'funk', ding: ['funk'], von: 6, bis: 23, nass: 1 },
   { x: 596.5, z: 360.5, bleibt: 1, wer: 'dock2', fn: 'fahrer', id: 'fahrer', von: 6, bis: 21.5, nass: 1, wichtig: 1 },
+  { x: 639.2, z: 477.6, h: 2.2, wer: 'dock3', fn: 'liste', ding: ['brett', 'stift'], von: 7, bis: 19 },
   { art: 'work', weg: [[598, 428, 5], [598, 466], [600.6, 487.4, 4], [622.6, 488.6], [629.6, 488.2, 7]], v: 0.9, wer: 'pfoertner', ding: ['lampe'], von: 21.5, bis: 5.8, id: 'wache', nass: 1, wichtig: 1 },
+  // Lagerhalle: Büro, Regale, Rampe, Stapler
+  { x: 559.3, z: 355, h: W, y: Y + 0.03, art: 'sit', wer: 'buero', fn: 'tippen', von: 6.5, bis: 18.5, nass: 1, wichtig: 1 },
+  { x: 544.8, z: 377, h: W, y: Y + 0.03, wer: 'lager1', fn: 'liste', ding: ['brett', 'stift'], von: 6, bis: 21, nass: 1, wichtig: 1 },
+  { art: 'work', weg: [[568.4, 373.1], [559.4, 372.3]], y: Y + 1.12, hoch: 1, bleibt: 1, traegt: 'karton', wer: 'lager2', von: 6, bis: 20, nass: 1, wichtig: 1 },
+  { x: 558.9, z: 379.4, h: 0.6, y: Y + 1.12, bleibt: 1, wer: 'lager3', fn: 'fegen', ding: ['besen'], von: 15, bis: 22, nass: 1 },
+  { x: 550.3, z: 371, y: Y + 0.03, bleibt: 1, wer: 'lager4', fn: 'fahrer', id: 'fahrer2', von: 6, bis: 21.5, nass: 1, wichtig: 1 },
+  { art: 'work', weg: [[553, 399, 5], [553, 374, 6], [553, 348], [567.5, 346.4, 3], [570.5, 366, 4]], v: 0.9, wer: 'pfoertner', ding: ['lampe'], von: 21.8, bis: 5.6, id: 'wache2', nass: 1, wichtig: 1 },
+  // Mittelpier: Drehkran, Stückgut, Angler und Besucher
+  { x: 639.9, z: 400.6, h: O - 0.2, y: Y + 17.2, bleibt: 1, wer: 'kranmann', fn: 'lehnen', von: 7, bis: 20 },
+  { x: 643.8, z: 407, h: -2.4, wer: 'dock1', fn: 'einweisen', von: 7, bis: 18.5, nass: 1, wichtig: 1 },
+  { x: 617.2, z: 388.9, h: O - 0.3, wer: 'dock3', fn: 'liste', ding: ['brett', 'stift'], von: 6.5, bis: 18 },
+  { x: 667.2, z: 401.6, h: O, wer: 'angler', fn: 'angeln', ding: ['angel', 'eimer'], von: 5, bis: 21.5, wichtig: 1 },
+  { x: 667.2, z: 406.8, h: O, fn: 'angeln', ding: ['angel', 'eimer'], von: 14, bis: 22 },
+  { x: 646.6, z: 418.6, h: 0.15, fn: 'kaffee', ding: ['becher'], von: 9, bis: 21 },
+  { x: 647.6, z: 418.7, h: -0.3, fn: 'schauen', von: 9, bis: 21 },
+  { art: 'work', weg: [[605, 399.6], [630, 401.4], [658, 401.4], [664.6, 398, 9], [656, 396.2], [612, 396.2, 4]], v: 0.9, von: 8, bis: 20.5 },
+  // Tanklager
+  { x: 540.2, z: 484.45, h: N, y: Y + 0.02, wer: 'tank1', fn: 'liste', ding: ['brett', 'stift'], von: 6, bis: 20, nass: 1, wichtig: 1 },
+  { x: TANK.x + 2.6, z: TANK.z + 3.4, h: 0.9, dach: 1, bleibt: 1, wer: 'tank2', fn: 'funk', ding: ['funk'], von: 8, bis: 18 },
+  { x: 547.6, z: 449.8, h: -2.2, wer: 'lkw', fn: 'kaffee', ding: ['becher'], von: 5, bis: 22, nass: 1 },
+  // Strandweg
+  { art: 'work', weg: [[549.6, 515], [550.6, 530], [554, 543], [560.5, 556, 7], [566.4, 566, 9]], v: 0.95, von: 7, bis: 20.5 },
+  { art: 'work', weg: [[552, 514], [551.8, 530], [555.2, 543], [561.6, 555.6], [568, 567, 3]], v: 2.7, wer: 'jogger', von: 6, bis: 20 },
   // Frachter
   { x: ux(-28.05), z: vz(0), h: O, y: BRUECKE + 0.04, bleibt: 1, wer: 'kapitaen', fn: 'steuer', von: 5, bis: 23.5, nass: 1, wichtig: 1 },
   { x: ux(8), z: vz(-7.35), h: S, y: DECK, bleibt: 1, wer: 'matrose', fn: 'lehnen', von: 7, bis: 22 },
@@ -198,6 +228,17 @@ const LOOK = () => {
     chef: () => f({ height: 0.98, hair: haar('ponytail', '#c9a062'), top: { type: 'longsleeve', color: '#2f3f52', color2: '#2f3f52' }, extras: { vest: WARN, helm: '#f3f3ee' } }),
     dock1: () => m({ skin: '#8d5a3a', height: 1.04, top: { type: 'longsleeve', color: '#2f3b46', color2: '#2f3b46' }, extras: { vest: GELB, helm: '#e0a81c' } }),
     dock2: () => m({ skin: '#d9a47c', beard: { style: 'short', color: '#2b1d14' }, top: { type: 'longsleeve', color: '#3d4a3f', color2: '#3d4a3f' }, extras: { vest: WARN, helm: '#e0a81c' } }),
+    dock3: () => f({ height: 0.96, skin: '#c98f66', hair: haar('bun', '#2b1d14'), top: { type: 'longsleeve', color: '#39454f', color2: '#39454f' }, extras: { vest: GELB, helm: '#f3f3ee' } }),
+    buero: () => f({ height: 0.96, hair: haar('curly', '#6b4326'), top: { type: 'blouse', color: '#5b7f8c', color2: '#e9e6dc' }, bottom: hose('#2a3340'), shoes: st('#3a2f28') }),
+    lager1: () => m({ skin: '#a86f4a', height: 1.01, hair: haar('buzz', '#1b120c'), beard: { style: 'short', color: '#1b120c' }, top: { type: 'tee', color: '#2f5f92', color2: '#2f5f92' }, extras: { vest: WARN } }),
+    lager2: () => m({ height: 1.03, hair: haar('messy', '#a5622c'), top: { type: 'tee', color: '#4a5257', color2: '#4a5257' }, extras: { vest: GELB } }),
+    lager3: () => m({ height: 0.97, skin: '#d9a47c', hair: haar('short', '#8a8580'), top: { type: 'longsleeve', color: '#2f5f92', color2: '#2f5f92' }, extras: { cap: '#2f5f92' } }),
+    lager4: () => f({ height: 0.97, hair: haar('ponytail', '#1b120c'), skin: '#c08a63', top: { type: 'longsleeve', color: '#2f5f92', color2: '#2f5f92' }, extras: { vest: WARN, helm: '#f3f3ee' } }),
+    kranmann: () => m({ height: 0.99, hair: haar('short', '#9a958e'), beard: { style: 'full', color: '#b9b4aa' }, top: { type: 'longsleeve', color: '#5a6f5a', color2: '#5a6f5a' }, bottom: hose('#3b444c'), extras: { helm: '#2f6d96' } }),
+    tank1: () => m({ skin: '#8d5a3a', top: { type: 'longsleeve', color: '#2d6a78', color2: '#2d6a78' }, bottom: hose('#2d6a78'), extras: { helm: '#f3f3ee' } }),
+    tank2: () => f({ hair: haar('ponytail', '#5a2f1a'), top: { type: 'longsleeve', color: '#2d6a78', color2: '#2d6a78' }, bottom: hose('#2d6a78'), extras: { vest: GELB, helm: '#e0a81c' } }),
+    lkw: () => m({ height: 1.02, hair: haar('bald', '#1a120c'), beard: { style: 'full', color: '#6b4326' }, top: { type: 'stripe', color: '#8f3f32', color2: '#2a2c2e' }, bottom: hose('#3d5470'), extras: { cap: '#2a2c2e' } }),
+    jogger: () => f({ height: 0.97, hair: haar('ponytail', '#c9a062'), top: { type: 'tee', color: '#d8465a', color2: '#d8465a' }, bottom: hose('#22262c'), shoes: { type: 'boots', color: '#f1eee4', sole: '#d8465a' } }),
     kapitaen: () => f({ height: 0.99, skin: '#a86f4a', hair: haar('bun', '#1b120c'), top: { type: 'longsleeve', color: '#f3f2ec', color2: '#f3f2ec' }, bottom: hose('#17202c'), extras: { cap: '#17202c' } }),
     matrose: () => m({ top: { type: 'tee', color: '#2f5f86', color2: '#2f5f86' }, bottom: hose('#e8641e'), hair: haar('buzz', '#1b120c'), skin: '#c08a63' }),
   };
@@ -221,7 +262,6 @@ export class HafenLeben {
     this.t = 0;
     this.lichtbogen = 0;
     this.stoer = [];
-    this.leute = [];
     const E = world.liveSpots;
     const feuer = E.feuer;
     const dach = [];
@@ -229,23 +269,34 @@ export class HafenLeben {
     dach.push([673.4, this.first(673.4, 307.7), 307.7], [660.4, this.first(660.4, 306.7), 306.7]);
     this.moewen = new Moewen(scene, [...(E.moewen || []), ...dach.filter((d) => d[1] > Y + 1), ...BODEN.map(([x, z]) => [x, Y, z, true])], MITTE);
     this.moewen.onFlug = (x, y, z) => { ambience.laut?.('fluegel', x, y, z, 45); if (Math.random() < 0.6) ambience.laut?.('moewe', x, y, z, 90); };
-    this.stapler = new Stapler({ scene, world, Y });
-    this.stapler.onHupe = () => ambience.laut?.('hupe', this.stapler.x, Y + 1, this.stapler.z, 60);
-    this.piep = 0;
+    for (const o of this.orte) if (o.dach) o.y = this.first(o.x, o.z);
+    // Stapler am Terminal und in der Lagerhalle, jeder mit Fahrer und Motorgeräusch
+    const wagen = (fahrer, opt) => {
+      const s = new Stapler({ scene, world, Y, ...opt });
+      s.onHupe = () => ambience.laut?.('hupe', s.x, Y + 1, s.z, 60);
+      s.piep = 0;
+      s.fahrer = this.orte.find((o) => o.id === fahrer);
+      s.motor = { x: 0, y: Y + 1, z: 0, r: 38, f: 210, q: 1.6, am: 0.25, hz: 17, v: 0, on: () => s.an };
+      s.leute = [];
+      return s;
+    };
+    this.stapler = wagen('fahrer', { reihe: 594.3, platz: [350, 360.5, 377.5] });
+    this.stapler2 = wagen('fahrer2', { reihe: 548.6, platz: [362.2, 371, 380], Y: Y + 0.03, ruhe: 12 });
+    this.wagen = [this.stapler, this.stapler2];
     // Hafenlichter an den Pierköpfen (rot und grün, blinken im Takt) und Leuchtfeuer
     this.koepfe = [[711.2, Y + 3.2, 472.9, 1, 0.12, 0.08, 0], [687.2, Y + 3.2, 328.4, 0.1, 1, 0.3, 0], [667.2, Y + 3.2, 419.2, 0.1, 1, 0.3, 1.5], [667.2, Y + 3.2, 378.8, 1, 0.12, 0.08, 1.5]];
     dots.sources.push((d) => this.lichter(d, feuer));
     // Geräuschquellen: Markttreiben, Kühlcontainer, Bordgenerator, Stapler
     const an = (von, bis) => () => { const h = this.dayNight.hour; return h > von && h < bis; };
-    this.motor = { x: 0, y: Y + 1, z: 0, r: 38, f: 210, q: 1.6, am: 0.25, hz: 17, v: 0, on: () => this.stapler.an };
     ambience.spots.push(
       { x: 651, y: Y + 1.5, z: 310.6, r: 34, f: 470, q: 0.7, am: 0.6, hz: 3.3, v: 0.55, on: an(6.5, 19.5) },
       { x: 625, y: Y + 1.5, z: 309, r: 26, f: 240, q: 1.2, am: 0.3, hz: 5, v: 0.5, on: an(4.5, 18) },
       { x: 574, y: Y + 3, z: 460, r: 34, f: 125, q: 2.2, am: 0.12, hz: 9, v: 0.6 },
       { x: ux(-31), y: DECK + 2, z: vz(0), r: 46, f: 98, q: 1.8, am: 0.22, hz: 11, v: 0.75 },
-      this.motor,
+      { x: 540, y: Y + 1, z: 486, r: 26, f: 108, q: 2.4, am: 0.18, hz: 12, v: 0.55 }, // Pumpen im Tanklager
+      ...this.wagen.map((s) => s.motor),
     );
-    this.stapler.zeige(false);
+    for (const s of this.wagen) s.zeige(false);
   }
 
   /** Dachhöhe an einer Stelle. */
@@ -253,9 +304,9 @@ export class HafenLeben {
 
   /** Abstand des Spielers zum Hafengelände. */
   abstand(p) {
-    const dx = Math.max(556 - p.x, 0, p.x - 712);
-    const dz = Math.max(300 - p.z, 0, p.z - 506);
-    return Math.hypot(dx, dz);
+    let d = Infinity;
+    for (const [x0, z0, x1, z1] of FLAECHE) d = Math.min(d, Math.hypot(Math.max(x0 - p.x, 0, p.x - x1), Math.max(z0 - p.z, 0, p.z - z1)));
+    return d;
   }
 
   sieht(cam) {
@@ -283,11 +334,11 @@ export class HafenLeben {
     const act = { kind: o.art || 'job', ph: rnd(0, 40) };
     if (o.fn) act.fn = POSE[o.fn];
     if (o.weg) {
-      Object.assign(act, { path: o.weg, i: o.weg.indexOf(start), pause: 0, next: false, free: !o.traegt, v: o.v });
+      Object.assign(act, { path: o.weg, i: o.weg.indexOf(start), pause: 0, next: false, free: !o.traegt, v: o.v, y: o.hoch ? o.y : undefined });
       if (act.i === 0) { act.pause = 0.5; }
       act.back = act.i > 0 && Math.random() < 0.5;
       if (act.i > 0 && act.i < o.weg.length - 1) act.i += act.back ? -1 : 1;
-    } else if (!o.art && o.id !== 'fahrer') act.home = [o.x, o.z];
+    } else if (!o.art && o.fn !== 'fahrer') act.home = [o.x, o.z];
     const n = this.npcs.place(start[0], start[1], o.h ?? 0, act, tpl);
     n.obj.position.y = o.y;
     n.umb = 0;
@@ -296,12 +347,12 @@ export class HafenLeben {
     o.akt = act;
     o.zurueck = 0;
     o.dinge = [];
-    for (const name of [...(o.ding || []), ...(o.traegt ? ['kiste'] : [])]) {
+    for (const name of [...(o.ding || []), ...(o.traegt ? [o.traegt] : [])]) {
       const [m, bone] = this.ding(name, o);
       const ziel = bone === 'root' ? n.obj : bone === 'armL' || bone === 'armR' ? n.rig[bone].elbow : n.rig[bone];
       ziel.add(m);
       o.dinge.push({ m, name });
-      if (name === 'kiste') { m.visible = false; o.kiste = m; }
+      if (name === o.traegt) { m.visible = false; o.kiste = m; }
       if (name === 'netz') m.add(this.tuch ||= netzTuch(this.renderer));
       if (name === 'angel') { o.angel = m; m.rotation.order = 'YXZ'; }
     }
@@ -334,8 +385,8 @@ export class HafenLeben {
     let bau = this.neu < 1.5 ? 40 : 2; // beim Ankommen alle, danach höchstens zwei je Runde
     for (const o of this.orte) {
       const n = o.npc;
-      const x = n ? n.obj.position.x : o.weg ? o.weg[0][0] : o.id === 'fahrer' ? this.stapler.x : o.x;
-      const z = n ? n.obj.position.z : o.weg ? o.weg[0][1] : o.id === 'fahrer' ? this.stapler.z : o.z;
+      const x = n ? n.obj.position.x : o.weg ? o.weg[0][0] : o.x;
+      const z = n ? n.obj.position.z : o.weg ? o.weg[0][1] : o.z;
       const d = Math.hypot(x - pp.x, z - pp.z);
       if (n) {
         if (n.gone || n.dead) { this.raeume(o, false); o.sperre = rnd(60, 140); continue; }
@@ -381,7 +432,7 @@ export class HafenLeben {
     n.heading = o.h ?? n.heading;
     n.obj.position.set(hx, o.y, hz);
     o.zurueck = 0;
-    for (const q of o.dinge) q.m.visible = q.name !== 'kiste';
+    for (const q of o.dinge) q.m.visible = q.name !== o.traegt;
   }
 
   update(dt) {
@@ -397,10 +448,11 @@ export class HafenLeben {
       if (!nah) for (const o of this.orte) if (o.npc) this.raeume(o, true);
     }
     this.stapler.zeige(d < 240 && !drin);
+    this.stapler2.zeige(d < 240 && !drin && Math.hypot(cam.position.x - 552, cam.position.z - 372) < 110); // steht in der Halle
     const nacht = this.dayNight.night ?? 0;
     const regen = this.npcs.acts.rain || 0;
     if (!nah) {
-      this.stapler.an = false;
+      for (const s of this.wagen) s.an = false;
       this.moewen.update(dt, cam.position, this.stoer, nacht, regen);
       return;
     }
@@ -414,10 +466,13 @@ export class HafenLeben {
     const own = this.carCtl.car;
     if (this.carCtl.driving && own) st.push({ x: own.x, y: own.y || pp.y, z: own.z, r: 9 });
     else st.push({ x: pp.x, y: pp.y, z: pp.z, r: this.player.velocity.lengthSq() > 16 ? 5.5 : 3.2 });
-    const lt = this.leute;
-    lt.length = 0;
-    lt.push({ x: pp.x, y: pp.y, z: pp.z, r: 0.4 });
-    for (const c of this.traffic.cars) if (c.active && Math.abs(c.x - this.stapler.x) < 12 && Math.abs(c.z - this.stapler.z) < 12) lt.push({ x: c.x, y: c.y || Y, z: c.z, r: 1.7 });
+    // wer mit dem Auto durch die Halle will, soll freie Bahn haben
+    this.stapler2.warte = !!(this.carCtl.driving && own && Math.abs(own.x - 553) < 22 && Math.abs(own.z - 372) < 62);
+    for (const s of this.wagen) {
+      s.leute.length = 0;
+      s.leute.push({ x: pp.x, y: pp.y, z: pp.z, r: 0.4 });
+      for (const c of this.traffic.cars) if (c.active && Math.abs(c.x - s.x) < 12 && Math.abs(c.z - s.z) < 12) s.leute.push({ x: c.x, y: c.y || Y, z: c.z, r: 1.7 });
+    }
     this.moewen.update(dt, cam.position, st, nacht, regen);
 
     // Figuren: Blick zum Spieler, Gruß, Kiste, Angel
@@ -425,6 +480,14 @@ export class HafenLeben {
       const n = o.npc;
       if (!n) continue;
       const A = n.act;
+      if (n.state === 'flee' && o.bleibt && o.weg) { // auf der Rampe: stehen bleiben, dann weiter
+        n.state = 'act';
+        n.act = o.akt;
+        n.panic = false;
+        n.curSpeed = 0;
+        Object.assign(n.act, { t: 1e9, next: n.act.back, pause: rnd(4, 7) });
+        continue;
+      }
       if (n.state === 'flee' && o.bleibt) { // Deck oder Kabine: ducken statt weglaufen
         this.zurueck(o, n);
         n.act.fn = POSE.ducken;
@@ -468,31 +531,34 @@ export class HafenLeben {
     this.arbeit(dt);
   }
 
-  arbeit(dt) {
-    // Stapler mit Fahrer
-    const s = this.stapler;
-    const f = this.orte.find((o) => o.id === 'fahrer');
+  /** Stapler mit Fahrer, Motorton und Rückfahrpiepen */
+  fahren(s, dt) {
+    const f = s.fahrer;
     const n = f.npc;
-    s.an = !!n && n.state === 'act';
-    s.update(Math.min(dt, 0.1), this.leute);
-    if (s.an) {
+    s.an = !!n && n.state === 'act' && s.obj.visible;
+    s.update(Math.min(dt, 0.1), s.leute);
+    f.x = s.x; f.z = s.z;
+    if (n?.state === 'act') {
       const fx = Math.sin(s.h);
       const fz = Math.cos(s.h);
-      n.obj.position.set(s.x - fx * 0.44, Y + 0.6, s.z - fz * 0.44);
+      n.obj.position.set(s.x - fx * 0.44, s.Y + 0.6, s.z - fz * 0.44);
       n.heading = s.h;
       n.obj.rotation.y = s.h;
       n.act.rueck = s.rueck && s.v > 0.05;
       n.act.blick = s.lenk * 1.2;
-      f.x = s.x; f.z = s.z;
     }
-    const m = this.motor;
+    const m = s.motor;
     m.x = s.x; m.z = s.z;
     m.v = 0.35 + clamp(s.v / 2.7) * 0.75;
     m.f = 190 + s.v * 60;
     if (s.rueck && s.v > 0.1) {
-      this.piep -= dt;
-      if (this.piep <= 0) { this.piep = 0.95; this.ambience.laut?.('piep', s.x, Y + 1, s.z, 48); }
-    } else this.piep = 0.2;
+      s.piep -= dt;
+      if (s.piep <= 0) { s.piep = 0.95; this.ambience.laut?.('piep', s.x, Y + 1, s.z, 48); }
+    } else s.piep = 0.2;
+  }
+
+  arbeit(dt) {
+    for (const s of this.wagen) this.fahren(s, dt);
 
     // Schweißer: Lichtbogen in Abschnitten, Funken, Knistern
     const w = this.orte.find((o) => o.id === 'schweisser');
@@ -512,7 +578,7 @@ export class HafenLeben {
 
   /** Lichtfleck am Boden (Taschenlampe, Stapler): flache Scheibe, die sich aufaddiert. */
   fleck(i, x, y, z, h, b, l, k) {
-    const F = this.flecken ||= [0, 1].map(() => {
+    const F = this.flecken ||= [0, 1, 2].map(() => {
       this.fleckBild ||= glowTexture([[0, 1], [0.35, 0.32], [0.7, 0.02], [1, 0]]);
       const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: this.fleckBild, color: 0xffe9b8, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, fog: false }));
       m.userData.outdoor = true;
@@ -537,8 +603,7 @@ export class HafenLeben {
       const k = this.lichtbogen;
       d.add(w.x + 0.6, Y + 0.62, w.z, 1.5 * k, 1.9 * k, 2.6 * k, 0.9 + night * 2.2);
     }
-    const s = this.stapler;
-    if (this.da && s.an) {
+    for (const s of this.wagen) if (this.da && s.an) {
       const fx = Math.sin(s.h);
       const fz = Math.cos(s.h);
       const b = Math.max(0, Math.sin(t * 7.5));
@@ -547,9 +612,12 @@ export class HafenLeben {
     }
     for (const m of this.flecken || []) m.visible = false;
     if (night < 0.2) return;
-    if (this.da && s.an) this.fleck(1, s.x + Math.sin(s.h) * 5, Y, s.z + Math.cos(s.h) * 5, s.h, 3.2, 5.6, 0.42 * night);
-    const wa = this.da && this.orte.find((o) => o.id === 'wache')?.npc;
-    if (wa && wa.state === 'act') { const q = wa.obj.position; const hx = Math.sin(wa.heading); const hz = Math.cos(wa.heading); d.add(q.x + hx * 0.35 - hz * 0.25, q.y + 1.0, q.z + hz * 0.35 + hx * 0.25, 1.3, 1.2, 0.95, 0.7); this.fleck(0, q.x + hx * 3.2, q.y, q.z + hz * 3.2, wa.heading, 1.5, 2.6, 0.5 * night); }
+    if (this.da && this.stapler.an) { const s = this.stapler; this.fleck(2, s.x + Math.sin(s.h) * 5, Y, s.z + Math.cos(s.h) * 5, s.h, 3.2, 5.6, 0.42 * night); }
+    for (const [i, id] of ['wache', 'wache2'].entries()) {
+      const wa = this.da && this.orte.find((o) => o.id === id)?.npc;
+      if (!wa || wa.state !== 'act') continue;
+       const q = wa.obj.position; const hx = Math.sin(wa.heading); const hz = Math.cos(wa.heading); d.add(q.x + hx * 0.35 - hz * 0.25, q.y + 1.0, q.z + hz * 0.35 + hx * 0.25, 1.3, 1.2, 0.95, 0.7); this.fleck(i, q.x + hx * 3.2, q.y, q.z + hz * 3.2, wa.heading, 1.5, 2.6, 0.5 * night);
+    }
     for (const [x, y, z, r, g, b, o] of this.koepfe) if ((t + o) % 3 < 1.1) d.add(x, y, z, r * 1.6 * night, g * 1.6 * night, b * 1.6 * night, 2.2);
     // Leuchtfeuer: blitzt auf, wenn der Strahl genau zur Kamera zeigt
     if (feuer && this.world.liveSpots.sights?.beam) {

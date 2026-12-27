@@ -2,16 +2,13 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, cyl, tint, beam, at as move } from './carkit.js';
 
-// Gabelstapler im Containerterminal: holt Paletten und setzt sie an anderen Stellplätzen wieder ab.
+// Fahrende Gabelstapler (Containerhafen, Lagerhalle): holen Paletten und setzen sie an anderen Stellplätzen wieder ab.
 // Fährt rückwärts im Bogen heraus, dann vorwärts zum nächsten Platz; hält an, wenn jemand im Weg ist.
-// Die Stellplätze liegen in einer Reihe (x = REIHE), der Stapler nimmt sie von Osten auf (Blick nach −x).
+// Die Stellplätze liegen in einer Reihe (x = reihe), der Stapler nimmt sie von Osten auf (Blick nach −x).
 
-const REIHE = 594.3;
-const PLATZ = [350, 360.5, 377.5];
 const GABEL = 1.72;      // Mitte Stapler → Mitte Palette
 const RAUS = 1.2;        // so weit gerade zurück, bis die Gabel frei ist
 const R = 2.2;           // Wendekreis
-const XS = REIHE + GABEL;
 const GELB = '#e0a81c';
 const DUNKEL = '#1d1f20';
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -83,8 +80,14 @@ function ladung(k) {
 }
 
 export class Stapler {
-  constructor({ scene, world, Y }) {
+  /** reihe: x der Paletten, platz: drei Stellplätze (z) nebeneinander, Y: Boden, ruhe: zusätzliche Pause zwischen den Fahrten (s) */
+  constructor({ scene, world, Y, reihe, platz, ruhe = 0 }) {
+    this.ruhe = ruhe;
+    this.warte = false;   // Auto in der Nähe: nicht losfahren
     this.Y = Y;
+    this.reihe = reihe;
+    this.plaetze = platz;
+    this.xs = reihe + GABEL;
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.1 });
     this.obj = new THREE.Group();
     this.obj.rotation.order = 'YXZ';
@@ -96,7 +99,7 @@ export class Stapler {
     this.paletten = [0, 1].map((k) => { const m = mesh(ladung(k), scene); return { m, platz: [0, 2][k], col: this.kasten(world, 0.6, 0.6) }; });
     this.col = this.kasten(world, 1.3, 0.6);
     this.platz = 1;
-    this.x = XS; this.z = PLATZ[1]; this.h = -Math.PI / 2;
+    this.x = this.xs; this.z = platz[1]; this.h = -Math.PI / 2;
     this.v = 0;
     this.hub = 0.02;      // Höhe der Gabel
     this.hubZiel = 0.02;
@@ -127,14 +130,16 @@ export class Stapler {
   }
 
   stelle(p) {
-    const z = PLATZ[p.platz];
-    p.m.position.set(REIHE, this.Y, z);
+    const z = this.plaetze[p.platz];
+    p.m.position.set(this.reihe, this.Y, z);
     p.m.rotation.y = -Math.PI / 2;
-    this.lage(p.col, REIHE, z, 1, 0, this.Y - 0.5, this.Y + 1.05);
+    this.lage(p.col, this.reihe, z, 1, 0, this.Y - 0.5, this.Y + 1.05);
   }
 
   /** Strecke von Platz i nach j: gerade zurück, Bogen rückwärts, vorwärts, Bogen, gerade hinein. */
   plan(i, j) {
+    const PLATZ = this.plaetze;
+    const XS = this.xs;
     const d = Math.sign(PLATZ[j] - PLATZ[i]);
     const za = PLATZ[i];
     const zb = PLATZ[j];
@@ -164,16 +169,17 @@ export class Stapler {
       this.stelle(this.trag);
       this.trag = null;
       this.war = true;
-      this.pause = 1.5 + Math.random() * 3;
+      this.pause = 1.5 + Math.random() * 3 + this.ruhe;
       return;
     }
     if (!this.an) return;
+    if (this.warte) { this.pause = 1; return; }
     if (hier && !this.war) { // aufnehmen
       this.trag = hier;
       hier.platz = -1;
       this.hubZiel = 0.28;
       this.pause = 1.2;
-      const frei = PLATZ.findIndex((_, i) => i !== this.platz && !this.paletten.some((p) => p.platz === i));
+      const frei = this.plaetze.findIndex((_, i) => i !== this.platz && !this.paletten.some((p) => p.platz === i));
       this.nach = frei;
       return;
     }
@@ -225,7 +231,7 @@ export class Stapler {
         this.k++;
         if (this.k >= this.weg.length) {
           this.weg = null; this.v = 0; this.s = 0; this.platz = this.ziel; this.pause = 0.8;
-          this.x = XS; this.z = PLATZ[this.platz]; this.h = -Math.PI / 2;
+          this.x = this.xs; this.z = this.plaetze[this.platz]; this.h = -Math.PI / 2;
         } else if (!!alt.rueck !== !!this.weg[this.k].rueck) { this.v = 0; this.s = 0; }
       }
       if (this.weg) {
@@ -237,7 +243,7 @@ export class Stapler {
       this.v = 0;
       this.pause -= dt;
       if (this.pause <= 0 && Math.abs(this.hub - this.hubZiel) < 0.005) {
-        if (this.trag && this.nach !== undefined) { const n = this.nach; this.nach = undefined; if (this.an) this.plan(this.platz, n); else this.auftrag(); } else this.auftrag();
+        if (this.trag && this.nach !== undefined) { const n = this.nach; this.nach = undefined; if (!this.an) this.auftrag(); else if (this.warte) { this.nach = n; this.pause = 1; } else this.plan(this.platz, n); } else this.auftrag();
       }
     }
     this.setze(dt);

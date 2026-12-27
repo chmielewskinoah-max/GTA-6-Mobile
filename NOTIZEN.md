@@ -975,16 +975,17 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 ### Leben am Hafen (0.63.0, js/hafenleben.js, moewen.js, stapler.js)
 
 - `ORTE` = Liste der Arbeitsplätze: `x, z, h, y`, Kleidung `wer` (aus `LOOK()`), Haltung `fn` (aus `POSE`), Werkzeug `ding` (aus `BAU`), Uhrzeit `von`/`bis` (von > bis = über Nacht).
-  Schalter: `nass` bleibt bei Regen, `wichtig` auch bei wenig eingestellten Passanten, `gruss` schaut zum Spieler, `bleibt` duckt sich statt wegzulaufen (Deck, Kabine, Steg).
+  Schalter: `traegt: 'kiste' | 'karton'` trägt auf dem Hinweg, `hoch` = Laufweg bleibt auf der Höhe `y` (Rampe; sonst folgt er dem Boden und sinkt in Bauteile ein), `dach` holt die Höhe von oben, `nass` bleibt bei Regen, `wichtig` auch bei wenig eingestellten Passanten, `gruss` schaut zum Spieler, `bleibt` duckt sich statt wegzulaufen (Deck, Kabine, Steg).
   `art: 'work'` mit `weg` = Laufweg `[x, z, Pause]`; neue Wege mit `hl.js` prüfen, sie dürfen keine Hindernisse schneiden.
 - Besetzt wird nur bei `abstand()` < 130 m zum Hafen und je Platz ab 82 m, geräumt ab 105 m und nur außer Sicht (`verborgen`). `dabei` = pro Besuch ausgelost.
 - **Schreck:** `n.heim = Platz` kennzeichnet die Hafenleute. Sie laufen nicht über die Kaikante (npcs.js) und nicht auf das Gehwegnetz; `heimweg()` bringt sie nach 7 s zurück.
   Ohne `heim`-Abfrage in `rejoin`/`onWalkPoint` stürzt npcs.js ab, weil sie keinen Ring haben.
 - **Rechte Hand:** Ellbogen-Knochen, Hand bei y ≈ −0,32; der rechte Arm liegt auf −x.
-- **Stapler:** drei Palettenplätze auf x = 594,3 (z 350 / 360,5 / 377,5), Hindernis als `addDynamic` (obb). Hält vor Spieler und Autos, hupt dann.
+- **Stapler:** `Stapler({ reihe, platz, Y })` – `reihe` = x der Paletten, `platz` = drei z-Werte (Abstand mindestens 5 m); er steht 1,7 m östlich davon und fährt bis 5,2 m östlich. Zwei Stück: Terminal (594,3) und Lagerhalle (548,6), Liste `wagen`, Fahrer über `id`. Hindernis als `addDynamic` (obb). Hält vor Spieler und Autos, hupt dann.
 - **Möwen:** zwei InstancedMeshes. Material muss `MeshStandard` sein (Lambert bekommt kein Himmelslicht, weiße Vögel wären im Schatten schwarz); Flügel ohne Flächenumkehr, sonst ist eine Unterseite schwarz.
   Sitzplätze kommen aus `live.sitz` (harbor.js, fischerei.js), Bodenplätze aus `BODEN`.
-- **Licht:** `dots.add` für Punkte, `fleck()` für Lichtflecken am Boden (Punkte würden der Boden abschneiden).
+- **Fläche:** `FLAECHE` = Rechtecke des Hafengeländes für `abstand()`; bei neuen Bereichen ergänzen.
+- **Licht:** rote Warnlichter an Kränen und Tanks über `live.beacons`, `dots.add` für Punkte, `fleck()` für Lichtflecken am Boden (Punkte würden der Boden abschneiden).
 - **Ton:** `ambience.laut(art, x, y, z, Reichweite)` für Laute mit Ort, `ambience.spots` mit `on()` für Dauergeräusche, `ufer()` = Nähe zum Wasser.
 - Leistung: 15–45 Zeichenaufrufe und 0,03 ms mehr, wenn alles besetzt ist (`hp.js`).
 - Tests: `hl.js` (Wege, Stapler-Runde, Flucht, Uhrzeiten, Regen, Weggehen), `hs.js` (Pegel), `lebbild.sh` (Bilder mit Leuten).
@@ -1022,6 +1023,13 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - **Schilderbogen** ist jetzt 2048 × 1152.
 - **Bilder im Test:** Der Schatten reicht nur rund 46 m um den Spieler. Steht die Figur woanders als die freie Kamera, endet er mitten im Bild – das ist kein Fehler im Spiel.
 - Tests: `nk.js` (T=kran, tank, halle: alles ablaufen), `g1.js` (Fahrspuren, auch durch Halle und unter dem Kran), `hp.js`.
+
+### Großer Hafen Teil 3 (0.67.0)
+
+- **Rohre:** `T.pipe` hatte bis 0.66.0 die falsche Eckenreihenfolge (Innenseite sichtbar). Prüfen mit `wn.js`: zählt Dreiecke, deren Reihenfolge nicht zur Normalen passt; nur `hDH_3_4` (Dünengras, Normalen absichtlich nach oben) darf welche haben.
+- **carkit `at()`** entfernt Farben. Erst verschieben, dann `tint()`; fertige, eingefärbte Teile mit `.translate()` verschieben.
+- **Stapler in der Halle** fährt nicht los, solange das eigene Auto nah ist (`warte`), damit die Durchfahrt frei bleibt.
+- Tests: `nd.js` (mit dem Auto durch Halle, unter dem Kran, am Tanklager, Strandweg), `hl.js` (beide Stapler).
 
 ## Bekannte Probleme
 

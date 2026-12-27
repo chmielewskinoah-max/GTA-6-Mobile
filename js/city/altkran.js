@@ -142,7 +142,7 @@ export function buildOldCrane(kit, T, S, Y, { x, z, dir, lang = 29, steil = 0.7 
     let q = p(u, 0, hk - 0.4); for (let i = 1; i <= 9; i++) { const a = Math.PI / 2 - (i / 9) * 4.3; const r = p(u + Math.cos(a) * 0.24 * (i < 3 ? 0.6 : 1), 0, hk - 0.7 + Math.sin(a) * 0.27); T.pipe('stahl', q, r, 0.055 - i * 0.003, 6, FARBE.eisen, nah); q = r; } }
   // Laternen am Turm und rotes Warnlicht an der Spitze
   for (const [a, b] of [[-1, -1], [1, 1]]) { const lx = x + a * (R - 0.2); const lz = z + b * (R - 0.2); T.pipe('stahl', [lx, yg, lz], [lx, yg + 2.4, lz], 0.03, 5, G, nah); T.drum('stahl', lx, lz, [[0.2, yg + 2.36], [0.05, yg + 2.5], [0, yg + 2.52]], 9, D, nah); B.cyl(lx, lz, 0.09, 0.09, yg + 2.24, yg + 2.36, 7, [1, 0.88, 0.6], 'hG'); }
-  { const q = p(SP[0], 0, SP[1] + 0.55); B.cyl(q[0], q[2], 0.12, 0.1, q[1], q[1] + 0.26, 8, [1, 0.12, 0.08], 'hG'); }
+  { const q = p(SP[0], 0, SP[1] + 0.55); B.cyl(q[0], q[2], 0.12, 0.1, q[1], q[1] + 0.26, 8, [1, 0.12, 0.08], 'hG'); live.beacons.push({ x: q[0], y: q[1] + 0.14, z: q[2] }); }
   (live.sitz ||= []).push(J(n * 0.4, 0.4, 1), J(n * 0.55, -0.4, 1), p(-3.4, 1.4, M1 + 0.18));
   (live.pools ||= []).push([x, z, 13, Y]);
   (live.metall ||= []).push([x - 7.6, z - 7.4, x + 7, z + 7, Y + 0.6]);

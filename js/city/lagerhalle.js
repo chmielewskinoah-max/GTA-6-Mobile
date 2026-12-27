@@ -155,7 +155,7 @@ export function buildStore(kit, T, S, g, Y) {
       stueck(a, a, c, d, y, 1.0); stueck(a, a, c, d, 2.1, h); glas([a, c + 0.1], [a, d - 0.1]); for (const z of [c + 0.1, (c + d) / 2, d]) box('glatt', a, z, 0.11, 0.11, 1.0, 2.1, C);
       stueck(a, 558.3, d, d, y, h); stueck(559.3, 559.6, d, d, y, h); stueck(558.3, 559.3, d, d, 2.1, h); stueck(559.6, b, d, d, y, 1.0); stueck(559.6, b, d, d, 2.1, h); glas([559.7, d], [b, d]);
       box('glatt', 559.32, d + 0.46, 0.05, 0.92, y + 0.02, 2.08, rgb('#3f6a7a')); hit(559.28, 559.36, d, d + 0.92, -1, 2.08); // offene Tür
-      box('glatt', (a + b) / 2, (c + d) / 2, b - a + 0.3, d - c + 0.2, h, h + 0.12, C); hit(a - 0.1, b, c, d + 0.1, h, h + 0.12, { cam: true }); T.flat('holz', [[a, c], [b, c], [b, d], [a, d]], Y + y + 0.012, rgb('#a98a62'), NAH);
+      box('glatt', (a + b) / 2, (c + d) / 2, b - a + 0.3, d - c + 0.2, h, h + 0.12, C); hit(a - 0.1, b, c, d + 0.1, h, h + 0.12, { cam: true }); T.flat('holz', [[a, c], [b, c], [b, d], [a, d]], Y + y + 0.014, rgb('#a98a62'), { key: 'hB' });
       B.box(559.8, 355.2, 1, 0, 1.3, 0.3, Y + h - 0.06, Y + h - 0.02, [1, 0.96, 0.88], 'hG', true);
       // Schreibtisch am Fenster, Stuhl, Bildschirm, Lampe, Kaffeemaschine, Ordner, Pinnwand
       const H2 = rgb('#b08a5a'); box('glatt', 558.35, 355, 0.8, 1.9, 0.74, 0.79, H2, NAH); for (const z of [354.15, 355.85]) box('glatt', 558.35, z, 0.7, 0.06, y, 0.74, tone(H2, 0.8), NAH); hit(557.9, 558.8, 354, 356, -1, 0.79);
