@@ -7,7 +7,9 @@ import { buildHouses } from './houses.js';
 import { LaneNet } from './lanes.js';
 import { buildWalks } from './walk.js';
 import { facadeMaterial, bounceLight } from './facade.js';
-import { roofTexture, roofTileTexture } from '../textures.js';
+import { harborMaterial } from './hafentex.js';
+import { signMaterial } from './hafenteile.js';
+import { roofTexture, roofTileTexture, canvasTexture } from '../textures.js';
 import { wetSurface } from '../wet.js';
 
 // Neue Stadt: setzt Boden, Häuser und besondere Orte aus dem Lageplan (plan.js) zusammen.
@@ -51,13 +53,19 @@ export function buildCity({ scene, renderer, put, mats, colliders, terrain, nigh
   sea.matrixAutoUpdate = false;
   sea.renderOrder = 1;
   scene.add(sea);
+  const guards = [houseMats.hF, houseMats.hH].map((m) => m.userData.guard);
   /** Gehweg, Platz oder Hof (nicht Fahrbahn, Fluss, Gelände)? */
   const walkable = (x, z) => { const w = whatAt(x, z); return w === 3 || w >= 10; };
-  return { net: NET, blocks: BLOCKS, H, waterMat, houses, lanes, walks, walkable, guard: houseMats.hF.userData.guard };
+  return { net: NET, blocks: BLOCKS, H, waterMat, houses, lanes, walks, walkable, guard: { check: () => guards.map((g) => g.check()).every(Boolean), repaint: () => guards.forEach((g) => g.repaint()) } };
 }
 
 function houseMaterials(renderer, nightLights) {
+  const hafen = harborMaterial(renderer, nightLights.city);
   return {
+    hH: hafen.teile,
+    hDH: hafen.teile,
+    hB: hafen.boden,
+    hS: signMaterial(renderer, canvasTexture),
     hF: facadeMaterial(renderer, nightLights.city),
     hR: wetSurface(new THREE.MeshStandardMaterial({ map: roofTexture(renderer), vertexColors: true, roughness: 0.95 }), { puddles: 0.5 }),
     hT: bounceLight(new THREE.MeshStandardMaterial({ map: roofTileTexture(renderer), vertexColors: true, roughness: 0.85 }), nightLights.city),

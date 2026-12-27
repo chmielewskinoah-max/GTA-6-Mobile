@@ -9,6 +9,8 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Sechs Outfits** im Kleiderschrank der Wohnung (bleiben gespeichert): Lässig (Start), Streetwear, Sommer und Strand, Lederjacke und Jeans, Schick, Old Money
   - **Charakter-App im Handy** (seit 0.56.0, kostenlos): 7 Frisuren, 8 Haarfarben, 6 Bärte, 6 Hauttöne, 6 Augenfarben, 8 Regler fürs Gesicht (Kiefer, Kinn, Wangen, Nase, Lippen …) und 2 für den Körper. Die echte Figur steht daneben in einem Fotostudio: ziehen dreht, zwei Finger zoomen. Dazu Zufall, Rückgängig, Original und Lächeln; alles bleibt gespeichert
 - **Natürliche Bewegungen** (seit 0.57.0/0.58.0): Gehen, Rennen, Sprinten, Springen und Landen mit festen Füßen am Boden, dazu Wassertreten, Brustschwimmen und Kraulen
+- **Leitern** (seit 0.59.0): An Hafen und Fluss führen 24 Leitern aus dem Wasser. Hinschwimmen genügt, die Figur greift zu und klettert Sprosse für Sprosse; Joystick hoch/runter, Sprint = schneller, Springen = loslassen. Von oben bringt die Taste „Leiter“ wieder hinunter. Beim Schwimmen zeigt ein Pfeil die nächste Leiter
+- **Hafen im Umbau** (seit 0.59.0, wird Schritt für Schritt detaillierter): Kaimauer aus Schalbeton mit Algenkante, Fendern, Reifen, Reibehölzern, Pollern und Rettungsringen, Betonboden mit Kranschienen und Rinnen
 - Physikalischer Himmel mit Umgebungslicht (IBL), Spiegelungen in Glasfassaden, Dunst
 - Prozedurale Texturen: Asphalt, Gehwegplatten, Rasen, Kiesdächer, 4 Fassadentypen (Putz, Backstein, Glas, Beton)
 - **Stadt mit eigenen Vierteln** (seit 0.51.0, etwa viermal so groß wie die alte): Hochhausviertel, Innenstadt, Altstadt, Weststadt, Fabrikviertel, Hafen, Strandviertel, Nordhang und Villenhügel – gebogene Straßen, Hügel, Fluss mit Brücken, Küste und Parks
@@ -169,6 +171,12 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Hafen, Teil 1: Kaimauer, Boden und Leitern (0.59.0)**
+  - **Leitern statt Zauberei**: Bisher zog sich die Figur an jeder noch so hohen Mauer von allein hinauf. Jetzt gibt es 24 echte Leitern (12 im Hafen, 12 in den Kaimauern am Fluss) mit gelben Haltegriffen. Die Figur greift abwechselnd mit Hand und Fuß auf jede Sprosse, steigt oben über die Kante, klettert auch wieder hinunter und kann abspringen. Dazu leises Metall bei jedem Tritt. Flache Ufer und Kanten bis gut einen Meter gehen weiter ohne Leiter
+  - **Wegweiser im Wasser**: Beim Schwimmen zeigt ein kleiner Pfeil Richtung und Entfernung zur nächsten Leiter; vor einer hohen Mauer wird er orange
+  - **Kaimauer** aus Schalbeton mit Rissen, Rostfahnen, Algen und Seepocken an der Wasserkante, dazu Kopfbalken mit gelber Kante, Abflussrohre, Meterzahlen, alte Reifen an Ketten, große Fendertafeln am Umschlagpier und Reibehölzer am Fischerpier
+  - **Boden**: große Betonplatten mit Fugen, Rissen, Ölflecken und Reifenspuren, Kranschienen mit Prellböcken, Schlitzrinnen, gelbe Sicherheitslinien, Aufschriften „KAI 1–3“; der Fischerpier ist gepflastert
+  - **Poller, Rettungsringe und Schilder** neu gebaut, **Container** mit echtem Wellblech, Türen, Verschlussstangen und Rost
 - **Richtig schwimmen (0.58.0)**: Im Stehen tritt die Figur Wasser (kreisende Beine, Hände rudern, Kopf bleibt oben). Normal schwimmt sie echtes Brustschwimmen mit Froschbeinschlag, Gleiten und Auftauchen zum Atmen. Mit Sprint krault sie: der Körper rollt, der Ellbogen geht hoch, die Beine schlagen, geatmet wird bei jedem zweiten Zug zur Seite. Das Tempo passt zu den Zügen, dazu Spritzer, Schaum und leises Plätschern
 - **Neue Laufbewegung (0.57.0)**: Gehen, Joggen, Rennen und Sprinten sind komplett neu. Die Füße stehen beim Auftreten wirklich fest am Boden (kein Rutschen mehr), rollen über Ferse und Ballen ab, Hüfte, Schultern, Arme und Kopf schwingen natürlich mit. Im Stehen verlagert die Figur ihr Gewicht und atmet, sie lehnt sich beim Beschleunigen, Bremsen und in Kurven, springt ab und federt Landungen in den Knien ab. An Schrägen, Bordsteinen und Stufen passen sich die Füße an, und Hemd oder Jacke rutschen beim Rennen glatt über den Oberschenkel
 - **Halsansatz (0.56.1)**: Kopf und Hals gehen jetzt bei jeder Gesichts- und Körperform und jedem Hautton ohne Kante und ohne Farbunterschied ineinander über
@@ -419,6 +427,7 @@ Noch nicht umgesetzt – kommt in den nächsten Updates:
 | Rechte Bildschirmhälfte wischen: umsehen | Maus ziehen (rechte Hälfte) |
 | ⚡-Button: Sprint an/aus | Shift halten |
 | ⬆-Button: springen | Leertaste |
+| Leiter: hinschwimmen oder darauf zulaufen, Joystick hoch/runter, ⚡ schneller, ⬆ abspringen; oben Taste „Leiter“ zum Hinabsteigen | W/S, Shift, Leertaste; oben E |
 | Im Auto: Gas / Bremse, Lenkpfeile (Finger darf zum Nachbar-Button gleiten, abschaltbar). Verschluckt das System das Loslassen eines Fingers, wird die Taste trotzdem freigegeben – keine hängende Lenkung mehr | W/S, A/D, Leertaste = Handbremse |
 | Im Stand: LAUNCH halten + Gas, LAUNCH loslassen = Launch-Start (oder Bremse + Gas, dann Bremse loslassen) | L (oder S) halten + W, dann loslassen |
 | Schneemobil / Pistenraupe (Einstellung „Joystick + Tasten“): Joystick links lenkt, rechts GAS und BREMSE (Bremse im Stand = rückwärts). „Nur Joystick“: zur Seite lenken, nach vorne Gas, nach hinten Bremse/rückwärts | A/D lenken, W/S Gas/Bremse, E aussteigen |
@@ -473,7 +482,10 @@ js/city/facade.js   Fassaden-Material: alle Baustile in einer Textur, unechte R�
 js/city/houses.js   Häuser je Viertel: Baustile, Höhen, Eckhäuser, Hochhäuser, wenige Läden
 js/city/lots.js, plots.js  Grundstücke entlang der Straßen, freigehaltene Plätze (Werkstatt, Waffenläden)
 js/city/villas.js   Villenhügel: Grundstücke, Villen, Aussichtsplatz, Sternwarte
-js/city/sights.js, parks.js, coast.js  Besondere Orte, Parks, Strand und Hafen
+js/city/sights.js, parks.js, coast.js  Besondere Orte, Parks und Strand
+js/city/harbor.js   Hafen: Kaimauer, Boden, Kräne, Container, Schiff, Leuchtturm
+js/city/hafentex.js, hafenteile.js  Oberflächen des Hafens (Beton, Stahl, Container, Holz …), Baukasten dafür und Schilderbogen
+js/city/ladders.js  Aussehen der Leitern
 js/city/sightslive.js  Bewegliches daran: Riesenrad, Turmuhren, Brunnen, Boote, Leuchtfeuer
 js/city/street.js, props.js  Laternen, Bäume, Ampeln, Haltestellen, Stadtmöbel
 js/city/lanes.js, drivers.js  Fahrspuren mit Abbiegewegen und Vorfahrt, Fahrer in der Stadt
@@ -498,6 +510,8 @@ js/charstudio.js    Fotostudio dazu: Podest, Licht, Kamera, Drehen und Zoomen de
 js/figrig.js        Überträgt alle Bewegungen des Spiels auf die Knochen der neuen Figur, Hände greifen zu
 js/gang.js          Gehen, Rennen, Stehen, Springen und Landen der Spielfigur (Füße stehen fest am Boden)
 js/schwimmen.js     Wassertreten, Brustschwimmen und Kraulen der Spielfigur
+js/leitern.js, klettern.js  Leitern (Lage, Suche, Auf- und Abstieg) und die Kletterbewegung der Figur
+js/leiterhud.js     Pfeil zur nächsten Leiter beim Schwimmen
 figur/              Netze (.fig) und Bilder (.webp) der Spielfigur
 werkzeug/figur/     Skripte, mit denen diese Dateien entstehen (braucht das Spiel nicht)
 js/fader.js         Kurze Schwarzblende beim Betreten großer Innenräume

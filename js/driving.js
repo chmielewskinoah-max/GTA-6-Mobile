@@ -296,6 +296,12 @@ export class CarController {
       return;
     }
 
+    if (this.state === 'foot' && this.player.ladder) { // auf der Leiter gibt es nur hoch, runter und springen
+      this.setPair(null);
+      this.setButton('');
+      this.shards.update(dt);
+      return;
+    }
     if (this.state === 'foot') {
       // Lift-Einstieg (dreht nebenbei die Drehkreuze) – hat im Einstiegsbereich Vorrang
       const lift = this.lifts ? this.lifts.near(this.player.position, this.player.onGround) : null;
@@ -337,6 +343,9 @@ export class CarController {
             if (rn.plane) this.boarding.enter(rn.plane);
             else this.enterRide(rn.ride);
           }
+        } else if (!e && !it && this.player.onGround && !this.player.swimming && this.world.ladders?.top(pp)) {
+          this.setButton('Leiter', true);
+          if (pressed || pick >= 0) this.player.grab(this.world.ladders.top(pp), true);
         } else {
           this.setButton(e ? actionLabel(e.car) : it ? it.label : '', !e && !!it);
           if ((pressed || pick >= 0) && e) this.startAction(e.car, e.side);

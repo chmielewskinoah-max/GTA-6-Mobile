@@ -912,6 +912,28 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - **Tempo** pulsiert mit `swim.tempo()`; Spritzer über `player.onStroke` → `fx.stroke()`, Geräusch in `ambience.steps()` (`player.strokes`).
 - Die einfache Ersatzfigur (Figur nicht geladen) nutzt weiter `poseSwim`. Haltungen im Fotomodus gibt es im Wasser nicht.
 
+### Leitern (0.59.0, js/leitern.js, klettern.js, city/ladders.js)
+
+- **Anmelden** mit `addLadder(x, z, nx, nz, y0, y1, extra)`: x/z = Mitte der Sprossen, n = Richtung zum Kletternden (weg von der Mauer),
+  y1 = Oberkante der Fläche. `extra`: `tief` (Abstand zur Mauer), `nass` (darunter bewachsen), `kaefig` (Rückenschutz), `farbe`.
+  Das Aussehen baut `buildLadders(B)` am Ende von coast.js; `world.ladders` ist die Suche (`nearest`, `front`, `top`).
+- **u** = Höhe in Sprossen, 0 = Oberkante, `OBEN` = 2 (steht oben). `weg(u)` gibt den Fußpunkt, `Klettern.update` setzt Hände und Füße auf echte Sprossen.
+- **Steuerung**: `player.stick` (Joystick hoch/runter, setzt main.js), nicht die Laufrichtung. Von oben über `carCtl` (Taste „Leiter“).
+  Auf der Leiter gibt es keine Waffe, keinen Fotomodus und keine Einsteigetasten. Umgeworfen oder versetzt → `dropLadder()`.
+- **Wasser**: `updateSwim` zieht sich nur noch an Kanten bis 1,2 m selbst hinauf. Ist im Umkreis von 120 m keine Leiter, gilt die alte Regel (damit niemand festsitzt).
+- Am Fluss etwa alle 46 m je Ufer, mit Lücke im Geländer; nicht an der Mündung (x > 640), dort steht eine Brüstung dahinter.
+
+### Hafen (ab 0.59.0, js/city/harbor.js)
+
+- **Oberflächen**: `hafentex.js` malt 16 Bilder à 512² in einen Stapel (`HL` = Nummer und Meter je Kachel), dazu Relief/Rauheit/Metall à 256².
+  Deckkraft = Anteil der Bauteilfarbe. Ein Material für alles, im Builder die Töpfe `hH` (immer), `hDH` (fein, nah), `hB` (flach am Boden,
+  vorgezogen, ohne Schatten) und `hS` (Schilder und Flecken, durchsichtig, bis 260 m). `B.layer` wählt das Bild – das machen die Helfer in hafenteile.js.
+- **Baukasten** `hafenKit(kit)`: `face`, `flat`, `block`, `pipe`, `drum`, `ring`, `chain`, `container`, `decal`, `number`. Neue Schilder mit `add(name, b, h, malen)`.
+- **Nach einem Grafik-Neustart** malt `FacadeGuard` auch diesen Stapel neu (`city.guard` prüft beide).
+- `b.poly` der Kaifläche ist alle 4 m unterteilt; die echten Ecken stehen in `b.slab.pts`.
+- `B.sector` legt den Hafen in zwei Kacheln statt sechs (spart Zeichenaufrufe). Danach wieder auf null setzen.
+- `wetSurface(…, { macro })`: große helle/dunkle Bereiche in Weltkoordinaten, damit man die Wiederholung des Bodens nicht sieht.
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

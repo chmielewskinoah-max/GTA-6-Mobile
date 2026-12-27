@@ -612,7 +612,7 @@ function buildLayers(renderer) {
 }
 
 /** Zum Hochladen vormerken; danach die Kopie im Arbeitsspeicher freigeben. */
-function send(t) {
+export function send(t) {
   t.needsUpdate = true;
   t.onUpdate = () => { t.image.data = null; t.onUpdate = null; };
 }
@@ -622,15 +622,17 @@ function send(t) {
  * manchmal den ganzen Grafikspeicher weg; ohne neues Malen wären danach alle Häuser schwarz.
  */
 export class FacadeGuard {
-  constructor(renderer, textures) {
+  constructor(renderer, textures, paint = paintLayers, layers = LAYERS) {
     this.renderer = renderer;
     this.textures = textures;
+    this.paint = paint;
+    this.layers = layers;
     this.tries = 0;
   }
 
   /** Neu malen und hochladen (beim nächsten Bild). */
   repaint() {
-    const data = paintLayers();
+    const data = this.paint();
     this.textures.forEach((t, i) => { t.image.data = data[i]; send(t); });
   }
 
@@ -646,7 +648,7 @@ export class FacadeGuard {
     for (const t of this.textures) {
       const h = renderer.properties.get(t).__webglTexture;
       if (!h) { ok = t.image.data !== null && ok; continue; } // noch nicht hochgeladen: gut, solange die Daten da sind
-      for (const layer of [0, LAYERS - 1]) {
+      for (const layer of [0, this.layers - 1]) {
         gl.framebufferTextureLayer(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, h, 0, layer);
         if (gl.checkFramebufferStatus(gl.READ_FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) continue; // nicht lesbar: nichts behaupten
         px.fill(0);

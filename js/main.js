@@ -57,12 +57,13 @@ import { Stats } from './stats.js';
 import { Messages, SPOTS } from './messages.js';
 import { Phone } from './phone.js';
 import { PhotoMode } from './photo.js';
+import { LeiterHinweis } from './leiterhud.js';
 import { CharStudio } from './charstudio.js';
 import { Festive } from './festive.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.58.0 · Schwimmen';
+const VERSION = '0.59.0 · Hafen Teil 1';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 
@@ -360,6 +361,7 @@ const fader = new Fader();
 const outfits = new Outfits(player);
 const apartment = new Apartment({ renderer, scene, camera, world, player, tpCam, dayNight, traffic, survival, fader });
 const ambience = new Ambience({ audio: engineAudio, world, traffic, dayNight, player, camera, carCtl });
+const leiterHinweis = new LeiterHinweis(player, world, camera);
 const boarding = new Boarding({ carCtl, player, world, planes, tpCam, camera, fader, sound: (name) => ambience.event(name) });
 carCtl.boarding = boarding;
 settings.watch('ambience', (v) => ambience.setVolume(v / 100));
@@ -444,7 +446,7 @@ apartment.news = () => messages.news();
 }
 player.onSplash = carCtl.onSplash = (x, y, z, k) => fx.splash(x, y, z, k);
 player.onStroke = (x, y, z, k, vx, vz) => fx.stroke(x, y, z, k, vx, vz);
-carCtl.onDrown = () => survival.flash('🌊 Dein Auto ist abgesoffen – ab ans Ufer! Gegen die Kaimauer schwimmen, um hinaufzuklettern.', 4);
+carCtl.onDrown = () => survival.flash('🌊 Dein Auto ist abgesoffen – ab ans Ufer oder zur nächsten Leiter!', 4);
 traffic.damage.onExplode = (c) => {
   const p = player.position;
   if (c !== carCtl.car && c !== stats.car && Math.hypot(c.x - p.x, c.z - p.z) > 40) return;
@@ -828,6 +830,7 @@ function frame(now) {
     const mz = rz * input.moveX - fz * input.moveY;
     const vy = player.velocity.y;
     const grounded = player.onGround;
+    player.stick = -input.moveY; // Leiter: Joystick nach oben = hinauf, egal wohin die Kamera schaut
     player.update(dt, mx, mz, input.sprint, input.jump, world);
     survival.landed(vy, grounded);
   } else player.standCar = null;
@@ -901,7 +904,9 @@ function frame(now) {
     // Flugzeug: Verfolger- oder Cockpitkamera
     planeCam.update(dt, carCtl.plane, input.lookX, input.lookY);
   } else {
-    tpCam.update(dt, survival.focus());
+    // auf der Leiter schwenkt die Kamera hinter die Figur
+    if (player.ladder) tpCam.update(dt, survival.focus(), player.heading, 0, 0.7);
+    else tpCam.update(dt, survival.focus());
     boarding.updateCamera(dt); // Ein-/Aussteigen am Jet
     // Kamera direkt am Kopf (enge Ecke): Figur ausblenden statt hineinzuschauen
     if (carCtl.state === 'foot') player.object.visible = !tpCam.tooClose || survival.ragdolled;
@@ -919,6 +924,7 @@ function frame(now) {
   airTraffic.update(dt);
   scenes.update(dt);
   ambience.update(dt);
+  leiterHinweis.update(dt, carCtl.state === 'foot' && !survival.dead && !survival.ragdolled);
   player.face(dt, carCtl.state);
   const scopeFov = apartment.scopeCamera();
   if (scopeFov) player.object.visible = false;
@@ -1039,4 +1045,4 @@ overlay.classList.add('ready');
 overlay.addEventListener('pointerdown', startGame, { once: true });
 
 // für Debugging / Tests
-window.__game = { drawScene, studio, player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, boarding, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, halls, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls, skiFx, skiScore, updateSkiResume, skiLocker, skiMenu, strapOn, inSkiArea, fader, apartment, outfits, ambience, nature, dots, daily, airTraffic, scenes, weather, stats, messages, phone, photo, festive, preparePoints };
+window.__game = { drawScene, leiterHinweis, studio, player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, boarding, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, halls, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls, skiFx, skiScore, updateSkiResume, skiLocker, skiMenu, strapOn, inSkiArea, fader, apartment, outfits, ambience, nature, dots, daily, airTraffic, scenes, weather, stats, messages, phone, photo, festive, preparePoints };

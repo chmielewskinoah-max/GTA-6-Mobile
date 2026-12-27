@@ -176,6 +176,7 @@ export class Survival {
   }
 
   throwPlayer(vx, vy, vz, spin, lieFor) {
+    this.player.dropLadder();
     if (this.player.swimming) this.player.stopSwim();
     const obj = this.player.object;
     obj.rotation.order = 'YXZ';

@@ -26,19 +26,29 @@ const LAYOUT = {
   hD: { color: 3 },                     // feine Details (nur in der Nähe)
   hG: { color: 3 },                     // leuchtet nachts in seiner Farbe
   hW: { color: 3 },                     // Wasser in Becken
+  hH: { uv: 2, tint: 3, lay: 1 },       // Hafen: gemalte Oberflächen (hafentex.js), Schicht = this.layer
+  hDH: { uv: 2, tint: 3, lay: 1 },      // dasselbe für feine Teile (nur in der Nähe)
+  hB: { uv: 2, tint: 3, lay: 1 },       // dasselbe flach auf dem Boden (Linien, Schienen, Kanten), kein Schatten
+  hS: { uv: 2, color: 3 },              // Aufschriften und Flecken (hafenteile.js), durchsichtig
 };
 
 export class Builder {
   constructor() {
     this.tiles = new Map();
     this.seed = 1;
+    this.layer = 0;
+    this.sector = null;
     this.auto = false; // true: jede Fläche landet in der Kachel ihrer ersten Ecke
     this.ox = 0;
     this.oz = 0;
   }
 
   /** Kachel festlegen, in der die folgenden Teile landen (Mittelpunkt des Hauses) */
-  at(x, z) { this.ox = Math.floor(x / TILE); this.oz = Math.floor(z / TILE); return this; }
+  at(x, z) {
+    const f = this.sector?.(x, z); // eigene Einteilung (Hafen), damit er nicht auf sechs Kacheln verteilt wird
+    this.ox = f ? f[0] : Math.floor(x / TILE); this.oz = f ? f[1] : Math.floor(z / TILE);
+    return this;
+  }
 
   bag(key) {
     const k = `${key}_${this.ox}_${this.oz}`;
@@ -67,6 +77,18 @@ export class Builder {
       q.n.push(nx, ny, nz);
       if (q.uv) q.uv.push(uv[I[i] * 2], uv[I[i] * 2 + 1]);
       if (q.color) q.color.push(color[0], color[1], color[2]);
+      if (q.lay) { q.lay.push(this.layer); q.tint.push(color[0], color[1], color[2]); }
+    }
+  }
+  /** Viereck mit eigenen Normalen je Ecke (runde Teile) */
+  smooth(key, P, N, color, uv) {
+    const q = this.bag(key);
+    for (const i of [0, 1, 2, 0, 2, 3]) {
+      q.p.push(P[i][0], P[i][1], P[i][2]);
+      q.n.push(N[i][0], N[i][1], N[i][2]);
+      if (q.uv) q.uv.push(uv[i * 2], uv[i * 2 + 1]);
+      if (q.color) q.color.push(color[0], color[1], color[2]);
+      if (q.lay) { q.lay.push(this.layer); q.tint.push(color[0], color[1], color[2]); }
     }
   }
   tri(key, a, b, c, color, uv) {
@@ -81,6 +103,7 @@ export class Builder {
       q.n.push(nx / l, ny / l, nz / l);
       if (q.uv) q.uv.push(uv ? uv[i * 2] : p[0] / 4, uv ? uv[i * 2 + 1] : p[2] / 4);
       if (q.color) q.color.push(color[0], color[1], color[2]);
+      if (q.lay) { q.lay.push(this.layer); q.tint.push(color[0], color[1], color[2]); }
     });
   }
 
@@ -275,6 +298,7 @@ export class Builder {
       if (b.uv) g.setAttribute('uv', new THREE.BufferAttribute(new T(b.uv), 2));
       if (b.w1) g.setAttribute('aW1', new THREE.BufferAttribute(new T(b.w1), 4));
       if (b.w2) g.setAttribute('aW2', new THREE.BufferAttribute(new T(b.w2), 4));
+      if (b.lay) g.setAttribute('aLay', new THREE.BufferAttribute(new T(b.lay), 1));
       if (b.tint) g.setAttribute('aTint', new THREE.BufferAttribute(new T(b.tint), 3));
       if (b.color) g.setAttribute('color', new THREE.BufferAttribute(new T(b.color), 3));
       put(b.x, b.z, k, mats[b.key], g);

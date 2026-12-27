@@ -3,6 +3,7 @@ import * as TX from '../textures.js';
 import { wetSurface } from '../wet.js';
 import { BLOCKS, RIM, NET, LINES, BOX, CURB, SEA, RIVER_BED, RIVER_HW, RIVER_LINE, OUTER_CURB, cellAt, cellBlocks, whatAt, nearestStreet, riverDist, bridgeWalk, slabHeight, AT } from './plan.js';
 import { lengths, offset, resample, inPoly } from './graph.js';
+import { addLadder } from '../leitern.js';
 
 // Boden der Stadt: Asphalt, Gehwege mit Bordstein, Höfe und Plätze, Flusskanal mit Kaimauern, Brücken
 // und Markierungen. Alle Flächen werden an denselben 4-m-Dreiecken geschnitten, aus denen auch die
@@ -264,6 +265,22 @@ export function cityMaterials(renderer, mats) {
     for (let x = 0; x < w; x += 10.67) g.fillRect(x, 4, 2.6, h - 8);
     g.fillRect(0, 0, 6, h); g.fillRect(w - 5, 0, 5, h);
   });
+  // Hafenfläche: 10 m mit vier Betonplatten, Fugen, Rissen, Flecken und Reifenabrieb
+  const yard = tex(1024, 1024, (g, w, h, R) => {
+    g.fillStyle = '#a19c91'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { const v = (R() - 0.5) * 0.13; g.fillStyle = v > 0 ? `rgba(255,250,240,${v})` : `rgba(0,0,0,${-v})`; g.fillRect(i * 512, j * 512, 512, 512); }
+    const blot = (n, r0, r1, cols) => { for (let i = 0; i < n; i++) { const x = R() * w; const y = R() * h; const r = r0 + R() * (r1 - r0); const c = cols[(R() * cols.length) | 0]; for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) { if (x + dx + r < 0 || x + dx - r > w || y + dy + r < 0 || y + dy - r > h) continue; const q = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r); q.addColorStop(0, `rgba(${c})`); q.addColorStop(1, `rgba(${c.replace(/[\d.]+$/, '0')})`); g.fillStyle = q; g.fillRect(x + dx - r, y + dy - r, r * 2, r * 2); } } };
+    blot(46, 60, 230, ['64,58,50,0.12', '255,250,238,0.10', '52,48,44,0.10']);
+    blot(60, 8, 40, ['38,34,30,0.16', '230,224,210,0.14']);
+    // Besenstrich und Zuschlag
+    for (let i = 0; i < 2600; i++) { const y = R() * h; const x = R() * w; g.fillStyle = R() < 0.5 ? 'rgba(0,0,0,0.035)' : 'rgba(255,255,255,0.045)'; g.fillRect(x, y, 40 + R() * 160, 1.2); }
+    for (let i = 0; i < 26000; i++) { const v = R(); g.fillStyle = v < 0.5 ? `rgba(40,36,32,${0.05 + R() * 0.22})` : `rgba(236,230,218,${0.05 + R() * 0.2})`; const s = 0.8 + R() * 1.8; g.fillRect(R() * w, R() * h, s, s); }
+    // Risse, zum Teil mit Bitumen vergossen
+    for (let k = 0; k < 7; k++) { let x = R() * w; let y = R() * h; let d = R() * 7; const tar = k % 3 === 0; g.strokeStyle = tar ? 'rgba(28,26,25,0.72)' : 'rgba(44,40,36,0.5)'; g.lineWidth = tar ? 5 : 1.6; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); for (let i = 0; i < 22; i++) { d += (R() - 0.5) * 0.9; x += Math.cos(d) * 13; y += Math.sin(d) * 13; g.lineTo(x, y); } g.stroke(); }
+    // Fugen mit Vergussmasse, helle abgefahrene Kanten
+    for (const p of [0, 512]) { g.fillStyle = 'rgba(232,226,212,0.24)'; g.fillRect(p - 7, 0, 14, h); g.fillRect(0, p - 7, w, 14); if (!p) { g.fillRect(w - 7, 0, 7, h); g.fillRect(0, h - 7, w, 7); } }
+    for (const p of [0, 512]) { g.fillStyle = '#3c3935'; g.fillRect(p - 2.5, 0, 5, h); g.fillRect(0, p - 2.5, w, 5); if (!p) { g.fillRect(w - 2.5, 0, 2.5, h); g.fillRect(0, h - 2.5, w, 2.5); } }
+  }, 23);
   const lawn = TX.grassTexture(renderer);
   return {
     cRoad: mats.asphalt[1],
@@ -273,6 +290,8 @@ export function cityMaterials(renderer, mats) {
     cYard: wetSurface(new THREE.MeshStandardMaterial({ map: mats.asphalt[1].map, color: 0xe9e4d8, roughness: 0.95, ...po(-9) }), { puddles: 0.8 }),
     cApron: wetSurface(new THREE.MeshStandardMaterial({ map: mats.sidewalk.map, color: 0xb4b1aa, roughness: 0.95, ...po(-9) }), { puddles: 0.9, dark: 0.6, gloss: 0.4 }),
     cSet: wetSurface(new THREE.MeshStandardMaterial({ map: cobble, color: 0xe6ddcd, roughness: 0.9, ...po(-9) }), { puddles: 0.5, dark: 0.62, gloss: 0.42 }),
+    cHafen: wetSurface(new THREE.MeshStandardMaterial({ map: yard, roughness: 0.93, ...po(-9) }), { puddles: 1, dark: 0.58, gloss: 0.36, macro: 0.26 }),
+    cPier: wetSurface(new THREE.MeshStandardMaterial({ map: cobble, color: 0xe6ddcd, roughness: 0.9, ...po(-9) }), { puddles: 0.5, dark: 0.62, gloss: 0.42, macro: 0.2 }),
     cLawn: new THREE.MeshStandardMaterial({ map: lawn, roughness: 1, ...po(-9) }),
     cPath: new THREE.MeshStandardMaterial({ map: TX.terrainTexture(renderer), color: 0xe6cfa2, roughness: 1, ...po(-11) }),
     cSand: new THREE.MeshStandardMaterial({ map: TX.terrainTexture(renderer), color: 0xf4dfae, roughness: 1, ...po(-11) }),
@@ -290,7 +309,7 @@ const atRoad = (x, z, r) => { for (let k = 0; k < 8; k++) if (whatAt(x + Math.co
 
 /** Bodenart hinter dem Gehweg */
 const YARD = { zentrum: ['cSlab', 3], mitte: ['cSlab', 3], altstadt: ['cSet', 2.6], strand: ['cSlab', 3], hang: ['cLawn', 5], west: ['cSlab', 3], fabrik: ['cApron', 4], hafen: ['cApron', 4] };
-const USE_YARD = { park: ['cLawn', 5], gruen: ['cLawn', 5], flusspark: ['cLawn', 5], sternplatz: ['cSlab', 3], markt: ['cSet', 2.6], kirche: ['cSet', 2.6], ufer: ['cSlab', 3], hafen: ['cApron', 4], stadion: ['cYard', 8], klinik: ['cSlab', 3] };
+const USE_YARD = { park: ['cLawn', 5], gruen: ['cLawn', 5], flusspark: ['cLawn', 5], sternplatz: ['cSlab', 3], markt: ['cSet', 2.6], kirche: ['cSet', 2.6], ufer: ['cSlab', 3], hafen: ['cHafen', 10], stadion: ['cYard', 8], klinik: ['cSlab', 3] };
 export const yardOf = (b) => USE_YARD[b.use] || YARD[b.zone] || ['cSlab', 3];
 
 /**
@@ -357,7 +376,8 @@ export function buildGround({ bag, colliders }) {
         const deep = full && b.inner && inside(b.inner, x, z);
         if (b.slab) {
           bag.H = (px, pz) => slabHeight(H, px, pz) - (px < 556 ? 0.05 : 0); // unter dem Gehweg der Hafenstraße
-          emitCell(bag, key, clip(id, b.poly, x, z), x, z, CURB, size);
+          const fisch = b.use === 'hafen' && x >= 604 && z < 332; // Fischerpier: Kopfsteinpflaster
+          emitCell(bag, fisch ? 'cPier' : key, clip(id, b.poly, x, z), x, z, CURB, fisch ? 2.6 : size);
           bag.H = H;
           continue;
         }
@@ -394,6 +414,7 @@ export function buildGround({ bag, colliders }) {
     for (let i = 0; i < n; i++) {
       const p = b.poly[i];
       const q = b.poly[(i + 1) % n];
+      if (b.use === 'hafen' && Math.max(p[0], q[0]) > 560) continue; // Kaimauer am Wasser: harbor.js
       const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
       bag.quad('cQuay', [p[0], b.slab.wall - 0.5, p[1]], [p[0], y(p), p[1]], [q[0], y(q), q[1]], [q[0], b.slab.wall - 0.5, q[1]], [u, (b.slab.wall - 0.5) / 6, u, y(p) / 6, u + l / 6, y(q) / 6, u + l / 6, (b.slab.wall - 0.5) / 6]);
       const o = inward(p, q, 0.6);
@@ -461,6 +482,7 @@ function buildRiver(bag, colliders) {
     const W = offset(P, RIVER_HW * side);
     const O = offset(P, (RIVER_HW + 0.55) * side);
     let run = null;
+    let next = side > 0 ? 16 : 40;             // Leitern in der Kaimauer, auf beiden Seiten versetzt
     const close = (i) => {
       if (!run) return;
       const a = W[run];
@@ -488,7 +510,25 @@ function buildRiver(bag, colliders) {
       const A = [a[0] + (O[i][0] - a[0]) * 0.45, a[1] + (O[i][1] - a[1]) * 0.45];
       const B = [b[0] + (O[i + 1][0] - b[0]) * 0.45, b[1] + (O[i + 1][1] - b[1]) * 0.45];
       void g;
-      bag.quad('cRail', [A[0], ya, A[1]], [B[0], yb, B[1]], [B[0], yb + 1.05, B[1]], [A[0], ya + 1.05, A[1]]);
+      const rail = (s, e) => {
+        const p = (t) => [A[0] + (B[0] - A[0]) * t, ya + (yb - ya) * t, A[1] + (B[1] - A[1]) * t];
+        const [q, r] = [p(s), p(e)];
+        bag.quad('cRail', q, r, [r[0], r[1] + 1.05, r[2]], [q[0], q[1] + 1.05, q[2]], [s, 0, e, 0, e, 1, s, 1]);
+        return [[q[0], q[2]], [r[0], r[2]]];
+      };
+      if (L[i] >= next && mx < 640 && !onStreet(mx, mz, 6)) { // nicht an der Mündung (Uferweg mit eigener Brüstung)
+        // Lücke im Geländer, davor die Leiter
+        next = L[i] + 46;
+        close(i);
+        const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        const n = [((b[1] - a[1]) / l) * side, (-(b[0] - a[0]) / l) * side];
+        const in1 = riverDist(mx + n[0], mz + n[1]) < riverDist(mx, mz) ? 1 : -1;
+        const top = (ya + yb) / 2 + 0.02;
+        addLadder(mx + n[0] * in1 * 0.18, mz + n[1] * in1 * 0.18, n[0] * in1, n[1] * in1, SEA - 1.7, top, { nass: SEA + 0.35 });
+        for (const [s, e] of [[0, 0.35], [0.65, 1]]) { const [q, r] = rail(s, e); railCollider(colliders, q, r, ya, yb, 1.15); }
+        continue;
+      }
+      rail(0, 1);
       if (run === null) run = i;
       else if (i - run >= 5) { close(i); run = i; }
     }

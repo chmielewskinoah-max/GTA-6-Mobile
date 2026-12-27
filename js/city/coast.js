@@ -1,16 +1,17 @@
-import { BLOCKS, CURB, SEA, coastX, slabHeight } from './plan.js';
-import { inPoly } from './graph.js';
-import { shrink, rgb, L, G } from './builder.js';
+import { SEA, coastX } from './plan.js';
+import { rgb } from './builder.js';
 import { railCollider } from './ground.js';
-import { frame, STEIN, HELL, HOLZ, GRAU, DUNKEL, ROT, TAU } from './sights.js';
+import { buildLadders } from './ladders.js';
+import { buildHarbor } from './harbor.js';
+import { frame, HELL, HOLZ, GRAU, DUNKEL, ROT, TAU } from './sights.js';
 
-// Küste: Strand mit Seebrücke und Riesenrad, Hafen mit Kränen, Containern, Schiffen und Leuchtturm.
+// Küste: Strand mit Seebrücke und Riesenrad. Der Hafen steht in harbor.js.
 
 /** Seebrücke: Achse z, Deckhöhe, Anfang, Plattform mit dem Riesenrad */
 export const PIER = { z: -56, y: 1.62, x0: 621.5, x1: 742, w: 11, end: 40, wheel: { x: 768, r: 18.5 } };
 
 export function buildCoast(kit) {
-  const { B, colliders, H, rnd, pick, V, prism, walls, place, solid, live, ngon, tone, house, style, spire, beam, out } = kit;
+  const { B, colliders, H, rnd, V, prism, place, solid, live, ngon, tone, spire, beam, out } = kit;
   const sand = (x, z) => H(x, z);
   const COL = ['#d1493a', '#2f7fb5', '#e9b53c', '#3f9a78', '#f1efe8', '#7b5aa6'].map(rgb);
 
@@ -105,77 +106,8 @@ export function buildCoast(kit) {
     place('riesenrad', 'Riesenrad', wx, z, '🎡');
   }
 
-  // -------------------------------------------------------------- Hafen
-  {
-    const b = BLOCKS.find((q) => q.use === 'hafen'); const Y = 1.7 + CURB;
-    const gy = (x, z) => (x > 556 ? Y : slabHeight(H, x, z) + CURB);
-    const steel = rgb('#d0802c'); const blue = rgb('#2f6d96');
-    // Container
-    const CC = ['#b5402f', '#2f6aa0', '#3f8a5c', '#d08a2c', '#8f9498', '#6a3f7a', '#e4dfd2', '#27596b'].map(rgb);
-    const container = (x, z, along, y) => {
-      const c = tone(pick(CC), rnd(0.85, 1.08)); const [ux, uz] = along ? [0, 1] : [1, 0]; B.at(x, z); B.box(x, z, ux, uz, 12.1, 2.44, y, y + 2.58, c);
-      for (let i = 0; i < 15; i++) { const u = -5.6 + i * 0.8; for (const s of [-1, 1]) { const px = x + ux * u - uz * s * 1.235; const pz = z + uz * u + ux * s * 1.235; B.box(px, pz, ux, uz, 0.36, 0.05, y + 0.15, y + 2.45, tone(c, 0.82), 'hD'); } }
-      for (const s of [-1, 1]) for (const v of [-0.6, 0.6]) { const px = x + ux * s * 6.08 - uz * v; const pz = z + uz * s * 6.08 + ux * v; B.box(px, pz, uz, ux, 0.06, 0.06, y + 0.15, y + 2.45, GRAU, 'hD'); }
-    };
-    const stack = (x, z, along, n, y = Y) => { for (let i = 0; i < n; i++) container(x, z, along, y + i * 2.6); const [ex, ez] = along ? [1.22, 6.05] : [6.05, 1.22]; colliders.push({ minX: x - ex, maxX: x + ex, minZ: z - ez, maxZ: z + ez, minY: y - 1, maxY: y + n * 2.6 - 0.02 }); };
-    for (const x of [571, 573.6, 576.2, 588, 590.6]) for (let z = 341; z < 432; z += 13.2) { const n = (rnd(0, 4.4)) | 0; if (n && !(z > 385 && z < 392)) stack(x, z, true, n); }
-    for (const z of [410, 412.6]) for (const x of [612, 625, 650, 663]) { const n = (rnd(0.6, 3.4)) | 0; if (n) stack(x, z, false, n); }
-    // Lagerhallen
-    const lot = (F, u, v, w, d) => { const Q = F.rect(u, v, w, d); return [Q[0], Q[1], Q[2], Q[3]]; };
-    for (const [x, z, w, d, t] of [[553, 316, 17, 38, '#9a5b45'], [556, 372, 18, 34, '#8a6a58'], [553, 418, 17, 30, '#a07a5c']]) {
-      const F = frame(x, z, Math.PI / 2); const P = lot(F, 0, 0, d, w); if (!P.every((p) => inPoly(b.poly, p[0], p[1]))) continue;
-      const y = Math.max(...P.map((p) => gy(p[0], p[1]))) + 0.02; B.at(x, z);
-      for (let i = 0; i < 4; i++) { const p = P[i]; const q = P[(i + 1) % 4]; const lo = Math.min(gy(p[0], p[1]), gy(q[0], q[1])) - 0.6; B.wall(p, q, lo, y, { layer: G.stein[0], off: G.stein[1], tint: STEIN, plain: true, seed: 1 }); B.wall(p, q, y, y + 4.5, { layer: G.tor[0], off: G.tor[1], tint: rgb(t), seed: 7 + i, kind: 0 }); B.wall(p, q, y + 4.5, y + 7.5, { layer: L.loft, tint: rgb(t), seed: 9 + i, off: -1 }); }
-      B.gable(P, y + 7.5, 3.4, rgb('#6f6a64'), rgb(t), { over: 0.5, side: 0.4 }); solid(P, y - 3, y + 7.5, { roof: (px) => y + 7.5 + Math.max(0, 3.4 * (1 - Math.abs(px - x) / (w / 2))) });
-      out.doors.push([P[0][0], P[0][1], y]);
-    }
-    // Containerbrücken auf dem Südpier
-    const crane = (x) => {
-      B.at(x, 404); const z0 = 396.5; const z1 = 415; const top = Y + 27; const c = blue;
-      for (const s of [-1, 1]) for (const z of [z0, z1]) { B.box(x + s * 7, z, 1, 0, 1.1, 1.1, Y, top, c); B.box(x + s * 7, z, 1, 0, 2.6, 1.6, Y, Y + 1.3, steel); colliders.push({ minX: x + s * 7 - 1.3, maxX: x + s * 7 + 1.3, minZ: z - 0.8, maxZ: z + 0.8, minY: Y - 1, maxY: Y + 12 }); }
-      for (const z of [z0, z1]) for (const h of [Y + 9, top - 1.2]) B.box(x, z, 1, 0, 14, 0.9, h, h + 1.2, c, 'hP', true);
-      for (const s of [-1, 1]) { B.box(x + s * 7, (z0 + z1) / 2, 0, 1, z1 - z0, 0.9, Y + 9, Y + 10.2, c, 'hP', true); beam([x + s * 7, Y + 10, z0], [x + s * 7, top - 1, z1], 0.28, c); }
-      for (const s of [-1, 1]) { B.box(x + s * 2.2, 385, 0, 1, 82, 1, top, top + 1.6, c, 'hP', true); beam([x + s * 2.2, top + 13, z0], [x + s * 2.2, top + 1.6, 348], 0.16, GRAU); beam([x + s * 2.2, top + 13, z0], [x + s * 2.2, top + 1.6, 372], 0.16, GRAU); beam([x + s * 2.2, top + 13, z0], [x + s * 2.2, top + 1.6, 424], 0.16, GRAU); beam([x + s * 2.2, top + 1, z0], [x + s * 2.2, top + 13.4, z0], 0.35, c); beam([x + s * 2.2, top + 1, z1], [x + s * 2.2, top + 13, z0], 0.25, c); }
-      for (let z = 346; z < 425; z += 6) B.box(x, z, 1, 0, 4, 0.4, top + 0.5, top + 1, c, 'hP', true);
-      B.box(x, z1 - 2, 1, 0, 5, 7, top + 1.6, top + 5, HELL); const t = 366; B.box(x, t, 1, 0, 5, 3, top - 0.6, top, steel, 'hP', true); B.box(x + 1.2, t + 3, 1, 0, 1.8, 2, top - 2.8, top - 0.2, rgb('#dfe5e8'), 'hP', true); B.box(x + 1.2, t + 1.98, 1, 0, 1.5, 0.06, top - 2.2, top - 0.9, DUNKEL);
-      const h = top - 12; for (const [u, v] of [[-1, -0.8], [1, -0.8], [-1, 0.8], [1, 0.8]]) B.box(x + u, t + v, 1, 0, 0.06, 0.06, h + 0.5, top, DUNKEL, 'hD'); B.box(x, t, 1, 0, 12, 2.2, h, h + 0.5, steel, 'hP', true); container(x, t, false, h - 2.6);
-      live.beacons.push({ x, y: top + 14, z: z0 });
-    };
-    crane(632); crane(664);
-    // Frachtschiff am Südpier
-    {
-      const cx = 652; const cz = 380.6; const len = 82; const bw = 7; const deck = SEA + 6.6; const sea = SEA - 2.5; B.at(cx, cz);
-      const shape = (f, k) => [[-len / 2, -bw * f * 0.86], [len / 2 - 17, -bw * f], [len / 2 - 6, -bw * f * 0.62], [len / 2 + k, 0], [len / 2 - 6, bw * f * 0.62], [len / 2 - 17, bw * f], [-len / 2, bw * f * 0.86]].map(([u, v]) => [cx + u, cz + v]);
-      const lvl = [[0.82, -5, sea], [0.9, -3, SEA + 0.5], [0.98, 0, SEA + 4], [1, 2.4, deck], [1.01, 3.2, deck + 1.2]]; const col = [rgb('#8f3428'), rgb('#22384a'), rgb('#22384a'), rgb('#e8e4da')];
-      for (let j = 0; j < 4; j++) { const A = shape(lvl[j][0], lvl[j][1]); const C = shape(lvl[j + 1][0], lvl[j + 1][1]); for (let i = 0; i < 7; i++) { const n = (i + 1) % 7; if (j === 3 && i !== 1 && i !== 2 && i !== 3 && i !== 4 && i !== 6) continue; B.quad('hP', V(A[n], lvl[j][2]), V(A[i], lvl[j][2]), V(C[i], lvl[j + 1][2]), V(C[n], lvl[j + 1][2]), col[j]); if (j === 3) B.quad('hP', V(A[i], lvl[j][2]), V(A[n], lvl[j][2]), V(C[n], lvl[j + 1][2]), V(C[i], lvl[j + 1][2]), tone(col[3], 0.8)); } }
-      const D = shape(1, 2.4); B.cap(D, deck, 'hP', rgb('#7a4a3a')); solid(D, sea - 2, deck);
-      const box = (u, w, d, y0, y1, c) => { const P = frame(cx + u, cz, 0).rect(0, 0, w, d); prism(P, y0, y1, c, { hit: true }); };
-      box(-31, 12, 12, deck, deck + 5, HELL); box(-32, 9, 11, deck + 5, deck + 10.5, HELL); box(-31.5, 7, 13.4, deck + 10.5, deck + 13, HELL); box(-37, 3, 3.4, deck + 5, deck + 14.5, steel);
-      B.box(cx - 27.95, cz, 0, 1, 12.6, 0.08, deck + 11.1, deck + 12.4, rgb('#33454f')); for (let f = 0; f < 3; f++) for (let i = 0; i < 5; i++) B.box(cx - (f ? 27.46 : 24.96), cz - 4 + i * 2, 0, 1, 0.8, 0.06, deck + 2 + f * 2.6, deck + 2.9 + f * 2.6, rgb('#e9c98d'), 'hG');
-      B.box(cx - 31.5, cz, 1, 0, 0.3, 0.3, deck + 13, deck + 18, HELL); B.box(cx - 31.5, cz, 0, 1, 4, 0.2, deck + 16, deck + 16.2, HELL);
-      for (const u of [-17, -4, 9]) for (const v of [-4.9, -2.45, 0, 2.45, 4.9]) stack(cx + u, cz + v, false, 1 + ((rnd(0, 2.9)) | 0), deck);
-      // Landgang
-      const gx = cx - 22; const P = [[gx - 0.8, 386.6], [gx + 0.8, 386.6], [gx + 0.8, 392.6], [gx - 0.8, 392.6]]; const h = (z) => deck + ((Y - deck) * (z - 386.6)) / 6; for (let i = 0; i < 6; i++) { const z = 386.6 + i; const q = (zz, x) => [x, h(zz), zz]; B.quad('hP', q(z + 1, gx - 0.8), q(z + 1, gx + 0.8), q(z, gx + 0.8), q(z, gx - 0.8), GRAU); B.quad('hP', q(z, gx - 0.8), q(z, gx + 0.8), q(z + 1, gx + 0.8), q(z + 1, gx - 0.8), tone(GRAU, 0.6)); } colliders.push({ minX: P[0][0], maxX: P[1][0], minZ: 386.6, maxZ: 392.6, minY: Y - 0.5, maxY: deck, solid: false, cam: false, roof: (x, z) => h(z) });
-      for (const s of [-1, 1]) railCollider(colliders, [gx + s * 0.85, 386.6], [gx + s * 0.85, 392.4], deck, Y, 0.9);
-    }
-    // Leuchtturm am Ende des Nordpiers
-    {
-      const x = 681; const z = 317; B.at(x, z); const s = ROT; prism(ngon(x, z, 4.2, 16), Y, Y + 0.8, STEIN, { hit: true });
-      const n = 5; for (let i = 0; i < n; i++) { const r = (t) => 2.6 - t * 0.85; B.cyl(x, z, r(i / n), r((i + 1) / n), Y + 0.8 + i * 3.6, Y + 0.8 + (i + 1) * 3.6, 18, i % 2 ? HELL : s, 'hP', false); }
-      const t = Y + 18.8; prism(ngon(x, z, 2.7, 16), t, t + 0.35, HELL); B.under(ngon(x, z, 2.7, 16), t, GRAU); for (const p of ngon(x, z, 2.55, 14)) B.box(p[0], p[1], 1, 0, 0.06, 0.06, t + 0.35, t + 1.3, DUNKEL, 'hD'); B.cyl(x, z, 1.25, 1.25, t + 0.35, t + 2.5, 12, rgb('#ffe9b0'), 'hG'); B.cyl(x, z, 1.7, 0.1, t + 2.5, t + 4, 12, s); solid(ngon(x, z, 2.5, 12), Y - 1, t + 0.3);
-      B.box(x - 2.55, z, 0, 1, 1.1, 0.2, Y + 0.8, Y + 3, tone(HOLZ, 0.7)); live.beam = { x, y: t + 1.4, z };
-      place('leuchtturm', 'Leuchtturm', x, z, '🗼');
-    }
-    // Fischhalle und Fischerboote am Nordpier
-    { const F = frame(628, 310.5, 0); const P = F.rect(0, 0, 26, 8); B.at(628, 310); prism(P, Y, Y + 4, rgb('#5f8ea3'), { hit: true }); for (let i = 0; i < 6; i++) { const q = F.p(-10.8 + i * 4.3, 4.05); B.box(q[0], q[1], 1, 0, 3, 0.1, Y + 0.1, Y + 3.1, i % 2 ? HELL : rgb('#46707f')); } B.gable(P, Y + 4, 2, rgb('#74797c'), rgb('#5f8ea3'), { over: 0.6, side: 0.4 }); }
-    for (const [x, z, r] of [[618, 334, 0], [634, 334.3, 0.04], [651, 334, -0.03], [667, 334.4, 0.03], [614, 300, 3.1], [640, 300.2, 3.16]]) { live.boats.push({ kind: 'fischer', x, z, rot: r }); colliders.push({ minX: x - 5, maxX: x + 5, minZ: z - 1.6, maxZ: z + 1.6, minY: SEA - 3, maxY: SEA + 1.1 }); }
-    // Poller, Kisten, Laternen, Büro
-    for (let x = 612; x < 684; x += 9) for (const z of [305, 329, 393, 417]) { B.at(x, z); B.cyl(x, z, 0.22, 0.2, Y, Y + 0.5, 8, DUNKEL); B.cyl(x, z, 0.32, 0.32, Y + 0.5, Y + 0.62, 8, DUNKEL); colliders.push({ minX: x - 0.25, maxX: x + 0.25, minZ: z - 0.25, maxZ: z + 0.25, minY: Y - 1, maxY: Y + 0.62, cam: false }); }
-    for (let i = 0; i < 26; i++) { const x = rnd(606, 672); const z = pick([322, 324, 326]) + rnd(-0.6, 0.6); const s = rnd(0.7, 1.1); B.at(x, z); B.box(x, z, Math.cos(i), Math.sin(i), s, s, Y, Y + s * 0.8, tone(HOLZ, rnd(0.8, 1.3))); colliders.push({ minX: x - s / 2, maxX: x + s / 2, minZ: z - s / 2, maxZ: z + s / 2, minY: Y - 1, maxY: Y + s * 0.8, cam: false }); }
-    for (const [x, z] of [[600, 296], [601, 338], [601, 362], [601, 384], [600, 430], [640, 306], [668, 306], [640, 416], [672, 416], [582, 334], [582, 436], [583, 390]]) live.lamps.push([x, z, z > 390 ? Math.PI : -Math.PI / 2, Y, 0]);
-    place('hafen', 'Hafen', 590, 345, '⚓');
-    void shrink; void house; void style; void walls;
-  }
+  buildHarbor(kit); // Hafen: harbor.js
   // Segelboote draußen
   for (let i = 0; i < 9; i++) live.boats.push({ kind: 'segel', x: 800 + (i % 3) * 95 + rnd(-30, 30), z: -420 + i * 105 + rnd(-30, 30), rot: rnd(0, 6), drift: 40 + rnd(0, 40) });
+  buildLadders(B);
 }

@@ -18,6 +18,7 @@ import { buildStops } from './stops.js';
 import { CityWindows, Beacons } from './windows.js';
 import { sway } from './nature.js';
 import { SightsLive } from './city/sightslive.js';
+import { LADDERS, Leitern } from './leitern.js';
 import { insidePoly, overPoly, pushOutOfPoly, rayPoly } from './polybox.js';
 import { cityHeight } from './terrain.js';
 import { covered, nearCity, coastX, zoneAt } from './city/plan.js';
@@ -434,7 +435,7 @@ export function buildWorld(scene, renderer) {
       },
     });
 
-    const FLAT = /^(c[A-Z]|road|mark|sidewalk|curb|lot|dirtLot|field|reeds|glassIn)/; // werfen keine Schatten
+    const FLAT = /^(c[A-Z]|h[SB]|road|mark|sidewalk|curb|lot|dirtLot|field|reeds|glassIn)/; // werfen keine Schatten
     const meshes = [];
     for (const b of ob.values()) {
       const geo = mergeGeometries(b.geos);
@@ -446,7 +447,7 @@ export function buildWorld(scene, renderer) {
       m.castShadow = !FLAT.test(b.key);
       m.matrixAutoUpdate = false;
       scene.add(m);
-      meshes.push({ m, x0: b.ci * b.cell, z0: b.cj * b.cell, s: b.cell, far: b.key.startsWith('hD') ? 170 : Infinity }); // feine Hausteile nur in der Nähe
+      meshes.push({ m, x0: b.ci * b.cell, z0: b.cj * b.cell, s: b.cell, far: b.key.startsWith('hD') ? 170 : b.key.startsWith('hS') ? 260 : Infinity }); // feine Hausteile nur in der Nähe
     }
     return { city, net, plan, terrain, heightFn, colorFn, mapSurf, trees, meshes, lamps: roadParts.lamps, walks: [...roadParts.walks, ...out.walks], parking: [...out.parking, ...(city?.houses.live.cars || [])], interiors: out.interiors, gunShops: out.gunShops, update: out.update, kit: out.kit };
   }
@@ -1322,6 +1323,7 @@ export function buildWorld(scene, renderer) {
     /** Bewegliches Hindernis anmelden (obb-Kasten; solid = false schaltet es kurz ab). */
     addDynamic: (c) => dynamic.push(c),
     addStatic,
+    ladders: new Leitern(LADDERS),
     interiors,
     /** Hochhaus mit der eigenen Wohnung: Portal und Fensterblick (apartment.js) */
     home,

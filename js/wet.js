@@ -9,8 +9,8 @@ export const WET = {
   time: { value: 0 },
 };
 
-/** puddles: Anteil der Fläche, der zur Pfütze werden kann (0 = nur nass). */
-export function wetSurface(mat, { puddles = 1, dark = 0.55, gloss = 0.36 } = {}) {
+/** puddles: Anteil der Fläche, der zur Pfütze werden kann (0 = nur nass). macro: große helle und dunkle Bereiche (gegen Kachelmuster). */
+export function wetSurface(mat, { puddles = 1, dark = 0.55, gloss = 0.36, macro = 0 } = {}) {
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
     prev?.call(mat, sh, r);
@@ -38,6 +38,7 @@ export function wetSurface(mat, { puddles = 1, dark = 0.55, gloss = 0.36 } = {})
         return mix(mix(wetH(i), wetH(i + vec2(1.0, 0.0)), f.x), mix(wetH(i + vec2(0.0, 1.0)), wetH(i + vec2(1.0, 1.0)), f.x), f.y);
       }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      ${macro ? `diffuseColor.rgb *= 1.0 + ${macro.toFixed(2)} * (wetN(vWetP.xz * 0.043) * 0.6 + wetN(vWetP.xz * 0.17 + 3.0) * 0.4 - 0.5) * 2.0;` : ''}
       if (uWet > 0.002) {
         float n = wetN(vWetP.xz * 0.31) * 0.65 + wetN(vWetP.xz * 1.07 + 7.0) * 0.35;
         // Pfützen wachsen mit der Nässe
@@ -63,6 +64,6 @@ export function wetSurface(mat, { puddles = 1, dark = 0.55, gloss = 0.36 } = {})
       }`);
   };
   const key = mat.customProgramCacheKey?.bind(mat);
-  mat.customProgramCacheKey = () => `wet${puddles}|${dark}|${gloss}|${key ? key() : ''}`;
+  mat.customProgramCacheKey = () => `wet${puddles}|${dark}|${gloss}|${macro}|${key ? key() : ''}`;
   return mat;
 }

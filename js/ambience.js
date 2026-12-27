@@ -600,6 +600,17 @@ export class Ambience {
       SHOTS.noise(G, G.inside, t + rnd(0.04, 0.1), { f: rnd(1500, 2300), f2: 900, v: v * 0.35, len: 0.14, a: 0.02, q: 1.1 });
       return;
     }
+    if (P.ladder) { // Sprosse für Sprosse: kurzes helles Metall und der Tritt
+      if (P.rungs === this.rung || !this.ready()) return;
+      this.rung = P.rungs;
+      const { G } = this;
+      const t = G.ctx.currentTime + 0.005;
+      const v = L.STEP * rnd(0.7, 1);
+      const f = rnd(620, 760);
+      for (const [m, w, l] of [[1, 0.3, 0.16], [2.76, 0.16, 0.1], [5.4, 0.07, 0.05]]) SHOTS.tone(G, G.inside, t, { f: f * m, f2: f * m * 0.985, v: v * w, len: l, a: 0.002, r: l * 0.8 });
+      SHOTS.noise(G, G.inside, t, { f: rnd(260, 380), v: v * 0.55, len: 0.05, q: 0.9 });
+      return;
+    }
     const k = Math.floor(P.rig.anim.phase / Math.PI + 0.35);
     if (k === this.step) return;
     this.step = k;

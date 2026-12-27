@@ -4,6 +4,8 @@ import { Figur } from './figur.js';
 import { FigRig } from './figrig.js';
 import { Gang } from './gang.js';
 import { Schwimmen } from './schwimmen.js';
+import { Klettern } from './klettern.js';
+import { Aufstieg, ABSTAND, SPROSSE } from './leitern.js';
 
 const RUN_SPEED = 6.5;      // Joystick voll ausgelenkt
 const SPRINT_SPEED = 10.5;
@@ -43,7 +45,11 @@ export class Player {
     this.aimHeading = null; // beim Zielen/Schießen: Blickrichtung zum Ziel (statt Laufrichtung)
     this.speedMul = 1;      // beim Zielen langsamer
     this.swimming = false;
-    this.climb = null;      // Herausklettern an einer Kaimauer: { x, y, z, t, dur, … }
+    this.climb = null;      // sich an einer niedrigen Kante aus dem Wasser ziehen: { x, y, z, t, dur, … }
+    this.ladder = null;     // Aufstieg (leitern.js), solange die Figur an einer Leiter klettert
+    this.reachFor = null;   // schwimmt gerade an eine Leiter heran
+    this.stick = null;      // Joystick hoch/runter (−1 … 1) für die Leiter, setzt main.js
+    this.rungs = 0;         // zählt gegriffene Sprossen (Geräusch: ambience.js)
     this.onSplash = null;   // (x, y, z, Stärke)
     this.onStroke = null;   // Schwimmzug: (x, y, z, Stärke, vx, vz)
 
@@ -73,6 +79,7 @@ export class Player {
     this.figRig = new FigRig(this.rig, fig);
     this.gang = new Gang(this.rig, this.figRig);
     this.swim = new Schwimmen(this.rig, this.figRig);
+    this.kletter = new Klettern(this.rig, this.figRig);
     this.swim.splash = (side, front, k) => {
       const p = this.position;
       const s = Math.sin(this.heading);
@@ -104,7 +111,8 @@ export class Player {
     const { armL, armR } = this.rig;
     const hold = ski || state === 'ride' || state === 'fly' ? 1 : state === 'foot' && this.onGround && !this.swimming ? 0.55 * Math.min(1, Math.max(0, Math.hypot(this.velocity.x, this.velocity.z) - 4) / 4) : 0;
     const fist = (g) => g?.faust ?? Math.max(hold, g?.w || 0);
-    this.fig.grip(fist(armL.grip), fist(armR.grip), dt);
+    if (this.ladder) this.fig.grip(armL.zug.faust ?? 1, armR.zug.faust ?? 1, dt);
+    else this.fig.grip(fist(armL.grip), fist(armR.grip), dt);
     this.happyT = Math.max(0, this.happyT - dt);
     this.fig.frohZiel = this.happyT > 0 || this.smile ? 1 : 0;
     this.fig.animateFace(dt);
@@ -141,12 +149,18 @@ export class Player {
 
     // im flachen Wasser (Teich, Bach) langsamer waten
     if (this.climb) return this.updateClimb(dt);
+    if (this.ladder) return this.updateLadder(dt, mx, mz, sprint, jump, world);
     const wet = world.waterDepthAt ? world.waterDepthAt(this.position.x, this.position.z, this.position.y + 0.4) : 0;
     if (wet > SWIM_DEPTH) {
       const wl = world.waterLevelAt(this.position.x, this.position.z);
       if (this.swimming || this.position.y < wl - 0.9) return this.updateSwim(dt, mx, mz, mag, sprint, jump, world, wl);
     }
     if (this.swimming) this.stopSwim();
+    // unten an einer Leiter: wer darauf zuläuft, klettert hinauf
+    if (this.onGround && mag > 0.4 && world.ladders) {
+      const L = world.ladders.front(this.position, 0.75);
+      if (L && -(mx * L.nx + mz * L.nz) > 0.75 * mag) return this.grab(L);
+    }
     const maxSpeed = (sprint ? SPRINT_SPEED : RUN_SPEED) * (wet > 0.15 ? Math.max(0.45, 1 - wet * 0.8) : 1) * this.speedMul;
     const targetSpeed = maxSpeed * mag;
     const tvx = mag > 0 ? (mx / mag) * targetSpeed : 0;
@@ -278,6 +292,16 @@ export class Player {
       this.wetT = 0;
       this.onSplash?.(p.x, wl, p.z, Math.min(1.6, 0.5 - this.velocity.y * 0.08));
     }
+    if (this.reachFor) return this.swimToLadder(dt, wl);
+    if (world.ladders && (mag > 0.3 || jump)) {
+      const L = world.ladders.front(p, 1.7);
+      const d = L ? Math.hypot(L.x - p.x, L.z - p.z) || 1 : 1;
+      const zu = ((L ? L.x : 0) - p.x) * mx + ((L ? L.z : 0) - p.z) * mz;
+      if (L && this.wetT > 0.8 && (jump || zu / d > (d < 0.8 ? 0.05 : 0.35) * mag)) {
+        this.reachFor = { L, t: 0, x: p.x, y: p.y, z: p.z, h: this.heading };
+        return this.swimToLadder(dt, wl);
+      }
+    }
     this.swimT += dt * (0.6 + mag * (sprint ? 1.5 : 1));
     // Zug für Zug: Tempo pulsiert mit Armen und Beinen
     const pull = this.swim ? 0.93 * this.swim.tempo() : 0.82 + 0.3 * Math.max(0, Math.sin(this.swimT * 5));
@@ -294,14 +318,17 @@ export class Player {
     const want = wl - 1.5 + 1.22 * lie + (this.swim ? 0 : Math.sin(this.swimT * 2.2) * 0.05);
     this.velocity.y = damp(this.velocity.y, (want - p.y) * 4, 6, dt);
     p.y += this.velocity.y * dt;
-    // Kai, Ufer, Steg: davor bleiben – und bei Bewegung dagegen hinaufklettern
+    // Kai, Ufer, Steg: davor bleiben. Auf niedrige Kanten zieht man sich hinauf, an hohen Mauern braucht es
+    // eine Leiter (nur wo weit und breit keine ist, geht es weiterhin so)
     const fx = Math.sin(this.heading);
     const fz = Math.cos(this.heading);
     const solid = (d) => {
       const g = world.groundHeightAt(p.x + fx * d, p.z + fz * d, wl + 0.3);
       return g > wl - 0.35 && g < wl + 14 ? g : null;
     };
-    if ((mag > 0.4 || jump) && solid(1.1) !== null) {
+    const wall = mag > 0.4 || jump ? solid(1.1) : null;
+    this.atWall = wall !== null && wall - wl > 1.2;
+    if (wall !== null && (!this.atWall || !world.ladders?.nearest(p.x, p.z, 120, (L) => L.y0 < wl && L.y1 > wl))) {
       for (const d of [2, 2.5, 3]) {
         const g = solid(d);
         if (g === null) continue;
@@ -359,8 +386,121 @@ export class Player {
     R.hips.position.y = damp(R.hips.position.y, 0.95, 10, dt);
   }
 
+  // ---------- Leitern
+
+  /** Schwimmend an die Leiter heran: aufrichten, umdrehen, zugreifen */
+  swimToLadder(dt, wl) {
+    const c = this.reachFor;
+    const { L } = c;
+    const p = this.position;
+    c.t = Math.min(1, c.t + dt / 0.75);
+    const e = c.t * c.t * (3 - 2 * c.t);
+    const at = ABSTAND + 0.06;
+    p.set(c.x + (L.x + L.nx * at - c.x) * e, c.y + (wl - 1.35 - c.y) * e, c.z + (L.z + L.nz * at - c.z) * e);
+    this.heading = lerpAngle(c.h, Math.atan2(-L.nx, -L.nz), Math.min(1, e * 1.25));
+    this.object.rotation.set(0, this.heading, 0);
+    this.velocity.set(0, 0, 0);
+    this.waterY = wl;
+    this.swimLie = damp(this.swimLie, 0, 4, dt);
+    if (this.swim) this.swim.update(dt, 0, false, 0, wl - p.y);
+    else this.poseSwim(dt, this.swimLie, 0.45);
+    if (c.t >= 1) this.grab(L);
+  }
+
+  /** Leiter fassen: von unten (Wasser, Boden) oder von oben (top) */
+  grab(L, top = false) {
+    const p = this.position;
+    if (this.swimming) this.stopSwim();
+    this.reachFor = null;
+    const lo = -L.n;
+    const u = top ? 2 : Math.max(lo, Math.min(-2, Math.ceil((p.y - L.y1) / SPROSSE - 0.4)));
+    const A = this.ladder = new Aufstieg(L, u);
+    const to = A.place(_probe);
+    const d = Math.hypot(to.x - p.x, to.z - p.z);
+    A.go = { x: p.x, y: p.y, z: p.z, h: this.heading, t: 0, dur: top ? Math.max(0.35, d / 2.4) : 0.28 };
+    A.top = top;
+    if (top) A.v = -0.5;
+    this.standCar = null;
+    this.onGround = true;
+    if (!top) this.kletter?.start();
+  }
+
+  /** Loslassen: abspringen (push) oder einfach fallen */
+  dropLadder(push = 0) {
+    const A = this.ladder;
+    this.reachFor = null;
+    if (!A) return;
+    this.ladder = null;
+    this.kletter?.stop();
+    const { L } = A;
+    this.velocity.set(L.nx * push, push ? 2.2 : 0, L.nz * push);
+    this.onGround = false;
+    if (this.gang) { this.rig.walk.b = 0; this.gang.gy.first = true; }
+  }
+
+  updateLadder(dt, mx, mz, fast, jump, world) {
+    const A = this.ladder;
+    const { L } = A;
+    const p = this.position;
+    const face = Math.atan2(-L.nx, -L.nz);
+    const to = A.place(_probe);
+    const g = A.go;
+    if (!g && p.distanceToSquared(to) > 4) return this.dropLadder(); // woandershin versetzt
+    const x0 = p.x;
+    const z0 = p.z;
+    if (g) {
+      g.t = Math.min(1, g.t + dt / g.dur);
+      const e = g.t * g.t * (3 - 2 * g.t);
+      p.set(g.x + (to.x - g.x) * e, g.y + (to.y - g.y) * e, g.z + (to.z - g.z) * e);
+      this.heading = lerpAngle(g.h, face, A.top ? Math.max(0, e * 1.6 - 0.6) : e);
+      if (g.t >= 1) { A.go = null; if (A.top) this.kletter?.start(); }
+      this.object.rotation.set(0, this.heading, 0);
+      if (A.top) { // oben erst an die Kante treten
+        this.velocity.set((p.x - x0) / Math.max(dt, 1e-3), 0, (p.z - z0) / Math.max(dt, 1e-3));
+        this.animate(dt, Math.hypot(this.velocity.x, this.velocity.z), world);
+        if (!A.go) this.velocity.set(0, 0, 0);
+        return;
+      }
+    } else {
+      if (jump) return this.dropLadder(3);
+      let want = this.stick ?? -(mx * L.nx + mz * L.nz);
+      if (A.top) { // nach dem Übersteigen von oben: erst unter die Kante, dann gilt der Joystick
+        if (A.u > -1.4) want = -0.7; else if (Math.abs(want) < 0.2 || want < 0 || A.u < -2) A.top = false; else want = 0;
+      }
+      const end = A.move(dt, want, fast);
+      if (A.rung) this.rungs++;
+      A.place(p);
+      this.heading = face;
+      this.object.rotation.set(0, face, 0);
+      if (end === 'top') {
+        this.ladder = null;
+        this.kletter?.stop();
+        p.y = Math.max(p.y, this.supportBelow(world, p.x, p.z, p.y + 0.4));
+        this.velocity.set(0, 0, 0);
+        this.onGround = true;
+        if (this.gang) { this.rig.walk.b = 0; this.gang.gy.first = true; }
+        return;
+      }
+      // unten: ins Wasser gleiten oder absteigen
+      const wl = world.waterLevelAt ? world.waterLevelAt(p.x, p.z) : null;
+      if (wl !== null && A.v < 0 && p.y < wl - 1.25 && world.waterDepthAt(p.x, p.z, p.y) > SWIM_DEPTH) return this.dropLadder();
+      if (end === 'bottom' && want < 0) { this.dropLadder(); return; }
+    }
+    this.velocity.set(0, 0, 0);
+    this.onGround = true;
+    this.raised = false;
+    if (this.kletter) return this.kletter.update(dt, A.u, Math.max(-1, Math.min(1, A.v / 3)));
+    // einfache Ersatzfigur
+    animateRig(this.rig, dt, Math.min(3, Math.abs(A.v)), true, RUN_SPEED);
+    const r = Math.sin(A.u * Math.PI) * 0.4;
+    this.rig.armL.shoulder.rotation.x = -2.4 + r;
+    this.rig.armR.shoulder.rotation.x = -2.4 - r;
+  }
+
   stopSwim() {
     this.swimming = false;
+    this.atWall = false;
+    this.reachFor = null;
     this.swimLie = 0;
     if (this.swim) return this.swim.stop();
     this.rig.root.rotation.x = 0;
@@ -368,7 +508,7 @@ export class Player {
     this.rig.head.rotation.x = 0;
   }
 
-  /** Kaimauer hinauf: erst an der Wand hoch, dann über die Kante. */
+  /** Aus dem Wasser über eine niedrige Kante: erst an der Wand hoch, dann darüber. */
   updateClimb(dt) {
     const c = this.climb;
     if (this.swimming) this.stopSwim();
