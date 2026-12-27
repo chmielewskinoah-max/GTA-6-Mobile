@@ -1,6 +1,7 @@
+import { curve } from './graph.js';
 import { FARBE } from './hafenteile.js';
 import { CURB } from './plan.js';
-import { aufDreiecken, CDZ, kaiGrund, TOR, ZAUN } from './hafenplan.js';
+import { aufDreiecken, CDZ, kaiEben, kaiGrund, TOR, ZAUN } from './hafenplan.js';
 
 // Boden des Hafens: Kranschienen, Rinnen, Betonborde, Fahrspuren mit Pfeilen, Parkplätze, Sperrflächen,
 // Aufschriften, Ölflecken und Reifenspuren. Der Belag selbst (Asphalt, Beton, Pflaster) kommt aus ground.js.
@@ -12,7 +13,7 @@ export function buildYard(kit, T, Y) {
 
   // An der Rampe zur Hafenstraße folgen Linien und Bilder den Bodendreiecken, sonst ist alles eben
   const auf = aufDreiecken((x, z) => kaiGrund(H, x, z) + CURB);
-  const schraeg = (x, z) => x < 550 && z < 457;
+  const schraeg = (x, z) => !kaiEben(x, z);
   /** Streifen von a nach b, w breit, y über dem Boden */
   const strip = (name, a, b, w, y, col, key = 'hB') => {
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]); const ux = (b[0] - a[0]) / l; const uz = (b[1] - a[1]) / l; const s = schraeg(a[0], a[1]) || schraeg(b[0], b[1]); const n = Math.ceil(l / (s ? 1 : 30));
@@ -57,10 +58,27 @@ export function buildYard(kit, T, Y) {
   // Schlitzrinnen vor den Kanten
   for (const [a, b] of [[[598.6, 303], [598.6, 516]], [[607, 488], [706, 488]], [[606, 317], [674, 317]], [[606, 382.6], [662, 382.6]], [[606, 415.4], [662, 415.4]]]) strip('rost', a, b, 0.3, 0.014, FARBE.zink);
   // Bord zwischen Asphalt und Beton, Übergang zum Pflaster des Fischerpiers
-  for (const [a, b] of [[[592, 278], [592, 384]], [[592, 384], [660, 384]], [[660, 384], [660, 416]], [[660, 416], [592, 416]], [[592, 416], [592, 519.6]]]) strip('beton', a, b, 0.34, 0.013, FARBE.kante);
+  for (const [a, b] of [[[592, 304], [592, 384]], [[592, 384], [660, 384]], [[660, 384], [660, 416]], [[660, 416], [592, 416]], [[592, 416], [592, 519.6]]]) strip('beton', a, b, 0.34, 0.013, FARBE.kante);
   strip('beton', [604, 300.6], [604, 327.6], 0.5, 0.012, FARBE.kante);
+  for (const [a, b] of [[[620, 271.6], [620, 283.4]], [[620, 283.4], [597.2, 299.9]], [[592, 300], [592, 304]], [[592, 300], [603.6, 300]]]) strip('beton', a, b, 0.34, 0.013, FARBE.kante);
   // gelbe Linien: Sicherheitsabstand zur Kante
   for (const [a, b] of [[[602.2, 331], [602.2, 376]], [[602.2, 423], [602.2, 470]], [[606, 474.4], [709.6, 474.4]], [[606, 380.2], [665.8, 380.2]], [[665.8, 380.2], [665.8, 417.8]], [[665.8, 417.8], [606, 417.8]]]) linie(a, b, GELB, 0.14);
+
+  // ---------------------------------------------------------- Zufahrt von der Strandpromenade
+  const weg = curve([[609.3, 270.6], [608.3, 275.2], [605.9, 281], [601.6, 287.6], [596.2, 294.4], [590.8, 302], [586.5, 311], [584, 321], [583.2, 331], [583.2, 338]], false);
+  const spur = (o) => weg.map((p, i) => { const a = weg[Math.max(0, i - 1)]; const b = weg[Math.min(weg.length - 1, i + 1)]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [p[0] - ((b[1] - a[1]) / l) * o, p[1] + ((b[0] - a[0]) / l) * o]; });
+  const zug = (P, on, off, col = WEISS, w = 0.12) => { // Linie entlang eines Streckenzugs, off = Lücken
+    let s = 0; for (let i = 0; i + 1 < P.length; i++) { if (!off || s % (on + off) < on) linie(P[i], P[i + 1], col, w); s += Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]); }
+  };
+  zug(spur(3.7)); zug(spur(-3.7)); zug(weg, 3, 3);
+  const auf_ = (t, o, dreh) => { const i = Math.round(t * (weg.length - 2)); const p = weg[i]; const q = weg[i + 1]; const l = Math.hypot(q[0] - p[0], q[1] - p[1]); const u = [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; pfeil(p[0] - u[1] * o, p[1] + u[0] * o, Math.atan2(u[0], -u[1]) + (dreh ? Math.PI : 0)); };
+  for (const t of [0.14, 0.5, 0.84]) auf_(t, 1.85, false); for (const t of [0.3, 0.68]) auf_(t, -1.85, true);
+  { const a = weg[1]; const q = spur(-3.5)[1]; linie([a[0], a[1]], q, WEISS, 0.4); flat('stop', (a[0] + q[0]) / 2 - 0.4, 275.2, 0.24, 2.7, 1.1, FARBE.weiss); } // Halt vor der Strandpromenade
+  // Besucherplätze für den Fischmarkt am Grünstreifen
+  { const o = [563.4, 270.9]; const u = [0.9835, 0.181]; const n = [-0.181, 0.9835]; const p = (a, b) => [o[0] + u[0] * a + n[0] * b, o[1] + u[1] * a + n[1] * b];
+    for (let i = 0; i <= 9; i++) linie(p(i * 2.8, 0.2), p(i * 2.8, 5.4)); for (const i of [1, 4, 7]) { const q = p(i * 2.8 + 1.4, 4.1); flat('parken', q[0], q[1], 0.182, 1.1, 1.4, FARBE.weiss); } }
+  // Sicherheitsabstand auf dem Nordkai
+  zug([[631.6, 254], [648.2, 255.2], [648.2, 264.7], [632.9, 270.5], [620.8, 285.6], [602.2, 299.1]], 0, 0, GELB, 0.14);
 
   // ---------------------------------------------------------- Fahrspuren
   // Hauptachse von Nord nach Süd: Vorplatz – Mitte – Containerhafen
@@ -95,7 +113,7 @@ export function buildYard(kit, T, Y) {
 
   // ---------------------------------------------------------- Aufschriften, Ölflecken, Bremsspuren
   flat('kai1', 596, 322, Math.PI / 2, 5.6, 1.9); flat('kai2', 659.4, 399, Math.PI / 2, 5.6, 1.9); flat('kai3', 596, 445, Math.PI / 2, 5.6, 1.9);
-  const FL = [[566, 602, 300, 336, 7], [563, 602, 340, 420, 14], [604, 662, 382, 416, 10], [532, 556, 424, 444, 6], [566, 602, 440, 504, 13], [607, 706, 477, 503, 14], [606, 684, 303, 326, 12]];
+  const FL = [[566, 602, 288, 336, 9], [563, 602, 340, 420, 14], [604, 662, 382, 416, 10], [532, 556, 424, 444, 6], [566, 602, 440, 504, 13], [607, 706, 477, 503, 14], [606, 684, 303, 326, 12]];
   // Flicken im Asphalt: gleichmäßig verteilt, nie gestapelt; dazu lange vergossene Risse
   const TEER = [0.14, 0.14, 0.14];
   for (const [x0, x1, z0, z1, a] of [[562, 590, 284, 418, 13], [608, 656, 386, 414, 12], [519, 556, 448, 516, 13], [533, 556, 422, 446, 9], [563, 591, 426, 500, 12]]) for (let x = x0; x < x1; x += a) for (let z = z0; z < z1; z += a) {

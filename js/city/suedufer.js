@@ -15,11 +15,38 @@ const S = SLABS[0].land;
 const X0 = 516; const X1 = 604;       // Südkante von West nach Ost
 const WEG = 550.5;                    // hier geht der Strandweg ab
 
+/** verbeultes Zwanzigeck für Steine und Büsche */
+const PH = (1 + Math.sqrt(5)) / 2;
+const ECK = [[-1, PH, 0], [1, PH, 0], [-1, -PH, 0], [1, -PH, 0], [0, -1, PH], [0, 1, PH], [0, -1, -PH], [0, 1, -PH], [PH, 0, -1], [PH, 0, 1], [-PH, 0, -1], [-PH, 0, 1]].map((p) => p.map((v) => v / Math.hypot(1, PH)));
+const FL = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+
+/** Büsche und Beete mit Bordstein auf der Kaifläche */
+export function gruenKit(kit, T) {
+  const { B, H, rnd, pick, tone, bag } = kit;
+  const kai = aufDreiecken((x, z) => kaiGrund(H, x, z) + CURB);
+  const LAUB = ['#5f7f42', '#6d8a48', '#527238', '#7c8f50'].map(rgb);
+  const busch = (x, z, r, boden = kai(x, z) + 0.05) => {
+    B.at(x, z); const c = pick(LAUB);
+    for (let k = 0; k < 3; k++) { const a = k * 2.1 + rnd(0, 1); const o = k ? r * 0.55 : 0; const q = r * (k ? 0.72 : 1); const px = x + Math.cos(a) * o; const pz = z + Math.sin(a) * o; const yy = boden + q * 0.62; const P = ECK.map(([ex, ey, ez]) => { const g = q * rnd(0.86, 1.12); return [px + ex * g, yy + ey * g * 0.8, pz + ez * g]; }); for (const [i, j, m] of FL) { const l = (P[i][1] + P[j][1] + P[m][1]) / 3; T.face('glatt', P[i], P[j], P[m], P[m], tone(c, 0.7 + 0.42 * Math.max(0, Math.min(1, (l - yy + q * 0.7) / (1.5 * q))) + rnd(-0.04, 0.04)), { uv: [0, 0, 0.1, 0, 0.1, 0.1, 0.1, 0.1] }); } }
+  };
+  /** Grasfläche mit Bordstein ringsum; P = Umlauf [x, z] */
+  const beet = (P) => {
+    const Q = P.reduce((s, p, i) => { const q = P[(i + 1) % P.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) > 0 ? P.slice().reverse() : P;
+    const HB = bag.H; bag.H = (x, z) => kaiGrund(H, x, z); drape(bag, 'cLawn', Q.slice().reverse(), CURB + 0.07, 5); bag.H = HB;
+    for (let i = 0; i < Q.length; i++) { // Bordstein ringsum
+      const p = Q[i]; const q = Q[(i + 1) % Q.length]; const l = Math.hypot(q[0] - p[0], q[1] - p[1]); B.at((p[0] + q[0]) / 2, (p[1] + q[1]) / 2);
+      const h = (kai(p[0], p[1]) + kai(q[0], q[1])) / 2; T.block('kai', (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (q[0] - p[0]) / l, (q[1] - p[1]) / l, l + 0.14, 0.16, h - 0.3, h + 0.13, FARBE.kante);
+    }
+  };
+  return { busch, beet, kai };
+}
+
 export function buildShore(kit, T, Y) {
   const { B, H, rnd, pick, tone, colliders, live, out, bag } = kit;
   const y = aufDreiecken(H);                                     // Gelände, wie es gezeichnet wird
   const kai = aufDreiecken((x, z) => kaiGrund(H, x, z) + CURB);   // Kaifläche
   const nah = { key: 'hDH' };
+  const { busch, beet } = gruenKit(kit, T);
   const TEER = [0.112, 0.11, 0.106]; // Asphalt
 
   // ---------------------------------------------------------- Asphaltkante: läuft ausgefranst in den Kies aus
@@ -49,9 +76,6 @@ export function buildShore(kit, T, Y) {
   // ---------------------------------------------------------- Steine
   const FELS = ['#cfc9bc', '#b9b5ac', '#ded6c6', '#a9a69f', '#d2c6b4'].map(rgb);
   /** kantiger Brocken: verbeultes Zwanzigeck, r = halbe Größe, sy = flach; fest = Hindernis */
-  const PH = (1 + Math.sqrt(5)) / 2;
-  const ECK = [[-1, PH, 0], [1, PH, 0], [-1, -PH, 0], [1, -PH, 0], [0, -1, PH], [0, 1, PH], [0, -1, -PH], [0, 1, -PH], [PH, 0, -1], [PH, 0, 1], [-PH, 0, -1], [-PH, 0, 1]].map((p) => p.map((v) => v / Math.hypot(1, PH)));
-  const FL = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
   const stein = (x, z, r, { sy = 0.72, tief = 0.35, key = 'hH', fest = r > 0.55, h = y(x, z) } = {}) => {
     B.at(x, z); const c = tone(pick(FELS), rnd(0.88, 1.12)); const a = rnd(0, 6.28); const ca = Math.cos(a); const sa = Math.sin(a); const sx = rnd(0.85, 1.3); const y0 = h + r * sy * (1 - 2 * tief);
     const P = ECK.map(([px, py, pz]) => { const k = r * rnd(0.82, 1.14); const qx = px * k * sx; const qz = pz * k; return [x + qx * ca - qz * sa, y0 + py * k * sy, z + qx * sa + qz * ca]; });
@@ -120,24 +144,15 @@ export function buildShore(kit, T, Y) {
 
   // ---------------------------------------------------------- Bäume und Büsche zur Wiese
   for (const [x, z, s] of [[509.5, 452, 1.05], [511, 463, 0.85], [507.5, 475, 1.15], [510.5, 486.5, 0.95], [508, 499, 1.1], [511.5, 511, 0.8], [506, 523, 1.0], [517, 531, 0.75], [499, 457, 0.9], [497.5, 482, 1.0], [500, 506, 1.1]]) out.sandTrees.push([x, z, s, y(x, z) - 0.1]);
-  const LAUB = ['#5f7f42', '#6d8a48', '#527238', '#7c8f50'].map(rgb);
-  const busch = (x, z, r, boden = y(x, z)) => {
-    B.at(x, z); const c = pick(LAUB);
-    for (let k = 0; k < 3; k++) { const a = k * 2.1 + rnd(0, 1); const o = k ? r * 0.55 : 0; const q = r * (k ? 0.72 : 1); const px = x + Math.cos(a) * o; const pz = z + Math.sin(a) * o; const yy = boden + q * 0.62; const P = ECK.map(([ex, ey, ez]) => { const g = q * rnd(0.86, 1.12); return [px + ex * g, yy + ey * g * 0.8, pz + ez * g]; }); for (const [i, j, m] of FL) { const l = (P[i][1] + P[j][1] + P[m][1]) / 3; T.face('glatt', P[i], P[j], P[m], P[m], tone(c, 0.7 + 0.42 * Math.max(0, Math.min(1, (l - yy + q * 0.7) / (1.5 * q))) + rnd(-0.04, 0.04)), { uv: [0, 0, 0.1, 0, 0.1, 0.1, 0.1, 0.1] }); } }
-  };
-  for (let z = 449; z < 519; z += rnd(2.6, 5.4)) busch(512.6 + rnd(-1.6, 0.6), z, rnd(0.55, 1.05));
+  for (let z = 449; z < 519; z += rnd(2.6, 5.4)) { const x = 512.6 + rnd(-1.6, 0.6); busch(x, z, rnd(0.55, 1.05), y(x, z)); }
 
   // ---------------------------------------------------------- Grünstreifen an der Hafenstraße, unterbrochen von den Zufahrten
   const west = (z) => (z < 366 ? 531 + (2 * (z - 300)) / 66 : 533 - (6 * (z - 366)) / 74);
   for (const [z0, z1] of [[302, 331], [345, 387], [402, 417]]) {
     const n = Math.ceil((z1 - z0) / 8); const L = []; const R = [];
     for (let i = 0; i <= n; i++) { const z = z0 + ((z1 - z0) * i) / n; L.push([west(z) + 1.7, z]); R.push([west(z) + 6.2, z]); }
-    const Q = [...L, ...[...R].reverse()]; // Umlauf
-    const HB = bag.H; bag.H = (x, z) => kaiGrund(H, x, z); drape(bag, 'cLawn', Q.slice().reverse(), CURB + 0.07, 5); bag.H = HB;
-    for (let i = 0; i < Q.length; i++) { // Bordstein ringsum
-      const p = Q[i]; const q = Q[(i + 1) % Q.length]; const l = Math.hypot(q[0] - p[0], q[1] - p[1]); B.at((p[0] + q[0]) / 2, (p[1] + q[1]) / 2);
-      const h = (kai(p[0], p[1]) + kai(q[0], q[1])) / 2; T.block('kai', (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (q[0] - p[0]) / l, (q[1] - p[1]) / l, l + 0.14, 0.16, h - 0.3, h + 0.13, FARBE.kante);
-    }
+    const Q = [...L, ...[...R].reverse()];
+    beet(Q);
     for (let z = z0 + 3.5; z < z1 - 2; z += 9.5) out.sandTrees.push([west(z) + 3.9 + rnd(-0.4, 0.4), z, rnd(0.72, 0.95), kai(west(z) + 4, z) + 0.05]);
     for (let z = z0 + 1.5; z < z1 - 1; z += rnd(1.9, 3.4)) busch(west(z) + rnd(4.3, 5.2), z, rnd(0.35, 0.6), kai(west(z) + 4.7, z) + 0.05);
   }

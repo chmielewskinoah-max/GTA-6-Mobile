@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { teileEcken } from './sparsam.js';
 
 // Viele gleiche Dinge, die stehen bleiben (Palmen, Bäume, Laternen, Bänke …): alle Lagen liegen in
 // eigenen Puffern; an die Grafikkarte gehen vor dem Zeichnen nur die Instanzen im Bild – nahe als
@@ -87,7 +88,7 @@ class Pool {
     const self = this;
     this.instanceMatrix = { set needsUpdate(v) { self.dirty = true; } };
     const mk = (geo, p, shadow) => {
-      const m = new THREE.InstancedMesh(geo, p.mat, n);
+      const m = new THREE.InstancedMesh(teileEcken(geo, true), p.mat, n);
       m.castShadow = shadow;
       m.receiveShadow = receive;
       m.frustumCulled = false;

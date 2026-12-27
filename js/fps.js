@@ -58,7 +58,7 @@ export class FpsMeter {
     this.el.dataset.level = fps >= 50 ? 'good' : fps >= 28 ? 'ok' : 'bad';
     if (this.mode === 'detail') {
       const ms = span / this.frames;
-      this.detailEl.textContent = `${ms.toFixed(1)} ms · max ${Math.round(this.worst)} ms · CPU ${(this.cpu / this.frames).toFixed(1)} ms`;
+      this.detailEl.textContent = `${ms.toFixed(1)} ms · max ${Math.round(this.worst)} ms · CPU ${(this.cpu / this.frames).toFixed(1)} ms${this.info?.() || ''}`;
     }
     this.frames = 0;
     this.cpu = 0;

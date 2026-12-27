@@ -163,6 +163,14 @@ export const SETTINGS = [
     perf: { impact: 4, load: 'GPU', text: 'Die Grafiklast wächst mit der Zahl der Bildpunkte: 75 % = 44 % weniger Pixel, 50 % = 75 % weniger. Gemessen ≈ 15–25 % bzw. ≈ 35 % weniger Grafikzeit – auf Handys mit hochauflösendem Display meist noch mehr. Umgekehrt: 125 % ≈ +15–35 %, 150 % (2,25× so viele Pixel) ≈ +40–70 % Grafikzeit.' },
   },
   {
+    id: 'autoScale',
+    label: 'Auflösung anpassen',
+    hint: 'Wenn es an einer Stelle länger ruckelt, rechnet das Spiel dort von selbst etwas gröber (höchstens bis 78 %) und danach wieder in voller Auflösung. Bringt das keine flüssigeren Bilder, bleibt es bei der eingestellten Auflösung.',
+    type: 'toggle',
+    default: true,
+    perf: { impact: 3, load: 'GPU', text: 'Kleinste Stufe: ≈ 40 % weniger Bildpunkte. Greift nur, solange weniger als etwa 50 Bilder pro Sekunde erreicht werden.' },
+  },
+  {
     id: 'antialias',
     label: 'Kantenglättung',
     hint: 'Glättet treppenartige Kanten. Wirkt erst nach „Neu laden“ (unten im Menü).',

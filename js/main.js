@@ -21,6 +21,7 @@ import { BigMap } from './bigmap.js';
 import { Exploration } from './explore.js';
 import { FpsMeter } from './fps.js';
 import { Graphics, PRESETS, SHADOW_LEVELS } from './graphics.js';
+import { sparsam } from './sparsam.js';
 import { analyseType } from './damage.js';
 import { Rides } from './rides.js';
 import { LiftRider } from './liftride.js';
@@ -64,7 +65,7 @@ import { Festive } from './festive.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.67.0 · Großer Hafen Teil 3';
+const VERSION = '0.68.0 · Hafenzufahrt und mehr Bilder pro Sekunde';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 
@@ -108,6 +109,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.6;
+sparsam(renderer);
 
 // Schatten: eigene, gleich eingestellte Tiefen-Materialien für instanzierte und animierte Objekte.
 // three.js nimmt sonst eines für alles und muss dabei pro Bild viele Male das Shaderprogramm
@@ -238,6 +240,7 @@ settings.watch('skiSens', (v) => { skiControls.sens = v / 100; });
 // Grafik / Performance
 const gfx = new Graphics({ renderer, scene, camera, sun, world, traffic, fx });
 settings.watch('renderScale', (v) => gfx.setScale(v));
+settings.watch('autoScale', (v) => gfx.setAuto(v !== false));
 settings.watch('shadows', (v) => gfx.setShadows(v));
 settings.watch('detail', (v) => gfx.setDetail(v));
 settings.watch('effects', (v) => gfx.setEffects(v));
@@ -261,7 +264,7 @@ settings.watch('frameCap', (v) => gfx.setFrameCap(v === '30' ? 30 : v === '60' ?
     const [w, h] = gfx.pixelsAt(v);
     const [w0, h0] = gfx.pixelsAt(100);
     const pct = Math.round((w * h * 100) / (w0 * h0));
-    return pct === 100 ? `Jetzt ${w} × ${h} Bildpunkte (Standard)` : `Jetzt ${w} × ${h} Bildpunkte = ${pct} % der Pixel von 100 %`;
+    return (pct === 100 ? `Jetzt ${w} × ${h} Bildpunkte (Standard)` : `Jetzt ${w} × ${h} Bildpunkte = ${pct} % der Pixel von 100 %`) + (gfx.autoPct < 100 ? `, hier gerade automatisch ${gfx.autoPct} %` : '');
   };
   SETTINGS.find((d) => d.id === 'trafficDensity').perfNow = (v) => `Jetzt bis zu ${Math.round((v / 100) * MAX_TRAFFIC)} fahrende Autos`;
   SETTINGS.find((d) => d.id === 'npcDensity').perfNow = (v) => `Jetzt bis zu ${Math.round((v / 100) * MAX_NPCS)} Passanten`;
@@ -450,6 +453,7 @@ settings.watch('minimap', (v) => minimap.setShape(v));
 settings.watch('minimapSize', (v) => minimap.setSize(v));
 // FPS-Anzeige neben der Uhr
 const fpsMeter = new FpsMeter();
+fpsMeter.info = () => (gfx.autoPct < 100 ? ` · Auflösung ${gfx.autoPct} %` : '');
 settings.watch('fpsCounter', (v) => fpsMeter.setMode(v));
 // Erkundung (für die große Karte; bleibt beim Neuladen erhalten)
 const explore = new Exploration();
@@ -687,6 +691,7 @@ document.addEventListener('visibilitychange', () => {
 // Grafik-Neustart: iOS wirft den Grafikspeicher manchmal weg (App-Wechsel, wenig Speicher). three.js lädt
 // danach fast alles selbst neu; die gemalten Fassaden und das Umgebungslicht müssen neu entstehen.
 canvas.addEventListener('webglcontextrestored', () => {
+  sparsam(renderer);
   world.cityGuard.repaint();
   dayNight.updateEnv();
   studio.lost();
@@ -834,6 +839,7 @@ function frame(now) {
   if (photo.isOpen) { photo.frame(realDt); return; } // (das Spiel steht, nur die Kamera bewegt sich)
   if (studio.isOpen) { studio.frame(realDt); return; } // (Handy-App „Charakter“)
   if (paused) return;
+  gfx.takt(now);
   const frameStart = performance.now();
   // beim Tod kurz Zeitlupe
   const dt = realDt * survival.timeScale * guns.timeScale; // (Waffenrad offen: Zeitlupe)

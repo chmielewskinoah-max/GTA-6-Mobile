@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { teileEcken } from './sparsam.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Zerbrechliche Dinge: Laternen, Ampeln, Zäune, Hecken, Briefkästen, Hydranten, Bänke,
@@ -159,7 +160,7 @@ export class Breakables {
         k.mats = null;
         continue;
       }
-      const mesh = new THREE.InstancedMesh(k.geo, k.material, k.mats.length);
+      const mesh = new THREE.InstancedMesh(teileEcken(k.geo, true), k.material, k.mats.length);
       k.mats.forEach((m, i) => mesh.setMatrixAt(i, m));
       if (k.colorable) k.colors.forEach((c, i) => mesh.setColorAt(i, _c.set(c ?? 0xffffff)));
       mesh.castShadow = k.shadow;

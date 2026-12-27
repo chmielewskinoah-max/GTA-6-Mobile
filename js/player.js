@@ -19,6 +19,7 @@ const LAND_SNAP = 0.15;   // beim Herunterfallen so knapp über einer Fläche: s
 const SWIM_DEPTH = 1.25;   // ab dieser Wassertiefe wird geschwommen
 const SWIM_SPEED = 2.7;
 const SWIM_FAST = 4.6;
+export const NIEDRIG = 1.25;  // so hoch über dem Wasser zieht man sich ohne Leiter hinauf (Steg, Boot, flache Kante)
 const BODY_HEIGHT = 1.95;  // Kopfhöhe für Kollisionen (Flügel, Leitwerke)
 
 const _probe = new THREE.Vector3();
@@ -311,7 +312,7 @@ export class Player {
       this.wetT = 0;
       this.onSplash?.(p.x, wl, p.z, Math.min(1.6, 0.5 - this.velocity.y * 0.08));
     }
-    if (this.reachFor) return this.swimToLadder(dt, wl);
+    if (this.reachFor) return this.reachFor.K ? this.swimToKante(dt, wl) : this.swimToLadder(dt, wl);
     if (world.ladders && (mag > 0.3 || jump)) {
       const L = world.ladders.front(p, 1.7);
       const d = L ? Math.hypot(L.x - p.x, L.z - p.z) || 1 : 1;
@@ -319,6 +320,14 @@ export class Player {
       if (L && this.wetT > 0.8 && (jump || zu / d > (d < 0.8 ? 0.05 : 0.35) * mag)) {
         this.reachFor = { L, t: 0, x: p.x, y: p.y, z: p.z, h: this.heading };
         return this.swimToLadder(dt, wl);
+      }
+    }
+    // Steg, Boot oder eine andere niedrige Kante: dagegen schwimmen oder Springen drücken
+    if (world.oberkante && this.wetT > 0.6 && (mag > 0.4 || jump)) {
+      const K = this.wasserKante(mx, mz, mag, jump, world, wl);
+      if (K) {
+        this.reachFor = { K, t: 0, x: p.x, y: p.y, z: p.z, h: this.heading };
+        return this.swimToKante(dt, wl);
       }
     }
     this.swimT += dt * (0.6 + mag * (sprint ? 1.5 : 1));
@@ -374,6 +383,47 @@ export class Player {
       const q = Math.min(1, Math.max(0, (this.wetT - 0.4) / 0.8));
       this.swim.update(dt, mag, sprint, turn, (1.5 - 1.22 * lie) * (1 - q) + (wl - p.y) * q);
     } else this.poseSwim(dt, lie, mag > 0.1 ? 1 : 0.45);
+  }
+
+  /** Niedrige Kante vor dem Schwimmer, auf die er sich ohne Leiter ziehen kann (sonst null) */
+  wasserKante(mx, mz, mag, jump, world, wl) {
+    const p = this.position;
+    const dx = mag > 0.3 ? mx / mag : Math.sin(this.heading);
+    const dz = mag > 0.3 ? mz / mag : Math.cos(this.heading);
+    _probe.set(p.x, wl - 1.5, p.z);
+    const K = kante(world, _probe, wl - 1.5, dx, dz);
+    if (!K || K.car || K.drueber || K.y < wl - 0.1 || K.y > wl + NIEDRIG) return null;
+    // von allein nur, wenn man wirklich darauf zuschwimmt und schon davor ist
+    if (!jump && (dx * K.nx + dz * K.nz < 0.7 || (K.x - p.x) * K.nx + (K.z - p.z) * K.nz > 0.8)) return null;
+    return K;
+  }
+
+  /** Im Wasser vor der Kante aufrichten, dann hochziehen (hochziehen.js) */
+  swimToKante(dt, wl) {
+    const c = this.reachFor;
+    const { K } = c;
+    const p = this.position;
+    c.t = Math.min(1, c.t + dt / 0.42);
+    const e = c.t * c.t * (3 - 2 * c.t);
+    p.set(c.x + (K.x - K.nx * 0.42 - c.x) * e, c.y + (wl - 1.3 - c.y) * e, c.z + (K.z - K.nz * 0.42 - c.z) * e);
+    this.heading = lerpAngle(c.h, Math.atan2(K.nx, K.nz), Math.min(1, e * 1.25));
+    this.object.rotation.set(0, this.heading, 0);
+    this.velocity.set(0, 0, 0);
+    this.waterY = wl;
+    this.swimLie = damp(this.swimLie, 0, 9, dt);
+    if (this.swim) this.swim.update(dt, 0, false, 0, wl - p.y);
+    else this.poseSwim(dt, this.swimLie, 0.45);
+    if (c.t < 1) return;
+    this.stopSwim();
+    if (!this.zieh) { // Ersatzfigur ohne Hochziehen
+      this.climb = { x0: p.x, y0: p.y, z0: p.z, x: K.x + K.nx * 0.42, y: K.y, z: K.z + K.nz * 0.42, t: 0, dur: 0.8 };
+      return;
+    }
+    K.h = this.heading;
+    this.hoch = K;
+    this.greifT = 0;
+    this.standCar = null;
+    this.zieh.start(K, p.y - K.y, (p.x - K.x) * K.nx + (p.z - K.z) * K.nz);
   }
 
   /** Einfache Ersatzfigur: gestreckt nach vorn, Arme ziehen, Beine schlagen (sonst schwimmen.js) */

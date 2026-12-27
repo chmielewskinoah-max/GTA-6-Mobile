@@ -11,6 +11,7 @@ import { buildFishery, STEG } from './fischerei.js';
 import { buildLighthouse } from './leuchtturm.js';
 import { buildYard } from './hafenboden.js';
 import { buildShore } from './suedufer.js';
+import { buildEntry } from './hafenzufahrt.js';
 import { buildOldCrane } from './altkran.js';
 import { gutKit } from './stueckgut.js';
 import { buildTanks } from './tanklager.js';
@@ -36,7 +37,7 @@ export function buildHarbor(kit) {
   quay(kit, T, b);
   buildYard(kit, T, Y);
   buildTerminal(kit, T, Y);
-  const gy = (x, z) => (x > 556 ? Y : slabHeight(H, x, z) + CURB);
+  const gy = (x, z) => slabHeight(H, x, z) + CURB;
   for (const [x, z, w, d, t, rot] of [[553, 316, 17, 38, '#9a5b45', Math.PI / 2], [577, 509.6, 12, 30, '#a07a5c', 0]]) warehouse(kit, gy, x, z, w, d, t, rot);
   // Containerbrücken auf dem Containerpier, begehbar
   const S = stegKit(kit, T);
@@ -47,6 +48,7 @@ export function buildHarbor(kit) {
   buildFishery(kit, T, S, Y);
   buildLighthouse(kit, T, S, Y, 681, 317);
   buildShore(kit, T, Y);
+  buildEntry(kit, T, Y);
   // Mittelpier: alter Drehkran über der Fahrbahn, Stückgut daneben
   buildOldCrane(kit, T, S, Y, { x: 636, z: 399, dir: 1.2 });
   const gut = gutKit(kit, T); mittelpier(gut, Y);
@@ -54,7 +56,7 @@ export function buildHarbor(kit) {
   buildTanks(kit, T, S, Y);
   // Laternen (Straßenleuchten; die Flächen beleuchten die Lichtmasten, terminal.js)
   const W = -Math.PI / 2;
-  for (const [x, z, r] of [[600, 296, W], [601, 338, W], [601, 364, W], [640, 306, W], [668, 306, W], [575.4, 336.6, W], [606, 381, 0], [634, 381, 0], [662, 381, 0], [634, 417.4, Math.PI], [662, 417.4, Math.PI], [601, 428, W], [601, 454, W], [640, 503.6, Math.PI], [684, 503.6, Math.PI], [528.4, 452.4, Math.PI], [541, 420.4, 0]]) live.lamps.push([x, z, r, gy(x, z), 0]);
+  for (const [x, z, r] of [[606.4, 293.6, W - 0.6], [614.4, 280.2, W], [590.4, 284.6, 0], [566.4, 281.4, 0], [646.6, 262.6, W], [601, 338, W], [601, 364, W], [640, 306, W], [668, 306, W], [575.4, 336.6, W], [606, 381, 0], [634, 381, 0], [662, 381, 0], [634, 417.4, Math.PI], [662, 417.4, Math.PI], [601, 428, W], [601, 454, W], [640, 503.6, Math.PI], [684, 503.6, Math.PI], [528.4, 452.4, Math.PI], [541, 420.4, 0]]) live.lamps.push([x, z, r, gy(x, z), 0]);
   place('hafen', 'Hafen', 590, 400, '⚓');
   B.sector = null;
 }
@@ -93,14 +95,14 @@ function edge(P, i) {
 function quay(kit, T, b) {
   const { B, H, V, colliders, tone, rnd, live } = kit;
   const P = b.slab.pts; // die echten Ecken (b.poly ist fein unterteilt)
-  const E = P.map((_, i) => edge(P, i)).filter((e) => Math.max(e.p[0], e.q[0]) > 560 && Math.min(e.p[1], e.q[1]) < b.slab.land); // ohne Südufer
-  const top = (p) => (p[0] > 556 ? KAI : slabHeight(H, p[0], p[1]) + CURB);
+  const E = P.map((_, i) => edge(P, i)).filter((e) => e.i >= b.slab.nord && Math.max(e.p[0], e.q[0]) > 560 && Math.min(e.p[1], e.q[1]) < b.slab.land); // ohne Gehwegrand im Norden und Südufer
+  const top = (p) => slabHeight(H, p[0], p[1]) + CURB;
   // gleiche Ecken für alle Streifen des Kopfbalkens (auf Gehrung)
   const O = { 14: shrink(P, -0.14), 8: shrink(P, -0.08), '-22': shrink(P, 0.22), '-75': shrink(P, 0.75) };
   const ALGE = tone(FARBE.beton, 0.5);
 
   // Leitern je Kante (Stelle in Teilen der Länge)
-  const LEITER = { '604,300': [0.42, 0.86], '688,304': [0.5], '688,330': [0.22, 0.72], '604,328': [0.36, 0.86], '604,378': [0.5], '668,378': [0.3], '668,420': [0.5], '604,420': [0.3, 0.75], '604,472': [0.027, 0.945], '712,472': [0.5], '712,506': [0.3, 0.75] };
+  const LEITER = { '650,266': [0.5], '622,287': [0.4], '604,300': [0.42, 0.86], '688,304': [0.5], '688,330': [0.22, 0.72], '604,328': [0.36, 0.86], '604,378': [0.5], '668,378': [0.3], '668,420': [0.5], '604,420': [0.3, 0.75], '604,472': [0.027, 0.945], '712,472': [0.5], '712,506': [0.3, 0.75] };
   const near = (p) => Object.entries(LEITER).find(([k]) => { const [x, z] = k.split(',').map(Number); return Math.hypot(p[0] - x, p[1] - z) < 1.5; });
 
   for (const e of E) {

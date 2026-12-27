@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import * as TX from '../textures.js';
 import { wetSurface } from '../wet.js';
-import { BLOCKS, RIM, NET, LINES, BOX, CURB, SEA, RIVER_BED, RIVER_HW, RIVER_LINE, OUTER_CURB, cellAt, cellBlocks, whatAt, nearestStreet, riverDist, bridgeWalk, slabHeight, AT } from './plan.js';
-import { belag, kaiGrund } from './hafenplan.js';
+import { BLOCKS, RIM, NET, LINES, BOX, CURB, SEA, RIVER_BED, RIVER_HW, RIVER_LINE, OUTER_CURB, cellAt, cellBlocks, whatAt, nearestStreet, riverDist, bridgeWalk, slabHeight, amNordkai, AT } from './plan.js';
+import { belag, geteilt, kaiGrund, SCHRAEGE } from './hafenplan.js';
 import { lengths, offset, resample, inPoly } from './graph.js';
 import { addLadder } from '../leitern.js';
 
@@ -361,6 +361,7 @@ export function buildGround({ bag, colliders }) {
           same = -2;
           for (const id of cellBlocks(i0 + i, j0 + j)) (blocks ||= new Set()).add(id);
           if (!road && whatAt(x + i + 0.5, z + j + 0.5) === 1) road = true;
+          else if (!road && cellBlocks(i0 + i, j0 + j).some((id) => BLOCKS[id].slab)) road = [[0.05, 0.05], [0.95, 0.05]].some(([a, b]) => whatAt(x + i + a, z + j + b) === 1); // schmaler Zwickel an der Hafenzufahrt
         }
       }
       if (same === 0) continue;
@@ -390,7 +391,13 @@ export function buildGround({ bag, colliders }) {
         if (b.slab) {
           bag.H = (px, pz) => kaiGrund(H, px, pz);
           const [k, s] = b.use === 'hafen' ? BELAG[belag(x, z)] : [key, size];
-          emitCell(bag, k, clip(id, b.poly, x, z), x, z, CURB, s);
+          let P = clip(id, b.poly, x, z);
+          if (b.use === 'hafen' && geteilt(x, z)) {
+            const { a, b: c, c: d } = SCHRAEGE;
+            emitCell(bag, BELAG.beton[0], half(P, -a, -c, -d), x, z, CURB, BELAG.beton[1]);
+            P = half(P, a, c, d);
+          }
+          emitCell(bag, k, P, x, z, CURB, s);
           bag.H = H;
           continue;
         }
@@ -427,7 +434,7 @@ export function buildGround({ bag, colliders }) {
     for (let i = 0; i < n; i++) {
       const p = b.poly[i];
       const q = b.poly[(i + 1) % n];
-      if (b.use === 'hafen' && (Math.max(p[0], q[0]) > 560 || Math.min(p[1], q[1]) > 445)) continue; // Kaimauer am Wasser: harbor.js, Ränder zum Land: suedufer.js
+      if (b.use === 'hafen' && (Math.min(p[1], q[1]) < 275 || Math.max(p[0], q[0]) > 560 || Math.min(p[1], q[1]) > 445)) continue; // Kaimauer am Wasser: harbor.js, Ränder zum Land: suedufer.js
       const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
       bag.quad('cQuay', [p[0], b.slab.wall - 0.5, p[1]], [p[0], y(p), p[1]], [q[0], y(q), q[1]], [q[0], b.slab.wall - 0.5, q[1]], [u, (b.slab.wall - 0.5) / 6, u, y(p) / 6, u + l / 6, y(q) / 6, u + l / 6, (b.slab.wall - 0.5) / 6]);
       const o = inward(p, q, 0.6);
@@ -437,16 +444,21 @@ export function buildGround({ bag, colliders }) {
   }
   // ---------- Gehweg am Stadtrand ----------
   for (const r of RIM) {
+    if (r.offen) continue; // Zufahrt zum Hafen
+    if (r.water && (amNordkai(r.b[0], r.b[1]) || Math.max(H(r.a[0], r.a[1]), H(r.b[0], r.b[1])) < SEA - 0.6)) continue; // Nordkai, versunkenes Ende der Mündung
     const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     const m0 = mid(r.a, r.d);
     const m1 = mid(r.b, r.c);
+    const kai = !r.water && m0[0] > 585 && m0[0] < 632 && m0[1] > 255 && m0[1] < 278; // liegt auf der Hafenfläche: ein paar Zentimeter höher, damit der Kai nicht durchschaut
+    const hoch = CURB + (kai ? 0.045 : 0);
     for (const [A, B, C, D] of [[r.a, r.b, m1, m0], [m0, m1, r.c, r.d]]) {
-      bag.flat('cWalk', A, B, C, CURB, 3);
-      bag.flat('cWalk', A, C, D, CURB, 3);
+      bag.flat('cWalk', A, B, C, hoch, 3);
+      bag.flat('cWalk', A, C, D, hoch, 3);
     }
     const y = (p, d) => [p[0], H(p[0], p[1]) + d, p[1]];
-    if (!r.water) bag.quad('cCurb', y(r.a, -0.3), y(r.a, CURB), y(r.b, CURB), y(r.b, -0.3));
-    bag.quad('cCurb', y(r.c, r.water ? -9 : -0.8), y(r.c, CURB), y(r.d, CURB), y(r.d, r.water ? -9 : -0.8));
+    if (!r.water) bag.quad('cCurb', y(r.a, -0.3), y(r.a, hoch), y(r.b, hoch), y(r.b, -0.3));
+    bag.quad('cCurb', y(r.c, r.water ? -9 : -0.8), y(r.c, hoch), y(r.d, hoch), y(r.d, r.water ? -9 : -0.8));
+    if (kai) bag.quad('cCurb', y(r.d, -0.8), y(r.d, hoch), y(r.c, hoch), y(r.c, -0.8));
   }
   buildRiver(bag, colliders);
   buildBridges(bag, colliders);
@@ -507,6 +519,7 @@ function buildRiver(bag, colliders) {
       const a = W[i];
       const b = W[i + 1];
       const free = park(a[1]);
+      if (amNordkai(b[0], b[1]) || (!free && Math.max(H(a[0], a[1]), H(b[0], b[1])) < SEA - 0.6)) { close(i); continue; }
       const ya = Math.max(free ? SEA - 1.4 : -Infinity, H(a[0], a[1]) + CURB);
       const yb = Math.max(free ? SEA - 1.4 : -Infinity, H(b[0], b[1]) + CURB);
       const mx = (a[0] + b[0]) / 2;
@@ -552,6 +565,7 @@ function buildRiver(bag, colliders) {
   const B = offset(P, RIVER_HW);
   for (let i = 0; i + 1 < P.length; i += 4) {
     const j = Math.min(P.length - 1, i + 4);
+    if (P[i][0] > 662) break; // vor der Küste trägt das Gelände selbst das Flussbett
     bag.quad('cBed', [B[i][0], RIVER_BED, B[i][1]], [B[j][0], RIVER_BED, B[j][1]], [A[j][0], RIVER_BED, A[j][1]], [A[i][0], RIVER_BED, A[i][1]]);
   }
 }

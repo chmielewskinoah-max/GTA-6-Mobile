@@ -33,6 +33,22 @@ export const PRESETS = {
   ultra: { renderScale: 100, shadows: 'ultra', detail: 'ultra', effects: 'high', groundCover: 'far', viewDistance: 1000, trafficDensity: 50, npcDensity: 50 },
 };
 
+// iPads mit der Anzeige „Mehr Fläche“ melden mehr Bildpunkte, als das Display hat (3180 statt 2752 beim 13-Zoll-iPad),
+// und iPadOS rechnet das Bild danach wieder herunter. Lange Kante der echten Displays:
+const IPAD = [2048, 2160, 2224, 2266, 2360, 2388, 2420, 2732, 2752];
+
+/** Anteil der gemeldeten Bildpunkte, die das Display wirklich zeigen kann (sonst 1). */
+export function displayAnteil(touch = navigator.maxTouchPoints, ua = navigator.userAgent, w = screen.width, h = screen.height, dpr = window.devicePixelRatio) {
+  if (!(touch > 1) || !/Mac|iPad/.test(ua)) return 1;
+  const lang = Math.max(w, h) * dpr;
+  if (IPAD.some((n) => Math.abs(n - lang) <= 4)) return 1;
+  const echt = IPAD.map((n) => n / lang).filter((f) => Math.abs(f - 0.86) < 0.018);
+  return echt.length ? Math.max(...echt) : 1;
+}
+
+// Auflösung automatisch anpassen: Stufen, wenn die Bildrate nicht reicht
+const STUFEN = [1, 0.92, 0.85, 0.78];
+
 export class Graphics {
   constructor({ renderer, scene, camera, sun, world, traffic, fx }) {
     this.renderer = renderer;
@@ -45,6 +61,7 @@ export class Graphics {
     this.scale = 1;
     this.cap = 0;
     this.next = 0;
+    this.auto = { an: false, stufe: 0, last: 0, sum: 0, n: 0, langsam: 0, gut: 0, warte: 0, pause: 24, probe: null };
     this.shadowLevel = 'high';
     this.lightsOn = true;
     this.compileTimer = 0;
@@ -52,7 +69,7 @@ export class Graphics {
 
   /** Pixeldichte bei 100 % (mehr als 2 bringt auf Handys kaum etwas). */
   get basePixelRatio() {
-    return Math.min(window.devicePixelRatio || 1, 2);
+    return Math.min(window.devicePixelRatio || 1, 2) * displayAnteil();
   }
 
   /**
@@ -84,7 +101,7 @@ export class Graphics {
 
   /** Nach Größenänderung des Fensters und bei neuer Skalierung. */
   resize() {
-    this.renderer.setPixelRatio(Math.max(0.35, this.basePixelRatio * this.scale));
+    this.renderer.setPixelRatio(Math.max(0.35, this.basePixelRatio * this.scale * STUFEN[this.auto.stufe]));
     this.renderer.setSize(viewW(), viewH(), false);
   }
 
@@ -140,6 +157,58 @@ export class Graphics {
     this.lightsOn = !low;
     // andere Zahl an Lichtern: die Shader müssen neu übersetzt werden
     if (had !== this.lightsOn) this.materialsChanged();
+  }
+
+  // ---------- Auflösung automatisch anpassen
+
+  /** Gerade gerechnete Auflösung in % der eingestellten */
+  get autoPct() { return Math.round(STUFEN[this.auto.stufe] * 100); }
+
+  setAuto(an) {
+    const A = this.auto;
+    A.an = an;
+    A.sum = A.n = A.langsam = A.gut = A.warte = 0;
+    A.probe = null;
+    if (!an && A.stufe) { A.stufe = 0; this.resize(); }
+  }
+
+  /**
+   * Einmal je gezeichnetem Bild. Ist es länger als drei Sekunden zu langsam, wird eine Stufe gröber gerechnet. Bringt das
+   * nichts (der Prozessor bremst, nicht die Grafik), geht es sofort zurück; läuft es wieder flüssig, nach einer Weile auch.
+   */
+  takt(now) {
+    const A = this.auto;
+    const d = now - A.last;
+    A.last = now;
+    if (!A.an || !(d > 0 && d < 200)) return;
+    A.sum += d;
+    if (++A.n < 20 || A.sum < 1500) return;
+    const ms = A.sum / A.n;
+    A.sum = A.n = 0;
+    if (A.warte > 0) { A.warte--; return; }
+    const ziel = 1000 / Math.min(this.cap || 60, 60);
+    if (A.probe) {
+      const half = ms < A.probe * 0.96;
+      A.probe = null;
+      if (!half) { A.warte = 40; return this.stufe(A.stufe - 1); }
+    }
+    A.langsam = ms > ziel * 1.18 ? A.langsam + 1 : 0;
+    A.gut = ms < ziel * 1.05 ? A.gut + 1 : 0;
+    if (A.langsam >= 2 && A.stufe < STUFEN.length - 1) {
+      if (A.gerade) A.pause = Math.min(160, A.pause * 2); // eben erst schärfer gestellt: nächstes Mal länger warten
+      A.probe = ms;
+      this.stufe(A.stufe + 1);
+    } else if (A.stufe && A.gut >= A.pause) {
+      this.stufe(A.stufe - 1);
+      A.gerade = 8;
+    } else if (A.gerade) A.gerade--;
+  }
+
+  stufe(s) {
+    const A = this.auto;
+    A.stufe = Math.max(0, s);
+    A.langsam = A.gut = A.gerade = 0;
+    this.resize();
   }
 
   /** Bildrate begrenzen: 0 = unbegrenzt, sonst Bilder pro Sekunde. */

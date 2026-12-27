@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { wetSurface } from './wet.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { teileEcken } from './sparsam.js';
 import { shopBoards, shopFloor, shopFront, shopPaint } from './shopfronts.js';
 import * as TX from './textures.js';
 import { AIRFIELD, ALPS, TURBINES, POND, PLAY } from './layout.js';
@@ -446,7 +447,7 @@ export function buildWorld(scene, renderer) {
     const FLAT = /^(c[A-Z]|h[SBX]|road|mark|sidewalk|curb|lot|dirtLot|field|reeds|glassIn)/; // werfen keine Schatten
     const meshes = [];
     for (const b of ob.values()) {
-      const geo = mergeGeometries(b.geos);
+      const geo = teileEcken(mergeGeometries(b.geos));
       if (!geo) { console.warn('Umland: Geometrien passen nicht zusammen', b.key); continue; }
       b.geos.forEach((g) => g.dispose());
       const m = new THREE.Mesh(geo, b.material);
@@ -480,7 +481,7 @@ export function buildWorld(scene, renderer) {
 
   // zusammengeführte Gebäude-Meshes
   for (const { material, geos } of buckets.values()) {
-    const mesh = new THREE.Mesh(mergeGeometries(geos), material);
+    const mesh = new THREE.Mesh(teileEcken(mergeGeometries(geos)), material);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.matrixAutoUpdate = false;

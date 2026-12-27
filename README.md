@@ -10,11 +10,13 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Charakter-App im Handy** (seit 0.56.0, kostenlos): 7 Frisuren, 8 Haarfarben, 6 Bärte, 6 Hauttöne, 6 Augenfarben, 8 Regler fürs Gesicht (Kiefer, Kinn, Wangen, Nase, Lippen …) und 2 für den Körper. Die echte Figur steht daneben in einem Fotostudio: ziehen dreht, zwei Finger zoomen. Dazu Zufall, Rückgängig, Original und Lächeln; alles bleibt gespeichert
 - **Natürliche Bewegungen** (seit 0.57.0/0.58.0): Gehen, Rennen, Sprinten, Springen und Landen mit festen Füßen am Boden, dazu Wassertreten, Brustschwimmen und Kraulen
 - **Leitern** (seit 0.59.0): An Hafen und Fluss führen 25 Leitern aus dem Wasser. Hinschwimmen genügt, die Figur greift zu und klettert Sprosse für Sprosse; Joystick hoch/runter, Sprint = schneller, Springen = loslassen. Von oben bringt die Taste „Leiter“ wieder hinunter. Beim Schwimmen zeigt ein Pfeil die nächste Leiter
+- **Aus dem Wasser auf den Steg** (seit 0.68.0): Gegen eine niedrige Kante schwimmen (Bootssteg, Boote, flache Mauern) oder Springen drücken, dann zieht sich die Figur mit den Armen hoch. Nur an hohen Kaimauern braucht man noch eine Leiter; der Pfeil im Wasser zeigt immer das Nähere
 - **Hochklettern** (seit 0.64.0): Vor einem Hindernis **zweimal Springen** drücken – die Figur streckt die Hände hoch, greift die Kante und zieht sich hinauf. Geht im ganzen Spiel bis etwa 3 m: Zäune, Mauern, Container, Autos, niedrige Dächer; gestapelte Container Stufe für Stufe. Über dünne Zäune steigt sie drüber und lässt sich auf der anderen Seite herunter
 - **Drahtzäune, Tore und Schranken zum Umfahren** (seit 0.64.0): am Hafen und am Flugplatz. Jedes Zaunfeld reißt einzeln ab und fliegt scheppernd davon, das Auto wird etwas langsamer. Ist man eine Weile weit genug weg, steht alles wieder
 - **Hafen** (0.59.0–0.63.0 komplett neu gebaut, seit 0.65.0 gut 60 % größer): von Norden nach Süden Fischerpier mit Leuchtturm, ruhiges Fischereibecken, Mittelpier, tiefes Containerbecken und langer Containerpier; Kaimauer aus Schalbeton mit Algenkante, Fendern, Reifen, Reibehölzern, Pollern und Rettungsringen
   - **Weite Asphaltflächen** (seit 0.65.0) mit Fahrspuren, Pfeilen, Parkplätzen, Lkw-Warteplätzen und Sperrflächen; Betonplatten nur noch an der Kaikante und auf den Piers
   - **Weiche Übergänge** (seit 0.65.0): Grünstreifen mit Bäumen zur Hafenstraße, breite Zufahrt vom Südring zum Terminal, im Süden ausgefranster Asphalt, Schotter, Dünen mit Gras, große Steine am Wasser und ein Strandweg, den man auch mit dem Auto fahren kann
+  - **Zufahrt von der Strandpromenade** (seit 0.68.0): neues Stück Kai an der Nordwestecke mit breiter Straße, Mittelstreifen, Haltelinie, Grünstreifen, Schild „Möwenkai“, Besucherparkplätzen, Bänken und Fahrrädern
   - **Alter Drehkran** (seit 0.66.0) auf dem Mittelpier, das Wahrzeichen des Hafens: unter seinem Portal fahren die Autos hindurch, über Treppen im Gitterturm geht es zur Galerie in 17 m Höhe und über eine Leiter bis zum Maschinenhaus. Daneben Stückgut: Kisten, Rohre, Stahlrollen, Holz, Fässer
   - **Tanklager** (seit 0.66.0) an der Einfahrt: sechs Tanks hinter einem Schutzwall, Wendeltreppe bis aufs Dach mit Steg zum Nachbartank, Pumpen, dazu eine Rohrbrücke quer durch den Containerhafen bis zu den Verladearmen an der Kante; ein Tanklaster wartet auf seinem Platz
   - **Offene Lagerhalle** (seit 0.66.0): zu Fuß und mit dem Auto durch beide Tore; Hochregale voller Paletten, Laderampe mit Auffahrt, Stapler, Büro und ein Lkw-Auflieger, in den man hineingehen kann. Nachts ist sie hell beleuchtet
@@ -185,6 +187,13 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schnee bremst nur noch halb so stark**: Die Haftung im Tiefschnee steigt von 42 % auf 71 %, auf geräumtem Schnee von 65 % auf 82,5 % (trockener Asphalt = 100 %). Von 0 auf 60 km/h im Tiefschnee jetzt 1,7 statt 2,9 s, Bremsweg aus 60 km/h 4,9 statt 7,5 m
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
+
+- **Hafenzufahrt, Steg und mehr Bilder pro Sekunde (0.68.0)**
+  - Die Straße brach an der Nordwestecke des Hafens einfach ab. Dort liegt jetzt ein neues Stück Kai mit einer richtigen Zufahrt von der Strandpromenade, Grünstreifen, Schild, Parkplätzen und durchgehender gelber Kaikante
+  - Aus dem Wasser auf Stege, Boote und flache Kanten hochziehen: dagegen schwimmen oder Springen drücken. Der Pfeil im Wasser zeigt „Hochziehen“ oder „Leiter“, je nachdem, was näher ist
+  - Deutlich weniger Arbeit für die Grafik, vor allem auf iPad und iPhone, bei gleichem Bild: Figuren unterbrechen das Zeichnen nicht mehr, die Schattenkarte braucht nur noch ein Viertel des Speichers und ein Viertel der Abfragen, die Modelle haben etwa ein Drittel weniger Eckpunkte
+  - iPads mit der Anzeige „Mehr Fläche“ rechnen nur noch so viele Bildpunkte, wie das Display wirklich hat (etwa 25 % weniger)
+  - Neue Einstellung „Auflösung anpassen“ (an): Ruckelt es länger, wird dort kurz etwas gröber gerechnet, sonst immer volle Auflösung
 
 - **Großer Hafen, Teil 3: Leben und Feinschliff (0.67.0)**
   - 20 neue Arbeitsplätze und Wege: Lagerhalle, Drehkran, Mittelpier, Tanklager und Strandweg
@@ -491,6 +500,7 @@ Noch nicht umgesetzt – kommt in den nächsten Updates:
 | Rechte Bildschirmhälfte wischen: umsehen | Maus ziehen (rechte Hälfte) |
 | ⚡-Button: Sprint an/aus | Shift halten |
 | ⬆-Button: springen; zweimal kurz hintereinander vor Zaun, Mauer, Container oder Auto: hochklettern | Leertaste |
+| Im Wasser an Steg, Boot oder flacher Kante: dagegen schwimmen oder ⬆ = hochziehen | dagegen schwimmen oder Leertaste |
 | Leiter: hinschwimmen oder darauf zulaufen, Joystick hoch/runter, ⚡ schneller, ⬆ abspringen; oben Taste „Leiter“ zum Hinabsteigen | W/S, Shift, Leertaste; oben E |
 | Im Auto: Gas / Bremse, Lenkpfeile (Finger darf zum Nachbar-Button gleiten, abschaltbar). Verschluckt das System das Loslassen eines Fingers, wird die Taste trotzdem freigegeben – keine hängende Lenkung mehr | W/S, A/D, Leertaste = Handbremse |
 | Im Stand: LAUNCH halten + Gas, LAUNCH loslassen = Launch-Start (oder Bremse + Gas, dann Bremse loslassen) | L (oder S) halten + W, dann loslassen |
@@ -559,6 +569,7 @@ js/city/fahrzeuge.js  Bauteile für stehende Hafenfahrzeuge (Räder, Kabine, Sta
 js/city/kran.js, stege.js  Begehbare Containerkräne, Baukasten für Stahltreppen, Laufstege und Geländer
 js/city/schiff.js  Begehbares Frachtschiff mit Aufbau, Außentreppen und Kommandobrücke
 js/city/fischerei.js  Fischereihafen: Tor, Fischhalle, Markt, Wärterhaus, Arbeitskante, Bootssteg
+js/city/hafenzufahrt.js  Zufahrt von der Strandpromenade: Grünstreifen, Schild, Bänke am Nordkai
 js/city/leuchtturm.js, boote.js  Begehbarer Leuchtturm; Kutter, Motorboot und Jolle
 js/city/terminal.js  Containerlager, Hafenfahrzeuge, Lichtmasten, Zaun und Einfahrt
 js/city/hafentex.js, hafenteile.js  Oberflächen des Hafens (Beton, Stahl, Container, Holz …), Baukasten dafür und Schilderbogen
@@ -589,7 +600,7 @@ js/gang.js          Gehen, Rennen, Stehen, Springen und Landen der Spielfigur (F
 js/schwimmen.js     Wassertreten, Brustschwimmen und Kraulen der Spielfigur
 js/leitern.js, klettern.js  Leitern (Lage, Suche, Auf- und Abstieg) und die Kletterbewegung der Figur
 js/hochziehen.js   Zweimal Springen: Kante vor der Figur suchen, hochziehen oder drübersteigen (mit Bewegung)
-js/leiterhud.js     Pfeil zur nächsten Leiter beim Schwimmen
+js/leiterhud.js     Pfeil beim Schwimmen zur nächsten Leiter oder niedrigen Kante
 figur/              Netze (.fig) und Bilder (.webp) der Spielfigur
 werkzeug/figur/     Skripte, mit denen diese Dateien entstehen (braucht das Spiel nicht)
 js/fader.js         Kurze Schwarzblende beim Betreten großer Innenräume
@@ -671,7 +682,8 @@ js/minimap.js       Minimap: Bodenfarbe im Hintergrund berechnen, Kartenkacheln 
 js/bigmap.js        Große Karte: Vollbild, verschieben/zoomen, drei Kachel-Detailstufen, grauer Nebel, Ortsnamen, Legende, Maßstab, Auswahl „Ziel hierhin“ / „Spawnpunkt hier“
 js/explore.js       Erkundung: welche 25-m-Zellen schon gesehen wurden, Speichern/Laden im Browser
 js/fps.js           FPS-Anzeige (Bilder pro Sekunde, auf Wunsch mit Bildzeit und Prozessorzeit)
-js/graphics.js      Grafik-Einstellungen: Auflösung, Schatten, Detailgrad, Effekte, Bildratenbegrenzung, Voreinstellungen
+js/sparsam.js       Schneller zeichnen bei gleichem Bild: Figuren, Schattenkarte, gemeinsame Eckpunkte (wichtig für iPad und iPhone)
+js/graphics.js      Grafik-Einstellungen: Auflösung (auch automatisch), Schatten, Detailgrad, Effekte, Bildratenbegrenzung, Voreinstellungen
 js/marks.js         Reifenspuren als durchgehende Bänder (Drift, Schnee)
 js/groundcover.js   Gras & Pflanzen: Grasbüschel, Blumen, Steine, Büsche rund um die Kamera (Instanzen, Wind, weiches Ausblenden)
 js/ragdoll.js       Geschleuderte Figuren: Flug, Liegen, Aufsteh-Animation

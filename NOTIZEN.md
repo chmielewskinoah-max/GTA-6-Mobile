@@ -1031,6 +1031,17 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - **Stapler in der Halle** fährt nicht los, solange das eigene Auto nah ist (`warte`), damit die Durchfahrt frei bleibt.
 - Tests: `nd.js` (mit dem Auto durch Halle, unter dem Kran, am Tanklager, Strandweg), `hl.js` (beide Stapler).
 
+### Hafenzufahrt, Steg, Bildrate (0.68.0, js/city/hafenzufahrt.js, js/sparsam.js)
+
+- **Ecke im Nordwesten:** Die Platte des Hafens (`SLABS[0]`) reicht jetzt bis unter den Gehweg (`NORDRAND` in streets.js, muss innerhalb des Gehwegs liegen, sonst entstehen Lücken). `ZUFAHRT` = Öffnung im Gehweg, `NORDKAI` = neue Kaikante. `slabHeight` geht über 17 m vom Straßenniveau auf Kaihöhe. Das Becken wird in plan.js nur vor der Kaikante ausgehoben (`lageZu`), sonst schaut Gelände durch.
+- **Raster in plan.js:** Zellen, die Gehweg und Platte teilen, erben Block und Rand vom Nachbarn; `whatAt` prüft Ränder vor Blöcken.
+- Prüfen: `nz.js` (mit dem Auto auf mehreren Wegen hinein und hinaus), `ob4.js` (Ansicht von oben).
+- **Hochziehen aus dem Wasser:** `Player.wasserKante` nutzt `kante()` aus hochziehen.js (kennt Hindernisse wie den Steg, anders als `groundHeightAt`). Grenze `NIEDRIG` = 1,25 m über dem Wasser; alles Höhere braucht eine Leiter. Test: `ws.js`.
+- **Warum es auf dem iPad langsam war:** Grafikchips von Apple zeichnen in Kacheln. Lädt man mitten im Bild etwas hoch, müssen sie das halbfertige Bild (mit Kantenglättung, bei 7,6 Mio. Bildpunkten) aus- und wieder einlagern. three.js macht das für die Gelenk-Textur **jeder** Figur, erst im Schattenbild, dann noch einmal im Hauptbild. Regel: zwischen erstem und letztem Zeichenbefehl nichts hochladen. Prüfen mit `glt.js` (GL-Spur eines Bildes): in „ziel“ (Schatten) und „bild“ dürfen nach `clear` keine `texSubImage2D`/`bufferSubData` stehen.
+- **sparsam.js:** Gelenke als Uniform-Feld mit dem Namen `boneTexture` (three.js übergibt `skeleton.boneTexture`, das ist jetzt das Zahlenfeld; höchstens 32 Gelenke je Figur). Schattenkarte = 16-Bit-Tiefentextur mit Hardware-Vergleich; `shadow.map.texture` wird nach dem Schattenbild auf die Tiefe umgesetzt und davor zurück. Beim Start läuft ein kleiner Test, bei Misserfolg bleibt alles wie in three.js (`renderer.userData.sparsam`). Nach einem Grafik-Neustart muss `sparsam(renderer)` erneut laufen. Bei einem Update von three.js zuerst hier nachsehen (ab r182 macht es den Hardware-Vergleich selbst).
+- **teileEcken** nur für Netze, deren Ecken danach niemand verschiebt. Automodelle (`t.hi`) bleiben ohne Verzeichnis, weil damage.js sie dreieckweise zerschneidet.
+- **Auflösung:** `displayAnteil()` erkennt iPads, die mehr Bildpunkte melden, als das Display hat. „Auflösung anpassen“ in `Graphics.takt`: zwei Messfenster (3 s) zu langsam → eine Stufe tiefer; bringt das keine 4 %, sofort zurück und eine Minute Ruhe. Test: `auto.js`.
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

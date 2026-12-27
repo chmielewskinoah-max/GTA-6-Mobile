@@ -2,7 +2,7 @@
 // Ohne three.js. Wird einmal beim Laden gerechnet und von Gelände, Straßen, Häusern, Verkehr,
 // Fußgängern, Navi und Karte benutzt.
 
-import { STREETS, STUBS, RIVER, TYPES, SEA, CENTER, SLABS, AREAS, HILLS, LAKE, COAST, HARBOR, VILLA_RIDGE } from './streets.js';
+import { STREETS, STUBS, RIVER, TYPES, SEA, CENTER, SLABS, NORDRAND, NORDKAI, ZUFAHRT, AREAS, HILLS, LAKE, COAST, HARBOR, VILLA_RIDGE } from './streets.js';
 import { curve, buildGraph, inset, inPoly, polyArea, offset } from './graph.js';
 
 export { SEA, CENTER, TYPES, HARBOR, LAKE };
@@ -214,6 +214,28 @@ function southShore(x, z, h) {
   return lerp(h, Math.max(h, y), smooth(498, 508, z));
 }
 
+/** Lage zu einer Linie: { d = Abstand (rechts der Laufrichtung und hinter den Enden positiv), x, z = nächster Punkt } */
+const _lage = { d: 0, x: 0, z: 0 };
+function lageZu(P, x, z) {
+  let m = Infinity;
+  for (let i = 0; i + 1 < P.length; i++) {
+    const vx = P[i + 1][0] - P[i][0];
+    const vz = P[i + 1][1] - P[i][1];
+    const s = ((x - P[i][0]) * vx + (z - P[i][1]) * vz) / (vx * vx + vz * vz);
+    const t = Math.max(0, Math.min(1, s));
+    const px = P[i][0] + vx * t;
+    const pz = P[i][1] + vz * t;
+    const d = Math.hypot(x - px, z - pz);
+    if (d >= m) continue;
+    m = d;
+    const ende = (s < 0 && i === 0) || (s > 1 && i + 2 === P.length);
+    _lage.d = !ende && vx * (z - pz) - vz * (x - px) < 0 ? -d : d;
+    _lage.x = px;
+    _lage.z = pz;
+  }
+  return _lage;
+}
+
 /** Wasser graben: Parksee, Flussmündung vor der Promenade, Hafenbecken. */
 export function carveCity(x, z, h) {
   if (x < -170) return h;
@@ -235,6 +257,11 @@ export function carveCity(x, z, h) {
     const x0 = HARBOR.x0 + 30 * smooth(HARBOR.z1 - 8, HARBOR.z1 + 6, z); // am Südufer reicht das Land weiter hinaus
     const k = smooth(x0 - 12, x0, x) * smooth(HARBOR.z0 - 8, HARBOR.z0, z) * (1 - smooth(HARBOR.z1, HARBOR.z1 + 16, z));
     h = lerp(h, Math.min(h, HARBOR.y), k);
+  }
+  // Becken vor dem Nordkai: unter der Kaifläche beginnt der Abfall, an der Mauer ist es schon tief
+  if (x > 592 && z > 246 && z < 306) {
+    const k = smooth(-5.6, -1.2, -lageZu(NORDKAI, x, z).d) * smooth(246, 252, z);
+    if (k > 0) h = lerp(h, Math.min(h, lerp(-7.3, HARBOR.y, smooth(258, 292, z))), k);
   }
   if (z > 496 && z < 600 && x > 500 && x < 640) h = southShore(x, z, h);
   return h;
@@ -337,7 +364,10 @@ export const RIM = [];
     const j = (i + 1) % n;
     if (isEnd(outerCurb[i]) || isEnd(outerCurb[j])) continue;
     const e = outerCurb[i][2] >= 0 ? outerCurb[i][2] : outerCurb[j][2];
-    RIM.push({ a: outerCurb[i], b: outerCurb[j], c: out[j], d: out[i], water: e >= 0 && !!FULL.edges[e].line.water });
+    const a = outerCurb[i];
+    const b = outerCurb[j];
+    const offen = a[1] > 267 && b[1] > 267 && a[1] < 272 && Math.min(a[0], b[0]) > ZUFAHRT.x0 && Math.max(a[0], b[0]) < ZUFAHRT.x1 - 1;
+    RIM.push({ a, b, c: out[j], d: out[i], water: e >= 0 && !!FULL.edges[e].line.water, offen });
   }
 }
 export const OUTER_CURB = outerCurb;
@@ -381,15 +411,19 @@ const mixed = new Map(); // Zelle → [Blocknummern / 'R'-Viereckindizes]
         const d = Math.floor(a[1] + ((b[1] - a[1]) * k) / m - BOX.z0);
         if (c < 0 || d < 0 || c >= RW || d >= RH) continue;
         const q = d * RW + c;
-        raster[q] = -1;
         let l = mixed.get(q);
-        if (!l) mixed.set(q, (l = []));
+        if (!l) { // was vorher die ganze Zelle füllte, gehört weiter dazu
+          l = raster[q] >= 10 ? [raster[q] - 10] : [];
+          if (raster[q] === 3) { const r = RIM.findIndex((o) => !o.offen && inPoly([o.a, o.b, o.c, o.d], c + BOX.x0 + 0.5, d + BOX.z0 + 0.5)); if (r >= 0) l.push(-1 - r); }
+          mixed.set(q, l);
+        }
+        raster[q] = -1;
         if (!l.includes(id)) l.push(id);
       }
     }
   };
   fill(outerCurb, 1);
-  RIM.forEach((r) => fill([r.a, r.b, r.c, r.d], 3, 0));
+  RIM.forEach((r) => { if (!r.offen) fill([r.a, r.b, r.c, r.d], 3, 0); });
   // Fluss: beide Ufer sind versetzte Linien
   const rl = offset(river.P, river.hw);
   const rr = offset(river.P, -river.hw).reverse();
@@ -411,16 +445,31 @@ const mixed = new Map(); // Zelle → [Blocknummern / 'R'-Viereckindizes]
     }
   }
   BLOCKS.forEach((b) => fill(b.poly, b.id + 10));
+  // der Gehweg liegt auf dem Rand der Hafenfläche
+  for (const b of BLOCKS) if (b.slab) for (const r of RIM) if (!r.offen) fill([r.a, r.b, r.c, r.d], 3, b.id + 10);
   BLOCKS.forEach((b) => edge(b.poly, b.id));
-  RIM.forEach((r, i) => { edge([r.a, r.b, r.c, r.d], -1 - i); });
+  RIM.forEach((r, i) => { if (!r.offen) edge([r.a, r.b, r.c, r.d], -1 - i); });
 }
 
 /** Höhe des Hafenkais: eben, an der Hafenstraße eine Rampe auf Straßenhöhe (südlich der Straße ganz eben, an der offenen Lagerhalle kürzer) */
 export const SLAB_Y = 1.7;
+/** Länge der Auffahrt vom Straßenrand auf die Höhe des Kais */
+const AUFFAHRT = 17;
 export const slabHeight = (H, x, z) => {
   const halle = smooth(338, 347, z) * (1 - smooth(397, 406, z));
-  return lerp(H(Math.min(x, 556), z), SLAB_Y, Math.max(smooth(533.5, lerp(549, 541, halle), x), smooth(442, 456, z)));
+  const h = lerp(H(Math.min(x, 556), z), SLAB_Y, Math.max(smooth(533.5, lerp(549, 541, halle), x), smooth(442, 456, z)));
+  if (z > 290) return h;
+  // Norden: Auffahrt von Westufer und Strandpromenade, an der Zufahrt auf den abgesenkten Bordstein
+  const { d, x: rx, z: rz } = lageZu(NORDRAND, x, z);
+  if (d >= AUFFAHRT) return h;
+  return lerp(Math.max(H(rx, rz), H(x, z)), h, smooth(0.9, AUFFAHRT, d)) - (d < 0 && x > ZUFAHRT.x0 && x < ZUFAHRT.x1 ? CURB * Math.min(0.92, -d / 2.8) : 0);
 };
+/** Ist die Kaifläche hier ganz eben? */
+export const kaiEben = (x, z) => (x > 556 || z > 457) && (z > 292 || lageZu(NORDRAND, x, z).d >= AUFFAHRT);
+/** Liegt der Punkt unter dem Rand des Gehwegs am Nordrand des Hafens? */
+export const unterGehweg = (x, z) => z < 274 && x < 630 && !(x > ZUFAHRT.x0 && x < ZUFAHRT.x1) && lageZu(NORDRAND, x, z).d < (x > ZUFAHRT.x1 ? 2 : 0.9);
+/** Stück des Randes (Gehweg, Ufermauer), das der Nordkai ersetzt */
+export const amNordkai = (x, z) => x > 628.6 && z > 248 && z < 262;
 
 /** Brücke über dem Fluss: { line, d, x, z, tx, tz } wenn (x, z) auf Fahrbahn oder Brückengehweg liegt, sonst null */
 export function bridgeAt(x, z, m = 0) {
@@ -452,8 +501,8 @@ export function whatAt(x, z) {
   if (v === 4) return bridgeAt(x, z) ? 4 : 2;
   if (v !== -1) return v;
   const l = mixed.get(j * RW + i);
-  for (const id of l) if (id >= 0 && inPoly(BLOCKS[id].poly, x, z)) return id + 10;
   for (const id of l) if (id < 0) { const r = RIM[-1 - id]; if (inPoly([r.a, r.b, r.c, r.d], x, z)) return 3; }
+  for (const id of l) if (id >= 0 && inPoly(BLOCKS[id].poly, x, z)) return id + 10;
   if (bridgeAt(x, z)) return 4;
   if (riverDist(x, z) < river.hw) return 2;
   return inPoly(outerCurb, x, z) ? 1 : 0;

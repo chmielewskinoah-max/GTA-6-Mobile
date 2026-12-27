@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { teileEcken } from '../sparsam.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { paintGeo } from '../breakables.js';
 import { canvasTexture } from '../textures.js';
@@ -154,7 +155,7 @@ export class SightsLive {
     for (const [kind, o] of Object.entries(BOATS)) {
       const list = this.live.boats.filter((b) => b.kind === kind);
       if (!list.length) continue;
-      const im = new THREE.InstancedMesh(mergeGeometries(o.geo()), mat, list.length);
+      const im = new THREE.InstancedMesh(teileEcken(mergeGeometries(o.geo()), true), mat, list.length);
       im.castShadow = kind !== 'ente'; im.receiveShadow = true; im.frustumCulled = false;
       if (kind === 'ruder' || o.bunt) list.forEach((_, i) => im.setColorAt(i, _c.set(['#ffffff', '#ffd9b0', '#c8ffd8', '#ffe9a8'][i % 4])));
       const c = list.reduce((s, b) => [s[0] + b.x / list.length, s[1] + b.z / list.length], [0, 0]);

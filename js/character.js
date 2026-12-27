@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { teileEcken } from './sparsam.js';
 
 // Charakter-Baukasten.
 // Eine Figur wird aus Primitiven zusammengesetzt und danach zu EINEM SkinnedMesh
@@ -422,7 +423,7 @@ export function buildTemplate(spec) {
     g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
     return g;
   });
-  const geometry = mergeGeometries(geos);
+  const geometry = teileEcken(mergeGeometries(geos), true);
   geos.forEach((g) => g.dispose());
   parts.forEach((p) => p.geo.dispose());
 
