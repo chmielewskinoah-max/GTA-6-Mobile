@@ -702,6 +702,7 @@ export function buildWorld(scene, renderer) {
   liveSpots.moewen = outer.city.houses.live.sitz || []; // Poller und Pfähle am Hafen
   liveSpots.feuer = outer.city.houses.live.beam || null; // Leuchtturm
   liveSpots.sights = sightsLive;
+  liveSpots.maschinen = outer.city.houses.live.maschinen || []; // stehende Lastwagen und Stapler am Hafen
   nightLights.beaconLights = new Beacons(scene, nightLights.beacons);
   nightLights.lampHeads = headMat;
   nightLights.pools = pools;

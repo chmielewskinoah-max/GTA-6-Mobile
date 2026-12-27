@@ -65,7 +65,7 @@ import { Festive } from './festive.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.68.0 · Hafenzufahrt und mehr Bilder pro Sekunde';
+const VERSION = '0.69.0 · Lastwagen und Gabelstapler';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 

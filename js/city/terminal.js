@@ -3,14 +3,14 @@ import { wagenKit } from './fahrzeuge.js';
 import { FARBE } from './hafenteile.js';
 import { CDX, CDZ, TOR, ZAUN } from './hafenplan.js';
 
-// Containerterminal: Lagerblöcke mit Stellplätzen, Reachstacker, Zugmaschine mit Anhänger, Stapler,
+// Containerterminal: Lagerblöcke mit Stellplätzen, Reachstacker, Sattelzug, Stapler,
 // Lichtmasten, Zaun und Einfahrt mit Pförtnerhaus. Fahrzeuge stehen (achsparallel, Fahrtrichtung f).
 
 const SCHWARZ = rgb('#1b1d1e'); const LACK = rgb('#d9a21a'); const ROTL = rgb('#b93a24'); const GRAU2 = rgb('#5d6468');
 
 export function buildTerminal(kit, T, Y) {
   const { B, tone, rnd, live } = kit;
-  const { hit, lokal, kabine, warnlicht, stapler, palette } = wagenKit(kit, T, Y);
+  const { hit, lokal, kabine, warnlicht, melde, stapler, palette } = wagenKit(kit, T, Y);
 
   // ---------------------------------------------------------- Containerlager
   const slot = (x, z, n) => { for (let i = 0; i < n; i++) T.container(x, z, true, Y + i * 2.6); if (n) hit(x - 1.22, x + 1.22, z - 6.05, z + 6.05, Y - 1, Y + n * 2.6 - 0.02); };
@@ -32,7 +32,7 @@ export function buildTerminal(kit, T, Y) {
   [[612, 2, 3], [625, 1, 2], [650.4, 2, 1], [663.4, 1, 2], [681.4, 2, 2]].map(([x, a, b]) => [x + CDX, a, b]).forEach(([x, a, b]) => [[410.2 + CDZ, a], [412.8 + CDZ, b]].forEach(([z, n]) => { for (let i = 0; i < n; i++) T.container(x, z, false, Y + i * 2.6); hit(x - 6.05, x + 6.05, z - 1.22, z + 1.22, Y - 1, Y + n * 2.6 - 0.02); }));
 
   reachstacker(590.4, 496.6, [-1, 0]); // steht auf dem freien Platz B4, die Quergasse bleibt offen
-  zugmaschine(629.6 + CDX, 401.4 + CDZ, [1, 0]);
+  sattelzug(629.6 + CDX, 401.4 + CDZ, [1, 0]);
   stapler(566.4, 402.4, [0, 1]);
   for (const [x, z, a] of [[573.4, 388.4, 0], [566.4, 471.4, 0], [664, 399, 0.5], [690.5, 487.2, 0.5]]) mast(x, z, a);
   gelaende();
@@ -60,21 +60,12 @@ export function buildTerminal(kit, T, Y) {
     F.stop(-4.8, 3.6, 2.35, -1, 2.4); F.stop(-4.8, 1.2, 1.5, 2.3, 3.7);
   }
 
-  /** Terminalzugmaschine mit Auflieger und Container */
-  function zugmaschine(x, z, f) {
-    B.at(x, z); const F = lokal(x, z, f); const C = FARBE.weiss;
-    // Auflieger
-    for (const s of [-1, 1]) { F.box('stahl', 0, s * 0.55, 12.4, 0.18, 1.0, 1.34, GRAU2); for (const u of [-4.9, -3.6]) { F.rad(u, s * 0.98, 0.52, 0.5, FARBE.zink); } F.box('stahl', 3.4, s * 0.8, 0.14, 0.14, 0.05, 1.0, GRAU2); F.box('stahl', 3.4, s * 0.8, 0.34, 0.3, 0, 0.05, GRAU2, { key: 'hDH' }); }
-    for (const u of [-6.1, -4.2, -1.4, 1.4, 4.2, 6.1]) F.box('stahl', u, 0, 0.2, 2.44, 1.06, 1.35, GRAU2);
-    F.box('streif', -6.22, 0, 0.04, 2.4, 0.62, 0.9, [1, 1, 1]); for (const s of [-1, 1]) { const q = F.p(-6.25, s * 0.95, 1.18); B.box(q[0], q[2], f[0], f[1], 0.05, 0.36, q[1] - 0.07, q[1] + 0.07, [0.6, 0.06, 0.05], 'hD', true); }
-    const m = F.p(0, 0, 0); T.container(m[0], m[2], false, Y + 1.36); hit(m[0] - 6.2, m[0] + 6.2, m[2] - 1.25, m[2] + 1.25, Y + 0.5, Y + 3.95);
-    // Zugmaschine
-    F.box('stahl', 7.2, 0, 5.2, 1.0, 0.6, 0.95, SCHWARZ); for (const s of [-1, 1]) { F.rad(5.6, s * 0.92, 0.52, 0.56, FARBE.zink); F.rad(8.9, s * 1.02, 0.52, 0.34, FARBE.zink); F.box('stahl', 8.9, s * 1.02, 1.3, 0.5, 1.08, 1.16, C); }
-    F.box('stahl', 5.6, 0, 1.0, 0.9, 0.95, 1.12, FARBE.eisen); F.box('stahl', 9.0, 0, 1.7, 1.5, 0.75, 1.5, C); F.box('stahl', 9.93, 0, 0.16, 2.3, 0.55, 0.9, LACK);
-    for (let i = 0; i < 5; i++) F.box('stahl', 9.86, 0.1, 0.03, 0.9, 1.0 + i * 0.09, 1.05 + i * 0.09, SCHWARZ, { key: 'hDH' });
-    kabine(F, 8.0, -0.35, 1.5, 1.45, 1.1, 2.95, C); warnlicht(F, 7.6, -0.35, 3.04); T.pipe('stahl', F.p(7.0, 0.75, 1.0), F.p(7.0, 0.75, 3.1), 0.07, 8, FARBE.zink); F.box('stahl', 7.55, 0.95, 1.1, 0.5, 0.55, 1.05, FARBE.zink);
-    for (const s of [-1, 1]) { const q = F.p(10.02, s * 0.85, 0.74); B.box(q[0], q[2], f[0], f[1], 0.04, 0.3, q[1] - 0.07, q[1] + 0.07, [0.95, 0.93, 0.85], 'hG', true); }
-    F.stop(6.2, 10, 1.25, -1, 3.0); F.stop(-6.2, -3, 1.2, -1, 1.3);
+  /** Sattelzug mit Container unter der Containerbrücke; x = Mitte des Containers */
+  function sattelzug(x, z, f) {
+    B.at(x, z); const F = lokal(x, z, f); const q = F.p(5.18, 0, 0); melde('sattelzug', q[0], q[2], f);
+    for (const s of [-1, 1]) T.decal('l3', F.p(5.18 + 3.24, s * 1.236, 1.62), [s, 0, 0], [0, 1, 0], 0.95, 0.19, rgb('#1f6b57'));
+    T.container(x, z, false, Y + 1.42); hit(x - 6.2, x + 6.2, z - 1.25, z + 1.25, Y + 0.55, Y + 4.02);
+    F.stop(6.95, 9.7, 1.25, -1, 3.7); F.stop(3.4, 6.95, 1.2, -1, 1.1); F.stop(-6.2, -1.5, 1.2, -1, 1.42);
   }
 
   /** Lichtmast, 24 m, mit Kranz aus sechs Flutern */

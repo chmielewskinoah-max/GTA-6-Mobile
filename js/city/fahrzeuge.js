@@ -1,7 +1,8 @@
 import { rgb } from './builder.js';
 import { FARBE } from './hafenteile.js';
 
-// Bauteile für stehende Fahrzeuge am Hafen: örtliches System mit Rädern, Kabine und Glas, dazu Stapler und Palette.
+// Bauteile für stehende Fahrzeuge am Hafen: örtliches System mit Rädern, Kabine und Glas, dazu Palette und die Anmeldung
+// der detaillierten Fahrzeuge aus js/fahrzeuge.
 // Fahrzeuge stehen achsparallel, f = Fahrtrichtung.
 
 const SCHWARZ = rgb('#1b1d1e'); const LACK = rgb('#d9a21a');
@@ -34,15 +35,14 @@ export function wagenKit(kit, T, Y) {
   };
   const warnlicht = (F, u, v, h) => { const q = F.p(u, v, 0); T.drum('stahl', q[0], q[2], [[0.07, Y + h], [0.07, Y + h + 0.05]], 8, SCHWARZ, { key: 'hDH' }); B.cyl(q[0], q[2], 0.06, 0.05, Y + h + 0.05, Y + h + 0.17, 8, [1, 0.55, 0.1], 'hG'); };
 
+  /** Fahrzeug aus js/fahrzeuge anmelden (hafenfahrzeuge.js stellt es auf): art, Bezugspunkt, Fahrtrichtung */
+  const melde = (art, x, z, f, y = Y) => { (kit.live.maschinen ||= []).push({ art, x, y, z, h: Math.atan2(f[0], f[1]) }); };
+
   /** Gabelstapler mit Palette */
-  function stapler(x, z, f) {
-    B.at(x, z); const F = lokal(x, z, f); const C = LACK;
-    F.box('stahl', -0.15, 0, 2.0, 1.12, 0.35, 0.86, C); F.box('stahl', -1.0, 0, 0.55, 1.12, 0.35, 1.15, SCHWARZ); F.box('stahl', -0.4, 0, 0.9, 0.95, 0.86, 1.1, SCHWARZ);
-    for (const s of [-1, 1]) { F.rad(0.62, s * 0.56, 0.34, 0.26, FARBE.weiss); F.rad(-0.85, s * 0.5, 0.27, 0.22, FARBE.weiss); T.pipe('stahl', F.p(0.62, s * 0.5, 0.86), F.p(0.3, s * 0.5, 2.1), 0.035, 6, SCHWARZ); T.pipe('stahl', F.p(-0.95, s * 0.5, 1.1), F.p(-0.75, s * 0.5, 2.1), 0.035, 6, SCHWARZ); F.box('stahl', 1.05, s * 0.32, 0.12, 0.1, 0.12, 2.3, SCHWARZ); F.box('stahl', 1.75, s * 0.28, 1.2, 0.12, 0.2, 0.245, FARBE.eisen); }
-    F.box('stahl', -0.2, 0, 1.15, 1.12, 2.1, 2.16, SCHWARZ); for (const y of [0.55, 1.2, 2.2]) F.box('stahl', 1.12, 0, 0.06, 0.8, y, y + 0.08, SCHWARZ);
-    F.box('beton', -0.42, 0, 0.45, 0.46, 1.1, 1.22, SCHWARZ, { key: 'hDH' }); F.box('beton', -0.66, 0, 0.1, 0.44, 1.2, 1.65, SCHWARZ, { key: 'hDH' }); { const q = F.p(0.2, 0, 1.35); T.ring('stahl', q, T.sub(F.p(-0.3, 0, 1.65), q), 0.15, 0.014, 10, 4, SCHWARZ); } warnlicht(F, -0.5, 0.35, 2.16);
-    palette(...[F.p(1.78, 0, 0)].flatMap((q) => [q[0], q[2]]), 0.26, 2);
-    F.stop(-1.3, 1.2, 0.62, -1, 2.16, { cam: false });
+  function stapler(x, z, f, art = 'staplerOffen') {
+    B.at(x, z); const F = lokal(x, z, f); melde(art, x, z, f);
+    palette(...[F.p(1.76, 0, 0)].flatMap((q) => [q[0], q[2]]), 0.03, 2);
+    F.stop(-1.36, 1.12, 0.6, -1, 2.28, { cam: false });
   }
 
   /** Holzpalette mit Kisten oder Säcken, y0 über dem Boden */
@@ -53,5 +53,5 @@ export function wagenKit(kit, T, Y) {
     for (let i = 0; i < n; i++) T.block(i % 2 ? 'holz' : 'stoff', x, z, 1, 0, 1.1, 1.1, Y + y0 + 0.15 + i * h, Y + y0 + 0.13 + (i + 1) * h, i % 2 ? H : tone(FARBE.beton, rnd(0.8, 1)));
     hit(x - 0.6, x + 0.6, z - 0.6, z + 0.6, Y - 1, Y + y0 + 0.14 + n * h, { cam: false });
   }
-  return { hit, lokal, kabine, warnlicht, stapler, palette };
+  return { hit, lokal, kabine, warnlicht, melde, stapler, palette };
 }

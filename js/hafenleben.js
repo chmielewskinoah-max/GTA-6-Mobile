@@ -10,7 +10,8 @@ import { SCHIFF, TOR } from './city/hafenplan.js';
 import { TANK } from './city/tanklager.js';
 import { canvasTexture, glowTexture } from './textures.js';
 import { Moewen } from './moewen.js';
-import { Stapler } from './stapler.js';
+import { SITZ, Stapler } from './stapler.js';
+import { Hafenfahrzeuge } from './hafenfahrzeuge.js';
 
 // Leben am Hafen: Verkäufer an den Ständen, Arbeiter in der Halle und im Terminal, Besatzung auf dem
 // Frachter, in der Lagerhalle, am alten Kran und im Tanklager, Angler und Besucher – jeder mit festem Platz
@@ -61,7 +62,8 @@ const POSE = {
   ducken: (t) => neu({ hips: 0.62, thL: -1.35, thR: -1.1, knL: 1.95, knR: 1.75, upX: 0.55, headX: 0.45, headY: sin(t * 1.3) * 0.3, aL: -2.3, aR: -2.3, eL: -1.9, eR: -1.9, zL: -0.1, zR: 0.1 }),
   tippen(t) { const l = (t % 13) > 10; return neu({ upX: l ? -0.06 : 0.1, headX: l ? -0.05 : 0.2, headY: l ? 0.5 : sin(t * 0.6) * 0.12, aL: l ? -0.5 : -0.78, eL: (l ? -1.3 : -0.92) + sin(t * 11) * (l ? 0 : 0.04), aR: l ? -0.95 : -0.78, eR: l ? -2.0 : -0.92 + sin(t * 9 + 1) * 0.04, zL: -0.06, zR: 0.06 }); },
   einweisen(t) { const c = (t % 15) / 15; const h = c < 0.4; const s = c > 0.72; return neu({ headX: s ? 0 : -0.42, headY: sin(t * 0.4) * 0.15, upX: -0.04, aR: h ? -2.75 + sin(t * 3.4) * 0.12 : s ? -0.2 : -1.5, eR: h ? -0.35 + sin(t * 3.4 + 0.8) * 0.3 : -0.25, zR: h ? -0.1 : -0.2 - (s ? 0 : 0.5 + sin(t * 2.6) * 0.25), aL: h ? -0.1 : s ? -0.25 : -1.5, eL: -0.25, zL: s ? 0.1 : h ? 0.1 : 0.7 + sin(t * 2.6) * 0.25 }); },
-  fahrer: (t, A) => neu({ thL: -1.35, thR: -1.35, knL: 1.2, knR: 1.2, upX: 0.02, aL: -0.95, eL: -0.6, zL: 0.02, aR: -0.85, eR: -0.6, zR: -0.04, headX: 0.05, headY: A.rueck ? 1.15 : clamp(A.blick || 0, -0.7, 0.7) }),
+  // sitzt im Stapler: linke Hand am Lenkrad, rechte am Lenkrad oder beim Heben am Hebel, sieht beim Rückwärtsfahren über die Schulter
+  fahrer(t, A) { const l = clamp(A.lenk || 0, -0.6, 0.6); const h = A.hebel || 0; const r = A.rueck ? 1 : 0; return neu({ hips: 0.94, thL: -1.4, thR: -1.4, knL: 1.3, knR: 1.22, upX: 0.03, upY: r * 0.3, aL: -0.66 - l * 0.35, eL: -0.75 + l * 0.2, zL: 0.02, aR: (-0.66 + l * 0.35) * (1 - h) - 0.3 * h, eR: (-0.75 - l * 0.2) * (1 - h) - 1.15 * h, zR: -0.02 - 0.2 * h, headX: 0.05 + h * 0.06, headY: r ? 0.95 : clamp(A.blick || 0, -0.7, 0.7) }); },
 };
 
 // ---------------------------------------------------------------- Dinge in der Hand oder am Platz
@@ -280,9 +282,10 @@ export class HafenLeben {
       s.leute = [];
       return s;
     };
-    this.stapler = wagen('fahrer', { reihe: 594.3, platz: [350, 360.5, 377.5] });
+    this.stapler = wagen('fahrer', { reihe: 594.3, platz: [350, 360.5, 377.5], kabine: true, lack: '#cf5a1c' });
     this.stapler2 = wagen('fahrer2', { reihe: 548.6, platz: [362.2, 371, 380], Y: Y + 0.03, ruhe: 12 });
     this.wagen = [this.stapler, this.stapler2];
+    this.fahrzeuge = new Hafenfahrzeuge(scene, world.liveSpots.maschinen || []);
     // Hafenlichter an den Pierköpfen (rot und grün, blinken im Takt) und Leuchtfeuer
     this.koepfe = [[711.2, Y + 3.2, 472.9, 1, 0.12, 0.08, 0], [687.2, Y + 3.2, 328.4, 0.1, 1, 0.3, 0], [667.2, Y + 3.2, 419.2, 0.1, 1, 0.3, 1.5], [667.2, Y + 3.2, 378.8, 1, 0.12, 0.08, 1.5]];
     dots.sources.push((d) => this.lichter(d, feuer));
@@ -447,9 +450,11 @@ export class HafenLeben {
       this.neu = 0;
       if (!nah) for (const o of this.orte) if (o.npc) this.raeume(o, true);
     }
-    this.stapler.zeige(d < 240 && !drin);
-    this.stapler2.zeige(d < 240 && !drin && Math.hypot(cam.position.x - 552, cam.position.z - 372) < 110); // steht in der Halle
     const nacht = this.dayNight.night ?? 0;
+    const weit = (s) => Math.hypot(cam.position.x - s.x, cam.position.z - s.z);
+    this.stapler.zeige(d < 240 && !drin, weit(this.stapler));
+    this.stapler2.zeige(d < 240 && !drin && weit(this.stapler2) < 110, weit(this.stapler2)); // steht in der Halle
+    this.fahrzeuge.update(cam.position, nacht, d < 420 && !drin);
     const regen = this.npcs.acts.rain || 0;
     if (!nah) {
       for (const s of this.wagen) s.an = false;
@@ -541,11 +546,14 @@ export class HafenLeben {
     if (n?.state === 'act') {
       const fx = Math.sin(s.h);
       const fz = Math.cos(s.h);
-      n.obj.position.set(s.x - fx * 0.44, s.Y + 0.6, s.z - fz * 0.44);
+      n.obj.position.set(s.x + fx * (SITZ.z - 0.06), s.Y + SITZ.y - 0.85, s.z + fz * (SITZ.z - 0.06)); // Gesäß auf dem Sitzkissen, Kopf unter dem Dach
       n.heading = s.h;
       n.obj.rotation.y = s.h;
       n.act.rueck = s.rueck && s.v > 0.05;
       n.act.blick = s.lenk * 1.2;
+      n.act.lenk = s.lenk;
+      const hebel = n.act.hebel || 0;
+      n.act.hebel = hebel + ((s.v < 0.05 && Math.abs(s.hub - s.hubZiel) > 0.01 ? 1 : 0) - hebel) * Math.min(1, dt * 5);
     }
     const m = s.motor;
     m.x = s.x; m.z = s.z;
@@ -607,8 +615,8 @@ export class HafenLeben {
       const fx = Math.sin(s.h);
       const fz = Math.cos(s.h);
       const b = Math.max(0, Math.sin(t * 7.5));
-      d.add(s.x - fz * -0.3 - fx * 0.7, Y + 2.62, s.z + fx * -0.3 - fz * 0.7, 1.7 * b, 0.75 * b, 0.05 * b, 0.5 + night * 1.4);
-      if (night > 0.3) for (const q of [-1, 1]) d.add(s.x + fx * 0.6 + fz * 0.36 * q, Y + 2.44, s.z + fz * 0.6 - fx * 0.36 * q, 1.5 * night, 1.35 * night, 1.0 * night, 0.9);
+      d.add(s.x + fz * 0.3 - fx * 0.76, s.Y + 2.36, s.z - fx * 0.3 - fz * 0.76, 1.7 * b, 0.75 * b, 0.05 * b, 0.5 + night * 1.4);
+      if (night > 0.3) for (const q of [-1, 1]) d.add(s.x + fx * 0.48 + fz * 0.39 * q, s.Y + 2.13, s.z + fz * 0.48 - fx * 0.39 * q, 1.5 * night, 1.35 * night, 1.0 * night, 0.9);
     }
     for (const m of this.flecken || []) m.visible = false;
     if (night < 0.2) return;

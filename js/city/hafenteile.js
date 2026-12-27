@@ -217,6 +217,7 @@ add('zaun', 250, 210, (g, w, h) => { g.strokeStyle = 'rgba(176,184,186,0.95)'; g
 add('halt', 170, 170, (g, w, h) => { plate(g, w, h, '#f2efe6', '#b3261c'); text(g, 'HALT', w / 2, 52, 54, '#b3261c', w - 24); text(g, 'Anmeldung', w / 2, 100, 28, '#2a2a2a', w - 24, 700); text(g, 'beim Pförtner', w / 2, 132, 22, '#2a2a2a', w - 24, 600); });
 add('tempo', 120, 120, (g, w, h) => { g.fillStyle = '#c0281e'; g.beginPath(); g.arc(60, 60, 58, 0, 7); g.fill(); g.fillStyle = '#f5f3ec'; g.beginPath(); g.arc(60, 60, 44, 0, 7); g.fill(); text(g, '20', 60, 64, 58, '#1b1b1b', 80); });
 add('pfoertner', 260, 56, (g, w, h) => { plate(g, w, h, '#1f4a78', '#f3f0e4'); text(g, 'PFÖRTNER', w / 2, h / 2 + 2, 36, '#f3f0e4', w - 30); });
+add('tankzug', 560, 66, (g, w, h) => { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(34, 5); g.bezierCurveTo(48, 26, 58, 36, 58, 46); g.arc(34, 44, 19, 0.1, Math.PI - 0.1); g.bezierCurveTo(10, 36, 20, 26, 34, 5); g.fill(); text(g, 'HALVIK TANKLOGISTIK', w / 2 + 34, h / 2 + 4, 62, '#fff', w - 84); });
 add('schiff', 420, 88, (g, w, h) => text(g, 'SOLVANTA', w / 2, h / 2 + 4, 88, '#fff', w - 8));
 add('heimat', 260, 48, (g, w, h) => text(g, 'ASTERHAVN', w / 2, h / 2 + 2, 42, '#fff', w - 8, 700));
 add('wal', 120, 76, (g) => { g.fillStyle = '#fff'; ZEICHEN[2](g); });

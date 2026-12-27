@@ -1042,6 +1042,15 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - **teileEcken** nur für Netze, deren Ecken danach niemand verschiebt. Automodelle (`t.hi`) bleiben ohne Verzeichnis, weil damage.js sie dreieckweise zerschneidet.
 - **Auflösung:** `displayAnteil()` erkennt iPads, die mehr Bildpunkte melden, als das Display hat. „Auflösung anpassen“ in `Graphics.takt`: zwei Messfenster (3 s) zu langsam → eine Stufe tiefer; bringt das keine 4 %, sofort zurück und eine Minute Ruhe. Test: `auto.js`.
 
+### Lastwagen und Stapler (0.69.0, js/fahrzeuge/)
+
+- **Baukasten `Bau`** (maschinen.js): Ein Fahrzeug ist ein einziges Netz. Farbe steht in `color`, Rauheit/Metall/Leuchten in `aStoff` (je Ecke, 4 Bytes). Damit reicht ein Material für alle Maschinen; `LAMPEN.value` (0…1) schaltet die Lampen. `new Bau(false)` baut dasselbe Fahrzeug einfacher für die Ferne.
+- Maße: y oben, z nach vorn, x nach **links**. Lastwagen: Nullpunkt = Sattelplatte, Zugmaschine und Auflieger werden in denselben `Bau` gezeichnet.
+- `dreh()` (Drehkörper) braucht das Profil von unten nach oben, dreht es sonst selbst um; `schale()` prüft den Umlaufsinn über den Rauminhalt.
+- **Anmelden:** `melde(art, x, z, f)` in city/fahrzeuge.js → `live.maschinen` → `Hafenfahrzeuge` (Arten in `ARTEN`). Hindernisse setzt weiter die Stadt (`F.stop`).
+- **Fahrer:** Pose `fahrer` mit `hips: 0.94`; die Figur steht so tief, dass das Gesäß auf `SITZ.y` liegt (hafenleben.js `fahren`). Wer den Sitz verschiebt, muss nur `SITZ` ändern, dann aber Lenkrad (`RAD`) und Arme prüfen.
+- Ansehen ohne Spiel: `mlab.js` (Modell-Labor, 3 s), im Spiel `st.js`; Bauzeit `bz.js` (alle zusammen rund 0,5 s beim Laden).
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

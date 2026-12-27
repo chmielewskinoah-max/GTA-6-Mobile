@@ -151,21 +151,12 @@ export function buildTanks(kit, T, S, Y) {
   }
   // Leuchten: Mast im Süden, Flutlicht am Tank
   (live.pools ||= []).push([541, 451, 13, Y], [540.6, 480, 13, Y], [599, 462, 11, Y]); live.lamps.push([519.4, 476, Math.PI / 2, Y, 0], [546.6, 490, -Math.PI / 2, Y, 0]);
-  tanklaster(539, 447.2 - 1.8 * 2 + 3.6);
+  tanklaster(540.8, 447.2);
 
-  /** Tanklaster, fährt nach Osten */
+  /** Tanklastzug mit langer Haube, fährt nach Osten; x = Sattelplatte */
   function tanklaster(x, z) {
-    const W = wagenKit(kit, T, Y - 0.06); const F = W.lokal(x, z, [1, 0]); B.at(x, z); const C = rgb('#1f6f8a'); const GR = rgb('#50585c');
-    for (const s of [-1, 1]) { F.box('stahl', -1.2, s * 0.5, 9.4, 0.16, 0.95, 1.2, GR); for (const u of [-5.2, -4.0, -2.8]) F.rad(u, s * 0.98, 0.5, 0.44, FARBE.zink); F.box('stahl', -4.0, s * 1.0, 3.9, 0.5, 1.06, 1.12, GR); F.rad(2.6, s * 0.98, 0.5, 0.5, FARBE.zink); F.rad(5.9, s * 1.03, 0.5, 0.34, FARBE.zink); }
-    const A = (u, h) => F.p(u, 0, h); T.pipe('glatt', A(-6.0, 2.25), A(3.3, 2.25), 1.12, 26, rgb('#dfe1de')); for (const [u, s] of [[-6.0, -1], [3.3, 1]]) { T.pipe('glatt', A(u, 2.25), A(u + s * 0.22, 2.25), 1.12, 26, rgb('#dfe1de'), { r1: 0.8 }); T.pipe('glatt', A(u + s * 0.22, 2.25), A(u + s * 0.27, 2.25), 0.8, 26, rgb('#cfd2cf'), { r1: 0.01 }); }
-    T.pipe('glatt', A(-6.02, 2.25), A(3.32, 2.25), 1.125, 26, C, { key: 'hDH' }); for (const u of [-6.0, -3.7, -1.35, 1.0, 3.3]) T.pipe('glatt', A(u - 0.05, 2.25), A(u + 0.05, 2.25), 1.145, 26, FARBE.zink);
-    for (const u of [-4.9, -2.5, -0.2, 2.1]) { T.pipe('stahl', A(u, 3.3), A(u, 3.5), 0.26, 14, FARBE.zink, { ends: true }); } for (const s of [-1, 1]) T.pipe('stahl', F.p(-5.6, s * 0.42, 3.78), F.p(3.0, s * 0.42, 3.78), 0.022, 5, FARBE.zink, NAH);
-    for (const s of [-1, 1]) { T.decal('feuer', F.p(-5.0, s * 1.16, 2.0), [s, 0, 0], [0, 1, 0], 0.5, 0.5); F.box('stahl', -0.4, s * 1.06, 2.2, 0.3, 0.6, 1.05, GR); }
-    F.box('stahl', -6.3, 0, 0.12, 2.3, 0.62, 0.92, FARBE.zink); for (const s of [-1, 1]) { const q = F.p(-6.38, s * 0.9, 0.77); B.box(q[0], q[2], 1, 0, 0.04, 0.34, q[1] - 0.07, q[1] + 0.07, [0.6, 0.06, 0.05], 'hD', true); }
-    // Fahrerhaus
-    F.box('stahl', 4.6, 0, 4.6, 1.0, 0.6, 0.95, rgb('#24282a')); F.box('stahl', 5.55, 0, 2.1, 2.35, 0.95, 1.75, C); F.box('stahl', 5.45, 0, 1.9, 2.3, 2.62, 2.98, C); F.box('stahl', 4.52, 0, 0.1, 2.3, 1.75, 2.7, C); for (const s of [-1, 1]) { F.box('stahl', 6.42, s * 1.1, 0.1, 0.1, 1.75, 2.66, C); F.box('stahl', 5.2, s * 1.12, 0.12, 0.06, 1.75, 2.66, C); F.glas([4.55, s * 1.14], [6.4, s * 1.14], 1.75, 2.64); F.box('stahl', 6.5, s * 1.32, 0.08, 0.2, 1.9, 2.4, rgb('#24282a'), NAH); }
-    F.glas([6.46, -1.1], [6.46, 1.1], 1.75, 2.64); F.box('stahl', 6.62, 0, 0.14, 2.3, 0.5, 0.95, FARBE.zink); for (let i = 0; i < 4; i++) F.box('stahl', 6.6, 0, 0.03, 1.5, 1.05 + i * 0.14, 1.12 + i * 0.14, rgb('#24282a'), NAH);
-    for (const s of [-1, 1]) { const q = F.p(6.7, s * 0.88, 0.76); B.box(q[0], q[2], 1, 0, 0.04, 0.34, q[1] - 0.08, q[1] + 0.08, [0.95, 0.93, 0.85], 'hG', true); F.box('beton', 5.1, s * 0.5, 0.5, 0.5, 1.4, 2.2, rgb('#2a2d2f'), NAH); }
-    F.stop(-6.4, 3.6, 1.18, -1, 3.45); F.stop(3.6, 6.7, 1.2, -1, 3.0);
+    const W = wagenKit(kit, T, Y - 0.06); const F = W.lokal(x, z, [1, 0]); W.melde('tankzug', x, z, [1, 0]);
+    for (const s of [-1, 1]) T.decal('tankzug', F.p(-5.2, s * 1.214, 2.34), [s, 0, 0], [0, 1, 0], 2.9, 0.34);
+    F.stop(-9.7, 0.95, 1.2, -1, 3.4); F.stop(0.95, 3.95, 1.1, -1, 3.2); F.stop(3.95, 6.2, 1.2, -1, 1.95);
   }
 }
