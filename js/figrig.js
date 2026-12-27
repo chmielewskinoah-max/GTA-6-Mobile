@@ -20,6 +20,7 @@ const Q = () => new THREE.Quaternion();
 const _a = V(), _b = V(), _c = V(), _d = V(), _n = V(), _p = V(), _s = V(), _e = V();
 const _q = Q(), _q2 = Q(), _hip = Q(), _up = Q(), _hd = Q(), _bel = Q(), _nk = Q();
 const _m = new THREE.Matrix4();
+const _hx = V(), _hz = V();
 const _hw = Q(), _hl = Q(), _gp = V(), _fd = V();
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -89,6 +90,7 @@ export class FigRig {
     const B = fig.bone;
     const base = rig.base || ID;
     const W = this.walking();
+    const M = rig.schwimm?.fest ? rig.schwimm : null;   // Vorgabe von schwimmen.js
     // ---- Körper: Hüfte, Bauch, Brust, Hals, Kopf
     _hip.copy(base).multiply(rig.hips.quaternion);
     if (W?.lean) _hip.multiply(_q.setFromAxisAngle(Z, W.lean));
@@ -118,8 +120,10 @@ export class FigRig {
       // Fuß: Neigung gegenüber der Senkrechten des Körpers zum Teil ausgleichen
       _a.copy(Z).applyQuaternion(_q.copy(_hip).invert().multiply(S.kn));
       const tilt = Math.asin(clamp(-_a.y, -1, 1)); // + = Spitze nach unten
-      const lift = clamp(-tilt * this.level, -0.9, 0.6) + this.point;
-      S.ft.copy(S.kn).multiply(_q.setFromAxisAngle(X, lift));
+      const lift = clamp(-tilt * this.level, -0.9, 0.6) + this.point + (M ? M[s].streck : 0);
+      S.ft.copy(S.kn);
+      if (M) S.ft.multiply(_q.setFromAxisAngle(Y, M[s].aus));
+      S.ft.multiply(_q.setFromAxisAngle(X, lift));
       if (W) this.step(S, W, W[s], leg, pel, base);
       B[`toe${s}`].quaternion.setFromAxisAngle(X, W ? -W[s].toe * W.b : 0);
       this.local(B[`thigh${s}`], pel, S.th);
@@ -141,6 +145,10 @@ export class FigRig {
     }
     const hp = rig.hips.position;
     B.hips.position.set(hp.x / SCALE, (hp.y + low0) / SCALE - low1, hp.z / SCALE);
+    if (M) { // schwimmen: Hüfte bleibt an ihrem Platz, statt sich nach den Füßen zu richten
+      const S = this.side.L;
+      B.hips.position.y += ((hp.y - 0.95) / SCALE - S.hipV.y - S.thighV.y - S.shinV.y - S.heel.y - B.hips.position.y) * M.fest;
+    }
     if (W) {
       B.hips.position.lerp(this.pelvis(W, _a), W.b);
       this.mark(W);
@@ -169,12 +177,14 @@ export class FigRig {
       const clW = S.clW = (S.clW || Q()).copy(_up).multiply(cl);
       S.sh.multiply(S.aSh);
       S.el.multiply(S.aEl);
+      const z = arm.zug ? arm.zug.w : 0; // Schwimmzug (schwimmen.js)
+      S.hand.identity();
+      if (z > 0.001) this.reach(S, clav, arm.zug, z, true);
       if (w > 0.001) this.reach(S, clav, g, w);
       this.local(B[`shoulder${s}`], clW, S.sh);
       this.local(B[`elbow${s}`], S.sh, S.el);
       const hand = B[`hand${s}`].quaternion;
-      if (w > 0.001) hand.copy(S.hand);
-      else hand.identity();
+      hand.copy(S.hand);
       // Griffmitte in der Faust als Ansatzpunkt
       _a.copy(S.upperV).applyQuaternion(S.sh).add(clav).add(_b.copy(S.foreV).applyQuaternion(S.el));
       _a.add(_b.copy(S.gripV).applyQuaternion(_hw.copy(S.el).multiply(hand)));
@@ -245,9 +255,10 @@ export class FigRig {
 
   /**
    * Arm so beugen, dass die Faust den Griff umschließt. g.p = Griffpunkt, g.q = Lage der Hand dort
-   * (Achsen wie oben), beides in Koordinaten des Oberkörpers.
+   * (Achsen wie oben), beides in Koordinaten des Oberkörpers. frei: Arm und Ellbogen neu ausrichten statt
+   * von der jetzigen Haltung aus zu drehen (für weite Bewegungen wie beim Schwimmen).
    */
-  reach(S, from, g, w) {
+  reach(S, from, g, w, frei = false) {
     const { rig } = this;
     _hw.copy(_up).multiply(g.q).multiply(S.handInv);
     // Handgelenk = Griffpunkt minus Weg vom Handgelenk zur Griffmitte
@@ -261,15 +272,21 @@ export class FigRig {
     const h = Math.sqrt(Math.max(0, S.l1 * S.l1 - a * a));
     const elbow = _s.copy(from).addScaledVector(_n, a).addScaledVector(pole, h);
     // Oberarm: kürzeste Drehung von der jetzigen Richtung zum Ellbogen, Unterarm ebenso
-    _b.copy(S.upperV).normalize().applyQuaternion(S.sh);
-    _q.setFromUnitVectors(_b, _d.subVectors(elbow, from).normalize());
-    _q2.copy(_q).multiply(S.sh);
+    _d.subVectors(elbow, from).normalize();
+    if (frei) {
+      // Scharnier des Ellbogens steht quer zu Oberarm und Pol
+      _hx.crossVectors(_d, pole).normalize();
+      _q2.setFromRotationMatrix(_m.makeBasis(_hx, _b.copy(_d).negate(), _hz.crossVectors(_hx, _b))).multiply(S.aSh);
+    } else {
+      _b.copy(S.upperV).normalize().applyQuaternion(S.sh);
+      _q2.setFromUnitVectors(_b, _d).multiply(S.sh);
+    }
     S.sh.slerp(_q2, w);
     _fd.copy(S.foreV).normalize();
     _b.copy(_fd).applyQuaternion(S.el);
     _d.copy(from).addScaledVector(_n, len).sub(elbow).normalize();
-    _q.setFromUnitVectors(_b, _d);
-    _q2.copy(_q).multiply(S.el);
+    if (frei) _q2.setFromRotationMatrix(_m.makeBasis(_hx, _b.copy(_d).negate(), _hz.crossVectors(_hx, _b))).multiply(S.aEl);
+    else _q2.setFromUnitVectors(_b, _d).multiply(S.el);
     // Drehung der Hand: die Hälfte übernimmt der Unterarm (Elle und Speiche), den Rest das Handgelenk
     _hl.copy(_q2).invert().multiply(_hw);
     if (_hl.w < 0) _hl.set(-_hl.x, -_hl.y, -_hl.z, -_hl.w);
@@ -280,7 +297,7 @@ export class FigRig {
     const bend = 2 * Math.acos(clamp(_hl.w, -1, 1));
     if (bend > 1.35) _hl.slerp(ID, 1 - 1.35 / bend); // weiter knickt kein Handgelenk
     S.el.slerp(_q2, w);
-    S.hand.identity().slerp(_hl, w);
+    S.hand.slerp(_hl, w);
   }
 
   local(bone, parentW, world) {

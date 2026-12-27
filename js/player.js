@@ -3,6 +3,7 @@ import { LUCAS, buildTemplate, instantiate, animateRig } from './character.js';
 import { Figur } from './figur.js';
 import { FigRig } from './figrig.js';
 import { Gang } from './gang.js';
+import { Schwimmen } from './schwimmen.js';
 
 const RUN_SPEED = 6.5;      // Joystick voll ausgelenkt
 const SPRINT_SPEED = 10.5;
@@ -44,6 +45,7 @@ export class Player {
     this.swimming = false;
     this.climb = null;      // Herausklettern an einer Kaimauer: { x, y, z, t, dur, … }
     this.onSplash = null;   // (x, y, z, Stärke)
+    this.onStroke = null;   // Schwimmzug: (x, y, z, Stärke, vx, vz)
 
     this.rig = instantiate(buildTemplate(spec));
     this.object.add(this.rig.root);
@@ -70,6 +72,14 @@ export class Player {
     root.add(fig);
     this.figRig = new FigRig(this.rig, fig);
     this.gang = new Gang(this.rig, this.figRig);
+    this.swim = new Schwimmen(this.rig, this.figRig);
+    this.swim.splash = (side, front, k) => {
+      const p = this.position;
+      const s = Math.sin(this.heading);
+      const c = Math.cos(this.heading);
+      this.strokes = (this.strokes || 0) + 1; // Geräusch: ambience.js
+      this.onStroke?.(p.x + side * c + front * s, this.waterY, p.z - side * s + front * c, k, this.velocity.x, this.velocity.z);
+    };
     root.material = new THREE.MeshBasicMaterial({ visible: false });
     root.castShadow = false;
     this.fig = fig;
@@ -88,7 +98,8 @@ export class Player {
     const ski = state === 'ski';
     F.level = ski ? 1 : this.swimming ? 0 : 0.5;
     F.spread = ski ? 0.026 : 0;
-    F.point = damp(F.point, this.swimming ? 0.85 * this.swimLie : 0, 6, dt);
+    F.point = damp(F.point, 0, 6, dt);
+    this.swim?.fade(dt);
     // Hände: um Waffe, Skistock und Lenker geschlossen, beim Rennen locker geballt
     const { armL, armR } = this.rig;
     const hold = ski || state === 'ride' || state === 'fly' ? 1 : state === 'foot' && this.onGround && !this.swimming ? 0.55 * Math.min(1, Math.max(0, Math.hypot(this.velocity.x, this.velocity.z) - 4) / 4) : 0;
@@ -263,21 +274,24 @@ export class Player {
       this.standCar = null;
       this.swimT = 0;
       this.swimLie = 0;
+      this.swim?.start();
+      this.wetT = 0;
       this.onSplash?.(p.x, wl, p.z, Math.min(1.6, 0.5 - this.velocity.y * 0.08));
     }
     this.swimT += dt * (0.6 + mag * (sprint ? 1.5 : 1));
-    // Zug für Zug: Tempo pulsiert leicht mit den Armen
-    const pull = 0.82 + 0.3 * Math.max(0, Math.sin(this.swimT * 5));
+    // Zug für Zug: Tempo pulsiert mit Armen und Beinen
+    const pull = this.swim ? 0.93 * this.swim.tempo() : 0.82 + 0.3 * Math.max(0, Math.sin(this.swimT * 5));
     const v = (sprint ? SWIM_FAST : SWIM_SPEED) * mag * pull;
     this.velocity.x = damp(this.velocity.x, mag ? (mx / mag) * v : 0, 3.2, dt);
     this.velocity.z = damp(this.velocity.z, mag ? (mz / mag) * v : 0, 3.2, dt);
     p.x += this.velocity.x * dt;
     p.z += this.velocity.z * dt;
-    if (mag > 0.05) this.heading = lerpAngle(this.heading, Math.atan2(mx, mz), 1 - Math.exp(-6 * dt));
+    const h0 = this.heading;
+    if (mag > 0.05) this.heading = lerpAngle(this.heading, Math.atan2(mx, mz), 1 - Math.exp(-(this.swim ? 4 : 6) * dt));
     this.swimLie = damp(this.swimLie, mag > 0.1 ? 1 : 0, 4, dt);
     // Körperhöhe: aufrecht bis zu den Schultern im Wasser, gestreckt knapp unter der Oberfläche
     const lie = this.swimLie;
-    const want = wl - 1.5 + 1.22 * lie + Math.sin(this.swimT * 2.2) * 0.05;
+    const want = wl - 1.5 + 1.22 * lie + (this.swim ? 0 : Math.sin(this.swimT * 2.2) * 0.05);
     this.velocity.y = damp(this.velocity.y, (want - p.y) * 4, 6, dt);
     p.y += this.velocity.y * dt;
     // Kai, Ufer, Steg: davor bleiben – und bei Bewegung dagegen hinaufklettern
@@ -306,10 +320,17 @@ export class Player {
     this.onGround = true;
     this.raised = false;
     this.object.rotation.set(0, this.heading, 0);
-    this.poseSwim(dt, lie, mag > 0.1 ? 1 : 0.45);
+    this.waterY = wl;
+    if (this.swim) {
+      const turn = Math.atan2(Math.sin(this.heading - h0), Math.cos(this.heading - h0)) / Math.max(dt, 1e-3);
+      // kurz nach dem Eintauchen darf der Körper mit untergehen, danach liegt er genau an der Oberfläche
+      this.wetT += dt;
+      const q = Math.min(1, Math.max(0, (this.wetT - 0.4) / 0.8));
+      this.swim.update(dt, mag, sprint, turn, (1.5 - 1.22 * lie) * (1 - q) + (wl - p.y) * q);
+    } else this.poseSwim(dt, lie, mag > 0.1 ? 1 : 0.45);
   }
 
-  /** Haltung: gestreckt nach vorn, Arme ziehen, Beine schlagen */
+  /** Einfache Ersatzfigur: gestreckt nach vorn, Arme ziehen, Beine schlagen (sonst schwimmen.js) */
   poseSwim(dt, lie, k) {
     const R = this.rig;
     const root = R.root;
@@ -341,6 +362,7 @@ export class Player {
   stopSwim() {
     this.swimming = false;
     this.swimLie = 0;
+    if (this.swim) return this.swim.stop();
     this.rig.root.rotation.x = 0;
     this.rig.root.position.z = 0;
     this.rig.head.rotation.x = 0;

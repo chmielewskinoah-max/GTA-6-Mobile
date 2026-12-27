@@ -8,7 +8,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 - **Realistische Spielfigur** (seit 0.55.0): Mitte 20, sportlich, mit echten Körperformen, Gesicht, Hautporen, Locken und Stoffen mit Webmuster. Blinzelt, schaut ernst und lächelt in schönen Momenten (Essen, Kaffee, neues Outfit, Erfolg, Winken und Jubeln im Fotomodus). Hände greifen richtig um Waffe, Skistöcke und Lenker
   - **Sechs Outfits** im Kleiderschrank der Wohnung (bleiben gespeichert): Lässig (Start), Streetwear, Sommer und Strand, Lederjacke und Jeans, Schick, Old Money
   - **Charakter-App im Handy** (seit 0.56.0, kostenlos): 7 Frisuren, 8 Haarfarben, 6 Bärte, 6 Hauttöne, 6 Augenfarben, 8 Regler fürs Gesicht (Kiefer, Kinn, Wangen, Nase, Lippen …) und 2 für den Körper. Die echte Figur steht daneben in einem Fotostudio: ziehen dreht, zwei Finger zoomen. Dazu Zufall, Rückgängig, Original und Lächeln; alles bleibt gespeichert
-- Lauf-, Renn-, Idle- und Sprunganimation
+- **Natürliche Bewegungen** (seit 0.57.0/0.58.0): Gehen, Rennen, Sprinten, Springen und Landen mit festen Füßen am Boden, dazu Wassertreten, Brustschwimmen und Kraulen
 - Physikalischer Himmel mit Umgebungslicht (IBL), Spiegelungen in Glasfassaden, Dunst
 - Prozedurale Texturen: Asphalt, Gehwegplatten, Rasen, Kiesdächer, 4 Fassadentypen (Putz, Backstein, Glas, Beton)
 - **Stadt mit eigenen Vierteln** (seit 0.51.0, etwa viermal so groß wie die alte): Hochhausviertel, Innenstadt, Altstadt, Weststadt, Fabrikviertel, Hafen, Strandviertel, Nordhang und Villenhügel – gebogene Straßen, Hügel, Fluss mit Brücken, Küste und Parks
@@ -169,6 +169,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Richtig schwimmen (0.58.0)**: Im Stehen tritt die Figur Wasser (kreisende Beine, Hände rudern, Kopf bleibt oben). Normal schwimmt sie echtes Brustschwimmen mit Froschbeinschlag, Gleiten und Auftauchen zum Atmen. Mit Sprint krault sie: der Körper rollt, der Ellbogen geht hoch, die Beine schlagen, geatmet wird bei jedem zweiten Zug zur Seite. Das Tempo passt zu den Zügen, dazu Spritzer, Schaum und leises Plätschern
 - **Neue Laufbewegung (0.57.0)**: Gehen, Joggen, Rennen und Sprinten sind komplett neu. Die Füße stehen beim Auftreten wirklich fest am Boden (kein Rutschen mehr), rollen über Ferse und Ballen ab, Hüfte, Schultern, Arme und Kopf schwingen natürlich mit. Im Stehen verlagert die Figur ihr Gewicht und atmet, sie lehnt sich beim Beschleunigen, Bremsen und in Kurven, springt ab und federt Landungen in den Knien ab. An Schrägen, Bordsteinen und Stufen passen sich die Füße an, und Hemd oder Jacke rutschen beim Rennen glatt über den Oberschenkel
 - **Halsansatz (0.56.1)**: Kopf und Hals gehen jetzt bei jeder Gesichts- und Körperform und jedem Hautton ohne Kante und ohne Farbunterschied ineinander über
 - **Charakter-App (0.56.0)**: Im Handy gibt es die neue App **Charakter**, mit der du deine Figur kostenlos gestaltest
@@ -496,6 +497,7 @@ js/charapp.js       Handy-App „Charakter“: Reiter, Regler, Zufall, Rückgän
 js/charstudio.js    Fotostudio dazu: Podest, Licht, Kamera, Drehen und Zoomen der echten Figur
 js/figrig.js        Überträgt alle Bewegungen des Spiels auf die Knochen der neuen Figur, Hände greifen zu
 js/gang.js          Gehen, Rennen, Stehen, Springen und Landen der Spielfigur (Füße stehen fest am Boden)
+js/schwimmen.js     Wassertreten, Brustschwimmen und Kraulen der Spielfigur
 figur/              Netze (.fig) und Bilder (.webp) der Spielfigur
 werkzeug/figur/     Skripte, mit denen diese Dateien entstehen (braucht das Spiel nicht)
 js/fader.js         Kurze Schwarzblende beim Betreten großer Innenräume

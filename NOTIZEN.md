@@ -900,6 +900,18 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - **Saum**: `saumL`/`saumR` sind zwei Hilfsgelenke am Oberschenkel (nur in kopf.fig, siehe export.py). Beugt sich die Hüfte, schiebt der FigRig
   sie nach vorn – sonst staucht sich das Hemd in der Leiste.
 
+### Schwimmen (0.58.0, js/schwimmen.js)
+
+- **Drei Bewegungen als Tabellen** über einen Zug: Wassertreten (gerechnet), `BRUST_*`, `KRAUL_HAND`. `lie` mischt aufrecht/gestreckt, `crawl`
+  Brust/Kraulen. Hände sind Punkte relativ zur Schulter (x außen, y Richtung Kopf, z vor dem Körper) mit Finger-, Handflächen- und Ellbogenrichtung.
+- **Arme**: `arm.zug` ist ein zweites Greifziel neben `arm.grip` (Waffen, Lenker). `FigRig.reach(…, frei)` richtet dabei Oberarm und Ellbogen ganz
+  neu aus, weil kürzeste Drehungen bei Armen über dem Kopf verdrehen. Nach dem Schwimmen läuft `zug.w` in `fade()` aus.
+- **Beine und Hüfte**: `rig.schwimm` (`fest`, je Fuß `streck`/`aus`). `fest` hält die Hüfte an ihrem Platz, sonst richtet sie sich nach den Füßen.
+- **Höhe**: `tief` = Wasseroberfläche über dem Fußpunkt. Die Tabelle legt die Hüfte so tief unter Wasser wie angegeben; der Fußpunkt selbst
+  (Kamera, Kollision) bewegt sich wie früher in `updateSwim`. Der Körper liegt bewusst hoch, denn unter Wasser sieht man im Spiel wenig.
+- **Tempo** pulsiert mit `swim.tempo()`; Spritzer über `player.onStroke` → `fx.stroke()`, Geräusch in `ambience.steps()` (`player.strokes`).
+- Die einfache Ersatzfigur (Figur nicht geladen) nutzt weiter `poseSwim`. Haltungen im Fotomodus gibt es im Wasser nicht.
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

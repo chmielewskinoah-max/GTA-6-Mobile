@@ -590,6 +590,16 @@ export class Ambience {
   steps() {
     const P = this.player;
     if (this.carCtl.state !== 'foot' || !P.onGround || !P.rig) return;
+    if (P.swimming) { // Schwimmzüge plätschern leise
+      if (P.strokes === this.stroke || !this.ready()) return;
+      this.stroke = P.strokes;
+      const { G } = this;
+      const t = G.ctx.currentTime + 0.005;
+      const v = L.STEP * rnd(0.7, 1);
+      SHOTS.noise(G, G.inside, t, { f: rnd(700, 950), f2: rnd(300, 420), v, len: 0.26, a: 0.03, q: 0.7, buf: 'pink' });
+      SHOTS.noise(G, G.inside, t + rnd(0.04, 0.1), { f: rnd(1500, 2300), f2: 900, v: v * 0.35, len: 0.14, a: 0.02, q: 1.1 });
+      return;
+    }
     const k = Math.floor(P.rig.anim.phase / Math.PI + 0.35);
     if (k === this.step) return;
     this.step = k;

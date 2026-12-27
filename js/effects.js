@@ -833,6 +833,26 @@ export class Effects {
     }
   }
 
+  /** Schwimmzug: kleine Spritzer und etwas Schaum, der auf dem Wasser liegen bleibt (vx, vz = Fahrt der Figur) */
+  stroke(x, y, z, k = 1, vx = 0, vz = 0) {
+    const n = Math.round(4 + k * 7);
+    for (let i = 0; i < n; i++) {
+      const a = rnd() * Math.PI * 2;
+      const v = 0.3 + rnd() * 0.7;
+      this.soft.emit({
+        x: x + (rnd() - 0.5) * 0.22, y: y + 0.02, z: z + (rnd() - 0.5) * 0.22,
+        vx: vx * 0.5 + Math.cos(a) * v, vy: (0.7 + rnd() * 1.3) * (0.6 + 0.6 * k), vz: vz * 0.5 + Math.sin(a) * v,
+        life: 0.4 + rnd() * 0.25, s0: 0.05 + 0.05 * k, s1: 0.2 + 0.16 * k, c0: COL.waterEnd, c1: COL.water, a: 0.55, drag: 0.8, acc: -9.8, gy: y - 0.05, fade: 0.04,
+      });
+    }
+    for (let i = 0; i < 3; i++) {
+      this.soft.emit({
+        x: x + (rnd() - 0.5) * 0.35, y: y + 0.03, z: z + (rnd() - 0.5) * 0.35, vx: vx * 0.12, vy: 0, vz: vz * 0.12,
+        life: 0.9 + rnd() * 0.7, s0: 0.14 + 0.1 * k, s1: 0.5 + 0.35 * k, c0: COL.waterEnd, c1: COL.water, a: 0.24, drag: 1.5, acc: 0, gy: y - 1, fade: 0.12,
+      });
+    }
+  }
+
   /** Blätter (Hecke) */
   leaves(x, y, z, n = 14, color = 0x3f6a2e) {
     _c.set(color);

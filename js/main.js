@@ -62,7 +62,7 @@ import { Festive } from './festive.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.57.0 · Laufen';
+const VERSION = '0.58.0 · Schwimmen';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 
@@ -443,6 +443,7 @@ apartment.news = () => messages.news();
   if (v) SPOTS.viewpoint = { x: v.cx, z: v.cz, name: 'Aussichtspunkt' };
 }
 player.onSplash = carCtl.onSplash = (x, y, z, k) => fx.splash(x, y, z, k);
+player.onStroke = (x, y, z, k, vx, vz) => fx.stroke(x, y, z, k, vx, vz);
 carCtl.onDrown = () => survival.flash('🌊 Dein Auto ist abgesoffen – ab ans Ufer! Gegen die Kaimauer schwimmen, um hinaufzuklettern.', 4);
 traffic.damage.onExplode = (c) => {
   const p = player.position;

@@ -176,6 +176,7 @@ export class Survival {
   }
 
   throwPlayer(vx, vy, vz, spin, lieFor) {
+    if (this.player.swimming) this.player.stopSwim();
     const obj = this.player.object;
     obj.rotation.order = 'YXZ';
     const rd = Rag.launch(obj, this.player.rig, this.player.heading, { vx, vy, vz, spin, dead: this.dead, axial: (rnd() - 0.5) * 2 });
