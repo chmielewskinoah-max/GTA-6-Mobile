@@ -169,6 +169,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Neue Laufbewegung (0.57.0)**: Gehen, Joggen, Rennen und Sprinten sind komplett neu. Die Füße stehen beim Auftreten wirklich fest am Boden (kein Rutschen mehr), rollen über Ferse und Ballen ab, Hüfte, Schultern, Arme und Kopf schwingen natürlich mit. Im Stehen verlagert die Figur ihr Gewicht und atmet, sie lehnt sich beim Beschleunigen, Bremsen und in Kurven, springt ab und federt Landungen in den Knien ab. An Schrägen, Bordsteinen und Stufen passen sich die Füße an, und Hemd oder Jacke rutschen beim Rennen glatt über den Oberschenkel
 - **Halsansatz (0.56.1)**: Kopf und Hals gehen jetzt bei jeder Gesichts- und Körperform und jedem Hautton ohne Kante und ohne Farbunterschied ineinander über
 - **Charakter-App (0.56.0)**: Im Handy gibt es die neue App **Charakter**, mit der du deine Figur kostenlos gestaltest
   - Frisur und Haarfarbe, Bart, Hautton, Augenfarbe, Gesichtsform und Körperbau – jede Änderung ist sofort an der Figur zu sehen und wird gespeichert
@@ -494,6 +495,7 @@ js/figur.js         Realistische Spielfigur: Dateien laden, Haut, Haare, Stoffe,
 js/charapp.js       Handy-App „Charakter“: Reiter, Regler, Zufall, Rückgängig, Speichern
 js/charstudio.js    Fotostudio dazu: Podest, Licht, Kamera, Drehen und Zoomen der echten Figur
 js/figrig.js        Überträgt alle Bewegungen des Spiels auf die Knochen der neuen Figur, Hände greifen zu
+js/gang.js          Gehen, Rennen, Stehen, Springen und Landen der Spielfigur (Füße stehen fest am Boden)
 figur/              Netze (.fig) und Bilder (.webp) der Spielfigur
 werkzeug/figur/     Skripte, mit denen diese Dateien entstehen (braucht das Spiel nicht)
 js/fader.js         Kurze Schwarzblende beim Betreten großer Innenräume

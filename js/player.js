@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { LUCAS, buildTemplate, instantiate, animateRig } from './character.js';
 import { Figur } from './figur.js';
 import { FigRig } from './figrig.js';
+import { Gang } from './gang.js';
 
 const RUN_SPEED = 6.5;      // Joystick voll ausgelenkt
 const SPRINT_SPEED = 10.5;
@@ -68,6 +69,7 @@ export class Player {
     const { root } = this.rig;
     root.add(fig);
     this.figRig = new FigRig(this.rig, fig);
+    this.gang = new Gang(this.rig, this.figRig);
     root.material = new THREE.MeshBasicMaterial({ visible: false });
     root.castShadow = false;
     this.fig = fig;
@@ -249,7 +251,7 @@ export class Player {
     // ganz setzen (nicht nur y): nach dem Hinfallen dürfen keine Kipp-Winkel übrig bleiben
     this.object.rotation.set(0, this.heading, 0);
 
-    this.animate(dt, hSpeed);
+    this.animate(dt, hSpeed, world);
   }
 
   // ---------- Schwimmen
@@ -367,7 +369,22 @@ export class Player {
     }
   }
 
-  animate(dt, speed) {
-    animateRig(this.rig, dt, speed, this.onGround, RUN_SPEED);
+  /** Gehen, Laufen, Stehen, Springen. Ohne world (Treppe am Jet) läuft die Figur mit speed geradeaus. */
+  animate(dt, speed, world = null) {
+    if (!this.gang) return animateRig(this.rig, dt, speed, this.onGround, RUN_SPEED);
+    const p = this.position;
+    const o = this.gangIn || (this.gangIn = {});
+    let vx = 0;
+    let vz = speed;
+    if (world) {
+      const s = Math.sin(this.heading);
+      const c = Math.cos(this.heading);
+      vx = this.velocity.x * c - this.velocity.z * s;
+      vz = this.velocity.x * s + this.velocity.z * c;
+      this.groundFn ||= (x, z) => this.supportBelow(this.groundWorld, x, z, this.position.y + 0.45);
+      this.groundWorld = world;
+    }
+    Object.assign(o, { onGround: this.onGround, vy: this.velocity.y, heading: this.heading, x: p.x, y: p.y, z: p.z, ground: world && !this.standCar ? this.groundFn : null, still: this.aimHeading !== null });
+    this.gang.update(dt, vx, vz, o);
   }
 }

@@ -31,6 +31,7 @@ export class FigRig {
     this.level = 0.5;   // wie sehr sich der Fuß waagerecht hält (0 = starr am Schienbein, 1 = immer flach)
     this.point = 0;     // Fuß strecken (Schwimmen)
     this.spread = 0;    // Beine etwas auseinander (Ski)
+    this.scale = SCALE;
     this.side = {};
     for (const [s, sg] of [['L', 1], ['R', -1]]) {
       this.side[s] = {
@@ -87,12 +88,16 @@ export class FigRig {
     const { rig, fig } = this;
     const B = fig.bone;
     const base = rig.base || ID;
+    const W = this.walking();
     // ---- Körper: Hüfte, Bauch, Brust, Hals, Kopf
     _hip.copy(base).multiply(rig.hips.quaternion);
+    if (W?.lean) _hip.multiply(_q.setFromAxisAngle(Z, W.lean));
     _up.copy(_hip).multiply(rig.upper.quaternion);
     _hd.copy(_up).multiply(rig.head.quaternion);
+    if (W) _hd.multiply(_q.setFromAxisAngle(X, W.headX)).multiply(_q.setFromAxisAngle(Z, -W.lean * 0.6));
     // das Becken geht ein Stück mit dem Oberkörper mit, der Bauch vermittelt
     const pel = _q2.copy(ID).slerp(rig.upper.quaternion, 0.12).premultiply(_hip);
+    if (W) pel.multiply(_q.setFromAxisAngle(Y, W.yaw * W.b)).multiply(_q.setFromAxisAngle(Z, W.roll * W.b));
     _bel.copy(pel).slerp(_up, 0.5);
     B.hips.quaternion.copy(pel);
     this.local(B.upper, pel, _bel);
@@ -115,8 +120,17 @@ export class FigRig {
       const tilt = Math.asin(clamp(-_a.y, -1, 1)); // + = Spitze nach unten
       const lift = clamp(-tilt * this.level, -0.9, 0.6) + this.point;
       S.ft.copy(S.kn).multiply(_q.setFromAxisAngle(X, lift));
+      if (W) this.step(S, W, W[s], leg, pel, base);
+      B[`toe${s}`].quaternion.setFromAxisAngle(X, W ? -W[s].toe * W.b : 0);
       this.local(B[`thigh${s}`], pel, S.th);
       this.local(B[`knee${s}`], S.th, S.kn);
+      // Hemd und Jacke: vorn wird der Weg über die gebeugte Hüfte kürzer, der Saum rutscht am Oberschenkel nach vorn
+      const hem = B[`saum${s}`];
+      if (hem) {
+        _a.copy(DOWN).applyQuaternion(_q.copy(pel).invert().multiply(S.th));
+        const fl = clamp(Math.atan2(_a.z, -_a.y), -0.6, 1.7);
+        hem.position.set(0, -fl * (fl > 0 ? 0.115 : 0.05), Math.max(0, fl) * 0.012);
+      }
       this.local(B[`foot${s}`], S.kn, S.ft);
       // tiefster Punkt: altes Gerüst und neue Figur
       _a.copy(THIGH).applyQuaternion(S.th).add(_b.copy(SHIN).applyQuaternion(S.kn));
@@ -127,6 +141,10 @@ export class FigRig {
     }
     const hp = rig.hips.position;
     B.hips.position.set(hp.x / SCALE, (hp.y + low0) / SCALE - low1, hp.z / SCALE);
+    if (W) {
+      B.hips.position.lerp(this.pelvis(W, _a), W.b);
+      this.mark(W);
+    }
 
     // ---- Arme
     // Brustkorb-Ursprung in Wurzel-Koordinaten der Figur
@@ -138,9 +156,10 @@ export class FigRig {
       const S = this.side[s];
       const arm = s === 'L' ? rig.armL : rig.armR;
       S.sh.copy(_up).multiply(arm.shoulder.quaternion);
-      S.el.copy(S.sh).multiply(arm.elbow.quaternion);
       const g = arm.grip;
       const w = g ? g.w : 0;
+      if (W) S.sh.multiply(_q.setFromAxisAngle(Y, (s === 'L' ? W.drallL : W.drallR) * (1 - w)));
+      S.el.copy(S.sh).multiply(arm.elbow.quaternion);
       // Schlüsselbein: hebt sich mit dem Arm und geht nach vorn mit
       _d.copy(DOWN).applyQuaternion(arm.shoulder.quaternion);
       const up = clamp(Math.acos(clamp(-_d.y, -1, 1)) - 0.5, 0, 2) * 0.24;
@@ -165,6 +184,63 @@ export class FigRig {
       S.sole.position.copy(S.ankle).add(B.hips.position).add(_b.set(0, S.heel.y, 0).applyQuaternion(S.ft)).multiplyScalar(SCALE);
       S.sole.quaternion.copy(S.kn);
     }
+  }
+
+  /**
+   * Vorgabe von gang.js (rig.walk): Füße stehen an festen Punkten, Knie und Hüfte ergeben sich daraus.
+   * Sie gilt nur, solange niemand anders die Beine des Spielgerüsts bewegt (Einsteigen, Ski, Hinfallen …).
+   */
+  walking() {
+    const W = this.rig.walk;
+    if (!W || !W.on) return null;
+    const { legL, legR } = this.rig;
+    const M = W.mark;
+    let d = 0;
+    [legL, legR].forEach((l, i) => { d += Math.abs(l.thigh.rotation.x - M[i * 3]) + Math.abs(l.thigh.rotation.z - M[i * 3 + 1]) + Math.abs(l.knee.rotation.x - M[i * 3 + 2]); });
+    if (d < 2e-3) return W;
+    W.on = false;
+    return null;
+  }
+
+  mark(W) {
+    const { legL, legR } = this.rig;
+    [legL, legR].forEach((l, i) => { W.mark[i * 3] = l.thigh.rotation.x; W.mark[i * 3 + 1] = l.thigh.rotation.z; W.mark[i * 3 + 2] = l.knee.rotation.x; });
+  }
+
+  pelvis(W, out) {
+    return out.set(W.px, W.y + (this.rig.hips.position.y - W.hy), W.pz).divideScalar(SCALE).sub(_s.set(0, this.side.L.hipV.y, 0));
+  }
+
+  /** Ein Bein so beugen, dass der Knöchel an der vorgegebenen Stelle ist */
+  step(S, W, F, leg, pel, base) {
+    const f = _hw.copy(base).multiply(_q.setFromAxisAngle(Y, F.yaw * 0.6));
+    // Ziel aus Sicht der Hüfte
+    const t = _p.copy(F.p).divideScalar(SCALE).applyQuaternion(base).sub(this.pelvis(W, _d)).sub(_a.copy(S.hipV).applyQuaternion(pel)).applyQuaternion(_q.copy(f).invert());
+    const u = S.thighV;
+    const v = S.shinV;
+    const A = u.y * v.y + u.z * v.z;
+    const N = u.z * v.y - u.y * v.z;
+    const M = (t.lengthSq() - u.lengthSq() - v.lengthSq()) / 2 - u.x * v.x;
+    const k = Math.max(0.01, Math.atan2(N, A) + Math.acos(clamp(M / Math.hypot(A, N), -1, 1)));
+    const ck = Math.cos(k);
+    const sk = Math.sin(k);
+    const cx = u.x + v.x;
+    const cy = u.y + v.y * ck - v.z * sk;
+    const cz = u.z + v.y * sk + v.z * ck;
+    const z = Math.atan2(-cy, cx) - Math.acos(clamp(t.x / Math.hypot(cx, cy), -1, 1));
+    const x = Math.atan2(t.z, t.y) - Math.atan2(cz, cx * Math.sin(z) + cy * Math.cos(z));
+    const a = Math.atan2(Math.sin(x), Math.cos(x));
+    _hl.copy(f).multiply(_q.setFromAxisAngle(X, a)).multiply(_q.setFromAxisAngle(Z, z));
+    if (W.b >= 1) S.th.copy(_hl); else S.th.slerp(_hl, W.b);
+    _hl.multiply(_q.setFromAxisAngle(X, k));
+    if (W.b >= 1) S.kn.copy(_hl); else S.kn.slerp(_hl, W.b);
+    _hl.copy(f).multiply(_q.setFromAxisAngle(Y, F.yaw * 0.4)).multiply(_q.setFromAxisAngle(X, -F.pitch));
+    if (W.b >= 1) {
+      S.ft.copy(_hl);
+      // zurück ans Spielgerüst, damit andere Bewegungen von hier aus weitergehen
+      leg.thigh.rotation.set(a, 0, z);
+      leg.knee.rotation.x = k;
+    } else S.ft.slerp(_hl, W.b);
   }
 
   /**

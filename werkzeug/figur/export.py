@@ -24,6 +24,7 @@ def write(path, parts, **meta):
         H.append(h)
     j = json.dumps({'parts': H, **meta}, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4)
     open(f'{Z}/{path}', 'wb').write(b'OCF1' + struct.pack('<I', len(j)) + j + bytes(b)); print(path, round((len(j) + len(b)) / 1024), 'KB', [(h['name'], h['n'], h['attr']['index'][3] // 3) for h in H])
+SAUM = ['saumL', 'saumR']; NB = len(rig.BONES)   # Hilfsgelenke am Oberschenkel: der vordere Saum von Hemd und Jacke rutscht darauf beim Beugen nach vorn (figrig.js)
 def skinw(W): i, w = rig.top4(W); w = np.round(w * 255); w[:, 0] += 255 - w.sum(1); return i, w
 def merge(L):
     out = {k: [] for k in L[0]}; b = 0
@@ -87,8 +88,8 @@ def kopf():
                 for k, d in dens.items(): q['m_' + k] = np.clip(d[p['src']], 0, 1.7) * 150
             L.append(q)
         out.append({'name': nm, **merge(L)})
-    g = lambda b: {'joints': np.round(b.joint, 5).tolist()}
-    write('kopf.fig', out, bones=rig.BONES, parent=rig.PARENT, arm=rig.ARM, elb=rig.ELB, leg=rig.LEG, formen=list(MF), auge=[E.tolist(), J['eye.R'][0].tolist()], **g(B), koerper={k: g(rig.Body(recbody(**w)))['joints'] for k, w in MB.items()})
+    g = lambda b: {'joints': (lambda j: j + [j[IX('thighL')], j[IX('thighR')]])(np.round(b.joint, 5).tolist())}
+    write('kopf.fig', out, bones=rig.BONES + SAUM, parent=list(rig.PARENT) + [IX('thighL'), IX('thighR')], arm=rig.ARM, elb=rig.ELB, leg=rig.LEG, formen=list(MF), auge=[E.tolist(), J['eye.R'][0].tolist()], **g(B), koerper={k: g(rig.Body(recbody(**w)))['joints'] for k, w in MB.items()})
     kd = cKDTree(v[B.bid]); ohr = np.maximum(skin.zone('ears/l-ear-scale-incr'), skin.zone('ears/r-ear-scale-incr'))[B.bid]
     def ohrfrei(a):   # keine Strähnen quer durch die Ohren
         t = np.asarray(a['index']).reshape(-1, 3); p = np.asarray(a['position']); pc = np.arange(len(p))
@@ -137,6 +138,7 @@ def griff():
             a = g('finger2-1') - g('finger5-1'); a /= np.linalg.norm(a); F_ = f - w; F_ -= a * (F_ @ a); F_ /= np.linalg.norm(F_); _GB['m'][s] = {'p': (m - w).round(4).tolist(), 'a': a.round(4).tolist(), 'f': F_.round(4).tolist()}
         print('  Griff', _GB['m'])
     return _GB
+YA, YB = [float(x) for x in os.environ.get('SAUMY', '.86,1.16').split(',')]
 def outfit(look, P, F, T):
     for p in P:
         if p['name'] in ('jeans', 'cargo', 'chino', 'shorts'): p['attr'] = beine(p['attr'])
@@ -155,7 +157,7 @@ def outfit(look, P, F, T):
         if p['name'] in ('tee', 'businesshemd'): a, _ = keep(a, pieces(a) > 160)
         if p['name'] == 'kragen': a = {**a, 'color': np.maximum(a['color'], .74)}
         if oben(p):   # lose Säume gehen mit den Oberschenkeln mit, damit die Hose nicht durchsticht
-            W = dense(a['skinIndex'], a['skinWeight']); y = a['position'][:, 1]; dd, i = HK.query(a['position'], 8); w = 1 / (dd + .01); w /= w.sum(1)[:, None]; k = (1 - sm_(y, .93, 1.05)) * (1 - W[:, [IX(b) for b in ('shoulderL', 'elbowL', 'handL', 'shoulderR', 'elbowR', 'handR')]].sum(1).clip(0, 1)) * .92; W = W * (1 - k)[:, None] + (HW[i] * w[..., None]).sum(1) * k[:, None]; si, sw = rig.top4(W); a = {**a, 'skinIndex': si, 'skinWeight': sw}
+            W = dense(a['skinIndex'], a['skinWeight']); y = a['position'][:, 1]; dd, i = HK.query(a['position'], 8); w = 1 / (dd + .004) ** 2; w /= w.sum(1)[:, None]; k = (1 - sm_(y, .98, 1.11)) * (1 - W[:, [IX(b) for b in ('shoulderL', 'elbowL', 'handL', 'shoulderR', 'elbowR', 'handR')]].sum(1).clip(0, 1)); W = W * (1 - k)[:, None] + (HW[i] * w[..., None]).sum(1) * k[:, None]; W = np.hstack([W, np.zeros((len(W), 2))]); TL, TR = IX('thighL'), IX('thighR'); t = W[:, TL] + W[:, TR]; vz = a['position'][:, 2] - B.joint[TL][2]; t2 = (1 - sm_(y, YA, YB)) * k.clip(.001) ** .5; q_ = sm_(vz, .0, .08); W *= ((1 - t * (1 - q_) - np.minimum(t2, 1) * q_) / (1 - t).clip(1e-4))[:, None]; t = t * (1 - q_) + t2 * q_; s = sm_(a['position'][:, 0], -.05, .05); v_ = sm_(a['position'][:, 2] - B.joint[TL][2], -.01, .08); W[:, TL] = t * s * (1 - v_); W[:, TR] = t * (1 - s) * (1 - v_); W[:, NB] = t * s * v_; W[:, NB + 1] = t * (1 - s) * v_; si, sw = rig.top4(W); a = {**a, 'skinIndex': si, 'skinWeight': sw}
         N = len(a['position']); r = g.get('rep', [1, 1]); col = a['color'][:, 0]; e = np.clip(a['edge'] * 1000 * 5, 0, 255); ao = np.clip(col, 0, 1.6)
         L.append({'position': a['position'], 'normal': a['normal'], 'uv': a['uv'] * np.array(r), 'index': a['index'], 'skinIndex': a['skinIndex'], 'skinWeight': skw(a['skinWeight']), 'stoff': np.stack([np.full(N, ml.index(p['mat'])), ao * 150, e, np.zeros(N)], 1), **{'d_' + k: bodyd(a['position'], b) for k, b in zip(MB, BV)}})
     M = []

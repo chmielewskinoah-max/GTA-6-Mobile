@@ -887,6 +887,18 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
   Körper), und die gemalten Schatten und Rötungen des Kopfes laufen zur Naht hin aus (`nah` in skin.py) – sonst sieht man eine Kante.
 - Weitere Apps: Eintrag in `APPS` (phone.js) plus Methode `v_<name>()`; unbekannte `data-do` gehen an `CharApp.click()`.
 
+### Laufen, Stehen, Springen (0.57.0, js/gang.js)
+
+- **Nur die Spielfigur** nutzt `Gang`; Passanten und die einfache Ersatzfigur laufen weiter mit `animateRig` (character.js).
+- **Füße statt Winkel**: `GANG` enthält je Tempo Schrittlänge, Bodenanteil, Fußneigung und die Winkel in der Luft. Der Fuß am Boden
+  bewegt sich genau mit dem Boden; `FigRig.step()` rechnet Hüfte und Knie zurück. Die Vorgabe steht in `rig.walk` (`W`, alles in Metern).
+- **Wer die Beine anders bewegt, gewinnt**: Der FigRig vergleicht die Beinwinkel des Spielgerüsts mit `W.mark`. Hat jemand anders sie
+  gedreht (Einsteigen, Ski, Hinfallen, Fotopose), gilt die Vorgabe nicht mehr. Danach blendet der Gang in 0,16 s wieder ein.
+- **Schrittgeräusche**: `rig.anim.phase` hat dieselbe Bedeutung wie früher (linker Fuß setzt bei 0,65 π auf).
+- **Gelände**: je Bild wird der Boden unter einem Fuß abgefragt (`supportBelow`). Höhensprünge der Figur (Stufen) gleicht `step` weich aus.
+- **Saum**: `saumL`/`saumR` sind zwei Hilfsgelenke am Oberschenkel (nur in kopf.fig, siehe export.py). Beugt sich die Hüfte, schiebt der FigRig
+  sie nach vorn – sonst staucht sich das Hemd in der Leiste.
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.
