@@ -620,7 +620,7 @@ Noch nicht umgesetzt – kommt in den nächsten Updates:
 15. **Kahle Fläche und Häuser zwischen Stadt und Skigebiet** aufwerten, zusammen mit Punkt 14 planen
 
 16. **Hafen zum Selberbedienen** (Wunsch vom 28.12.2026, in dieser Reihenfolge):
-    - **a) Fahren, immer und überall** (Aufwand mittel bis groß, Last kaum): Lkw, Boote und neue Jetskis, ohne Mission
+    - **a) Fahren, immer und überall** (Aufwand mittel bis groß, Last kaum): Lkw, die kleinen Boote im Fischereihafen und neue Jetskis, ohne Mission. Das große Frachtschiff bleibt liegen (Entscheidung des Nutzers)
     - **b) Container und Paletten bewegen** (Aufwand groß, Last kaum): Gabelstapler, Containerheber und Containerbrücke. Vorschlag: allgemein bedienbar, aber mit **festen Stellplätzen** statt freiem Abstellen. Etwa 15 bis 20 Container sind beweglich (der Rest bleibt Kulisse). Abgesetzt wird nur auf markierten Plätzen, auf einem Stapel, auf einem Lkw oder an Deck, der Container rastet dort ein. Ist man weit genug weg, steht alles wieder am Ausgangsort. Nur in der Mission wäre etwa ein Drittel weniger Arbeit, völlig freies Abstellen ein Vielfaches
     - **c) Mission im Hafen**: nutzt dieselben Stellplätze mit festem Ablauf („Container von Platz A auf Lkw B“)
 
