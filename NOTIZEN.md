@@ -1151,6 +1151,12 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - **Panoramastraße**: Gelände darunter 14 cm tiefer (an den Enden 0), getragen wird sie von `net.steigAt` (Fahrbahn und Gehweg). `bandY` interpoliert zwischen den Querschnitten wie das Mesh; der Lotabstand zur Mittellinie allein springt in Kehren.
 - **Brücken** (js/city/bruecken.js): `flussBruecken()` = Linien über dem Fluss, `bruestungAb(x,z)` < 0 = zwischen den Brüstungen. Brüstung und Kaigeländer treffen sich am selben Pfeiler (Schnitt aus `RIVER_HW + GELAENDER` und Brückenrand). Der Gehweg der Mauerbrücken endet unter der Mauer, weil sein polygonOffset sonst als weiße Linie durch die Außenseite scheint.
 
+## 0.78.1: Kaikante
+
+- Der Kopfbalken der Kaimauer steht 14 cm über das Vieleck der Kaifläche hinaus. Dort gab es keinen Boden, sondern nur die Wand-Collider aus fischerei.js (Oberkante `Y − 0,35`) – die Figur sank 35 cm ein. Jetzt liegt auf jeder Kante eine Trittfläche (`solid: false`, `roof`-Funktion) bis +2 cm; `supportAt` gibt selbst 12 cm zu.
+- Am Nordkai ist die Fläche erst nach `AUFFAHRT` (17 m) auf Höhe `KAI`. Alles an der Kante nimmt deshalb `Yx(s)` bzw. `boden(x, z)` (gezeichnete 4-m-Dreiecke), nie `KAI`. Schräge Kanten werden in 1,4-m-Stücke geteilt; die Zufallswerte werden weiter je 12-m-Stück gezogen, damit der übrige Hafen gleich bleibt.
+- `waterLevelAt` (terrain.js) kennt das Meer nur östlich von `coastX − 40`. Buchten weiter westlich brauchen eine eigene Zeile (Nordkai, Fischereibecken), sonst sinkt die Figur dort auf den Grund.
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

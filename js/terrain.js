@@ -322,7 +322,7 @@ export function carveWater(x, z, h) {
 export function waterLevelAt(x, z) {
   if (x > -170) {
     if (x > coastX(z) - 40 || lakeDist(x, z) < 24) return SEA;
-    if (x > 603.8 && z > 286 && z < 340) return SEA; // Ecke des Fischereibeckens: reicht bis an die Kaimauer
+    if (x > 603.8 && z > 246 && z < 340) return SEA; // Nordkai und Ecke des Fischereibeckens: Wasser bis an die Kaimauer
     if (riverDist(x, z) > 24) return null;
     const w = whatAt(x, z); // Fluss oder Brücke darüber
     return w === 2 || w === 4 || z < -106 || x > 640 ? SEA : null;

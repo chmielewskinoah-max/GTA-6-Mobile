@@ -16,7 +16,7 @@ import { buildOldCrane } from './altkran.js';
 import { gutKit } from './stueckgut.js';
 import { buildTanks } from './tanklager.js';
 import { buildStore } from './lagerhalle.js';
-import { CDX, CDZ, HALLE } from './hafenplan.js';
+import { CDX, CDZ, HALLE, aufDreiecken, kaiGrund } from './hafenplan.js';
 import { frame, STEIN } from './sights.js';
 
 // Hafen: Kaimauer mit Kopfbalken, Fendern, Reifen, Pollern, Rettungsringen und Leitern; dazu Kräne, Container,
@@ -100,9 +100,11 @@ function quay(kit, T, b) {
   // gleiche Ecken für alle Streifen des Kopfbalkens (auf Gehrung)
   const O = { 14: shrink(P, -0.14), 8: shrink(P, -0.08), '-22': shrink(P, 0.22), '-75': shrink(P, 0.75) };
   const ALGE = tone(FARBE.beton, 0.5);
+  // Boden, wie er gezeichnet ist: Am Nordkai steigt die Fläche erst noch auf die Höhe KAI an
+  const boden = aufDreiecken((x, z) => kaiGrund(H, x, z) + CURB);
 
   // Leitern je Kante (Stelle in Teilen der Länge)
-  const LEITER = { '650,266': [0.5], '622,287': [0.4], '604,300': [0.42, 0.86], '688,304': [0.5], '688,330': [0.22, 0.72], '604,328': [0.36, 0.86], '604,378': [0.5], '668,378': [0.3], '668,420': [0.5], '604,420': [0.3, 0.75], '604,472': [0.027, 0.945], '712,472': [0.5], '712,506': [0.3, 0.75] };
+  const LEITER = { '650,266': [0.5], '622,287': [0.4], '604,300': [0.42, 0.86], '688,304': [0.5], '688,330': [0.22, 0.72], '604,328': [0.134, 0.86], '604,378': [0.5], '668,378': [0.3], '668,420': [0.5], '604,420': [0.3, 0.75], '604,472': [0.027, 0.945], '712,472': [0.5], '712,506': [0.3, 0.75] };
   const near = (p) => Object.entries(LEITER).find(([k]) => { const [x, z] = k.split(',').map(Number); return Math.hypot(p[0] - x, p[1] - z) < 1.5; });
 
   for (const e of E) {
@@ -114,32 +116,39 @@ function quay(kit, T, b) {
     const hits = [...alt, ...LIEGEPLATZ.filter((b) => b.s === pier).map((b) => (Math.abs(b.leiter - e.p[0]) / Math.abs(e.q[0] - e.p[0])) * e.l)];
     const steg = e.p[0] === 604 && Math.abs(e.p[1] - 328) < 1 ? [STEG.z0 - 328, STEG.treppe - 328] : null; // Treppe zum Bootssteg
     const frei = (s, r = 1.7, H = hits) => s > 0.8 && s < e.l - 0.8 && H.every((h) => Math.abs(h - s) > r) && !(steg && s > steg[0] - 0.7 && s < steg[1] + 0.9);
+    const Yx = (s) => { const p = e.at(s, -0.05); return Math.max(top(p), boden(p[0], p[1])); }; // Oberkante: folgt am Nordkai der gezeichneten Schräge
+    const schief = Math.max(...[0, 0.25, 0.5, 0.75, 1].map((t) => Math.abs(Yx(e.l * t) - KAI))) > 0.01;
     for (let k = 0; k < n; k++) {
-      const s0 = (e.l * k) / n; const s1 = (e.l * (k + 1)) / n; const m = e.at((s0 + s1) / 2, -1); B.at(m[0], m[1]);
-      const a = e.at(s0); const c = e.at(s1); const ya = top(a); const yc = top(c); const u0 = s0 / 4 + e.i * 0.37;
-      const c0 = tone(FARBE.beton, rnd(0.94, 1.05));
+      const c0 = tone(FARBE.beton, rnd(0.94, 1.05)); const K = tone(FARBE.kante, rnd(0.95, 1.04)); const gelb = tone(FARBE.gelb, rnd(0.9, 1.05));
+      const mal = schief ? Math.ceil(e.l / n / 1.4) : 1; // schräge Stücke fein unterteilt
+      for (let i = 0; i < mal; i++) stueck((e.l * (k + i / mal)) / n, (e.l * (k + (i + 1) / mal)) / n, c0, K, gelb, k && !i);
+    }
+    function stueck(s0, s1, c0, K, gelb, fuge) {
+      const m = e.at((s0 + s1) / 2, -1); B.at(m[0], m[1]);
+      const a = e.at(s0); const c = e.at(s1); const ya = Yx(s0); const yc = Yx(s1); const u0 = s0 / 4 + e.i * 0.37;
       // Mauer: unter Wasser, Wasserkante, oben
       const wall = (name, y0, y1, vy, col, o = {}) => T.face(name, V(c, y0), V(a, y0), V(a, typeof y1 === 'number' ? y1 : y1[0]), V(c, typeof y1 === 'number' ? y1 : y1[1]), col, { u0, vy, ...o });
       wall('kaiu', TIEF, -6.0, -10, ALGE); wall('kaiu', -6.0, -2.02, -6.02, c0); wall('kai', -2.02, [ya - 0.85, yc - 0.85], -2.02, c0);
       // Kopfbalken
       const ring = (Q, q, y0, y1) => { const A = mix(O[Q], s0); const C = mix(O[Q], s1); const A2 = mix(O[q], s0); const C2 = mix(O[q], s1); return [V(C, yc + y0), V(A, ya + y0), V(A2, ya + y1), V(C2, yc + y1)]; };
-      const K = tone(FARBE.kante, rnd(0.95, 1.04));
       T.face('beton', V(c, yc - 0.85), V(a, ya - 0.85), V(mix(O[14], s0), ya - 0.85), V(mix(O[14], s1), yc - 0.85), tone(K, 0.6));
       T.face('beton', ...ring(14, 14, -0.85, -0.07), K, { u0 });
       T.face('stahl', ...ring(14, 8, -0.07, 0.012), FARBE.gelb, { u0 });
-      T.face('stahl', ...ring(8, '-22', 0.012, 0.014), tone(FARBE.gelb, rnd(0.9, 1.05)), { u0, key: 'hB' });
+      T.face('stahl', ...ring(8, '-22', 0.012, 0.014), gelb, { u0, key: 'hB' });
       T.face('beton', ...ring('-22', '-75', 0.012, 0.012), K, { u0, key: 'hB' });
-      if (k) { const j = e.at(s0, 0.143); T.block('stahl', j[0], j[1], e.u[0], e.u[1], 0.03, 0.01, ya - 0.85, ya - 0.07, FARBE.schwarz, { key: 'hDH' }); } // Dehnfuge
+      if (fuge) { const j = e.at(s0, 0.143); T.block('stahl', j[0], j[1], e.u[0], e.u[1], 0.03, 0.01, ya - 0.85, ya - 0.07, FARBE.schwarz, { key: 'hDH' }); } // Dehnfuge
     }
     const yq = Math.min(top(e.p), top(e.q));
     const wn = [e.n[0], 0, e.n[1]];
-    const Yx = (s) => top(e.at(s));
     const bei = (s, o, y) => { const p = e.at(s, o); return [p[0], y, p[1]]; };
     const at = (s) => { const p = e.at(s, -1); B.at(p[0], p[1]); };
 
+    // Trittfläche bis an den Rand des Kopfbalkens (er steht 14 cm vor; supportAt gibt selbst 12 cm zu)
+    colliders.push(polyCollider([e.at(-0.02, -0.6), e.at(-0.02, 0.02), e.at(e.l + 0.02, 0.02), e.at(e.l + 0.02, -0.6)], KAI - 2, KAI, { solid: false, cam: false, roof: (x, z) => top(e.at(Math.max(0, Math.min(e.l, (x - e.p[0]) * e.u[0] + (z - e.p[1]) * e.u[1])), -0.05)) }));
+
     // Leitern
     for (const s of hits) {
-      const p = e.at(s, 0.36); addLadder(p[0], p[1], e.n[0], e.n[1], SEA - 1.7, KAI, { nass: SEA + 0.35, tief: 0.36 });
+      const p = e.at(s, 0.36); addLadder(p[0], p[1], e.n[0], e.n[1], SEA - 1.7, Yx(s), { nass: SEA + 0.35, tief: 0.36 });
     }
     if (e.p[0] < 560 || e.q[0] < 560 || e.p[1] > 505 && e.q[1] > 507) continue; // Landseite: keine Poller und Fender
 
@@ -147,8 +156,10 @@ function quay(kit, T, b) {
     const pol = 8.6;
     for (let s = pol / 2; s < e.l; s += pol) {
       if (!frei(s, 1.3)) continue;
-      const p = e.at(s, -0.62); at(s); bollard(T, p[0], p[1], KAI, e.u); (live.sitz ||= []).push([p[0], KAI + 0.62, p[1]]);
-      colliders.push({ minX: p[0] - 0.26, maxX: p[0] + 0.26, minZ: p[1] - 0.26, maxZ: p[1] + 0.26, minY: KAI - 1, maxY: KAI + 0.62, cam: false });
+      const p = e.at(s, -0.62); at(s);
+      const y = boden(p[0], p[1]);
+      bollard(T, p[0], p[1], y, e.u); (live.sitz ||= []).push([p[0], y + 0.62, p[1]]);
+      colliders.push({ minX: p[0] - 0.26, maxX: p[0] + 0.26, minZ: p[1] - 0.26, maxZ: p[1] + 0.26, minY: y - 1, maxY: y + 0.62, cam: false });
     }
     const kran = e.p[0] === 604 && Math.abs(e.p[1] - 472) < 1; // Schiffsseite des Containerpiers
     const fisch = e.p[0] === 688 && Math.abs(e.p[1] - 330) < 1; // Innenseite des Fischerpiers
@@ -184,13 +195,13 @@ function quay(kit, T, b) {
     hits.forEach((s, k) => {
       at(s);
       const side = s > e.l / 2 ? -1 : 1;
-      if (e.l > 20 && k % 2 === 0) { const p = e.at(s + side * 1.9, -1.15); lifebuoy(T, p[0], p[1], KAI, e.n); colliders.push({ minX: p[0] - 0.1, maxX: p[0] + 0.1, minZ: p[1] - 0.1, maxZ: p[1] + 0.1, minY: KAI - 1, maxY: KAI + 1.9, cam: false }); }
-      T.decal('leiter', bei(s, 0.145, KAI - 0.42), [-e.u[0], 0, -e.u[1]], [0, 1, 0], 0.5, 0.5);
+      if (e.l > 20 && k % 2 === 0) { const p = e.at(s + side * 1.9, -1.15); const y = boden(p[0], p[1]) - 0.01; lifebuoy(T, p[0], p[1], y, e.n); colliders.push({ minX: p[0] - 0.1, maxX: p[0] + 0.1, minZ: p[1] - 0.1, maxZ: p[1] + 0.1, minY: y - 1, maxY: y + 1.9, cam: false }); }
+      T.decal('leiter', bei(s, 0.145, Yx(s) - 0.42), [-e.u[0], 0, -e.u[1]], [0, 1, 0], 0.5, 0.5);
     });
     // Meterzahlen auf der Kante, von der Wasserseite und von oben zu lesen
     if (e.l > 40) for (let s = 10; s < e.l - 3; s += 10) {
-      at(s); T.number(s, bei(s, -0.48, KAI + 0.02), [-e.u[0], 0, -e.u[1]], [-e.n[0], 0, -e.n[1]], 0.36, [0.16, 0.16, 0.17]);
-      if (frei(s, 1)) T.number(s, bei(s, 0.145, KAI - 0.45), [-e.u[0], 0, -e.u[1]], [0, 1, 0], 0.42, [0.93, 0.92, 0.88]);
+      at(s); T.number(s, bei(s, -0.48, Yx(s) + 0.02), [-e.u[0], 0, -e.u[1]], [-e.n[0], 0, -e.n[1]], 0.36, [0.16, 0.16, 0.17]);
+      if (frei(s, 1)) T.number(s, bei(s, 0.145, Yx(s) - 0.45), [-e.u[0], 0, -e.u[1]], [0, 1, 0], 0.42, [0.93, 0.92, 0.88]);
     }
   }
   void live;
@@ -198,7 +209,7 @@ function quay(kit, T, b) {
 
 /** Gusseiserner Poller mit Pilzkopf auf einer Fußplatte */
 function bollard(T, x, z, y, u) {
-  T.block('stahl', x, z, u[0], u[1], 0.6, 0.6, y, y + 0.05, FARBE.eisen);
+  T.block('stahl', x, z, u[0], u[1], 0.6, 0.6, y - 0.08, y + 0.05, FARBE.eisen); // reicht in den Boden (schräges Stück am Nordkai)
   for (const [a, c] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) T.drum('stahl', x + (u[0] * a - u[1] * c) * 0.24, z + (u[1] * a + u[0] * c) * 0.24, [[0.035, y + 0.045], [0.035, y + 0.085], [0, y + 0.09]], 6, FARBE.zink, { key: 'hDH' });
   T.drum('stahl', x, z, [[0.23, y + 0.03], [0.17, y + 0.1], [0.155, y + 0.3], [0.19, y + 0.38]], 12, FARBE.schwarz);
   T.drum('stahl', x, z, [[0.19, y + 0.38], [0.31, y + 0.43], [0.32, y + 0.5], [0.24, y + 0.58], [0, y + 0.61]], 12, FARBE.gelb);

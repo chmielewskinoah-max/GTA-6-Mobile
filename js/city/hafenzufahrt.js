@@ -53,7 +53,7 @@ export function buildEntry(kit, T, Y) {
   // ---------- Nordkai: Bänke mit Blick aufs Meer, Blumenkübel, Abfalleimer, Fahrräder
   for (const z of [257.6, 261.6]) live.props.push(['bench', 645.4, z, Math.PI / 2, kai(645.4, z)]);
   live.props.push(['bench', 638.8, 267, 0.38, kai(638.8, 267)], ['trash', 645.6, 259.6, Math.PI / 2, kai(645.6, 259.6)], ['raeder', 632.4, 259.8, Math.PI / 2, kai(632.4, 259.8)]);
-  for (const [x, z] of [[640.6, 256.2], [636.2, 256], [614.6, 284.6]]) live.props.push(['kuebel', x, z, 0, kai(x, z)]);
+  for (const [x, z] of [[640.6, 256.2], [636.2, 256]]) live.props.push(['kuebel', x, z, 0, kai(x, z)]);
   // ---------- Steinwurf an der Flussmündung: Am Ende der Promenade fällt der Strand steil ins Wasser
   {
     const R = mulberry32(4711); const eigen = (a, b) => a + (b - a) * R();

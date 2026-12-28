@@ -200,6 +200,12 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Kaikante (0.78.1)** – vier Punkte aus deinen Screenshots:
+  - An der **Kaikante** sinkt man nicht mehr ein: Man steht jetzt überall bis an den gelben Rand auf dem Beton
+  - Die **Leiter**, die durch die Treppe zum Bootssteg ging, steht jetzt links daneben
+  - Die **Poller** am Nordkai schweben nicht mehr. Auch Leitern, Rettungsringe und die gelbe Kante folgen dort dem leicht schrägen Boden
+  - **Blumenkübel** mitten auf der Hafenzufahrt entfernt
+  - An einem Stück des Nordkais fiel man durch das Wasser auf den Grund und kam durch die Mauer zurück: Dort schwimmt man jetzt, und die Leiter lässt sich benutzen
 - **Fehler aus dem Handy-Test (0.78.0)** – elf Punkte aus deinen Screenshots:
   - **Große Karte nicht mehr schwarz** nach dem Laden: Das Handy wirft bei wenig Speicher fertige Kartenbilder weg. Die Karte prüft das jetzt beim Öffnen und baut fehlende Teile sofort neu auf
   - **Riesenrad ohne Ruckeln**: Kamera und Gondel bewegen sich im selben Bild; außerdem fährt es **50 % schneller**, auch auf ×2 und ×4 (eine Runde dauert normal knapp zwei Minuten statt fast drei)
