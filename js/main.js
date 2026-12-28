@@ -68,7 +68,7 @@ import { FERN } from './nebellicht.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.77.0 · Neues Menü';
+const VERSION = '0.78.0 · Handy-Test behoben';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 

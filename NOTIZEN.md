@@ -1141,6 +1141,16 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - Öffnet immer im Reiter Start; die Fußleiste (Weiterspielen, Neustart, Version) gehört nur dazu und liegt außerhalb des Scrollbereichs.
 - Grafikzeit gemessen (1376 × 1032, Stadt / Seebrücke): Niedrig 255 / 290 ms, Mittel 490 / 526, Hoch 665 / 844, Ultra 757 / 936 (Rechner ohne Grafikkarte, nur das Verhältnis zählt).
 
+## 0.78.0: Fehler aus dem Handy-Test
+
+- **Verlorene Kartenbilder**: iOS leert 2D-Canvases bei Speicherdruck ohne Meldung. `leer(canvas)` (js/minimap.js) prüft den mittleren Bildpunkt; `Minimap.pruefen()` stellt das Grundbild aus einer Kopie (`raw`) wieder her, `BigMap.pruefen()` gibt verlorene Kacheln frei. Aufruf beim Öffnen, nach `webglcontextrestored` und kurz nach dem Zurückwechseln in den Tab.
+- **Fernrand** (js/nebellicht.js): `FERN` = Aufschlag auf `camera.far`, `RAND` = so weit dürfen Objekte über die Sichtweite hinaus. Alle Nebel-Materialien außer dem Boden (`alsBoden(mat)`, define `BODEN`) blenden Eckpunkte jenseits davon aus. Das Gelände wird 120 m weiter gezeigt (`BODEN_VOR`). Neue Bodenmaterialien immer mit `alsBoden` anlegen.
+- **Riesenrad**: `Riesenrad.vor(dt)` rückt das Rad einmal je Bild weiter (Merker `schon`). Wer Gondelplätze braucht (Kamera, Fahrgäste), ruft es vorher auf – sonst hinkt er ein Bild hinterher und es ruckelt.
+- **Spielerschritt**: `Player.update` teilt Wege über 0,2 m je Bild in bis zu vier Teilschritte (`schritt`). Ohne das ist der Anstieg einer Treppe bei 20 Bildern im Sprint höher als `STEP_HEIGHT`.
+- **Einfahrten** (js/city/einfahrt.js): örtliche Koordinaten k (quer, −1…1) und t (0 Terrasse … 1 Gehweg). `planEinfahrt` liefert Höhe `h(k,t)`, `deckAt` und das Gelände (`villas.gelaende`, als letzter Schritt in `heightFn`) nutzen dieselbe Funktion.
+- **Panoramastraße**: Gelände darunter 14 cm tiefer (an den Enden 0), getragen wird sie von `net.steigAt` (Fahrbahn und Gehweg). `bandY` interpoliert zwischen den Querschnitten wie das Mesh; der Lotabstand zur Mittellinie allein springt in Kehren.
+- **Brücken** (js/city/bruecken.js): `flussBruecken()` = Linien über dem Fluss, `bruestungAb(x,z)` < 0 = zwischen den Brüstungen. Brüstung und Kaigeländer treffen sich am selben Pfeiler (Schnitt aus `RIVER_HW + GELAENDER` und Brückenrand). Der Gehweg der Mauerbrücken endet unter der Mauer, weil sein polygonOffset sonst als weiße Linie durch die Außenseite scheint.
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

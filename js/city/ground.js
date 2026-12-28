@@ -3,9 +3,10 @@ import * as TX from '../textures.js';
 import { wetSurface } from '../wet.js';
 import { BLOCKS, RIM, NET, LINES, BOX, CURB, SEA, RIVER_BED, RIVER_HW, RIVER_LINE, OUTER_CURB, cellAt, cellBlocks, whatAt, nearestStreet, riverDist, bridgeWalk, slabHeight, amNordkai, anMuendung, AT } from './plan.js';
 import { belag, geteilt, kaiGrund, SCHRAEGE } from './hafenplan.js';
-import { NORDRAND } from './streets.js';
+import { NORDRAND, NORDKAI } from './streets.js';
 import { lengths, offset, resample, inPoly } from './graph.js';
 import { addLadder } from '../leitern.js';
+import { flussBruecken, bruestungAb, baueBruestungen, gelaenderStueck, pfeiler, quader } from './bruecken.js';
 
 // Boden der Stadt: Asphalt, Gehwege mit Bordstein, Höfe und Plätze, Flusskanal mit Kaimauern, Brücken
 // und Markierungen. Alle Flächen werden an denselben 4-m-Dreiecken geschnitten, aus denen auch die
@@ -14,6 +15,7 @@ import { addLadder } from '../leitern.js';
 const Q = 4;                       // Rasterweite des Geländes
 const TILE = 200;                  // Bündelung der Netze
 const RIVER_CURVE = RIVER_LINE;
+const KAI_ECKE = NORDKAI[0];       // Ende der Wasserkante des Nordkais, von der Brücke aus gesehen
 
 /** Sammelt Dreiecke je Material und Kachel. */
 export class Bag {
@@ -559,7 +561,7 @@ function buildRiver(bag, colliders) {
       const mx = (a[0] + b[0]) / 2;
       const mz = (a[1] + b[1]) / 2;
       const street = onStreet(mx, mz, 0);
-      const f = street ? -0.15 : 0;
+      const f = street ? -0.15 : 0; // unter der Brücke
       const lo = RIVER_BED - 0.2;
       const uv = [L[i] / 6, lo / 6, L[i] / 6, ya / 6, L[i + 1] / 6, yb / 6, L[i + 1] / 6, lo / 6];
       bag.quad('cQuay', [a[0], lo, a[1]], [a[0], ya + f, a[1]], [b[0], yb + f, b[1]], [b[0], lo, b[1]], uv);
@@ -568,19 +570,36 @@ function buildRiver(bag, colliders) {
         if (side < 0) q.reverse();
         bag.quad('cWalk', ...q);
       }
-      if (free || street) { close(i); continue; }
-      // Abdeckstein und Geländer
-      bag.quad('cCurb', [a[0], ya + 0.02, a[1]], [O[i][0], ya + 0.02, O[i][1]], [O[i + 1][0], yb + 0.02, O[i + 1][1]], [b[0], yb + 0.02, b[1]]);
-      const g = 0.25 * side;
+      const nah = free ? 99 : bruestungAb(mx, mz);
+      if (free || (street && nah > 2.5)) { close(i); continue; }
+      // Abdeckstein und Geländer, an Brücken nur bis zum Pfeiler der Brüstung
+      let [s0, s1] = [0, 1];
+      if (nah < 6) {
+        const ab = (t) => bruestungAb(a[0] + (b[0] - a[0]) * t + (O[i][0] - a[0]) * 0.45, a[1] + (b[1] - a[1]) * t + (O[i][1] - a[1]) * 0.45);
+        const [d0, d1] = [ab(0), ab(1)];
+        if (d0 < 0 && d1 < 0) { close(i); continue; }
+        if (d0 < 0 || d1 < 0) {
+          let [p, q] = d0 < 0 ? [0, 1] : [1, 0]; // p innerhalb der Brücke, q außerhalb
+          for (let n = 0; n < 12; n++) { const m = (p + q) / 2; if (ab(m) < 0) p = m; else q = m; }
+          if (d0 < 0) s0 = q; else s1 = q;
+        }
+      }
+      { const l = (p, q, t, y) => [p[0] + (q[0] - p[0]) * t, y, p[1] + (q[1] - p[1]) * t]; const y0 = ya + (yb - ya) * s0 + 0.02; const y1 = ya + (yb - ya) * s1 + 0.02;
+        bag.quad('cCurb', l(a, b, s0, y0), l(O[i], O[i + 1], s0, y0), l(O[i], O[i + 1], s1, y1), l(a, b, s1, y1)); }
       const A = [a[0] + (O[i][0] - a[0]) * 0.45, a[1] + (O[i][1] - a[1]) * 0.45];
       const B = [b[0] + (O[i + 1][0] - b[0]) * 0.45, b[1] + (O[i + 1][1] - b[1]) * 0.45];
-      void g;
       const rail = (s, e) => {
         const p = (t) => [A[0] + (B[0] - A[0]) * t, ya + (yb - ya) * t, A[1] + (B[1] - A[1]) * t];
         const [q, r] = [p(s), p(e)];
         bag.quad('cRail', q, r, [r[0], r[1] + 1.05, r[2]], [q[0], q[1] + 1.05, q[2]], [s, 0, e, 0, e, 1, s, 1]);
         return [[q[0], q[2]], [r[0], r[2]]];
       };
+      if (s1 - s0 < 1) { // letztes Stück vor einer Brücke
+        close(i);
+        const [q, r] = rail(s0, s1);
+        railCollider(colliders, q, r, ya + (yb - ya) * s0, ya + (yb - ya) * s1, 1.15);
+        continue;
+      }
       if (L[i] >= next && mx < 640 && !onStreet(mx, mz, 6)) { // nicht an der Mündung (Uferweg mit eigener Brüstung)
         // Lücke im Geländer, davor die Leiter
         next = L[i] + 46;
@@ -637,19 +656,18 @@ export function railCollider(colliders, a, b, ya, yb, h, extra = {}) {
 
 function buildBridges(bag, colliders) {
   const H = bag.H;
-  for (const l of LINES) {
-    // zusammenhängende Stützpunkte über dem Wasser
-    let run = [];
-    const flush = () => {
-      if (run.length > 4) bridge(l, run);
-      run = [];
-    };
-    for (let i = 0; i < l.P.length; i++) {
-      const [x, z] = l.P[i];
-      if (z > -106 && riverDist(x, z) < RIVER_HW + 4) run.push(i);
-      else flush();
-    }
-    flush();
+  for (const b of flussBruecken()) {
+    bridge(b.line, b.idx);
+    const enden = baueBruestungen(bag, colliders, b);
+    if (b.line.id === 'promenade') kaiEcke(enden);
+  }
+  /** Brücke am Hafen: Das Geländer endet nicht frei auf dem Kai, sondern läuft ein Stück um die Ecke an der Kaikante entlang */
+  function kaiEcke(enden) {
+    const e = enden.reduce((a, q) => (q.p[0] + q.p[1] > a.p[0] + a.p[1] ? q : a)); // Südosten
+    const l = Math.hypot(KAI_ECKE[0] - e.p[0], KAI_ECKE[1] - e.p[1]); const u = [(KAI_ECKE[0] - e.p[0]) / l, (KAI_ECKE[1] - e.p[1]) / l];
+    const z = [e.p[0] + u[0] * 3.4, e.p[1] + u[1] * 3.4]; const y = Math.max(H(z[0], z[1]), e.y);
+    gelaenderStueck(bag, colliders, e.p, z, e.y, y, 1.1);
+    pfeiler(bag, colliders, z, u, y, 1.2, 0.2);
   }
   function bridge(l, idx) {
     const P = resample(idx.map((i) => l.P[i]), 1);
@@ -662,10 +680,9 @@ function buildBridges(bag, colliders) {
     band(bag, 'cRoad', deck, -l.hw, l.hw, 0);
     const steel = l.type === 'allee';
     for (const s of [1, -1]) {
-      band(bag, 'cWalk', deck, s * l.hw, s * W, CURB);
+      band(bag, 'cWalk', deck, s * l.hw, s * (steel ? W : W - 0.12), CURB); // bis unter die Mauer
       const e = offset(deck, s * l.hw);
       const o = offset(deck, s * W);
-      const r = offset(deck, s * (W - 0.12));
       const len = lengths(o);
       const total = len[len.length - 1];
       let prev = null;
@@ -679,29 +696,11 @@ function buildBridges(bag, colliders) {
         if (prev) {
           const k = prev.i;
           bag.quad('cCurb', [e[k][0], prev.ye - 0.05, e[k][1]], [e[k][0], prev.ye + CURB, e[k][1]], [e[i][0], ye + CURB, e[i][1]], [e[i][0], ye - 0.05, e[i][1]]);
-          bag.quad('cQuay', [o[k][0], prev.b, o[k][1]], [o[k][0], prev.yo + CURB + 0.05, o[k][1]], [o[i][0], yo + CURB + 0.05, o[i][1]], [o[i][0], c.b, o[i][1]],
+          bag.quad('cQuay', [o[k][0], prev.b, o[k][1]], [o[k][0], prev.yo + CURB - 0.01, o[k][1]], [o[i][0], yo + CURB - 0.01, o[i][1]], [o[i][0], c.b, o[i][1]],
             [len[k] / 6, prev.b / 6, len[k] / 6, prev.yo / 6, len[i] / 6, yo / 6, len[i] / 6, c.b / 6]);
-          if (inR(deck[i], 1) || inR(deck[k], 1)) {
-            const h = steel ? 1.1 : 1.0;
-            if (steel) bag.quad('cRail', [r[k][0], prev.yo + CURB, r[k][1]], [r[i][0], yo + CURB, r[i][1]], [r[i][0], yo + CURB + h, r[i][1]], [r[k][0], prev.yo + CURB + h, r[k][1]], [0, 0, 0.5, 0, 0.5, 1, 0, 1]);
-            else {
-              const q = offset(deck, s * (W - 0.35));
-              const y0 = prev.yo + CURB;
-              const y1 = yo + CURB;
-              const u = [len[k] / 6, 0, len[i] / 6, 0, len[i] / 6, h / 6, len[k] / 6, h / 6];
-              bag.quad('cQuay', [q[k][0], y0, q[k][1]], [q[i][0], y1, q[i][1]], [q[i][0], y1 + h, q[i][1]], [q[k][0], y0 + h, q[k][1]], u);
-              bag.quad('cQuay', [o[k][0], y0, o[k][1]], [o[i][0], y1, o[i][1]], [o[i][0], y1 + h, o[i][1]], [o[k][0], y0 + h, o[k][1]], u);
-              const up = s > 0 ? [q, o] : [o, q];
-              bag.quad('cCurb', [up[0][k][0], y0 + h, up[0][k][1]], [up[1][k][0], y0 + h, up[1][k][1]], [up[1][i][0], y1 + h, up[1][i][1]], [up[0][i][0], y1 + h, up[0][i][1]]);
-            }
-          }
         }
         prev = c;
       }
-      const n = deck.length - 1;
-      const hh = n >> 1;
-      railCollider(colliders, r[1], r[hh], H(...o[1]), H(...o[hh]), 1.2);
-      railCollider(colliders, r[hh], r[n - 1], H(...o[hh]), H(...o[n - 1]), 1.2);
     }
     // Unterseite und Pfeiler
     const A = offset(deck, -W);
@@ -718,12 +717,7 @@ function buildBridges(bag, colliders) {
       const tl = Math.hypot(...t);
       const ux = t[0] / tl; const uz = t[1] / tl;
       const top = H(cx, cz) - 0.7;
-      const c = (a, b) => [cx + ux * a - uz * b, cz + uz * a + ux * b];
-      const R = [c(-0.9, -W - 0.8), c(0.9, -W - 0.8), c(0.9, W + 0.8), c(-0.9, W + 0.8)];
-      for (let k = 0; k < 4; k++) {
-        const p = R[k]; const q = R[(k + 1) % 4];
-        bag.quad('cQuay', [p[0], RIVER_BED, p[1]], [q[0], RIVER_BED, q[1]], [q[0], top, q[1]], [p[0], top, p[1]], [0, 0, 1, 0, 1, 1, 0, 1]);
-      }
+      quader(bag, 'cQuay', cx, cz, ux, uz, 0.9, W + 0.8, RIVER_BED, top, { oben: 'cCurb' });
       colliders.push({ minX: cx - W, maxX: cx + W, minZ: cz - W, maxZ: cz + W, minY: RIVER_BED - 1, maxY: top, obb: true, cx, cz, ux, uz, hl: 0.9, hw: W + 0.8, cam: false });
     }
   }

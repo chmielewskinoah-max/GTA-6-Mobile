@@ -9,10 +9,12 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Sechs Outfits** im Kleiderschrank der Wohnung (bleiben gespeichert): Lässig (Start), Streetwear, Sommer und Strand, Lederjacke und Jeans, Schick, Old Money
   - **Charakter-App im Handy** (seit 0.56.0, kostenlos): 7 Frisuren, 8 Haarfarben, 6 Bärte, 6 Hauttöne, 6 Augenfarben, 8 Regler fürs Gesicht (Kiefer, Kinn, Wangen, Nase, Lippen …) und 2 für den Körper. Die echte Figur steht daneben in einem Fotostudio: ziehen dreht, zwei Finger zoomen. Dazu Zufall, Rückgängig, Original und Lächeln; alles bleibt gespeichert
 - **Natürliche Bewegungen** (seit 0.57.0/0.58.0): Gehen, Rennen, Sprinten, Springen und Landen mit festen Füßen am Boden, dazu Wassertreten, Brustschwimmen und Kraulen
-- **Leitern** (seit 0.59.0): An Hafen und Fluss führen 25 Leitern aus dem Wasser. Hinschwimmen genügt, die Figur greift zu und klettert Sprosse für Sprosse; Joystick hoch/runter, Sprint = schneller, Springen = loslassen. Von oben bringt die Taste „Leiter“ wieder hinunter. Beim Schwimmen zeigt ein Pfeil die nächste Leiter
-- **Aus dem Wasser auf den Steg** (seit 0.68.0): Gegen eine niedrige Kante schwimmen (Bootssteg, Boote, flache Mauern) oder Springen drücken, dann zieht sich die Figur mit den Armen hoch. Nur an hohen Kaimauern braucht man noch eine Leiter; der Pfeil im Wasser zeigt immer das Nähere
+- **Leitern** (seit 0.59.0): An Hafen und Fluss führen 25 Leitern aus dem Wasser. Hinschwimmen genügt, die Figur greift zu und klettert Sprosse für Sprosse; Joystick hoch/runter, Sprint = schneller, Springen = loslassen. Von oben bringt die Taste „Leiter“ wieder hinunter.
+- **Aus dem Wasser auf den Steg** (seit 0.68.0): Gegen eine niedrige Kante schwimmen (Bootssteg, Boote, flache Mauern) oder Springen drücken, dann zieht sich die Figur mit den Armen hoch. Nur an hohen Kaimauern braucht man noch eine Leiter
 - **Hochklettern** (seit 0.64.0): Vor einem Hindernis **zweimal Springen** drücken – die Figur streckt die Hände hoch, greift die Kante und zieht sich hinauf. Geht im ganzen Spiel bis etwa 3 m: Zäune, Mauern, Container, Autos, niedrige Dächer; gestapelte Container Stufe für Stufe. Über dünne Zäune steigt sie drüber und lässt sich auf der anderen Seite herunter
 - **Drahtzäune, Tore und Schranken zum Umfahren** (seit 0.64.0): am Hafen und am Flugplatz. Jedes Zaunfeld reißt einzeln ab und fliegt scheppernd davon, das Auto wird etwas langsamer. Ist man eine Weile weit genug weg, steht alles wieder
+- **Villenhügel** (überarbeitet in 0.78.0): gepflasterte Einfahrten mit Randsteinen, die genau am Gehweg anschließen, an Abhängen mit Mauer und Brüstung
+- **Flussbrücken** (überarbeitet in 0.78.0): Mauern und Geländer enden an gemauerten Pfeilern, die Ufergeländer schließen lückenlos an
 - **Menü mit Reitern** (seit 0.77.0): Start, Spiel, Grafik, Steuerung, Ton & Anzeige; Grafikstufen stellen alles auf einmal um
 - **Seebrücke** (0.73.0–0.76.0 komplett neu gebaut): 190 m langer Holzsteg im Stil alter Seebäder mit Eingangsbogen, Laternen und Lichterketten, Treppen zum Strand und Angelsteg. Autos dürfen hinauf
   - **Riesenrad zum Mitfahren** (seit 0.74.0): rund 60 m hoch, 24 Gondeln, Blick von außen oder aus der Gondel, nachts wechselnde Lichtspiele
@@ -198,6 +200,18 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Fehler aus dem Handy-Test (0.78.0)** – elf Punkte aus deinen Screenshots:
+  - **Große Karte nicht mehr schwarz** nach dem Laden: Das Handy wirft bei wenig Speicher fertige Kartenbilder weg. Die Karte prüft das jetzt beim Öffnen und baut fehlende Teile sofort neu auf
+  - **Riesenrad ohne Ruckeln**: Kamera und Gondel bewegen sich im selben Bild; außerdem fährt es **50 % schneller**, auch auf ×2 und ×4 (eine Runde dauert normal knapp zwei Minuten statt fast drei)
+  - **Erst Gelände, dann Objekte**: Der Boden reicht jetzt immer weiter als Bäume, Häuser, Straßen und Laternen. In der Ferne schwebt nichts mehr
+  - Hinweis **„Hochziehen“ / „Leiter“ mit Pfeil** beim Schwimmen entfernt (Hochziehen und Leitern gehen wie bisher)
+  - **Treppen im Sprint**: Man fällt nicht mehr hindurch, wenn das Spiel kurz langsamer läuft – gilt für alle Treppen
+  - **Café auf dem Steg**: Die Zierleiste läuft nicht mehr quer durch die offenen Türen, Fußmatte und Läufer überschneiden sich nicht mehr
+  - **Einfahrten am Villenhügel** neu gebaut: Betonplatten mit Pflasterstreifen und Randsteinen vom Tor bis genau an den Gehweg, auch in Kurven und am Hang. Wo es daneben hinuntergeht, stehen Mauer und Brüstung. Laternen und Palmen stehen nicht mehr davor
+  - **Panoramastraße**: Keine Wiese mehr, die durch den Asphalt schaut, und die Fahrbahn ist zum Fahren glatter
+  - Meldung **„Auto brennt! Schnell aussteigen“** entfernt; ein brennendes Auto explodiert 5 Sekunden früher (nach 15 statt 20)
+  - **Flussbrücken**: Die Mauern waren vorne offen und hohl. Jetzt endet jede Brüstung an einem gemauerten Pfeiler, und die Ufergeländer reichen ohne Lücke bis dorthin
+  - **Brücke am Hafen**: Das Geländer ragt nicht mehr auf den Platz. Es endet an der Kaikante und läuft dort ein kurzes Stück um die Ecke – überall mit Kollision
 - **Neues Menü (0.77.0)** – das Einstellungsmenü ist komplett neu aufgebaut: schwarz mit weißer Schrift, breit statt hochkant (auf dem iPad quer etwa 84 % des Bildschirms)
   - **Reiter** Start, Spiel, Grafik, Steuerung, Ton & Anzeige: es ist immer nur der Inhalt des gewählten Reiters zu sehen, keine lange Liste mehr
   - **Start** öffnet sich immer zuerst: Schnellzugriff auf Tageszeit, Wetter, Grafikstufe und Ton, unten ohne Scrollen „Weiterspielen“ und „Spiel neu starten“
@@ -657,6 +671,8 @@ js/city/builder.js  Baukasten für Häuser: Wände, Dächer, Gesimse, Balkone, A
 js/city/facade.js   Fassaden-Material: alle Baustile in einer Textur, unechte Räume hinter den Fenstern
 js/city/houses.js   Häuser je Viertel: Baustile, Höhen, Eckhäuser, Hochhäuser, wenige Läden
 js/city/lots.js, plots.js  Grundstücke entlang der Straßen, freigehaltene Plätze (Werkstatt, Waffenläden)
+js/city/bruecken.js Brüstungen der Flussbrücken mit Pfeilern, Anschluss der Ufergeländer
+js/city/einfahrt.js Einfahrten am Villenhügel: Fläche, Gelände, Randsteine, Mauern
 js/city/villas.js   Villenhügel: Grundstücke, Villen, Aussichtsplatz, Sternwarte
 js/city/sights.js, parks.js, coast.js  Besondere Orte, Parks und Strand
 js/city/stegplan.js, seebruecke.js  Seebrücke: Lageplan mit Höhen, Bau (Bohlen, Pfähle, Geländer, Bogen, Lichterketten)
@@ -709,7 +725,6 @@ js/gang.js          Gehen, Rennen, Stehen, Springen und Landen der Spielfigur (F
 js/schwimmen.js     Wassertreten, Brustschwimmen und Kraulen der Spielfigur
 js/leitern.js, klettern.js  Leitern (Lage, Suche, Auf- und Abstieg) und die Kletterbewegung der Figur
 js/hochziehen.js   Zweimal Springen: Kante vor der Figur suchen, hochziehen oder drübersteigen (mit Bewegung)
-js/leiterhud.js     Pfeil beim Schwimmen zur nächsten Leiter oder niedrigen Kante
 figur/              Netze (.fig) und Bilder (.webp) der Spielfigur
 werkzeug/figur/     Skripte, mit denen diese Dateien entstehen (braucht das Spiel nicht)
 js/fader.js         Kurze Schwarzblende beim Betreten großer Innenräume
