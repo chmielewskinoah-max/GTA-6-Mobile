@@ -1174,6 +1174,10 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - Geprüft: beide Krantreppen aus fünf Richtungen betreten, neun Läufe hoch, Laufsteg, wieder herunter. Suche nach Aufschriften ohne Rückseite: keine freistehenden mehr übrig.
 - **Bedienbarer Hafen** (später, README „Geplant“ Punkt 16): Grundlage gibt es schon. `js/heber.js` setzt Container zwischen Plätzen aus `plan.plaetze` um. Für den Spieler daraus eine gemeinsame Platzliste machen (Boden, Stapel, Lkw, Deck), bewegliche Container aus der festen Kulisse in `terminal.js` herauslösen, Rücksetzen bei Entfernung.
 
+## 0.78.4: Weiche Landung
+
+- Fallschaden (`landed()` in `js/survival.js`): Faktor 1,5 statt 3, Schwelle bleibt 13 m/s. Skistürze laufen über `ev.hurt` aus `js/skiing.js` und sind nicht betroffen.
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

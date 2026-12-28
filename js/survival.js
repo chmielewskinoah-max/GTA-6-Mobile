@@ -192,7 +192,7 @@ export class Survival {
     if (this.player.swimming) return; // ins Wasser gefallen: tut nicht weh
     const v = -vyBefore;
     if (v < 13) return;
-    const dmg = 3 * Math.pow(v - 13, 1.5);
+    const dmg = 1.5 * Math.pow(v - 13, 1.5); // ab rund 3 m; tödlich ab rund 16 m
     this.hurt(dmg, 'fall', 'Aus großer Höhe gestürzt');
     if (this.dead) this.throwPlayer(this.player.velocity.x, 1, this.player.velocity.z, -2, 2);
   }

@@ -200,6 +200,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Weiche Landung (0.78.4)** – Der Fallschaden zu Fuß ist halbiert. Bis etwa 3 m passiert weiterhin nichts, tödlich wird es mit voller Gesundheit erst ab rund 16 m statt vorher gut 10 m. Stürze beim Skifahren sind unverändert
 - **Krantreppe (0.78.3)** – Aufgang zu den beiden Containerbrücken:
   - Vor der untersten Stufe steht kein Pfeiler mehr. Die vorderen Pfeiler stehen seitlich neben den Läufen, die Absätze liegen auf Kragarmen mit Streben und sind am Kranbein befestigt
   - Alle Pfeiler enden unter dem obersten Absatz ihrer Seite, nichts ragt mehr darüber hinaus; unten haben sie Fußplatten mit Schrauben
