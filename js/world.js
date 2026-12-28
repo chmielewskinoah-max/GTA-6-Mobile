@@ -458,11 +458,12 @@ export function buildWorld(scene, renderer) {
       const m = new THREE.Mesh(geo, b.material);
       m.receiveShadow = true;
       m.name = b.key;
-      m.castShadow = !FLAT.test(b.key);
+      const raum = b.key.startsWith('hDH') ? { 5: 95, 6: 75, 7: 50 }[b.cj] : 0; // feine Teile in Räumen (Fischhalle, Buden, Café): kurze Sicht
+      m.castShadow = !FLAT.test(b.key) && !(raum && raum < 90); // Buden und Café: Kleinkram ohne Schatten
       if (b.key.startsWith('hHN')) (nightLights.masts ||= []).push(m);
       m.matrixAutoUpdate = false;
       scene.add(m);
-      const o = { m, x0: b.ci * b.cell, z0: b.cj * b.cell, x1: (b.ci + 1) * b.cell, z1: (b.cj + 1) * b.cell, far: b.key.startsWith('hD') ? (b.key === 'hDH' && b.cj === 5 ? 95 : 170) : /^h[SL]/.test(b.key) ? 260 : Infinity }; // feine Hausteile nur in der Nähe
+      const o = { m, x0: b.ci * b.cell, z0: b.cj * b.cell, x1: (b.ci + 1) * b.cell, z1: (b.cj + 1) * b.cell, far: b.key.startsWith('hD') ? raum || 170 : /^h[SL]/.test(b.key) ? 260 : Infinity }; // feine Hausteile nur in der Nähe
       if (o.far < Infinity) { // echte Ausdehnung: der Hafen teilt seine Teile anders ein als in Kacheln
         geo.computeBoundingBox();
         const q = geo.boundingBox;
@@ -691,7 +692,7 @@ export function buildWorld(scene, renderer) {
     const [city, air, ski] = liveSpots.flags;
     for (const s of [-1, 1]) poleAt(city, home.door.x + Math.sin(home.rot) * 1.2 + Math.cos(home.rot) * s * 5.2, home.door.z + Math.cos(home.rot) * 1.2 - Math.sin(home.rot) * s * 5.2, 6.5, { art: 'split', c: ['#23262b', '#e6c26a', '#f4efe2'] });
     const seebruecke = (outer.city.houses.live.flags || []).filter((f) => f.steg); // eigene Masten auf Bohlen und Türmen
-    seebruecke.forEach((f, i) => { city.push({ x: f.x, z: f.z, y: f.y + f.h, base: f.steg === 2 ? null : f.y, w: f.steg === 2 ? 1.5 : 2.1, h: f.steg === 2 ? 0.9 : 1.3, art: i % 2 ? 'split' : 'tri', c: i % 2 ? ['#c8452f', '#f7f3ea', '#2f6f68'] : ['#2f6f68', '#f7f3ea', '#c8452f'] }); if (f.steg === 1) colliders.push({ minX: f.x - 0.09, maxX: f.x + 0.09, minZ: f.z - 0.09, maxZ: f.z + 0.09, minY: f.y - 1, maxY: f.y + f.h, cam: false, camPush: true }); });
+    seebruecke.forEach((f, i) => { city.push({ x: f.x, z: f.z, y: f.y + f.h, base: f.steg === 2 ? null : f.y, w: f.steg === 2 ? 1.5 : 2.1, h: f.steg === 2 ? 0.9 : 1.3, art: i % 2 ? 'split' : 'tri', c: i % 2 ? ['#e6b43a', '#f7f3ea', '#3a9a90'] : ['#3a9a90', '#f7f3ea', '#e6b43a'] }); if (f.steg === 1) colliders.push({ minX: f.x - 0.09, maxX: f.x + 0.09, minZ: f.z - 0.09, maxZ: f.z + 0.09, minY: f.y - 1, maxY: f.y + f.h, cam: false, camPush: true }); });
     (outer.city.houses.live.flags || []).filter((f) => !f.steg).forEach((f, i) => poleAt(city, f.x, f.z, f.h, f.fix ? { art: 'split', c: ['#a8412f', '#f7f3ea', '#e6b43a'], yy: f.y } : [{ art: 'tri', c: ['#1f4f7a', '#f7f3ea', '#e6b43a'] }, { art: 'split', c: ['#e6b43a', '#1f4f7a', '#f7f3ea'] }][i % 2]));
     for (let k = 0; k < 3; k++) poleAt(air, -977.5, 22 + k * 3.4, 8, [{ art: 'tri', c: ['#20456b', '#f4f4f0', '#e8862e'] }, { art: 'split', c: ['#e8862e', '#20456b', '#bfe4ff'] }, { art: 'tri', c: ['#f4f4f0', '#20456b', '#f4f4f0'] }][k]);
     air.push({ x: -1058, z: -230, y: AIRFIELD.y + 6.6, base: null, art: 'sock', c: ['#ff7a1c', '#f7f3ea'] });

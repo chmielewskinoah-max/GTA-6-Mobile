@@ -40,6 +40,8 @@ export class Builder {
     this.tiles = new Map();
     this.seed = 1;
     this.layer = 0;
+    this.licht = [1, 1, 1]; // Farbe des Lampenlichts in Innenräumen (färbt aTint)
+    this.raum = 0; // Nummer des Innenraums, dessen feine Teile gerade gebaut werden (T.innen)
     this.sector = null;
     this.auto = false; // true: jede Fläche landet in der Kachel ihrer ersten Ecke
     this.ox = 0;
@@ -49,7 +51,7 @@ export class Builder {
   /** Kachel festlegen, in der die folgenden Teile landen (Mittelpunkt des Hauses) */
   at(x, z) {
     const f = this.sector?.(x, z); // eigene Einteilung (Hafen), damit er nicht auf sechs Kacheln verteilt wird
-    this.ox = f ? f[0] : Math.floor(x / TILE); this.oz = f ? f[1] : Math.floor(z / TILE); this.nah = f?.[2]; // nah: eigenes Netz für feine Teile (Innenraum)
+    this.ox = f ? f[0] : Math.floor(x / TILE); this.oz = f ? f[1] : Math.floor(z / TILE); this.nah = this.raum || f?.[2]; // nah: eigenes Netz für feine Teile (Innenraum)
     return this;
   }
 
@@ -80,18 +82,19 @@ export class Builder {
       q.n.push(nx, ny, nz);
       if (q.uv) q.uv.push(uv[I[i] * 2], uv[I[i] * 2 + 1]);
       if (q.color) q.color.push(color[0], color[1], color[2]);
-      if (q.lay) { q.lay.push(this.layer); q.tint.push(color[0], color[1], color[2]); }
+      if (q.lay) { q.lay.push(this.layer); q.tint.push(color[0] * this.licht[0], color[1] * this.licht[1], color[2] * this.licht[2]); }
     }
   }
   /** Viereck mit eigenen Normalen je Ecke (runde Teile) */
   smooth(key, P, N, color, uv) {
     const q = this.bag(key);
-    for (const i of [0, 1, 2, 0, 2, 3]) {
+    const gleich = (a, b) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
+    for (const i of gleich(P[0], P[1]) ? [0, 2, 3] : gleich(P[2], P[3]) ? [0, 1, 2] : [0, 1, 2, 0, 2, 3]) { // Spitzen: nur ein Dreieck
       q.p.push(P[i][0], P[i][1], P[i][2]);
       q.n.push(N[i][0], N[i][1], N[i][2]);
       if (q.uv) q.uv.push(uv[i * 2], uv[i * 2 + 1]);
       if (q.color) q.color.push(color[0], color[1], color[2]);
-      if (q.lay) { q.lay.push(this.layer); q.tint.push(color[0], color[1], color[2]); }
+      if (q.lay) { q.lay.push(this.layer); q.tint.push(color[0] * this.licht[0], color[1] * this.licht[1], color[2] * this.licht[2]); }
     }
   }
   tri(key, a, b, c, color, uv) {
@@ -106,7 +109,7 @@ export class Builder {
       q.n.push(nx / l, ny / l, nz / l);
       if (q.uv) q.uv.push(uv ? uv[i * 2] : p[0] / 4, uv ? uv[i * 2 + 1] : p[2] / 4);
       if (q.color) q.color.push(color[0], color[1], color[2]);
-      if (q.lay) { q.lay.push(this.layer); q.tint.push(color[0], color[1], color[2]); }
+      if (q.lay) { q.lay.push(this.layer); q.tint.push(color[0] * this.licht[0], color[1] * this.licht[1], color[2] * this.licht[2]); }
     });
   }
 

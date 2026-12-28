@@ -1111,6 +1111,18 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - **Sparsam**: feine Teile und einzelne Birnen nur bis 190 m, dahinter ein einfaches Rad; der Schein (`glimmer.js`) ist ein einziges Punktnetz für alle Birnen, die Lichtspiele rechnet der Shader.
 - Gondeln sind keine Hindernisse; ihre Bahn ist mit Gittern abgesperrt.
 
+### Seebrücke, Teil 3: Buden und Café (0.75.0)
+- **Buden** `js/city/buden.js`: Liste `BUDEN` = [x, v, Art], v = Abstand zur Mitte. Jede Bude wird in eigenen Achsen gebaut (u = entlang der Theke, w = nach vorn),
+  die Südreihe ist einfach um 180° gedreht. Neue Bude = Zeile in `BUDEN`, Farben, Auslage, Dachfigur und die Schilder `budeN`/`listeN` in hafenteile.js.
+- **Café** `js/city/cafe.js`: `wand()` bekommt Öffnungen [Mitte, halbe Breite, unten, oben, Art] und baut daraus Wand, Rahmen, Glas, Blumenkasten und Hindernisse. Art `tuer` lässt innen die Leisten weg.
+- **Lampenlicht**: `T.innen(true, [r, g, b])` färbt alles im Innenraum (steckt in `B.licht`, wirkt auf `aTint`); ohne zweiten Wert bleibt es neutral wie im Hafen.
+- **Sparsam**: dritter Wert von `T.innen` = Nummer des Raums (`B.raum`): feine Teile landen dann in einem eigenen Netz ohne Schatten mit kurzer Sicht –
+  5 Fischhalle 95 m, 6 Buden 75 m, 7 Café 50 m (Tabelle `raum` in world.js, geprüft wird der Name `hDH_x_z`). Drehteile zeichnen an Spitzen nur noch ein Dreieck statt zwei.
+- **Kamera innen**: ein Eintrag in `live.zones` hält sie bei 3,4 m; Wände sind `cam: true`. Das Dach ist ein Hindernis mit `roof`-Funktion, damit man darauf stehen kann.
+- **Terrasse**: Pflanzkästen mit 1,4 m Lücke genau zwischen den Tischreihen (x = 806,5) – breit genug für die Figur, zu schmal für Autos.
+- **Essen und Trinken** steht jetzt in der Tabelle `SNACKS` (main.js): Kennung → [Meldung bei vollem Leben, sonst]. Ein neuer Stand braucht nur `live.interact` und eine Zeile dort.
+- Verkäufer, Bedienung und Gäste kommen mit Teil 4.
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

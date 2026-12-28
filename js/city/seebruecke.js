@@ -5,10 +5,12 @@ import { stegKit } from './stege.js';
 import { railCollider } from './ground.js';
 import { rgb } from './builder.js';
 import { mulberry32 } from '../textures.js';
-import { frame, HELL, HOLZ } from './sights.js';
+import { HOLZ } from './sights.js';
 import { addLadder } from '../leitern.js';
 import { polyCollider } from '../polybox.js';
 import { buildRadbau } from './radbau.js';
+import { buildBuden } from './buden.js';
+import { buildCafe } from './cafe.js';
 
 // Seebrücke mit Riesenrad: nostalgischer Holzsteg am Strand. Lageplan und Höhen: stegplan.js.
 // Widerlager mit Rampe und Eingangsbogen, Pfahljoche mit Balken und Streben, Bohlen, weißes Geländer,
@@ -24,7 +26,7 @@ const PFAHL = [0.92, 0.82, 0.68];
 const NASS = [0.42, 0.45, 0.33];
 
 export function buildSeebruecke(kit) {
-  const { B, V, H, colliders, tone, live, place } = kit;
+  const { B, H, colliders, tone, live, place } = kit;
   const Z = PIER.z; const Y = PIER.y; const NAH = { key: 'hDH' };
   const R = mulberry32(5601); const rnd = (a, b) => a + (b - a) * R();
   anschluss(H);
@@ -54,7 +56,7 @@ export function buildSeebruecke(kit) {
     }
   };
 
-  bohlen(); unterbau(); gelaender(); masten(); bogen(); strandtreppen(); angelsteg(); ausstattung(); buildRadbau({ kit, T, S, box, hit, birne, rnd, farben: { WEISS, GRUEN, GOLD, LACK } });
+  bohlen(); unterbau(); gelaender(); masten(); bogen(); strandtreppen(); angelsteg(); ausstattung(); { const alles = { kit, T, S, box, hit, birne, rnd, farben: { WEISS, GRUEN, GOLD, LACK } }; buildRadbau(alles); buildBuden(alles); buildCafe(alles); }
   B.sector = null;
 
   // ---------------------------------------------------------------- Bohlenbelag
@@ -327,16 +329,9 @@ export function buildSeebruecke(kit) {
   function ausstattung() {
     const bank = (x, v, rot) => live.props.push(['bench', x, Z + v, rot, Y]);
     for (const [x, v] of [[649, -5.5], [661, 5.5], [667, -5.5], [673, 5.5], [718, 5.5], [730, -5.5], [736, 5.5], [743, -5.5]]) bank(x, v, v < 0 ? Math.PI : 0);
-    for (const s of [-1, 1]) { for (const x of [765, 770, 781, 787, 797]) if (s > 0 || x > 765) bank(x, s * 28.6, s < 0 ? Math.PI : 0); for (const v of [3, 9.6, 14]) bank(810.4, s * v, -Math.PI / 2); }
-    for (const [x, v] of [[655.6, 5.7], [716.4, -5.7], [742, 5.7], [757.5, 20.6], [757.5, -20.6], [784, 28.7], [784, -28.7], [809.8, 0]]) live.props.push(['trash', x, Z + v, 0, Y]);
+    for (const s of [-1, 1]) { for (const x of [765, 770, 781, 787, 797]) if (s > 0 || x > 765) bank(x, s * 28.6, s < 0 ? Math.PI : 0); for (const v of [12.2, 16.4]) bank(810.4, s * v, -Math.PI / 2); }
+    for (const [x, v] of [[655.6, 5.7], [716.4, -5.7], [742, 5.7], [757.5, 20.6], [757.5, -20.6], [784, 28.7], [784, -28.7], [810.6, 10.3]]) live.props.push(['trash', x, Z + v, 0, Y]);
     for (const [x, v] of [[629.6, 7.6], [629.6, -7.6], [632.4, 7.6], [632.4, -7.6]]) live.props.push(['kuebel', x, Z + v, 0, h(x, v)]);
     for (const s of [-1, 1]) for (const [x, v] of [[750, 18.6], [758.8, 28.8], [801.2, 28.8], [810.4, 19]]) live.flags.push({ x, z: Z + s * v, y: Y, h: 9, steg: 1 });
-    // Kioske (einfache Fassung; die richtigen Buden folgen)
-    const COL = ['#c8452f', '#e2a02f', '#2f7f9a', '#4c8f5a'].map(rgb);
-    for (const [x, v, c, rot] of [[690.6, -11.2, COL[0], 0], [698, -11.2, COL[2], 0], [705.4, -11.2, COL[1], 0], [690.6, 11.2, COL[3], Math.PI], [698, 11.2, COL[0], Math.PI], [705.4, 11.2, COL[2], Math.PI]]) {
-      const F = frame(x, Z + v, rot); B.at(x, Z); kit.prism(F.rect(0, 0, 4, 2.6), Y, Y + 2.5, rgb('#f0e8d6'), { hit: true });
-      const q = F.p(0, 1.32); B.box(q[0], q[1], F.c, F.s, 3, 0.08, Y + 1.05, Y + 2.15, rgb('#efc77a'), 'hG'); const t = F.p(0, 1.5); B.box(t[0], t[1], F.c, F.s, 3.3, 0.5, Y + 0.98, Y + 1.05, HOLZ, 'hP', true);
-      for (let i = 0; i < 8; i++) { const u0 = -2.3 + (i * 4.6) / 8; const u1 = u0 + 4.6 / 8; const cc = i % 2 ? HELL : c; const a = (u, w, k) => V(F.p(u, w), Y + k); for (const [l, r, d] of [[u0, u1, 0], [u1, u0, -0.03]]) { const e = d ? tone(cc, 0.7) : cc; B.quad('hP', a(l, 2.3, 2.35 + d), a(r, 2.3, 2.35 + d), a(r, 0, 3.1 + d), a(l, 0, 3.1 + d), e); B.quad('hP', a(r, -1.6, 2.5 + d), a(l, -1.6, 2.5 + d), a(l, 0, 3.1 + d), a(r, 0, 3.1 + d), e); } }
-    }
   }
 }

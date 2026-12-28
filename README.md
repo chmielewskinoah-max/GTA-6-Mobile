@@ -13,6 +13,10 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 - **Aus dem Wasser auf den Steg** (seit 0.68.0): Gegen eine niedrige Kante schwimmen (Bootssteg, Boote, flache Mauern) oder Springen drücken, dann zieht sich die Figur mit den Armen hoch. Nur an hohen Kaimauern braucht man noch eine Leiter; der Pfeil im Wasser zeigt immer das Nähere
 - **Hochklettern** (seit 0.64.0): Vor einem Hindernis **zweimal Springen** drücken – die Figur streckt die Hände hoch, greift die Kante und zieht sich hinauf. Geht im ganzen Spiel bis etwa 3 m: Zäune, Mauern, Container, Autos, niedrige Dächer; gestapelte Container Stufe für Stufe. Über dünne Zäune steigt sie drüber und lässt sich auf der anderen Seite herunter
 - **Drahtzäune, Tore und Schranken zum Umfahren** (seit 0.64.0): am Hafen und am Flugplatz. Jedes Zaunfeld reißt einzeln ab und fliegt scheppernd davon, das Auto wird etwas langsamer. Ist man eine Weile weit genug weg, steht alles wieder
+- **Seebrücke** (0.73.0–0.75.0 komplett neu gebaut): 190 m langer Holzsteg im Stil alter Seebäder mit Eingangsbogen, Laternen und Lichterketten, Treppen zum Strand und Angelsteg. Autos dürfen hinauf
+  - **Riesenrad zum Mitfahren** (seit 0.74.0): rund 60 m hoch, 24 Gondeln, Blick von außen oder aus der Gondel, nachts wechselnde Lichtspiele
+  - **Budenplatz** (seit 0.75.0): sechs Buden mit eigenen Auslagen und einer Figur auf dem Dach; Zuckerwatte, Eis, Popcorn und Limonade füllen das Leben auf
+  - **Café „Möwenblick“** (seit 0.75.0): Haus mit grünem Dach und Uhrentürmchen zum Hineingehen, Theke mit Kuchenvitrine, Tische, Klavier und eine Terrasse zum Meer; Kaffee und Kuchen füllen das Leben auf
 - **Hafen** (0.59.0–0.63.0 komplett neu gebaut, seit 0.65.0 gut 60 % größer): von Norden nach Süden Fischerpier mit Leuchtturm, ruhiges Fischereibecken, Mittelpier, tiefes Containerbecken und langer Containerpier; Kaimauer aus Schalbeton mit Algenkante, Fendern, Reifen, Reibehölzern, Pollern und Rettungsringen
   - **Weite Asphaltflächen** (seit 0.65.0) mit Fahrspuren, Pfeilen, Parkplätzen, Lkw-Warteplätzen und Sperrflächen; Betonplatten nur noch an der Kaikante und auf den Piers
   - **Weiche Übergänge** (seit 0.65.0): Grünstreifen mit Bäumen zur Hafenstraße, breite Zufahrt vom Südring zum Terminal, im Süden ausgefranster Asphalt, Schotter, Dünen mit Gras, große Steine am Wasser und ein Strandweg, den man auch mit dem Auto fahren kann
@@ -191,6 +195,13 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Buden und Café (0.75.0)** – auf der Seebrücke gibt es jetzt etwas zu essen und zu sehen
+  - **Sechs Buden** am Budenplatz: Zuckerwatte, Eis, Popcorn, Limonade, Dosenwerfen und Andenken. Jede hat gestreifte Wände, Markise, Leuchtschild mit Birnen, eigene Waren in der Auslage und eine große Figur auf dem Dach
+  - **Essen und Trinken**: davorstellen und auf die Taste tippen – das Leben ist wieder voll, und die Figur freut sich
+  - **Café „Möwenblick“** am Ende der Seebrücke, durch zwei offene Türen begehbar: lange Theke mit Kaffeemaschine, Kuchenvitrine und Barhockern, zehn Tische, rote Sitzbank, Klavier, Bilder und ein Leuchter aus einem Steuerrad
+  - **Terrasse zum Meer** mit Markise, Sonnenschirmen und Blumenkästen; Autos kommen dort nicht hinauf
+  - Außen weiße Bretter, grüne Läden, Kletterrosen und ein Türmchen, dessen Uhren nachts leuchten; abends scheint warmes Licht aus den Fenstern
+  - Stehtische mit Schirmen und eine Fotowand mit Löchern für die Köpfe
 - **Riesenrad zum Mitfahren (0.74.0)** – das neue Wahrzeichen am Ende der Seebrücke
   - **Rund 60 m hoch**, mit 24 bunten, nummerierten Gondeln, gestreiften Dächern, Speichen, Gitterstützen und Antriebsrädern, die sich wirklich mitdrehen
   - **Mitfahren**: die Treppe zum Podest hoch, an der Pforte „Einsteigen“. Das Rad hält an, die Tür geht auf, die Figur setzt sich hinein. Ganz oben bleibt es kurz stehen
@@ -630,6 +641,7 @@ js/city/leuchtturm.js  Begehbarer Leuchtturm
 js/city/terminal.js  Containerlager, Hafenfahrzeuge, Lichtmasten, Zaun und Einfahrt
 js/city/hafentex.js, hafenteile.js  Oberflächen des Hafens (Beton, Stahl, Container, Holz …), Baukasten dafür und Schilderbogen
 js/city/ladders.js  Aussehen der Leitern
+js/city/buden.js, cafe.js  Buden am Budenplatz; Café „Möwenblick“ mit Gastraum und Terrasse
 js/city/radbau.js   Riesenrad: Stützen, Podest, Treppen, Kasse, Steuerstand, Motorhaus
 js/city/sightslive.js  Bewegliches daran: Riesenrad (js/riesenrad.js), Turmuhren, Brunnen, Boote, Leuchtfeuer
 js/city/street.js, props.js  Laternen, Bäume, Ampeln, Haltestellen, Stadtmöbel

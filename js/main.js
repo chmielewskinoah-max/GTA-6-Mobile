@@ -66,7 +66,7 @@ import { Festive } from './festive.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.74.0 · Riesenrad';
+const VERSION = '0.75.0 · Café Möwenblick';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 
@@ -339,28 +339,29 @@ const survival = new Survival({ player, traffic, npcs, carCtl, world, fx, tpCam,
 const spawnPoint = new SpawnPoint();
 survival.spawnPoint = spawnPoint;
 survival.placeAtSpawn();
-// Aktionspunkte in Gebäuden: Essen im Diner, Kaffee im Terminal-Café
+// Aktionspunkte: Essen und Trinken [Meldung, wenn das Leben schon voll ist; sonst]
+const SNACKS = {
+  eat: ['🍔 Lecker!', '🍔 Satt'],
+  coffee: ['☕ Frisch gebrüht!', '☕ Gestärkt'],
+  hut: ['🍲 Kaiserschmarrn – köstlich!', '🍲 Aufgewärmt'],
+  fischbrot: ['🐟 Fischbrötchen – herrlich frisch!', '🐟 Gestärkt'],
+  zucker: ['🍭 Zuckerwatte – klebt überall!', '🍭 Süß gestärkt'],
+  eis: ['🍦 Zwei Kugeln, bitte sehr!', '🍦 Erfrischt'],
+  popcorn: ['🍿 Popcorn – noch warm!', '🍿 Gestärkt'],
+  limo: ['🍋 Limonade – eiskalt!', '🍋 Erfrischt'],
+  kuchen: ['🍰 Möwentorte – himmlisch!', '🍰 Gestärkt'],
+};
 carCtl.onInteract = (id) => {
   if (id === 'coffee' || id === 'home:coffee') stats.count('coffee');
-  if (['eat', 'coffee', 'hut', 'fischbrot', 'home:coffee', 'home:fridge'].includes(id)) player.happy(5); // schmeckt
+  if (SNACKS[id] || id === 'home:coffee' || id === 'home:fridge') player.happy(5); // schmeckt
   else if (id === 'home:sleep') stats.count('sleeps');
   if (id.startsWith('home:')) return apartment.action(id);
   if (id.startsWith('fest:')) return festive.action(id);
-  if (id === 'eat' || id === 'coffee') {
-    const full = survival.hp >= 100;
+  if (SNACKS[id]) {
+    const satt = survival.hp >= 100;
     survival.hp = 100;
     survival.sinceHurt = 999;
-    survival.flash(id === 'eat' ? (full ? '🍔 Lecker!' : '🍔 Satt – Leben voll') : (full ? '☕ Frisch gebrüht!' : '☕ Gestärkt – Leben voll'));
-  } else if (id === 'fischbrot') {
-    const full = survival.hp >= 100;
-    survival.hp = 100;
-    survival.sinceHurt = 999;
-    survival.flash(full ? '🐟 Fischbrötchen – herrlich frisch!' : '🐟 Gestärkt – Leben voll');
-  } else if (id === 'hut') {
-    const full = survival.hp >= 100;
-    survival.hp = 100;
-    survival.sinceHurt = 999;
-    survival.flash(full ? '🍲 Kaiserschmarrn – köstlich!' : '🍲 Aufgewärmt – Leben voll');
+    survival.flash(satt ? SNACKS[id][0] : `${SNACKS[id][1]} – Leben voll`);
   } else if (id === 'dealer') {
     garageMenu.open('dealer', 'dealer'); // Autohaus am Flugplatz: Auto steht danach vor der Tür
   } else if (id.startsWith('gunshop:')) {
