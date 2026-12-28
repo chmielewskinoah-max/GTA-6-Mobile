@@ -232,6 +232,7 @@ export class Riesenrad {
     this.schwung = 0; this.schwungV = 0;
     this.tuerauf = 0; this.tuerziel = 0; this.gast = -1; // Gondel des Spielers und ihre Tür (0 zu … 1 auf)
     this.pose = Array.from({ length: RAD.N }, () => ({ y: 0, z: 0, tilt: 0 }));
+    this.voll = new Set();             // besetzte Gondeln (fahrgaeste.js)
     this.t = 0;
     const { N, R: R0 } = RAD;
     this.gruppe = new THREE.Group(); this.gruppe.position.set(x, y, z); scene.add(this.gruppe);
@@ -303,10 +304,10 @@ export class Riesenrad {
 
   get kraft() { return this.mul * this.mul; } // bei 4× stärker bremsen, damit der Weg gleich bleibt
 
-  /** Nächste Gondel, die unten noch zum Stehen kommt */
+  /** Nächste freie Gondel, die unten noch zum Stehen kommt */
   naechste() {
     const b = this.bremsweg + 0.03; let best = 0; let r = 9;
-    for (let i = 0; i < RAD.N; i++) { const q = this.rest(i); if (q > b && q < r) { r = q; best = i; } }
+    for (let i = 0; i < RAD.N; i++) { const q = this.rest(i); if (q > b && q < r && !this.voll.has(i)) { r = q; best = i; } }
     return best;
   }
 

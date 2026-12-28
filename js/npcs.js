@@ -801,6 +801,18 @@ export class NpcManager {
     }
     if (gone) for (const npc of gone) this.remove(npc);
     this.acts.shade(dt, this.npcs, pp);
+    this.formen(camera);
+  }
+
+  /** Ab 15 m genügt die einfache Form. Beim Zielen und am Fernrohr zählt, wie groß man die Figur sieht. */
+  formen(camera) {
+    const c = camera.position; const z = Math.tan((camera.fov * Math.PI) / 360) / 0.6; const nah = (13 / z) ** 2; const fern = (15 / z) ** 2; let neu = 0;
+    for (const n of this.npcs) {
+      const o = n.obj; const T = o.userData.vorlage; const p = o.position; const d = (p.x - c.x) ** 2 + (p.y - c.y) ** 2 + (p.z - c.z) ** 2;
+      const weit = n.weit ? d > nah : d > fern; if (weit === !!n.weit) continue;
+      if (weit && !T.fernDa() && neu++) continue; // je Bild höchstens eine Form neu bauen
+      n.weit = weit; o.geometry = weit ? T.fern() : T.geometry;
+    }
   }
 
   /** Liegt / fliegt / steht auf. Gibt true zurück, wenn der Passant (tot) entfernt werden soll. */

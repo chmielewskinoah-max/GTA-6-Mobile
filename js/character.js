@@ -33,16 +33,24 @@ const FEMALE = {
   armR: 0.054, foreR: 0.047, headW: 0.25, headH: 0.29, headD: 0.26, hand: 0.076, sleeve: 0.13,
 };
 
-const box = (w, h, d) => new RoundedBoxGeometry(w, h, d, 2, Math.min(w, h, d) * 0.32);
-const capsule = (r, len) => new THREE.CapsuleGeometry(r, len, 3, 10);
+let grob = false; // baut gerade die einfache Form für entfernte Figuren (etwa ein Viertel der Dreiecke)
+const box = (w, h, d) => (grob && Math.min(w, h, d) < 0.045 ? new THREE.BoxGeometry(w, h, d) : new RoundedBoxGeometry(w, h, d, grob ? 1 : 2, Math.min(w, h, d) * 0.32));
+const capsule = (r, len) => new THREE.CapsuleGeometry(r, len, grob ? 2 : 3, grob ? 7 : 10);
 const cyl = (rt, rb, h, seg = 10) => new THREE.CylinderGeometry(rt, rb, h, seg);
 const darker = (hex, f = 0.75) => `#${new THREE.Color(hex).multiplyScalar(f).getHexString()}`;
 
 /**
  * Baut eine Figur-Vorlage (Geometrie + Knochen-Definition). Vorlagen können von
- * beliebig vielen Figuren gleichzeitig benutzt werden.
+ * beliebig vielen Figuren gleichzeitig benutzt werden. `fern()` liefert die einfache Form (erst bei Bedarf gebaut).
  */
 export function buildTemplate(spec) {
+  const T = baue(spec); let F = null;
+  T.fernDa = () => !!F;
+  T.fern = () => { if (!F) { grob = true; try { F = baue(spec).geometry; } finally { grob = false; } } return F; };
+  return T;
+}
+
+function baue(spec) {
   const B = spec.body === 'f' ? FEMALE : MALE;
   const female = spec.body === 'f';
   const joints = [];
@@ -448,16 +456,21 @@ export function buildTemplate(spec) {
   };
 }
 
-const SHARED_MATERIAL = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78 });
 // Raumlicht: in beleuchteten Innenräumen (nachts) hellen Figuren in ihrer eigenen Farbe auf
 export const roomFill = { value: 0 };
-SHARED_MATERIAL.onBeforeCompile = (sh) => {
-  sh.uniforms.uRoom = roomFill;
-  sh.fragmentShader = 'uniform float uRoom;\n' + sh.fragmentShader.replace(
-    '#include <emissivemap_fragment>',
-    '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * uRoom * vec3(1.0, 0.94, 0.84);',
-  );
-};
+/** Stoff für Figuren mit eigenem Raumlicht `fill` (z. B. Verkäufer in beleuchteten Buden) */
+export function figurenStoff(fill) {
+  const M = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78 });
+  M.onBeforeCompile = (sh) => {
+    sh.uniforms.uRoom = fill;
+    sh.fragmentShader = 'uniform float uRoom;\n' + sh.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * uRoom * vec3(1.0, 0.94, 0.84);',
+    );
+  };
+  return M;
+}
+export const SHARED_MATERIAL = figurenStoff(roomFill);
 /** Stärke des Raumlichts für Figuren (0 = draußen). */
 export function setRoomLight(v) {
   roomFill.value = v;
@@ -480,7 +493,7 @@ export function instantiate(template) {
   mesh.bind(new THREE.Skeleton(bones));
   mesh.castShadow = true;
   mesh.receiveShadow = true;
-  mesh.scale.setScalar(template.height);
+  mesh.scale.setScalar(template.height); mesh.userData.vorlage = template;
   // großzügige Hülle, damit animierte Arme/Beine nicht weggeclippt werden
   mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1.3);
 

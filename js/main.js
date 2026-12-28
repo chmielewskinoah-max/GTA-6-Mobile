@@ -54,6 +54,8 @@ import { Weather } from './weather.js';
 import { AirTraffic } from './airtraffic.js';
 import { Scenes } from './scenes.js';
 import { HafenLeben } from './hafenleben.js';
+import { StegLeben } from './stegleben.js';
+import { Fernrohr } from './fernrohr.js';
 import { Apartment } from './apartment.js';
 import { Outfits, loadLook } from './outfits.js';
 import { Stats } from './stats.js';
@@ -66,7 +68,7 @@ import { Festive } from './festive.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.75.0 · Café Möwenblick';
+const VERSION = '0.76.0 · Leben am Steg';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 
@@ -173,6 +175,8 @@ carCtl.rides = rides;
 carCtl.lifts = liftRider;
 const radFahrt = new RadFahrt({ ...world.liveSpots.sights.radTeile(), haltung: liftRider }); // Riesenrad auf der Seebrücke
 carCtl.rad = radFahrt;
+const fernrohr = new Fernrohr({ plaetze: world.liveSpots.steg.fernrohre, tpCam, boote: world.liveSpots.sights.live.boats.filter((b) => b.kind === 'segel') }); // Fernrohre auf der Seebrücke
+carCtl.fernrohr = fernrohr;
 // Skifahren: eigene Physik (skiing.js), Steuerung mit LINKS/RECHTS-Buttons und Gesten (skicontrols.js)
 const skiControls = new SkiControls({ controls, holdSteer: SKI.HOLD_STEER });
 const skiing = new Skiing({ world, player, tpCam, traffic, input: skiControls });
@@ -352,6 +356,7 @@ const SNACKS = {
   kuchen: ['🍰 Möwentorte – himmlisch!', '🍰 Gestärkt'],
 };
 carCtl.onInteract = (id) => {
+  if (id.startsWith('fernrohr:')) return carCtl.enterFernrohr(+id.slice(9));
   if (id === 'coffee' || id === 'home:coffee') stats.count('coffee');
   if (SNACKS[id] || id === 'home:coffee' || id === 'home:fridge') player.happy(5); // schmeckt
   else if (id === 'home:sleep') stats.count('sleeps');
@@ -405,6 +410,8 @@ const airTraffic = new AirTraffic({ scene, world, planes, carCtl, player, camera
 const scenes = new Scenes({ scene, renderer, world, traffic, npcs, player, camera, dayNight, dots, fx, carCtl });
 // Hafen: Verkäufer, Arbeiter, Besatzung, Angler, Stapler, Möwen, Hafenlichter
 const hafenLeben = new HafenLeben({ scene, renderer, world, npcs, player, camera, dayNight, dots, ambience, fx, carCtl, traffic });
+// Seebrücke: Buden, Café, Riesenrad, Angler, Spaziergänger, Drehorgel, Möwen
+const stegLeben = new StegLeben({ scene, renderer, world, npcs, player, camera, dayNight, dots, ambience, fx, carCtl, traffic, rad: world.liveSpots.sights.radTeile().rad });
 // Wetter: ein Teilchenfeld für Regen und Schnee, dazu Himmel, Dunst, nasse Straßen, Blitze
 const weather = new Weather({ scene, world, camera, dayNight, player, nature, ambience, traffic, npcs, carCtl, fx });
 {
@@ -854,7 +861,7 @@ function frame(now) {
   if (fader.active) { input.moveX = input.moveY = 0; input.jump = input.sprint = false; }
 
   // beim Zielen / im Zielfernrohr feiner umsehen
-  tpCam.rotate(input.lookX * guns.lookMul, input.lookY * guns.lookMul);
+  { const k = guns.lookMul * fernrohr.lookMul; tpCam.rotate(input.lookX * k, input.lookY * k); }
   guns.pre(dt, input);
 
   if (carCtl.state === 'foot' && !survival.ragdolled && !survival.dead) {
@@ -935,7 +942,7 @@ function frame(now) {
     skiing.updateCamera(dt);
   } else if (carCtl.state === 'lift') {
     // im Lift: überall frei umsehen (Wischen), zwei Finger / Mausrad zoomen; die Kamera fährt mit
-    tpCam.zoom(input.zoom);
+    if (fernrohr.active) fernrohr.zoom(input.zoom); else tpCam.zoom(input.zoom);
     const ich = !!carCtl.fahrt.ich; // Riesenrad: mit eigenen Augen aus der Gondel
     player.object.visible = !ich; tpCam.frei = ich;
     if (ich) carCtl.fahrt.kamera(camera, tpCam.yaw, tpCam.pitch);
@@ -965,10 +972,11 @@ function frame(now) {
   airTraffic.update(dt);
   scenes.update(dt);
   hafenLeben.update(dt);
+  stegLeben.update(dt);
   ambience.update(dt);
   leiterHinweis.update(dt, carCtl.state === 'foot' && !survival.dead && !survival.ragdolled);
   player.face(dt, carCtl.state);
-  const scopeFov = apartment.scopeCamera();
+  const scopeFov = apartment.scopeCamera() || fernrohr.sichtfeld;
   if (scopeFov) player.object.visible = false;
   // Waffe: Zielen, Feuern, Haltung (nach der Kamera: geschossen wird dorthin, wo sie hinschaut)
   guns.update(dt, input);
@@ -1087,4 +1095,4 @@ overlay.classList.add('ready');
 overlay.addEventListener('pointerdown', startGame, { once: true });
 
 // für Debugging / Tests
-window.__game = { hafenLeben, drawScene, leiterHinweis, studio, player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, boarding, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, halls, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls, skiFx, skiScore, updateSkiResume, skiLocker, skiMenu, strapOn, inSkiArea, fader, apartment, outfits, ambience, nature, dots, daily, airTraffic, scenes, weather, stats, messages, phone, photo, festive, preparePoints };
+window.__game = { hafenLeben, stegLeben, fernrohr, drawScene, leiterHinweis, studio, player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, boarding, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, halls, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls, skiFx, skiScore, updateSkiResume, skiLocker, skiMenu, strapOn, inSkiArea, fader, apartment, outfits, ambience, nature, dots, daily, airTraffic, scenes, weather, stats, messages, phone, photo, festive, preparePoints };

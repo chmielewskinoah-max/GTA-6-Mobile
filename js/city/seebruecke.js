@@ -56,7 +56,7 @@ export function buildSeebruecke(kit) {
     }
   };
 
-  bohlen(); unterbau(); gelaender(); masten(); bogen(); strandtreppen(); angelsteg(); ausstattung(); { const alles = { kit, T, S, box, hit, birne, rnd, farben: { WEISS, GRUEN, GOLD, LACK } }; buildRadbau(alles); buildBuden(alles); buildCafe(alles); }
+  bohlen(); unterbau(); gelaender(); masten(); bogen(); strandtreppen(); angelsteg(); ausstattung(); fernrohre(); { const alles = { kit, T, S, box, hit, birne, rnd, farben: { WEISS, GRUEN, GOLD, LACK } }; buildRadbau(alles); buildBuden(alles); buildCafe(alles); }
   B.sector = null;
 
   // ---------------------------------------------------------------- Bohlenbelag
@@ -323,6 +323,27 @@ export function buildSeebruecke(kit) {
     for (const x of [t0 - 0.7, t0 + 0.5]) { pfahl(x, Z - 32.8, 0.16, 0.15, SEA - 3, Y - 0.14, tone(PFAHL, 0.9)); hit(x - 0.15, x + 0.15, -32.95, -32.65, SEA - 6, Y - 0.2); }
     // Leitern aus dem Wasser: Angelsteg, Steg, Kopf (dort Lücken im Geländer)
     for (const [lx, lz, nx, nz, ly] of [[x1 + 0.16, Z - 33.6, 1, 0, y], [724, Z - 6.7, 0, -1, Y], [798.6, Z + 30.2, 0, 1, Y]]) addLadder(lx, lz, nx, nz, SEA - 1.7, ly, { nass: SEA + 0.35, tief: 0.2 });
+  }
+
+  // ---------------------------------------------------------------- Münzfernrohre am Geländer (hindurchschauen: fernrohr.js)
+  function fernrohre() {
+    const GUSS = tone(GRUEN, 1.25); const DUNKEL = rgb('#23282b');
+    // x, v, Blickrichtung (Meer: dreht sich zum nächsten Segelboot): aufs Meer, zu beiden Ecken, zum Leuchtturm, zum Strand, zurück zur Stadt
+    [[811.2, 0, 0, 1], [806.5, 24.6, 0.79, 1], [806.5, -24.6, -0.79, 1], [774.2, 29.3, 1.835], [778.6, -29.3, -2.3], [750.7, 21.6, 2.75]].forEach(([x, v, w, meer], k) => {
+      B.at(x, Z); const c = Math.cos(w); const s = Math.sin(w); const z = Z + v; const p = (a, y, b = 0) => [x + c * a - s * b, Y + y, z + s * a + c * b]; const rund = (prof, seg, f, e = NAH) => T.drum('glatt', x, z, prof.map(([r, y]) => [r, Y + y]), seg, f, e);
+      rund([[0.25, 0], [0.25, 0.04], [0.13, 0.1], [0.07, 0.2], [0.055, 0.95], [0.09, 1.02], [0.09, 1.08], [0, 1.09]], 12, GUSS, {}); rund([[0.075, 0.5], [0.085, 0.53], [0.075, 0.56]], 10, GOLD);
+      // Gabel, Münzkasten, Rohr mit Sonnenblende, Okular
+      for (const e of [-1, 1]) T.balken('glatt', p(0, 1.05, e * 0.105), p(0, 1.44, e * 0.105), 0.05, 0.022, GUSS, NAH); T.balken('glatt', p(0, 1.07, -0.12), p(0, 1.07, 0.12), 0.05, 0.04, GUSS, NAH);
+      T.block('glatt', ...((q) => [q[0], q[2]])(p(-0.02, 0)), c, s, 0.17, 0.13, Y + 1.1, Y + 1.27, GOLD, { bottom: true, ...NAH }); T.pipe('glatt', p(-0.34, 1.37), p(0.3, 1.37), 0.082, 12, GUSS, { ...NAH, ends: true }); T.pipe('glatt', p(0.26, 1.37), p(0.46, 1.37), 0.105, 12, GUSS, { ...NAH, ends: true }); T.pipe('glatt', p(0.45, 1.37), p(0.468, 1.37), 0.088, 12, rgb('#2c4a5c'), { ...NAH, ends: true });
+      for (const a of [-0.3, 0.24]) T.ring('glatt', p(a, 1.37), [c, 0, s], 0.086, 0.012, 12, 4, GOLD); T.pipe('glatt', p(-0.44, 1.37), p(-0.32, 1.37), 0.045, 9, DUNKEL, { ...NAH, ends: true }); T.pipe('glatt', p(-0.16, 1.32, 0.0), p(-0.38, 1.2, 0.0), 0.014, 5, DUNKEL, { ...NAH, ends: true });
+      hit(x - 0.16, x + 0.16, v - 0.16, v + 0.16, Y - 0.3, Y + 1.45);
+      (live.fernrohre ||= []).push({ x, y: Y, z, w, meer }); (live.interact ||= []).push({ x: x - c * 0.75, z: z - s * 0.75, y: Y, r: 0.85, label: 'Durchschauen', id: `fernrohr:${k}` });
+    });
+    // Plätze für Möwen: Mastspitzen, Angelsteg-Pfähle, Bohlen
+    const { angel } = PIER; const M = live.stegSitz = [];
+    for (const s of [-1, 1]) for (const [x, v, top] of [[640, 6.62, 5.34], [664, 6.62, 5.34], [687, 14.62, 7.04], [709, 14.62, 7.04], [720, 6.62, 5.34], [748.1, 13, 5.34], [752.9, 25.1, 5.34], [785, 30.12, 5.34], [807.2, 25, 5.34], [812.12, 11, 5.34]]) M.push([x, Y + top, Z + s * v]);
+    for (const x of [angel.x0 + 0.6, 778.6, 787.4, angel.x1 - 0.6]) M.push([x, angel.y + 1.05, Z + angel.v0 + 0.2]);
+    for (const [x, v] of [[671, 1.2], [694, 2.6], [703, -2.2], [716, 4.6], [724, -4.4], [738, 1.6], [760, 20.5], [757.5, -11.5], [783, 21.5], [798, -20.5], [786.5, 11.8], [808.6, -21.4], [764.6, -21.8]]) M.push([x, Y, Z + v, true]);
   }
 
   // ---------------------------------------------------------------- Bänke, Papierkörbe, Fahnen, Buden

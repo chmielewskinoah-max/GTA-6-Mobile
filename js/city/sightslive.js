@@ -196,6 +196,7 @@ export class SightsLive {
       f.list.forEach((b, i) => {
         let { x, z, rot } = b;
         if (b.drift) { const a = (t * (1.1 / (b.drift + 4))) + i * 2.1; x += Math.cos(a) * b.drift; z += Math.sin(a) * b.drift; rot = -a - Math.PI / 2; } // fährt langsam im Kreis
+        b.nx = x; b.nz = z; // Ziel für die Fernrohre
         _e.set(Math.sin(t * 0.9 + i * 1.7) * f.bob * 0.6, rot, Math.sin(t * 0.7 + i) * f.bob * 0.35, 'YXZ');
         f.im.setMatrixAt(i, _m.compose(_p.set(x, SEA + Math.sin(t * 1.1 + i * 2.3) * f.bob, z), _q.setFromEuler(_e), _s.setScalar(1)));
       });

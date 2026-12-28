@@ -13,10 +13,12 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 - **Aus dem Wasser auf den Steg** (seit 0.68.0): Gegen eine niedrige Kante schwimmen (Bootssteg, Boote, flache Mauern) oder Springen drücken, dann zieht sich die Figur mit den Armen hoch. Nur an hohen Kaimauern braucht man noch eine Leiter; der Pfeil im Wasser zeigt immer das Nähere
 - **Hochklettern** (seit 0.64.0): Vor einem Hindernis **zweimal Springen** drücken – die Figur streckt die Hände hoch, greift die Kante und zieht sich hinauf. Geht im ganzen Spiel bis etwa 3 m: Zäune, Mauern, Container, Autos, niedrige Dächer; gestapelte Container Stufe für Stufe. Über dünne Zäune steigt sie drüber und lässt sich auf der anderen Seite herunter
 - **Drahtzäune, Tore und Schranken zum Umfahren** (seit 0.64.0): am Hafen und am Flugplatz. Jedes Zaunfeld reißt einzeln ab und fliegt scheppernd davon, das Auto wird etwas langsamer. Ist man eine Weile weit genug weg, steht alles wieder
-- **Seebrücke** (0.73.0–0.75.0 komplett neu gebaut): 190 m langer Holzsteg im Stil alter Seebäder mit Eingangsbogen, Laternen und Lichterketten, Treppen zum Strand und Angelsteg. Autos dürfen hinauf
+- **Seebrücke** (0.73.0–0.76.0 komplett neu gebaut): 190 m langer Holzsteg im Stil alter Seebäder mit Eingangsbogen, Laternen und Lichterketten, Treppen zum Strand und Angelsteg. Autos dürfen hinauf
   - **Riesenrad zum Mitfahren** (seit 0.74.0): rund 60 m hoch, 24 Gondeln, Blick von außen oder aus der Gondel, nachts wechselnde Lichtspiele
   - **Budenplatz** (seit 0.75.0): sechs Buden mit eigenen Auslagen und einer Figur auf dem Dach; Zuckerwatte, Eis, Popcorn und Limonade füllen das Leben auf
   - **Café „Möwenblick“** (seit 0.75.0): Haus mit grünem Dach und Uhrentürmchen zum Hineingehen, Theke mit Kuchenvitrine, Tische, Klavier und eine Terrasse zum Meer; Kaffee und Kuchen füllen das Leben auf
+  - **Viel Leben** (seit 0.76.0): Verkäufer, Gäste, Bedienung, Klavier- und Drehorgelspieler, Angler, Spaziergänger, Fahrgäste in den Gondeln und Möwen, je nach Uhrzeit und Wetter. Vor dem Auto springen alle zur Seite
+  - **Sechs Fernrohre zum Durchschauen** (seit 0.76.0): Segelboote, Leuchtturm, Strand und Stadt ganz nah
 - **Hafen** (0.59.0–0.63.0 komplett neu gebaut, seit 0.65.0 gut 60 % größer): von Norden nach Süden Fischerpier mit Leuchtturm, ruhiges Fischereibecken, Mittelpier, tiefes Containerbecken und langer Containerpier; Kaimauer aus Schalbeton mit Algenkante, Fendern, Reifen, Reibehölzern, Pollern und Rettungsringen
   - **Weite Asphaltflächen** (seit 0.65.0) mit Fahrspuren, Pfeilen, Parkplätzen, Lkw-Warteplätzen und Sperrflächen; Betonplatten nur noch an der Kaikante und auf den Piers
   - **Weiche Übergänge** (seit 0.65.0): Grünstreifen mit Bäumen zur Hafenstraße, breite Zufahrt vom Südring zum Terminal, im Süden ausgefranster Asphalt, Schotter, Dünen mit Gras, große Steine am Wasser und ein Strandweg, den man auch mit dem Auto fahren kann
@@ -195,6 +197,16 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Leben am Steg (0.76.0)** – die Seebrücke ist jetzt richtig belebt
+  - **An den Buden** bedienen Verkäufer, davor wird gegessen, getrunken, geplaudert, fotografiert und auf Dosen geworfen
+  - **Im Café** arbeiten zwei Leute hinter der Theke, eine Bedienung trägt das Tablett auf die Terrasse, Gäste sitzen an den Tischen, nachmittags und abends spielt jemand Klavier
+  - **Auf dem Steg**: Drehorgelspieler mit eigenem Walzer, Luftballons, jemand malt das Riesenrad, Spaziergänger, ein Paar und ein Jogger; drei Angler auf dem Angelsteg
+  - **Am Riesenrad**: Kasse, Aufsicht, Warteschlange und Fahrgäste in jeder zweiten bis dritten Gondel. Für dich hält immer eine freie
+  - **Sechs Fernrohre** am Geländer: davorstellen und „Durchschauen“ antippen, wischen zum Umsehen, zwei Finger zum Zoomen
+  - **Autos** sind weiter erlaubt: Wer im Weg steht, springt rechtzeitig zur Seite und kommt danach zurück. Fällt ein Schuss, ducken sich alle oder laufen weg
+  - Alles hat seine Uhrzeit: morgens kommen die Angler, tagsüber und abends ist viel los, nachts ist es leer. Bei Regen wird es leerer, unter den Dächern geht der Betrieb weiter
+  - Neue Geräusche: Stimmengewirr, Drehorgel, Klavier, Tassen, scheppernde Dosen und Möwen
+  - **Flüssiger im ganzen Spiel**: Leute, die weiter als 15 m weg sind, brauchen nur noch ein Viertel der Rechenlast; am Hafen sind das bis zu 25 % weniger Dreiecke im Bild
 - **Buden und Café (0.75.0)** – auf der Seebrücke gibt es jetzt etwas zu essen und zu sehen
   - **Sechs Buden** am Budenplatz: Zuckerwatte, Eis, Popcorn, Limonade, Dosenwerfen und Andenken. Jede hat gestreifte Wände, Markise, Leuchtschild mit Birnen, eigene Waren in der Auslage und eine große Figur auf dem Dach
   - **Essen und Trinken**: davorstellen und auf die Taste tippen – das Leben ist wieder voll, und die Figur freut sich
@@ -568,6 +580,7 @@ Noch nicht umgesetzt – kommt in den nächsten Updates:
 | Schneemobil / Pistenraupe (Einstellung „Joystick + Tasten“): Joystick links lenkt, rechts GAS und BREMSE (Bremse im Stand = rückwärts). „Nur Joystick“: zur Seite lenken, nach vorne Gas, nach hinten Bremse/rückwärts | A/D lenken, W/S Gas/Bremse, E aussteigen |
 | Lift: im Einstieg „Einsteigen“ antippen; während der Fahrt überall wischen zum Umsehen, zwei Finger zoomen, TEMPO (1× / 2× / 4× / 8×) und ÜBERSPRINGEN unten rechts, Aussteigen automatisch | E einsteigen, Maus ziehen, Mausrad zoomen, T Tempo, N überspringen |
 | Riesenrad: oben an der Pforte „Einsteigen“ antippen; ANSICHT (außen / aus der Gondel), TEMPO (1× / 2× / 4×), ÜBERSPRINGEN; unten „Aussteigen“ oder sitzen bleiben | E ein- und aussteigen, C Ansicht, T Tempo, N überspringen |
+| Fernrohr auf der Seebrücke: „Durchschauen“ antippen, wischen zum Umsehen, zwei Finger zum Zoomen, „Fertig“ | E durchschauen und aufhören, Maus umsehen, Mausrad Zoom |
 | Flugzeug: Joystick links nicken/rollen (am Boden: Bugrad lenken), rechts Gas-Schieber, BREMSE halten, FAHRWERK, KAMERA; wischen zum Umsehen | W/S nicken, A/D rollen, Shift/R mehr Gas, Strg/Q weniger Gas, Leertaste/B Bremse, G Fahrwerk, C Kamera, E ein-/aussteigen |
 | Auto-Knopf oben rechts: eigene Fahrzeuge, Händler | V |
 | Handy-Knopf oben rechts: Nachrichten, Statistik, Erfolge, Fotos | H (Esc zurück) |
@@ -717,8 +730,12 @@ js/nature.js        Wind (Bäume, Fahnen), Vogelschwärme, Tauben, Kaminrauch, S
 js/schedule.js      Tagesablauf: wie belebt es zu welcher Stunde ist
 js/daily.js         Wendet den Tagesablauf an: Verkehrsdichte, Lifte nachts, Pistenraupen auf Runde
 js/npcacts.js       Tätigkeiten der Passanten (sitzen, warten, reden, Handy, Pakete tragen)
-js/hafenleben.js    Leben am Hafen: feste Arbeitsplätze mit Uhrzeiten, Posen und Werkzeug, Lichter, Geräuschquellen
-js/moewen.js, stapler.js  Möwen am Hafen (sitzen, picken, auffliegen); fahrender Gabelstapler mit Paletten
+js/ortsleben.js     Belebte Orte, gemeinsamer Teil: Plätze mit Uhrzeiten, Posen, Sachen in der Hand, Flucht und Rückkehr
+js/hafenleben.js    Leben am Hafen: Arbeitsplätze, Boote, Lichter, Geräuschquellen
+js/stegleben.js     Leben auf der Seebrücke: Buden, Café, Riesenrad, Angler, Spaziergänger, Drehorgel; Ausweichen vor Autos
+js/fahrgaeste.js    Fahrgäste in den Gondeln (feste Haltungen, je Haltung ein Zeichenaufruf)
+js/fernrohr.js      Durch die Fernrohre schauen: Blick, Zoom, runder Ausschnitt
+js/moewen.js, stapler.js  Möwen an Hafen und Seebrücke (sitzen, picken, auffliegen); fahrender Gabelstapler mit Paletten
 js/stops.js         Bushaltestellen
 js/scenes.js        Kleine Szenen am Straßenrand (Lieferwagen, Panne, Polizeikontrolle)
 js/weather.js       Wetterlagen, Regen/Schnee-Teilchenfeld, Blitze, Regenbogen, Gischt

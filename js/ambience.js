@@ -266,6 +266,13 @@ export const SHOTS = {
       d += rnd(0.03, 0.1) * (1 + i * 0.09);
     }
   },
+  tasse(G, to, t, v) { // Löffel und Tasse
+    for (let i = 0, n = 1 + ((Math.random() * 3) | 0); i < n; i++) for (const [f, k] of [[2650, 1], [4180, 0.5], [6900, 0.25]]) SHOTS.tone(G, to, t + i * rnd(0.09, 0.16), { f: f * rnd(0.94, 1.06), v: v * k * 0.3, len: 0.11, a: 0.001, r: 0.1 });
+  },
+  dosen(G, to, t, v) { // Blechdosen fallen um
+    SHOTS.noise(G, to, t, { f: 900, v: v * 0.9, len: 0.05, q: 0.8 });
+    let d = 0.02; for (let i = 0; i < 9; i++) { const f = rnd(820, 1900); const w = v * (1 - i / 11) * rnd(0.4, 1); for (const [k, q] of [[1, 0.34], [2.4, 0.2], [4.3, 0.1]]) SHOTS.tone(G, to, t + d, { f: f * k, v: w * q, len: 0.07, a: 0.001, r: 0.06 }); d += rnd(0.03, 0.12) * (1 + i * 0.1); }
+  },
   rasseln(G, to, t, v) {
     // kurz am Zaun gerüttelt oder ein Teil schlägt auf
     let d = 0;
@@ -318,10 +325,19 @@ export const SHOTS = {
 };
 
 // Lautstärke der Laute mit festem Ort (laut) und Tastkreise für das Wasser (ufer)
-const LAUT = { moewe: 0.55, fluegel: 0.5, piep: 0.07, hupe: 0.22, knister: 0.5, platsch: 1, leine: 0.16, scheppern: 0.5, rasseln: 0.32 };
+const LAUT = { moewe: 0.55, fluegel: 0.5, piep: 0.07, hupe: 0.22, knister: 0.5, platsch: 1, leine: 0.16, scheppern: 0.5, rasseln: 0.32, tasse: 0.3, dosen: 0.36 };
 const UFER = [[6, 1], [16, 0.75], [36, 0.42]];
 
 const NOTE = (n) => 440 * 2 ** ((n - 69) / 12);
+
+// Drehorgel: eigener kleiner Walzer in sechzehn Takten. Je Takt: Bass, zwei Akkordtöne, Melodie [Ton, Schläge]
+const WALZER = [
+  [48, [64, 67], [[76, 1], [79, 1], [76, 1]]], [43, [64, 67], [[74, 2], [72, 1]]], [43, [65, 71], [[74, 1], [77, 1], [74, 1]]], [50, [65, 71], [[71, 2], [67, 1]]],
+  [43, [65, 71], [[74, 1], [77, 1], [81, 1]]], [50, [65, 71], [[79, 2], [77, 1]]], [48, [64, 67], [[76, 1], [79, 1], [84, 1]]], [43, [64, 67], [[79, 3]]],
+  [53, [65, 69], [[81, 1], [84, 1], [81, 1]]], [48, [64, 67], [[79, 2], [76, 1]]], [50, [65, 69], [[77, 1], [81, 1], [77, 1]]], [48, [64, 67], [[76, 2], [72, 1]]],
+  [43, [65, 71], [[74, 1], [76, 1], [77, 1]]], [50, [65, 71], [[81, 1], [79, 1], [71, 1]]], [48, [64, 67], [[72, 1], [76, 1], [79, 1]]], [48, [64, 67], [[84, 2], [79, 1]]],
+];
+const BARMUSIK = [[41, [57, 60, 64]], [45, [55, 60, 64]], [50, [57, 60, 65]], [43, [59, 62, 65]], [40, [55, 59, 62]], [45, [55, 61, 64]], [50, [53, 57, 60]], [43, [53, 59, 62]]]; // Klavier im Café
 
 export class Ambience {
   constructor({ audio, world, traffic, dayNight, player, camera, carCtl }) {
@@ -330,6 +346,7 @@ export class Ambience {
     this.volume = 0.6;
     this.weather = { rain: 0, wind: 0, snow: 0, storm: 0 }; // setzt weather.js
     this.sources = [];       // bewegte Quellen: { x, y, z, level (0..1), kind: 'jet'|'prop'|… } (Flugverkehr)
+    this.musik = [];         // Musikanten: { art: 'orgel'|'klavier', x, y, z, r, v, on(), raum? } (stegleben.js)
     this.t = 0;
     this.slow = 0;
     this.zone = { city: 0, ski: 0, air: 0, land: 0, high: 0 };
@@ -554,6 +571,8 @@ export class Ambience {
     this.nearSpot(G, set);
     this.nearPlane(G, set);
 
+    if (this.musik.length) this.musikanten(G, now, room);
+
     // ---- einzelne Laute
     const N = this.next;
     const due = (k, lo, hi, on) => { N[k] -= 0.1; if (N[k] > 0) return false; N[k] = rnd(lo, hi); return on; };
@@ -682,6 +701,31 @@ export class Ambience {
     set(S.toneG.gain, L.PLANE * val * (jet ? 0.12 : 0.5), 0.25);
     set(S.tone.frequency, jet ? 74 : 92, 0.4);
     if (S.p.pan) set(S.p.pan, info.pan, 0.2);
+  }
+
+  /** Drehorgel und Klavier: taktweise vorausgeplant, solange der Spieler in Hörweite ist */
+  musikanten(G, now, room) {
+    const P = this.player.position;
+    for (const m of this.musik) {
+      if ((m.ende || 0) > now + 0.35) continue;
+      const s = this.place(m.x, m.y, m.z, m.r);
+      const R = m.raum; const drin = R && room && P.x > R[0] && P.x < R[1] && P.z > R[2] && P.z < R[3]; // im selben Raum
+      if (s.near < 0.003 || this.world.rooms.inside?.detached || !m.on()) { m.ende = 0; if (drin && !m.on()) this.music(G, now, false, 0.7); continue; } // spielt gerade niemand: leise Musik vom Band
+      const p = G.pan(drin ? G.inside : G.outdoor); if (p.pan) p.pan.value = s.pan;
+      const v = m.v * Math.sqrt(s.near); const t = Math.max(now + 0.12, m.ende || 0); let lang;
+      m.takt = m.takt ?? ((Math.random() * 16) | 0);
+      if (m.art === 'orgel') {
+        const b = 0.4; const [bass, akkord, lied] = WALZER[m.takt % 16]; lang = b * 3; const k = 0.03 * v;
+        SHOTS.tone(G, p, t, { f: NOTE(bass), v: k * 1.5, len: b * 0.8, type: 'triangle', r: 0.12 });
+        for (const j of [1, 2]) for (const n of akkord) SHOTS.tone(G, p, t + j * b, { f: NOTE(n), v: k * 0.55, len: b * 0.42, type: 'triangle', a: 0.015, r: 0.08 });
+        let q = 0; for (const [n, d] of lied) { const l = d * b * 0.9; const f = NOTE(n) * rnd(0.998, 1.002); SHOTS.tone(G, p, t + q, { f, v: k * 0.95, len: l, type: 'triangle', a: 0.02, r: 0.07, vib: 5.4 }); SHOTS.tone(G, p, t + q, { f: f * 2.004, v: k * 0.34, len: l, type: 'square', a: 0.02, r: 0.06 }); q += d * b; }
+      } else {
+        const b = 0.52; const [bass, akkord] = BARMUSIK[m.takt % 8]; lang = b * 4; const k = (drin ? 0.05 : 0.036) * v;
+        SHOTS.key(G, p, t, k, NOTE(bass)); for (const n of akkord) SHOTS.key(G, p, t + b * 1.02 + rnd(0, 0.03), k * 0.5, NOTE(n)); SHOTS.key(G, p, t + b * 2, k * 0.7, NOTE(bass + 7)); for (const n of akkord.slice(1)) SHOTS.key(G, p, t + b * 3 + rnd(0, 0.03), k * 0.42, NOTE(n));
+        for (let j = 0; j < 8; j++) if (Math.random() < (j % 2 ? 0.34 : 0.62)) SHOTS.key(G, p, t + (j * b) / 2 + (j % 2 ? 0.05 : 0), k * rnd(0.7, 1), NOTE(pick(akkord) + 12 + pick([0, 0, 0, 2, 12])));
+      }
+      m.takt++; m.ende = t + lang; setTimeout(() => p.disconnect(), (t - now + lang + 2.5) * 1000);
+    }
   }
 
   /** Leise Hintergrundmusik in Lokalen: kleine Akkordfolge mit gezupfter Melodie, jeder Takt neu. */

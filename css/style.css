@@ -1960,7 +1960,9 @@ body.gun-lock #lockmark { display: block; }
   pointer-events: none;
   background: radial-gradient(circle at 50% 50%, transparent 0, transparent calc(var(--r) - 1px), #000 var(--r));
 }
-body.gun-scope #scope { display: block; }
+body.gun-scope #scope, body.in-fernrohr #scope { display: block; }
+body.in-fernrohr #scope::before, body.in-fernrohr #scope::after, body.in-fernrohr #scope .sc-dot { display: none; }
+body.in-fernrohr #clock, body.in-fernrohr #minimap, body.in-fernrohr #hud-bars { opacity: .35; }
 #scope::before, #scope::after { content: ''; position: absolute; left: 50%; top: 50%; background: rgba(0, 0, 0, .85); }
 #scope::before { width: 1.5px; height: calc(var(--r) * 2); margin: calc(var(--r) * -1) 0 0 -.75px; }
 #scope::after { height: 1.5px; width: calc(var(--r) * 2); margin: -.75px 0 0 calc(var(--r) * -1); }

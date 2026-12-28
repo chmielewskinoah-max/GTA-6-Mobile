@@ -16,6 +16,7 @@ export function buildCafe({ kit, T, hit, birne, rnd, farben }) {
   const CREME = rgb('#f4ecd8'); const WARM = tone(HOLZ, 1.35); const ROT = rgb('#a5342b'); const STAHL = rgb('#c3cacd'); const DUNKEL = rgb('#4b3222'); const SIDING = rgb('#efe9d8'); const FUGE = rgb('#a89f8c'); const LICHT = rgb('#fbf8ee'); const GLAS = rgb('#c9dcdd');
   const LAMPE = [2.9, 2.5, 1.7]; const drin = () => T.innen(true, [1.2, 1.04, 0.8], 7); // Gastraum: warmes Lampenlicht, eigenes Netz für feine Teile
   const pick = (a) => a[Math.floor(rnd(0, a.length - 0.001))];
+  let tischNr = 0;
   const P = (x, v, y) => [x, Y + y, Z + v];
   const box = (name, x, v, w, d, y0, y1, c, o = {}) => T.block(name, x, Z + v, 1, 0, w, d, Y + y0, Y + y1, c, { bottom: true, ...o });
   const fl = (a, b, c, d, col, o) => T.face('glatt', P(...a), P(...b), P(...c), P(...d), col, o);
@@ -147,12 +148,13 @@ export function buildCafe({ kit, T, hit, birne, rnd, farben }) {
   function strauss(x, v, y) { rund(x, v, [[0.035, y], [0.055, y + 0.06], [0.03, y + 0.13], [0.04, y + 0.15]], 8, rgb('#7fa8c0')); const c = rgb(pick(['#e8524a', '#f4d35e', '#e889a8', '#f3f1ea'])); for (let k = 0; k < 6; k++) { const a = k * 1.05; const r = k ? 0.05 : 0; const q = [x + Math.cos(a) * r, v + Math.sin(a) * r, y + 0.24 - r * 0.6]; rohr([x, v, y + 0.13], q, 0.005, rgb('#4c7a3a'), 3); bluete(q[0], q[1], q[2], 0.034, c); } }
   /** Bugholzstuhl, schaut in Richtung w (0 = +x) */
   function stuhl(x, v, w, c = DUNKEL, sitz = WARM, fest = true) {
+    (live.stuehle ||= []).push({ x, z: Z + v, h: Math.atan2(Math.cos(w), Math.sin(w)), tisch: tischNr }); // Plätze für Gäste (stegleben.js)
     const f = [Math.cos(w), Math.sin(w)]; const q = (a, b, y) => [x + f[0] * a - f[1] * b, v + f[1] * a + f[0] * b, y]; // a = nach vorn, b = seitlich
     rund(x, v, [[0.19, 0.43], [0.21, 0.45], [0.2, 0.475], [0, 0.48]], 10, sitz); for (const a of [-1, 1]) for (const b of [-1, 1]) rohr(q(a * 0.14, b * 0.14, 0.45), q(a * 0.19, b * 0.18, 0.012), 0.014, c, 4);
     const bogen = (r, h, n, u) => { let p = q(-0.17, -r, u); for (let k = 1; k <= n; k++) { const t = Math.PI * (k / n); const e = q(-0.17 - 0.07 * Math.sin(t), -Math.cos(t) * r, u + (h - u) * Math.sin(t) ** 0.7); rohr(p, e, 0.013, c, 4); p = e; } }; bogen(0.18, 0.9, 6, 0.45); bogen(0.11, 0.78, 5, 0.46);
     if (fest) hit(x - 0.2, x + 0.2, v - 0.2, v + 0.2, Y - 0.3, Y + 0.8);
   }
-  function tisch(x, v, c = CREME, r = 0.42) { rund(x, v, [[0.24, 0.012], [0.22, 0.04], [0.05, 0.08], [0.035, 0.7]], 10, FARBE.eisen); rund(x, v, [[r - 0.02, 0.7], [r, 0.715], [r, 0.745], [0, 0.747]], 16, c); hit(x - r * 0.8, x + r * 0.8, v - r * 0.8, v + r * 0.8, Y - 0.3, Y + 0.75); }
+  function tisch(x, v, c = CREME, r = 0.42) { tischNr++; rund(x, v, [[0.24, 0.012], [0.22, 0.04], [0.05, 0.08], [0.035, 0.7]], 10, FARBE.eisen); rund(x, v, [[r - 0.02, 0.7], [r, 0.715], [r, 0.745], [0, 0.747]], 16, c); hit(x - r * 0.8, x + r * 0.8, v - r * 0.8, v + r * 0.8, Y - 0.3, Y + 0.75); }
 
   // ---------------------------------------------------------------- Gastraum
   function gastraum() {

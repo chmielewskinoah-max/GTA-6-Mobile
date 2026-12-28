@@ -224,7 +224,8 @@ export class CarController {
     // Lifte (liftride.js): Zustand 'lift' – mitfahren ohne Steuerung, Aussteigen automatisch
     this.lifts = null;           // setzt main.js
     this.rad = null;             // Riesenrad (radfahrt.js), gleiche Schnittstelle
-    this.fahrt = null;           // womit man gerade fährt: lifts oder rad
+    this.fernrohr = null;        // Fernrohre auf der Seebrücke (fernrohr.js), ebenso
+    this.fahrt = null;           // womit man gerade fährt: lifts, rad oder fernrohr
     // Flugzeuge (planes.js): Zustand 'fly'
     this.planes = null;          // setzt main.js
     this.plane = null;           // gerade geflogenes Flugzeug
@@ -1086,6 +1087,13 @@ export class CarController {
     this.mitfahren(this.rad, 'rad', ...this.rad.titel);
   }
 
+  /** An ein Fernrohr (fernrohr.js) */
+  enterFernrohr(k) {
+    this.fernrohr.start(k, this.player);
+    document.body.classList.add('in-fernrohr');
+    this.mitfahren(this.fernrohr, 'rad', ...this.fernrohr.titel);
+  }
+
   mitfahren(fahrt, kamera, titel, zeile) {
     this.fahrt = fahrt;
     this.state = 'lift';
@@ -1136,7 +1144,7 @@ export class CarController {
     this.action = null;
     this.tpCam.setMode('foot');
     this.controls.setLookAll(false);
-    document.body.classList.remove('in-lift', 'lift-ctl', 'in-rad');
+    document.body.classList.remove('in-lift', 'lift-ctl', 'in-rad', 'in-fernrohr');
     this.liftCtl = false; this.liftMul = 1;
     this.liftFade.style.opacity = '0';
     this.liftMulEl.textContent = '1×';

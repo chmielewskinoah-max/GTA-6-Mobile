@@ -1121,7 +1121,20 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - **Kamera innen**: ein Eintrag in `live.zones` hält sie bei 3,4 m; Wände sind `cam: true`. Das Dach ist ein Hindernis mit `roof`-Funktion, damit man darauf stehen kann.
 - **Terrasse**: Pflanzkästen mit 1,4 m Lücke genau zwischen den Tischreihen (x = 806,5) – breit genug für die Figur, zu schmal für Autos.
 - **Essen und Trinken** steht jetzt in der Tabelle `SNACKS` (main.js): Kennung → [Meldung bei vollem Leben, sonst]. Ein neuer Stand braucht nur `live.interact` und eine Zeile dort.
-- Verkäufer, Bedienung und Gäste kommen mit Teil 4.
+- Verkäufer, Bedienung und Gäste: Teil 4.
+
+### Seebrücke, Teil 4: Leben (0.76.0)
+- **Gemeinsamer Teil** `js/ortsleben.js` (`Ortsleben`), davon erben `HafenLeben` und `StegLeben`. Ein Platz ist ein Eintrag
+  { x, z, h (Blick), y, wer (Kleidung), fn (Pose), ding (Sachen), von/bis (Uhrzeit), art: 'sit', weg, bleibt (duckt sich statt zu fliehen), drin, hell, wichtig, nass, gruss }.
+- **Sachen am Boden** (Knochen `root`: Eimer, Drehorgel, Staffelei, Klapphocker) stehen fest in der Welt und bleiben stehen, wenn die Figur wegläuft. Fährt das Auto hinein, scheppert es und sie sind bis zur Rückkehr weg.
+- **`vorbau()`** baut Kleidung und Sachen schon ab 260–300 m, alle vier Bilder ein Stück. Ohne das ruckelt es beim Ankommen (Figur bauen ≈ 20 ms am Testrechner).
+- **Einfache Figur**: `template.fern()` baut dieselbe Figur mit weniger Ecken (≈ 2.800 statt 10.000 Dreiecke); `npcs.formen()` tauscht bei 13/15 m um, höchstens ein Neubau je Bild. Beim Zielen und am Fernrohr zählt das Sichtfeld mit.
+- **Ausweichen** (`StegLeben.ausweichen`): prüft je Figur acht Richtungen auf Platz (`frei`) und Zeit bis zum Auto. `mit()` hält Flüchtende innerhalb des Geländers – die Prüfung auf Wasser in npcs.js hilft dort nicht, weil unter dem ganzen Steg Wasser ist.
+- **Paar**: Die zweite Person (`freund`) hat keinen eigenen Weg, ihr Ziel wird je Bild neben die erste gelegt. `npcs.place()` kopiert die Tätigkeit – deshalb `F.akt = F.npc.act`.
+- **Fahrgäste** `js/fahrgaeste.js`: sechs Haltungen werden durch die Knochen gerechnet und als `InstancedMesh` gezeichnet. `Riesenrad.voll` = besetzte Gondeln, `naechste()` überspringt sie. Wechsel nur ganz oben oder wenn man weit weg ist.
+- **Fernrohre** `js/fernrohr.js`: gleiche Schnittstelle wie Lift und Riesenrad (`carCtl.fahrt`), dazu `sichtfeld` und `lookMul`. Plätze baut `fernrohre()` in seebruecke.js; mit `meer` richtet es sich beim Start auf das nächste Segelboot.
+- **Musik** `ambience.musik` + `musikanten()`: Drehorgel (eigener Walzer, Tabelle `WALZER`) und Klavier, taktweise vorausgeplant. Spielt im Café niemand, läuft leise Musik vom Band.
+- **Licht**: Wer in einer Bude oder im Café steht, bekommt `figurenStoff(fill)` mit eigenem Raumlicht, sonst wäre er abends schwarz vor heller Wand.
 
 ## Bekannte Probleme
 
