@@ -564,6 +564,27 @@ Noch nicht umgesetzt – kommt in den nächsten Updates:
 3. **Skigebiet weiter ausbauen**: Räumschild der Pistenraupe, Liftkarten an der Kasse, später vielleicht Snowboard und Zeitrennen
 4. **Fahrzeuge überarbeiten und „normale“ Autos hinzufügen**: die bestehenden Modelle nochmal überarbeiten. Dazu kommen einige Alltagsautos (z. B. Kleinwagen, Kompaktwagen, Limousine, Kombi, Van) – keine Sportwagen oder Sport-SUVs, wieder mit frei erfundenen Marken
 
+**Wunschliste vom 28.12.2026** (erst nach Startsignal umsetzen; Aufwand = Arbeit beim Bauen, Last = Rechenleistung im Spiel, beides grob geschätzt)
+
+*Kleines Paket (Aufwand klein bis mittel, Last kaum):*
+
+5. **Essen und Trinken mit Animation**: überall, wo man etwas isst oder trinkt. Dazu eine kleine Geste beim Öffnen des Kühlschranks im Apartment und beim Nehmen an Bar oder Theke
+6. **Klavier im Apartment**: hinsetzen und die Tasten in einer kleinen Animation spielen (bisher nur der Ton)
+7. **Teleskop im Apartment**: rein- und rauszoomen, weniger empfindlich, schärfer. Zoom und ruhigeres Umsehen gibt es an den Fernrohren der Seebrücke schon (`js/fernrohr.js`), das Apartment hat noch ein festes Sichtfeld (`scopeCamera()` in `js/apartment.js`)
+8. **Aussicht aus dem Apartment** schärfer, wirkt verpixelt
+9. **Lifte**: Seilhalterungen an den Stützen der Seilneigung anpassen (stehen alle waagerecht); Gondeln fahren kurz vor der Bergstation ein Stück durch den Berg; Gondeln schaukeln beim Anfahren und Abbremsen nach. Schaukeln im Schneesturm: Nutzer unsicher, erst dezent zeigen
+10. **Weniger Pistenraupen und Schneemobile** im Skigebiet (Anzahl)
+
+*Große Pakete:*
+
+11. **Fliegen überarbeiten** (Aufwand mittel, Last keine): am Boden und in der Luft wendiger, mehr Leistung, schneller, Lenkung weicher (heute kippt es zwischen Kurve und Rolle), Landung deutlich gutmütiger. Vor dem neuen Flughafen machen, weil das Tempo die Länge der Landebahn bestimmt
+12. **Passanten (NPCs) neu** (Aufwand groß, Last mittel): etwa 10 verschiedene Modelle auf Basis der neuen Figur. Nah detailliert, ab etwa 15 m einfach (das Umschalten gibt es seit 0.76.0). Volle Detailstufe für alle wäre zu teuer
+13. **Wasser neu** (Aufwand groß, Last je nach Stufe): 2 bis 3 einstellbare Stufen, z. B. Einfach / Schön (Wellen, Glanz, Himmel gespiegelt) / Ultra (echte Spiegelung der Umgebung). Auch die einfache Stufe soll schöner werden als heute. Schwimmen, Boote und Kaikanten müssen zu den Wellen passen
+14. **Flughafen verlegen** (Aufwand sehr groß, Last mittel, nur in der Nähe): näher an die Stadt, von der Stadt aus gesehen nach links (rechts liegt das Villenviertel), deutlich größer und detailreicher, Gelungenes übernehmen. Dazu ein kleiner Privatflugplatz am Skigebiet für Privatjets und Propellermaschinen
+15. **Kahle Fläche und Häuser zwischen Stadt und Skigebiet** aufwerten, zusammen mit Punkt 14 planen
+
+*Schon früher vorgemerkt:* Boote, Gabelstapler und Containerbrücke steuern, Lkw im Verkehr; Kran mit Mission; Handy-Browser mit Auto- und Apartmentseite.
+
 ## Steuerung
 
 | Handy | PC |
