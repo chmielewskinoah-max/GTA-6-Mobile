@@ -594,6 +594,8 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 
 ## Geplant (spätere Updates)
 
+Reihenfolge und Rückfragen stehen in [PLAN.md](PLAN.md).
+
 Noch nicht umgesetzt – kommt in den nächsten Updates:
 
 1. **Skifahren nachbessern (nach Test auf dem iPad)**: Das Skifahren ist spielbar, fühlt sich auf dem iPad aber noch nicht rund an. Konkrete Verbesserungen mit Screenshots vom iPad folgen – bis dahin bleibt es unverändert
