@@ -20,7 +20,8 @@ const SWIM_DEPTH = 1.25;   // ab dieser Wassertiefe wird geschwommen
 const SWIM_SPEED = 2.7;
 const SWIM_FAST = 4.6;
 const BORD = 1.6;             // Bordwand eines Boots: so hoch über dem Wasser kommt man noch hinüber
-export const NIEDRIG = 1.25;  // so hoch über dem Wasser zieht man sich ohne Leiter hinauf (Steg, Boot, flache Kante)
+const SCHRITT_MAX = 0.2;  // m: längere Wege pro Bild werden geteilt (update)
+const NIEDRIG = 1.25;  // so hoch über dem Wasser zieht man sich ohne Leiter hinauf (Steg, Boot, flache Kante)
 const BODY_HEIGHT = 1.95;  // Kopfhöhe für Kollisionen (Flügel, Leitwerke)
 
 const _probe = new THREE.Vector3();
@@ -139,7 +140,17 @@ export class Player {
     return c ? Math.max(y, c.y) : y;
   }
 
+  /**
+   * Bewegung für ein Bild. Läuft das Spiel kurz langsam, wäre der Weg pro Bild im Sprint länger, als eine Stufe hoch sein
+   * darf – man rannte dann in die Treppe hinein und fiel hindurch. Große Schritte deshalb in kleine teilen.
+   */
   update(dt, mx, mz, sprint, jump, world) {
+    const weg = Math.max(Math.hypot(this.velocity.x, this.velocity.z), Math.hypot(mx, mz) > 0.05 ? 1 : 0) * dt;
+    const n = Math.min(4, Math.ceil(weg / SCHRITT_MAX)) || 1;
+    for (let i = 0; i < n; i++) this.schritt(dt / n, mx, mz, sprint, jump && i === 0, world);
+  }
+
+  schritt(dt, mx, mz, sprint, jump, world) {
     // auf einem Auto: mit ihm mitfahren (Position und Drehung)
     const sc = this.standCar;
     if (sc) {

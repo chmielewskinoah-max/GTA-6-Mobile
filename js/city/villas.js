@@ -1,6 +1,7 @@
 import { rgb, L, G } from './builder.js';
 import { railCollider, triangles } from './ground.js';
 import { overlap } from './lots.js';
+import { planEinfahrt, gelaendeEinfahrt, baueEinfahrt } from './einfahrt.js';
 import { frame, STEIN, HELL, HOLZ, GRAU, DUNKEL, GRUENSPAN, GOLD, WASSER, HECKE, TAU } from './sights.js';
 import { mulberry32 } from '../textures.js';
 
@@ -68,13 +69,17 @@ export function planVillas(net, pads, heightAt) {
     pad.fill = k; pad.blend = 60;
     pads.add(pad);
   }
-  // Einfahrten: vier Eckhöhen; Gelände unter den Terrassen abtragen
+  // Gelände unter den Terrassen abtragen, dann die Einfahrten bis an den Gehweg
   for (const l of lots) {
-    const e = l.id === 'aussicht' ? 7 : 2.6; const g = l.gap - 2.7;
-    const h = (u) => { const q = l.F.p(u, -l.d / 2 - g); return road.y[road.closest(q[0], q[1]).i] + 0.08; };
-    l.ramps = [{ u: l.drive, e, g, a: h(l.drive - e), b: h(l.drive + e) }];
     pads.add({ cx: l.F.cx, cz: l.F.cz, ux: l.F.c, uz: l.F.s, hw: l.w / 2 + 1.6, hd: l.d / 2 + 1.6, y: l.y - CUT, blend: Math.max(6, Math.min(22, l.hi)), cut: true });
   }
+  for (const l of lots) {
+    const e = l.id === 'aussicht' ? 7 : l.id === 'sternwarte' ? 3 : 3.75;
+    l.ramps = [planEinfahrt(l, road, l.drive, e, e + 0.9)];
+  }
+  /** Gelände an die Einfahrten anpassen (nach allen anderen Eingriffen, js/world.js) */
+  const formen = lots.map((l) => gelaendeEinfahrt(l, l.ramps[0]));
+  const gelaende = (x, z, h) => { for (const f of formen) if (Math.abs(x - f.x) < f.r && Math.abs(z - f.z) < f.r) h = f.form(x, z, h); return h; };
   /** begehbare und befahrbare Höhe der Terrassen und Einfahrten */
   const box = lots.reduce((b, l) => [Math.min(b[0], l.F.cx - 45), Math.min(b[1], l.F.cz - 45), Math.max(b[2], l.F.cx + 45), Math.max(b[3], l.F.cz + 45)], [1e9, 1e9, -1e9, -1e9]);
   const deckAt = (x, z, y) => {
@@ -82,19 +87,34 @@ export function planVillas(net, pads, heightAt) {
     for (const l of lots) {
       const dx = x - l.F.cx; const dz = z - l.F.cz;
       const u = dx * l.F.c + dz * l.F.s; const v2 = -dx * l.F.s + dz * l.F.c;
-      if (Math.abs(u) > l.w / 2 || v2 > l.d / 2 || v2 < -l.d / 2 - l.gap) continue;
+      if (Math.abs(u) > l.w / 2 || v2 > l.d / 2 || v2 < -l.d / 2 - 15) continue;
       if (v2 >= -l.d / 2) return y >= l.y - 1.5 ? l.y : null;
       for (const r of l.ramps) {
-        if (Math.abs(u - r.u) > r.e) continue;
-        const t = (-l.d / 2 - v2) / r.g;
-        if (t > 1) continue;
-        const h = l.y + (r.a + ((r.b - r.a) * (u - r.u + r.e)) / (2 * r.e) - l.y) * t;
-        return y >= h - 1.5 ? h : null;
+        if (Math.abs(u - r.u) > r.E || v2 < -l.d / 2 - r.max) continue;
+        const h = r.at(u, v2);
+        if (h !== null) return y >= h - 1.5 ? h : null;
       }
     }
     return null;
   };
-  return { lots, deckAt, road };
+  /** Liegt der Punkt in einer Einfahrt (mit Abstand m daneben)? */
+  const inEinfahrt = (x, z, m = 0) => lots.some((l) => l.ramps.some((r) => {
+    if (Math.hypot(x - r.x, z - r.z) > r.r + r.max + m) return false;
+    const dx = x - l.F.cx; const dz = z - l.F.cz; const v = -dx * l.F.s + dz * l.F.c; const [k, t] = r.kt(dx * l.F.c + dz * l.F.s, v);
+    return Math.abs(k) * r.E < r.E + m && t > -0.2 && (t - 1) * r.max < 2.8 + m;
+  }));
+  /** Straßenlaternen nicht mitten vor eine Einfahrt: an der Straße entlang weiterrücken. l = [x, z, Drehung, y] */
+  const laterne = (l) => {
+    if (!inEinfahrt(l[0], l[1], 0.7)) return l;
+    const c = road.closest(l[0], l[1]).i; const s = (l[0] - road.x[c]) * -road.tz[c] + (l[1] - road.z[c]) * road.tx[c]; const seite = Math.sign(s);
+    for (let n = 1; n * road.ds < 14; n++) for (const i of [c + n, c - n]) {
+      if (i < 0 || i >= road.n) continue;
+      const x = road.x[i] - road.tz[i] * s; const z = road.z[i] + road.tx[i] * s;
+      if (!inEinfahrt(x, z, 0.7)) return [x, z, Math.atan2(road.tz[i] * seite, -road.tx[i] * seite), road.y[i] + l[3] - road.y[c]];
+    }
+    return l;
+  };
+  return { lots, deckAt, road, inEinfahrt, laterne, gelaende };
 }
 
 export function buildVillas(kit, villas) {
@@ -262,11 +282,7 @@ export function buildVillas(kit, villas) {
     solid(Q, lo - 1, y, { map: false });
     const land = l.id === 'aussicht' || l.id === 'sternwarte';
     level(land ? 'cSlab' : 'cLawn', Q, y, land ? 3 : 5);
-    for (const r of l.ramps) {
-      const a = F.p(r.u - r.e, -d / 2); const b = F.p(r.u + r.e, -d / 2); const a2 = F.p(r.u - r.e, -d / 2 - r.g); const b2 = F.p(r.u + r.e, -d / 2 - r.g);
-      bag.quad('cApron', V(b2, r.b), V(a2, r.a), V(a, y + 0.02), V(b, y + 0.02), [0, 0, r.e / 2, 0, r.e / 2, r.g / 4, 0, r.g / 4]);
-      for (const [p, q, h, k] of [[a, a2, r.a, 1], [b2, b, r.b, 0]]) B.quad('hP', k ? V(p, y - 3) : V(p, h - 3), k ? V(q, h - 3) : V(q, y - 3), k ? V(q, h) : V(q, y), k ? V(p, y) : V(p, h), STEIN);
-    }
+    for (const r of l.ramps) baueEinfahrt({ bag, B, colliders, H, V, tone, railCollider }, l, r, rgb('#b9ad95'));
     if (l.id === 'aussicht') viewpoint(l); else if (l.id === 'sternwarte') observatory(l); else villa(l, i);
   }
   parapets();
@@ -322,10 +338,9 @@ export function buildVillas(kit, villas) {
     const r = villas.road;
     const free = (x, z, m) => !villas.lots.some((l) => { const dx = x - l.F.cx; const dz = z - l.F.cz; return Math.abs(dx * l.F.c + dz * l.F.s) < l.w / 2 + m && Math.abs(-dx * l.F.s + dz * l.F.c) < l.d / 2 + m + l.gap * 0.5; });
     const roadDist = (x, z) => { let b = 1e9; for (let i = 0; i < r.n; i += 3) b = Math.min(b, (r.x[i] - x) ** 2 + (r.z[i] - z) ** 2); return Math.sqrt(b); };
-    const gates = villas.lots.flatMap((l) => l.ramps.map((q) => [...l.F.p(q.u, -l.d / 2 - l.gap / 2), q.e + 1.6]));
     for (const side of [-1, 1]) for (let i = 11; i < r.n - 9; i += 8) {
       const o = side * (r.hw[i] + 3.5); const x = r.x[i] - r.tz[i] * o; const z = r.z[i] + r.tx[i] * o;
-      if (roadDist(x, z) < r.hw[i] + 2.4 || gates.some((g) => Math.hypot(g[0] - x, g[1] - z) < g[2] + 0.8)) continue;
+      if (roadDist(x, z) < r.hw[i] + 2.4 || villas.inEinfahrt(x, z, 1.4)) continue;
       if (villas.lots.some((l) => { const dx = x - l.F.cx; const dz = z - l.F.cz; return Math.abs(dx * l.F.c + dz * l.F.s) < l.w / 2 + 0.5 && Math.abs(-dx * l.F.s + dz * l.F.c) < l.d / 2 + 0.4; })) continue;
       out.sandPalms.push([x, z, rnd(1.15, 1.55), H(x, z) - 0.1]);
     }
@@ -348,7 +363,7 @@ export function buildVillas(kit, villas) {
   /** Bruchsteinmauer an der Talseite, wo kein Grundstück liegt */
   function parapets() {
     const r = villas.road; const step = 3; const c = rgb('#b9ad95');
-    const taken = (x, z) => villas.lots.some((l) => { const dx = x - l.F.cx; const dz = z - l.F.cz; return Math.abs(dx * l.F.c + dz * l.F.s) < l.w / 2 + 0.6 && Math.abs(-dx * l.F.s + dz * l.F.c) < l.d / 2 + l.gap; });
+    const taken = (x, z) => villas.inEinfahrt(x, z, 0.6) || villas.lots.some((l) => { const dx = x - l.F.cx; const dz = z - l.F.cz; return Math.abs(dx * l.F.c + dz * l.F.s) < l.w / 2 + 0.6 && Math.abs(-dx * l.F.s + dz * l.F.c) < l.d / 2 + l.gap; });
     for (const side of [-1, 1]) for (let i = 14; i + step < r.n - 12; i += step) {
       const at = (k, o) => [r.x[k] - r.tz[k] * o * side, r.z[k] + r.tx[k] * o * side];
       const j = i + step; const a = at(i, r.hw[i] + 3.0); const b = at(j, r.hw[j] + 3.0); const far = at(i, r.hw[i] + 12);

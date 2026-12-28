@@ -12,7 +12,7 @@ export const RAD = {
   R: 27,          // Achse der Gondeln
   N: 24,          // Gondeln
   X: 1.9,         // halber Abstand der beiden Kränze
-  RUNDE: 168,     // Sekunden je Umdrehung
+  RUNDE: 112,     // Sekunden je Umdrehung
   BODEN: -2.95,   // Kabinenboden unter der Gondelachse
   SITZ: -2.5,     // Sitzfläche
   TUER: 0.62,     // halbe Breite der Türöffnung (m, am Kübel)
@@ -362,8 +362,17 @@ export class Riesenrad {
     } else this.weit.instanceMatrix.needsUpdate = true;
   }
 
+  /**
+   * Weiterdrehen für dieses Bild. Wer mitfährt oder drinsitzt, ruft das auf, bevor er die Lage einer Gondel abfragt –
+   * sonst säßen Figur und Kamera in der Gondel vom letzten Bild und alles zitterte bei schwankender Bildrate.
+   */
+  vor(dt) {
+    if (this.schon) return;
+    this.schon = true; this.t += dt; this.dreh(dt); this.reifenW = (this.reifenW - (this.v * RAD.R * dt) / 0.42) % TAU; this.stelle(this.t, false);
+  }
+
   update(dt, cam, nacht) {
-    this.t += dt; this.dreh(dt); this.reifenW = (this.reifenW - (this.v * RAD.R * dt) / 0.42) % TAU;
+    this.vor(dt); this.schon = false;
     const d = Math.hypot(cam.x - this.x, cam.z - this.z); const da = d < 1900; const nah = d < NAH;
     this.pforte.rotation.y = this.tuerauf * 1.5;
     this.gruppe.visible = da; this.pforte.visible = this.fein.visible = this.glas.visible = this.gondeln.visible = this.tueren.visible = this.schilder.visible = this.reifen.visible = da && nah; this.fern.visible = da && !nah; this.weit.visible = da && !nah;

@@ -221,6 +221,7 @@ export class StegLeben extends Ortsleben {
     }
     const nacht = this.dayNight.night ?? 0; const regen = this.npcs.acts.rain || 0;
     this.licht.value = Math.max(roomLight(), nacht * 0.34);
+    this.gondeln.rad?.vor(dt); // erst drehen, dann die Fahrgäste hineinsetzen
     this.gondeln.update(this.dayNight.hour, regen, c, d);
     const st = this.stoer; st.length = 0;
     const own = this.carCtl.driving ? this.carCtl.car : null;

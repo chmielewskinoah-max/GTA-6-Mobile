@@ -299,6 +299,20 @@ export function buildRoadNetwork() {
   const byPriority = [...list].sort((a, b) => a.def.priority - b.def.priority).map((r) => r.index);
 
   /** Nächster Abschnitt jeder Straße in der Nähe (füllt bestD/bestY/bestW). */
+  /**
+   * Höhe des Straßenbands an (x, z): zwischen den Querschnitten der Stützpunkte interpoliert, genau wie das Mesh (ribbon).
+   * Der Abstand zur Mittellinie allein würde in engen Kehren an jedem Stützpunkt springen.
+   */
+  function bandY(r, x, z, i) {
+    const vor = (k) => (x - r.x[k]) * r.tx[k] + (z - r.z[k]) * r.tz[k];
+    let a = vor(i); let b = -vor(i + 1);
+    for (let n = 0; n < 4; n++) {
+      if (a < 0 && i > 0) { i--; b = -a; a = vor(i); } else if (b < 0 && i + 2 < r.n) { i++; a = -b; b = -vor(i + 1); } else break;
+    }
+    const u = Math.max(0, Math.min(1, a / (a + b || 1)));
+    return r.y[i] + (r.y[i + 1] - r.y[i]) * u;
+  }
+
   function scan(map, x, z) {
     bestD.fill(Infinity);
     const l = map.get(key(Math.floor(x / CELLSZ), Math.floor(z / CELLSZ)));
@@ -390,7 +404,7 @@ export function buildRoadNetwork() {
       return y;
     },
     /**
-     * Gehweg am Hang (Panoramastraße): Er trägt auch dort, wo das Gelände darunter schon abfällt.
+     * Fahrbahn und Gehweg der Panoramastraße: Sie tragen auch dort, wo das Gelände darunter tiefer liegt.
      * Höhe oder null. road.steig[Seite] füllt buildRoadMeshes.
      */
     steigAt(x, z) {
@@ -401,12 +415,14 @@ export function buildRoadNetwork() {
         const r = list[ri];
         if (!r.steig || bestD[ri] === Infinity) continue;
         const e = bestD[ri] - bestW[ri];
-        if (e < 0 || e > GEHWEG) continue;
+        if (e > GEHWEG) continue;
         const i = bestI[ri];
+        const f = bandY(r, x, z, i) + LAYER_Y[r.def.layer];
+        if (e < 0) { if (y === null || f > y) y = f; continue; }
         const seite = (x - r.x[i]) * -r.tz[i] + (z - r.z[i]) * r.tx[i] > 0 ? 1 : 0;
         const st = r.steig[seite];
         if (!st[i] || (bestT[ri] < 0 && !st[i - 1]) || (bestT[ri] > 1 && !st[i + 1])) continue; // Enden
-        const h = r.y[i] + (r.y[i + 1] - r.y[i]) * Math.min(1, Math.max(0, bestT[ri])) + LAYER_Y[r.def.layer] + 0.035;
+        const h = f + 0.035;
         if (y === null || h > y) y = h;
       }
       return y;

@@ -46,7 +46,7 @@ export function buildCafe({ kit, T, hit, birne, rnd, farben }) {
       };
       let p = a; for (const [m, h, lo, hi] of L) { stueck(p, m - h, 0, H); stueck(m - h, m + h, 0, lo); stueck(m - h, m + h, hi, H); p = m + h; } stueck(p, b, 0, H);
       const bx = (t, d, w, tief, y0, y1, c, o) => (quer ? box('glatt', fest + d, t, tief, w, y0, y1, c, o) : box('glatt', t, fest + d, w, tief, y0, y1, c, o));
-      bx((a + b) / 2, s * (DICK + 0.04), b - a + 0.2, 0.06, 0.6, 0.67, WEISS); // Gurtleiste außen
+      { let q = a - 0.1; for (const [m, h, , , art] of [...L, [b + 0.2, 0.1, 0, 0, 'tuer']]) if (art === 'tuer') { bx((q + m - h) / 2, s * (DICK + 0.04), m - h - q, 0.06, 0.6, 0.67, WEISS); q = m + h; } } // Gurtleiste außen, an den Türen unterbrochen
       drin(); { let q = a + 0.1; for (const [m, h, lo, , art] of [...L, [b, 0.1, 0]]) { const e = art === 'tuer' || lo === 0 ? m - h : null; if (e === null) continue; bx((q + e) / 2, -s * (DICK + 0.02), e - q, 0.04, 0.98, 1.05, WARM, NAH); bx((q + e) / 2, -s * (DICK + 0.02), e - q, 0.04, 0, 0.12, DUNKEL, NAH); for (let t = q + 0.3; t < e - 0.1; t += 0.6) bx(t, -s * (DICK + 0.012), 0.05, 0.024, 0.12, 0.98, tone(GRUEN, 1.05), NAH); q = m + h; } } T.innen(false);
       for (const [m, h, lo, hi, art] of L) {
         const M = 2 * DICK + 0.08; for (const e of [-1, 1]) bx(m + e * (h - 0.03), 0, 0.1, M, lo, hi, WEISS); bx(m, 0, 2 * h + 0.16, M + 0.04, hi - 0.05, hi + 0.09, WEISS);
@@ -110,7 +110,8 @@ export function buildCafe({ kit, T, hit, birne, rnd, farben }) {
     for (const v of [-6.4, -3.2, 0, 3.2, 6.4]) box('glatt', xm, v, x1 - x0 - 0.2, 0.18, H - 0.28, H - 0.1, WARM); for (const x of [792.8, 799.2]) box('glatt', x, 0, 0.14, 2 * hw - 0.2, H - 0.22, H - 0.1, WARM, NAH);
     const lampe = (x, v, y = 2.1) => { rohr([x, v, H - 0.1], [x, v, y + 0.26], 0.01, GOLD, 4); rund(x, v, [[0.24, y], [0.22, y + 0.06], [0.1, y + 0.2], [0.05, y + 0.27], [0, y + 0.28]], 12, GRUEN); rund(x, v, [[0.05, y + 0.18], [0.23, y + 0.003]].reverse(), 12, CREME); rund(x, v, [[0, y - 0.03], [0.06, y + 0.01], [0.055, y + 0.08]], 8, LAMPE); };
     for (const x of REIHE) { lampe(x, 3.7); lampe(x, 7.2); } for (const x of [792.4, 794.7, 797.4, 799]) lampe(x, -5.4, 2.25); for (const x of [794.6, 798.2]) lampe(x, -2.7, 2.2);
-    fl([a, 0.72, 0.02], [x1 - DICK, 0.72, 0.02], [x1 - DICK, -0.72, 0.02], [a, -0.72, 0.02], tone(ROT, 0.9)); for (const s of [-1, 1]) fl([a, s * 0.62 + 0.03, 0.023], [x1 - DICK, s * 0.62 + 0.03, 0.023], [x1 - DICK, s * 0.62 - 0.03, 0.023], [a, s * 0.62 - 0.03, 0.023], GOLD, NAH); // Läufer von Tür zu Tür
+    const l0 = x0 + 0.26; const l1 = x1 - 0.26; // zwischen den beiden Fußmatten
+    fl([l0, 0.72, 0.02], [l1, 0.72, 0.02], [l1, -0.72, 0.02], [l0, -0.72, 0.02], tone(ROT, 0.9)); for (const s of [-1, 1]) fl([l0, s * 0.62 + 0.03, 0.023], [l1, s * 0.62 + 0.03, 0.023], [l1, s * 0.62 - 0.03, 0.023], [l0, s * 0.62 - 0.03, 0.023], GOLD, NAH); // Läufer von Tür zu Tür
     // Leuchter aus einem Steuerrad über dem Gang
     const y = 2.45; T.ring('glatt', P(xm, -1.2, y), [0, 1, 0], 0.62, 0.045, 18, 6, WARM); T.ring('glatt', P(xm, -1.2, y), [0, 1, 0], 0.2, 0.04, 12, 5, GOLD); for (let k = 0; k < 8; k++) { const w = (k / 8) * TAU; const q = (r, h = y) => [xm + Math.cos(w) * r, -1.2 + Math.sin(w) * r, h]; rohr(q(0.1), q(0.84), 0.022, WARM, 5); rund(q(0.62)[0], q(0.62)[1], [[0.035, y + 0.05], [0.05, y + 0.12], [0.03, y + 0.18], [0, y + 0.2]], 7, LAMPE); if (k % 2) rohr(q(0.6), [xm, -1.2, H - 0.12], 0.007, GOLD, 3); }
     T.innen(false);
@@ -191,7 +192,7 @@ export function buildCafe({ kit, T, hit, birne, rnd, farben }) {
   function eingang() {
     // offene Flügeltüren, an beiden Eingängen nach außen geklappt
     for (const [x, s] of [[x0, -1], [x1, 1]]) for (const e of [-1, 1]) { const v = e * (TUER + 0.02); const a = x + s * (DICK + 0.05); const m = a + s * 0.44; box('glatt', m, v, 0.86, 0.05, 0.03, 0.75, GRUEN); for (const [p, w] of [[a + s * 0.05, 0.1], [a + s * 0.82, 0.1]]) box('glatt', p, v, w, 0.05, 0.75, 2.32, GRUEN); box('glatt', m, v, 0.86, 0.05, 2.2, 2.32, GRUEN); box('glatt', m, v, 0.86, 0.04, 1.46, 1.51, GRUEN, NAH); const p = (t, y, d) => P(a + s * t, v + d, y); for (const q of [1, -1]) { const L = [p(0.1, 0.75, 0), p(0.77, 0.75, 0), p(0.77, 2.2, 0), p(0.1, 2.2, 0)]; if (q > 0) B.quad('hX', ...L, GLAS); else B.quad('hX', L[1], L[0], L[3], L[2], GLAS); } kugel(a + s * 0.8, v + 0.05, 1.05, 0.03, GOLD, 6); kugel(a + s * 0.8, v - 0.05, 1.05, 0.03, GOLD, 6); hit(Math.min(a, a + s * 0.86), Math.max(a, a + s * 0.86), v - 0.03, v + 0.03, Y - 0.3, Y + 2.3); }
-    box('glatt', x0, 0, 0.5, 1.8, 0.0, 0.02, FARBE.eisen, NAH); box('glatt', x1, 0, 0.5, 1.8, 0.0, 0.02, FARBE.eisen, NAH);
+    box('glatt', x0, 0, 0.5, 1.8, 0.0, 0.024, FARBE.eisen, NAH); box('glatt', x1, 0, 0.5, 1.8, 0.0, 0.024, FARBE.eisen, NAH);
     // Schild über der Traufe: Tafel mit Bogen, Goldrahmen, Birnen
     const x = x0 - 0.5; const y = H + 0.12; const b = 3.5; const n = 18; const top = (t) => y + 1.12 + Math.sin(t * Math.PI) * 0.5; const q = (t) => -b + 2 * b * t; const C = rgb('#255a54');
     for (let k = 0; k < n; k++) { const s = k / n; const t = (k + 1) / n; fl([x - 0.06, q(s), y], [x - 0.06, q(t), y], [x - 0.06, q(t), top(t)], [x - 0.06, q(s), top(s)], C); fl([x + 0.06, q(t), y], [x + 0.06, q(s), y], [x + 0.06, q(s), top(s)], [x + 0.06, q(t), top(t)], tone(C, 0.75)); T.balken('glatt', P(x, q(s), top(s)), P(x, q(t), top(t)), 0.2, 0.08, GOLD); birne(...P(x - 0.13, (q(s) + q(t)) / 2, (top(s) + top(t)) / 2 + 0.05), 0.065); }

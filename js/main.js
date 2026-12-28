@@ -62,9 +62,9 @@ import { Stats } from './stats.js';
 import { Messages, SPOTS } from './messages.js';
 import { Phone } from './phone.js';
 import { PhotoMode } from './photo.js';
-import { LeiterHinweis } from './leiterhud.js';
 import { CharStudio } from './charstudio.js';
 import { Festive } from './festive.js';
+import { FERN } from './nebellicht.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
@@ -380,7 +380,6 @@ const fader = new Fader();
 const outfits = new Outfits(player);
 const apartment = new Apartment({ renderer, scene, camera, world, player, tpCam, dayNight, traffic, survival, fader });
 const ambience = new Ambience({ audio: engineAudio, world, traffic, dayNight, player, camera, carCtl });
-const leiterHinweis = new LeiterHinweis(player, world, camera);
 radFahrt.hint = (t) => survival.flash(t, 3.2);
 radFahrt.sound = (name) => ambience.event(name);
 const boarding = new Boarding({ carCtl, player, world, planes, tpCam, camera, fader, sound: (name) => ambience.event(name) });
@@ -508,7 +507,7 @@ settings.watch('festive', (v) => festive.setMode(v));
 // Sichtweite: Kamera-Fernebene, Nebel, Himmelskugel und Detailstufen des Umlands
 settings.watch('viewDistance', (v) => {
   world.setViewDistance(v);
-  camera.far = v + 160;
+  camera.far = v + FERN;
   camera.updateProjectionMatrix();
   dayNight.setViewDistance(v, camera.far);
 });
@@ -708,9 +707,15 @@ canvas.addEventListener('webglcontextrestored', () => {
   world.cityGuard.repaint();
   dayNight.updateEnv();
   studio.lost();
+  kartePruefen();
   setTimeout(drawScene, 50); // auch im Pausenmenü soll dahinter wieder ein Bild stehen
 });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => world.cityGuard.check(), 700); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => { world.cityGuard.check(); kartePruefen(); }, 700); });
+/** Karten: vom System verworfene Bilder neu malen (sonst schwarze Flächen) */
+function kartePruefen() {
+  if (bigMap.isOpen) bigMap.pruefen(); // prüft auch die kleine Karte
+  else minimap.pruefen();
+}
 window.addEventListener('keydown', (e) => {
   if (bigMap.isOpen && !menu.isOpen) {
     if (e.code === 'Escape' || e.code === 'KeyM') { if (!e.repeat) bigMap.close(); }
@@ -974,7 +979,6 @@ function frame(now) {
   hafenLeben.update(dt);
   stegLeben.update(dt);
   ambience.update(dt);
-  leiterHinweis.update(dt, carCtl.state === 'foot' && !survival.dead && !survival.ragdolled);
   player.face(dt, carCtl.state);
   const scopeFov = apartment.scopeCamera() || fernrohr.sichtfeld;
   if (scopeFov) player.object.visible = false;
@@ -1095,4 +1099,4 @@ overlay.classList.add('ready');
 overlay.addEventListener('pointerdown', startGame, { once: true });
 
 // für Debugging / Tests
-window.__game = { hafenLeben, stegLeben, fernrohr, drawScene, leiterHinweis, studio, player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, boarding, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, halls, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls, skiFx, skiScore, updateSkiResume, skiLocker, skiMenu, strapOn, inSkiArea, fader, apartment, outfits, ambience, nature, dots, daily, airTraffic, scenes, weather, stats, messages, phone, photo, festive, preparePoints };
+window.__game = { hafenLeben, stegLeben, fernrohr, drawScene, studio, player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, boarding, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, halls, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls, skiFx, skiScore, updateSkiResume, skiLocker, skiMenu, strapOn, inSkiArea, fader, apartment, outfits, ambience, nature, dots, daily, airTraffic, scenes, weather, stats, messages, phone, photo, festive, preparePoints };

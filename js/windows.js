@@ -7,6 +7,7 @@
 // Die Zeit t zählt in Stunden ab 12 Uhr mittags (0 = Mittag, 12 = Mitternacht, 18 = 6 Uhr früh).
 
 import * as THREE from 'three';
+import { fernrand } from './nebellicht.js';
 import { mulberry32 } from './textures.js';
 
 // ---------------------------------------------------------------- Einrichtung (Bildkarten, je 3 × 3 m)
@@ -381,6 +382,7 @@ export class Beacons {
         void main() {
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
           gl_Position = projectionMatrix * mv;
+          ${fernrand('mv')}
           float d = -mv.z;
           float c = fract(uT / 1.8 + aB.x);
           float on = smoothstep(0.0, 0.08, c) * (1.0 - smoothstep(0.42, 0.62, c));

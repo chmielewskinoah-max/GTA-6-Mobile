@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fernrand } from './nebellicht.js';
 
 // Bewegte Lichtpunkte (Positionslichter, Pistenraupen in der Nacht, Blaulicht, Warnblinker):
 // ein einziges Points-Objekt für alle. Wer etwas leuchten lassen will, meldet sich mit
@@ -21,6 +22,7 @@ export class Dots {
         void main() {
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
           gl_Position = projectionMatrix * mv;
+          ${fernrand('mv')}
           float d = -mv.z;
           float px = aC.w * uH * projectionMatrix[1][1] * 0.5 / max(d, 1.0);
           vC = aC.rgb * (1.0 - smoothstep(uFar * 1.6, uFar * 3.0, d)) * min(1.0, 0.35 + px / 6.0);

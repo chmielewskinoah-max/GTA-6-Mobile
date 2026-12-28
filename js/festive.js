@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { imNebel } from './nebellicht.js';
+import { imNebel, fernrand } from './nebellicht.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, cyl, paint, place } from './geom.js';
 import { canvasTexture, glowTexture } from './textures.js';
@@ -108,6 +108,7 @@ const BULB_VS = `attribute vec4 aC; attribute vec2 aK; uniform float uH, uT, uNi
   void main() {
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
     gl_Position = projectionMatrix * mv;
+    ${fernrand('mv')}
     float d = max(-mv.z, 0.5);
     float px = aC.w * mix(0.55, 1.0, uNight) * uH * projectionMatrix[1][1] * 0.5 / d;
     float b = 0.9 + 0.1 * sin(uT * 1.3 + aK.y);

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { imNebel } from './nebellicht.js';
+import { imNebel, alsBoden, RAND } from './nebellicht.js';
 import { wetSurface } from './wet.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { teileEcken } from './sparsam.js';
@@ -300,9 +300,10 @@ export function buildWorld(scene, renderer) {
       // die Fahrbahn selbst bleibt exakt auf Straßenhöhe (Grundstücke daneben dürfen sie nicht anheben)
       // (mit Gehweg: auch der liegt auf Straßenhöhe auf, erst dahinter fällt oder steigt das Gelände)
       const r = net.nearest(x, z, 5.4);
-      if (!r) return h;
-      const g = r.road.def.walk && r.road.def.walk[0][1] > 1e8 ? 3 : 0;
-      return h + (r.y - h) * (1 - smooth(g, g ? 5.4 : 3, r.edge));
+      const g = r && r.road.def.walk && r.road.def.walk[0][1] > 1e8 ? 3 : 0;
+      // Panoramastraße: enge Kehren und viel Steigung – dort liegt das Gelände ein Stück tiefer, sonst schaut es durch den Asphalt (Boden: net.steigAt)
+      const tief = r && r.road.name === 'panorama' ? 0.14 * smooth(11, 19, Math.min(r.s, r.road.len - r.s)) : 0; // an den Enden trägt es die Stadtstraße
+      return plan.villas.gelaende(x, z, r ? h + (r.y - tief - h) * (1 - smooth(g, g ? 5.4 : 3, r.edge)) : h);
     };
 
     // Bodenfarben (Vertexfarben × neutrale Bodentextur)
@@ -367,7 +368,7 @@ export function buildWorld(scene, renderer) {
       else if (Math.hypot(x - POND.x, z - POND.z) < POND.r * 1.35) tc.lerp(MUD, 0.5);
       out.r = tc.r; out.g = tc.g; out.b = tc.b;
     };
-    const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: TX.terrainTexture(renderer), roughness: 1 });
+    const terrainMat = alsBoden(new THREE.MeshStandardMaterial({ vertexColors: true, map: TX.terrainTexture(renderer), roughness: 1 }));
     // zweite, viel größere Lage derselben Textur: sonst sieht man auf Hängen aus der Ferne die Kacheln
     terrainMat.onBeforeCompile = (sh) => {
       sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `
@@ -572,7 +573,7 @@ export function buildWorld(scene, renderer) {
   const headGeo = new THREE.BoxGeometry(0.32, 0.12, 0.6);
   headGeo.translate(0, 5.85, 1.3);
   const lampGeo = mergeGeometries([poleGeo, armGeo, headGeo]);
-  lampSpots.push(...outer.lamps);
+  lampSpots.push(...outer.lamps.map(outer.plan.villas.laterne || ((l) => l)));
   // Bauart 0: moderner Mast mit Ausleger, 1: alte Laterne (Altstadt, Park, Kai)
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x3a3d42, roughness: 0.45, metalness: 0.7 });
   const headMat = new THREE.MeshBasicMaterial({ color: 0x333333 });
@@ -760,7 +761,7 @@ export function buildWorld(scene, renderer) {
     if (steg !== null && steg > h && y >= steg - 1.5) return steg;
     const v = outer.plan.villas.deckAt(x, z, y); // Terrassen am Villenhügel
     if (v !== null && v > h) return v;
-    const steig = net.steigAt(x, z); // Gehweg am Hang mit Stützmauer
+    const steig = net.steigAt(x, z); // Panoramastraße: Fahrbahn und Gehweg am Hang
     if (steig !== null && steig > h) return steig;
     return fieldTop(x, z, h + skiPlan.surfaceAt(x, z));
   }
@@ -1385,6 +1386,7 @@ export function buildWorld(scene, renderer) {
   });
 
   // ---------- Sichtweite & Detailstufen ----------
+  const BODEN_VOR = 120; // so viel weiter reicht der Boden als die Sichtweite – immer mehr als alles, was darauf steht
   let viewDist = 600;
   let detail = 1; // Detailgrad (Einstellung): 1 = Standard
   let visTimer = 0;
@@ -1393,7 +1395,7 @@ export function buildWorld(scene, renderer) {
     sightsLive.update(dt, cam, nightLights.hour ?? 12, nightLights.night ?? 0);
     if (city) city.waterMat.userData.time.value = (city.waterMat.userData.time.value + dt) % 3600;
     rooms.update(dt, cam, dt === 0);
-    terrain.update(cam, viewDist, 2);
+    terrain.update(cam, viewDist + BODEN_VOR, 2);
     groundCover.update(dt, cam);
     visTimer -= dt;
     if (visTimer <= 0) {
@@ -1402,12 +1404,14 @@ export function buildWorld(scene, renderer) {
       for (const o of outer.meshes) {
         const dx = Math.max(o.x0 - cam.x, 0, cam.x - o.x1);
         const dz = Math.max(o.z0 - cam.z, 0, cam.z - o.z1);
-        o.m.visible = Math.hypot(dx, dz) < Math.min(viewDist + 40, o.far * detail);
+        o.m.visible = Math.hypot(dx, dz) < Math.min(viewDist + RAND, o.far * detail);
       }
     }
   }
   function setViewDistance(d) {
     viewDist = d;
+    instPools.fern = d + RAND;
+    instPools.force = true;
     visTimer = 0;
   }
   /** Detailgrad: ab welcher Entfernung Bäume und Gelände vereinfacht werden (1 = Standard). */
@@ -1420,7 +1424,7 @@ export function buildWorld(scene, renderer) {
     visTimer = 0;
   }
   // Startzustand ohne Baubudget (alles in Sichtweite sofort)
-  terrain.update(new THREE.Vector3(0, 0, 0), viewDist, Infinity);
+  terrain.update(new THREE.Vector3(0, 0, 0), viewDist + BODEN_VOR, Infinity);
 
   const welt = {
     colliders,

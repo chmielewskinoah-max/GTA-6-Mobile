@@ -30,6 +30,7 @@ export class InstPools {
     this.quat = new THREE.Quaternion();
     this.fov = 0;
     this.detail = 1;
+    this.fern = Infinity; // dahinter wird nichts mehr gezeigt (Sichtweite)
     this.shadowRange = 72;
     this.narrow = false;
     this.sealed = false;
@@ -150,7 +151,7 @@ class Pool {
     const cz = O.pos.z;
     const lod = this.lod ? this.lod * Math.min(1.6, Math.max(0.6, O.detail)) : Infinity;
     const lod2 = this.lod2 ? this.lod2 * Math.min(1.6, Math.max(0.6, O.detail)) : Infinity;
-    const far = this.far;
+    const far = Math.min(this.far, O.fern);
     const sr = this.cast ? O.shadowRange : 0;
     const A = hi[0].instanceMatrix;
     const B = lo.length ? lo[0].instanceMatrix : null;

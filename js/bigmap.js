@@ -6,7 +6,7 @@
 // Solange die Karte offen ist, ist das Spiel pausiert.
 
 import { WORLD } from './layout.js';
-import { MAP_CONST, drawBlip } from './minimap.js';
+import { MAP_CONST, drawBlip, leer } from './minimap.js';
 import { EXPLORE_CELL, EXPLORE_W, EXPLORE_H } from './explore.js';
 import { drawWaypoint, fmtDist, ROUTE_COLOR, ROUTE_EDGE } from './navi.js';
 
@@ -90,6 +90,7 @@ export class BigMap {
     this.dpr = 1;
     this.dirty = true;
     this.anim = null;
+    this.pause = 0; // so lange keine Kacheln bauen (ms)
 
     // Kacheln je Detailstufe (Schlüssel j * n + i)
     this.levels = LEVELS.map((L) => ({ ...L, nx: Math.ceil(WW / L.size), nz: Math.ceil(WH / L.size), tiles: new Map() }));
@@ -100,7 +101,7 @@ export class BigMap {
     this.fog = document.createElement('canvas');
     this.fog.width = EXPLORE_W * FOG_RES;
     this.fog.height = EXPLORE_H * FOG_RES;
-    this.fogCtx = this.fog.getContext('2d');
+    this.fogCtx = this.fog.getContext('2d', { willReadFrequently: true }); // bleibt im Hauptspeicher (siehe minimap.js)
     this.fogVersion = -1;
 
     // fertig gerechnete Bodenfarbe -> betroffene Kacheln neu zeichnen
@@ -120,6 +121,7 @@ export class BigMap {
   open() {
     if (this.isOpen) return;
     this.isOpen = true;
+    this.pruefen();
     this.el.classList.remove('hidden');
     this.onOpen?.();
     this.resize();
@@ -136,6 +138,24 @@ export class BigMap {
     this.dirty = true;
     cancelAnimationFrame(this.raf);
     this.raf = requestAnimationFrame(this.loop);
+  }
+
+  /** Verlorene Bilder (iOS bei knappem Speicher) neu malen – sonst bliebe die Karte schwarz, bis man hineinzoomt. */
+  pruefen() {
+    const alle = this.mm.pruefen();
+    for (const L of this.levels) {
+      for (const [k, t] of L.tiles) {
+        if (!alle && !leer(t.canvas)) continue;
+        this.release(t.canvas);
+        L.tiles.delete(k);
+      }
+    }
+    if (this.fogImg) this.fogCtx.putImageData(this.fogImg, 0, 0);
+    for (const [cv, draw] of this.legende || []) {
+      cv.width = cv.height; // leeren
+      draw(cv.getContext('2d'), cv.width);
+    }
+    this.dirty = true;
   }
 
   close() {
@@ -326,11 +346,12 @@ export class BigMap {
     const leg = this.el.querySelector('.bm-legend');
     if (leg) {
       const dpr = Math.min(window.devicePixelRatio || 1, 3);
+      this.legende = [];
       const mk = (draw, label) => {
         const s = document.createElement('span');
         const cv = document.createElement('canvas');
         cv.width = cv.height = Math.round(18 * dpr);
-        draw(cv.getContext('2d'), cv.width);
+        this.legende.push([cv, draw]); // gemalt wird beim Öffnen
         s.append(cv, label);
         leg.append(s);
       };
@@ -643,7 +664,7 @@ export class BigMap {
     };
     add(lvl);
     if (lvl > 0) add(0);
-    if (!jobs.length) return;
+    if (!jobs.length || t0 < this.pause) return;
     jobs.sort((a, b) => a.pri - b.pri);
     const budget = this.anim || this.pointers.size ? 7 : 12;
     let n = 0;
@@ -688,6 +709,12 @@ export class BigMap {
       L.tiles.set(k, t);
     }
     this.mm.drawTile(t, this.mm.indexFor(t.x0, t.z0, L.size));
+    if (leer(t.canvas)) { // kein Speicher für das Bild bekommen: freigeben und gleich noch einmal versuchen
+      this.release(t.canvas);
+      L.tiles.delete(k);
+      this.pause = performance.now() + 400;
+      return;
+    }
     t.stale = false;
     t.at = performance.now();
   }

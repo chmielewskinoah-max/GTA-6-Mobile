@@ -56,6 +56,12 @@ const toSRGB = (c) => {
   return Math.round(255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055));
 };
 
+/** Ist von einem deckend gemalten Bild nichts mehr da? */
+export function leer(canvas) {
+  if (!canvas.width || !canvas.height) return true;
+  return canvas.getContext('2d').getImageData(canvas.width >> 1, canvas.height >> 1, 1, 1).data[3] < 128;
+}
+
 export class Minimap {
   constructor({ world, player, carCtl, garage, camera }) {
     this.world = world;
@@ -79,9 +85,11 @@ export class Minimap {
     this.base = document.createElement('canvas');
     this.base.width = BW;
     this.base.height = BH;
-    this.baseCtx = this.base.getContext('2d');
-    this.baseCtx.fillStyle = '#56683f';
-    this.baseCtx.fillRect(0, 0, BW, BH);
+    // willReadFrequently: bleibt im Hauptspeicher – iOS wirft gemalte Bilder im Grafikspeicher manchmal weg (Karte war dann schwarz)
+    this.baseCtx = this.base.getContext('2d', { willReadFrequently: true });
+    this.raw = this.baseCtx.createImageData(BW, BH); // dieselben Farben noch einmal, zum Wiederherstellen
+    new Uint32Array(this.raw.data.buffer).fill(0xff3f6856); // #56683f
+    this.baseCtx.putImageData(this.raw, 0, 0);
     this.H = new Float32Array(BW * BH);
     this.hDone = new Uint8Array(BW * BH);
     this.blockDone = new Uint8Array(BLK_X * BLK_Z);
@@ -485,6 +493,7 @@ export class Minimap {
     job.row++;
     if (job.row >= job.h) {
       this.baseCtx.putImageData(this.img, job.i0, job.j0, 0, 0, job.w, job.h);
+      for (let r = 0; r < job.h; r++) this.raw.data.set(this.img.data.subarray(r * BLK * 4, (r * BLK + job.w) * 4), ((job.j0 + r) * BW + job.i0) * 4);
       this.blockDone[job.k] = 1;
       this.blocksLeft--;
       // betroffene Kacheln neu zeichnen lassen
@@ -517,6 +526,24 @@ export class Minimap {
   /** Beim Laden: Gebiet um den Startpunkt vorab berechnen. */
   prime(px, pz, ms = 150) {
     this.work(ms, px, pz);
+  }
+
+  /** Sind gemalte Bilder verloren gegangen (iOS bei knappem Speicher)? Dann neu anlegen. Gibt true zurück, wenn etwas fehlte. */
+  pruefen() {
+    const boden = leer(this.base);
+    if (boden) {
+      this.base.width = BW; // neuer, leerer Bildspeicher
+      this.baseCtx.putImageData(this.raw, 0, 0);
+    }
+    let weg = boden;
+    for (const t of this.tiles.values()) weg = weg || leer(t.canvas);
+    if (weg) {
+      for (const t of this.tiles.values()) t.canvas.width = t.canvas.height = 0;
+      this.tiles.clear();
+      this.pool.length = 0;
+      this.acc = 1;
+    }
+    return weg;
   }
 
   // ======================================================== Kacheln

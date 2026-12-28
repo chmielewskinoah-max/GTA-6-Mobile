@@ -1106,22 +1106,7 @@ body.lc-ready .btn-launch {
 .bar.fire .bar-fill { background: linear-gradient(90deg, #ff3b1f, #ff9a2e); animation: bar-blink .35s ease-in-out infinite; }
 @keyframes bar-blink { 50% { opacity: .45; } }
 
-#hud-warn {
-  position: fixed;
-  top: calc(18% + env(safe-area-inset-top));
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 9px 18px;
-  border-radius: 12px;
-  background: rgba(150, 24, 12, .82);
-  font: 800 16px system-ui, -apple-system, sans-serif;
-  letter-spacing: .02em;
-  text-align: center;
-  pointer-events: none;
-  box-shadow: 0 6px 24px rgba(0,0,0,.35);
-  animation: warn-pulse .7s ease-in-out infinite;
-}
-#hud-warn.hidden, #hud-toast.hidden { display: none; }
+#hud-toast.hidden { display: none; }
 @keyframes warn-pulse { 50% { background: rgba(200, 50, 16, .9); } }
 #hud-toast {
   position: fixed;
@@ -1140,29 +1125,6 @@ body.lc-ready .btn-launch {
 }
 #hud-toast .ring { display: inline-block; width: 13px; height: 13px; margin-right: 8px; vertical-align: -2px; border-radius: 50%;
   background: conic-gradient(#7fe08a calc(var(--p, 0) * 1%), rgba(255,255,255,.2) 0); }
-
-/* Pfeil zur nächsten Leiter beim Schwimmen */
-#ladder-hint {
-  position: fixed;
-  top: calc(20% + env(safe-area-inset-top));
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 14px 6px 9px;
-  border-radius: 999px;
-  background: rgba(10,12,18,.5);
-  font: 700 14px system-ui, -apple-system, sans-serif;
-  font-variant-numeric: tabular-nums;
-  pointer-events: none;
-  white-space: nowrap;
-  transition: background .25s, box-shadow .25s;
-}
-#ladder-hint.hidden { display: none; }
-#ladder-hint i { width: 20px; height: 20px; background: #ffd23e; clip-path: polygon(50% 0, 92% 92%, 50% 70%, 8% 92%); }
-#ladder-hint.wand { background: rgba(196, 122, 10, .88); box-shadow: 0 4px 18px rgba(0,0,0,.3); }
-#ladder-hint.wand i { background: #fff; }
 
 #hurt-vignette {
   position: fixed;
@@ -1230,7 +1192,7 @@ body.dying #game { filter: saturate(.25) contrast(1.08) brightness(.85); transit
 .death-btn:active { background: rgba(255,255,255,.2); }
 .death-auto { margin-top: 14px; font: 600 13px system-ui, -apple-system, sans-serif; opacity: .6; font-variant-numeric: tabular-nums; }
 body.dying #drive-ui, body.dying #drive-sliders, body.dying #joy-base, body.dying #btn-action, body.dying #enter-pair, body.dying #btn-launch,
-body.dying .btn:not(.btn-menu), body.dying #speedo, body.dying #hud-warn { opacity: 0; pointer-events: none; transition: opacity .4s; }
+body.dying .btn:not(.btn-menu), body.dying #speedo { opacity: 0; pointer-events: none; transition: opacity .4s; }
 
 /* Aktions-Button: Auto-Symbol beim Einsteigen, Punkt-Symbol bei Aktionen in Gebäuden */
 .btn-action .ico-use { display: none; }

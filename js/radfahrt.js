@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RAD } from './riesenrad.js';
 
 // Mitfahren im Riesenrad: aufs Podest, „Einsteigen“, die nächste Gondel hält an, Tür auf, hineingehen und
-// hinsetzen. Eine Runde dauert knapp drei Minuten, ganz oben bleibt das Rad kurz stehen. Unten geht die Tür
+// hinsetzen. Eine Runde dauert knapp zwei Minuten, ganz oben bleibt das Rad kurz stehen. Unten geht die Tür
 // auf: „Aussteigen“ – oder sitzen bleiben für noch eine Runde. Knöpfe während der Fahrt wie im Lift
 // (Tempo, Überspringen), dazu „Ansicht“: von außen oder mit eigenen Augen aus der Gondel.
 //
@@ -94,7 +94,7 @@ export class RadFahrt {
   /** true, sobald die Figur wieder zu Fuß ist */
   update(dt, player, druck = false) {
     const R = this.ride; if (!R) return true;
-    const W = this.rad; const Q = this.podest; const z = W.z; const boden = W.punkt(R.i, 0, RAD.BODEN, 0, _v).y;
+    const W = this.rad; W.vor(dt); const Q = this.podest; const z = W.z; const boden = W.punkt(R.i, 0, RAD.BODEN, 0, _v).y;
     const phase = (n) => { R.phase = n; R.t = 0; };
     R.t += dt; if (R.skip) this.blende(dt);
     const stadt = -Math.PI / 2; const see = Math.PI / 2;

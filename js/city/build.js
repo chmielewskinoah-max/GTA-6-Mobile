@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { alsBoden } from '../nebellicht.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BLOCKS, NET, CURB, SEA, RIVER_BED, RIVER_HW, RIVER_LINE, BOX, whatAt, bridgeAt, slabHeight, AT } from './plan.js';
 import { Bag, buildGround, cityMaterials, measureJunctions } from './ground.js';
@@ -133,7 +134,7 @@ function water(bag) {
 }
 
 function waterMaterial() {
-  const m = new THREE.MeshStandardMaterial({ color: 0x1f5c70, roughness: 0.12, metalness: 0.2, transparent: true, opacity: 0.93, side: THREE.DoubleSide });
+  const m = alsBoden(new THREE.MeshStandardMaterial({ color: 0x1f5c70, roughness: 0.12, metalness: 0.2, transparent: true, opacity: 0.93, side: THREE.DoubleSide }));
   const t = { value: 0 };
   m.userData.time = t;
   m.onBeforeCompile = (sh) => {

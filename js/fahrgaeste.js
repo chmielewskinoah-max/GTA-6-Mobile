@@ -52,7 +52,7 @@ export class Fahrgaeste {
 
   update(stunde, regen, cam, d) {
     const W = this.rad; if (!W) return; const weit = d > 160;
-    // Ein- und Aussteigen: oben oder wenn niemand hinsieht (die Runde dauert fast drei Minuten)
+    // Ein- und Aussteigen: oben oder wenn niemand hinsieht (die Runde dauert fast zwei Minuten)
     for (const g of this.plan) { const soll = stunde > g.ab && stunde < g.bis && regen < 0.3; if (soll === g.da) continue; const r = W.rest(g.i); if ((weit || !this.lief || (r > 2.6 && r < 3.6)) && W.gast !== g.i) { g.da = soll; if (soll) W.voll.add(g.i); else W.voll.delete(g.i); } }
     this.lief = true;
     const nah = Math.hypot(cam.x - W.x, cam.z - W.z) < NAH && W.voll.size > 0;

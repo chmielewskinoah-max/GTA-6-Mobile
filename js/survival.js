@@ -36,7 +36,7 @@ export class Survival {
 
     const $ = (id) => document.getElementById(id);
     this.el = {
-      health: $('bar-health'), car: $('bar-car'), warn: $('hud-warn'), toast: $('hud-toast'), vignette: $('hurt-vignette'),
+      health: $('bar-health'), car: $('bar-car'), toast: $('hud-toast'), vignette: $('hurt-vignette'),
       death: $('death'), kicker: $('death-kicker'), title: $('death-title'), cause: $('death-cause'), auto: $('death-auto'),
     };
     this.el.healthFill = this.el.health.querySelector('.bar-fill');
@@ -552,19 +552,12 @@ export class Survival {
       if (this.hp >= 25 && this.el.vignette.style.opacity === '0.35') this.el.vignette.style.opacity = '0';
     }
 
-    // im brennenden Auto: Hitze, Warnung
+    // im brennenden Auto: Hitze
     const car = this.carCtl.driving ? this.carCtl.car : null;
     const D = car?.dmg;
-    let warn = '';
     if (car && D && D.fire > 0 && !this.dead) {
       // Hitze wird mit der Zeit schlimmer
       this.hurt((1.2 + Math.min(1, D.fire / 15) * 2.3) * dt, 'explosion', 'Im brennenden Auto geblieben');
-      warn = 'Auto brennt! Schnell aussteigen';
-    }
-    if (warn !== this.warnText) {
-      this.warnText = warn;
-      this.el.warn.textContent = warn;
-      this.el.warn.classList.toggle('hidden', !warn);
     }
 
     let toast = '';
