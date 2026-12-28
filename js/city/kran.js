@@ -106,9 +106,22 @@ export function buildCrane(kit, T, S, Y, o) {
     if (up) S.flight(L[0], L[1], sz[0], nz[1], y0, y0 + 3); else S.flight(L[0], L[1], nz[1], sz[0], y0, y0 + 3);
     if (k < 8) { const q = up ? nz : sz; S.plate([ax[0], q[0], bxs[1], q[1]], y0 + 3, { zu: up ? 'wno' : 'wso' }); }
   }
-  for (const [px, pz] of [[ax[0], nz[0]], [bxs[1], nz[0]], [ax[0], sz[1]], [bxs[1], sz[1]]]) { bx(px, pz, 0.16, 0.16, Y, top, C); hit(px, pz, 0.2, 0.2, Y - 1, top, { cam: false }); }
-  for (let k = 1; k < 9; k += 2) bx(x + BEIN + 0.85, sz[0] + 0.6, 0.7, 0.16, Y + k * 3 + 2.8, Y + k * 3 + 2.94, D, { key: 'hDH' });
-  T.decal('zutritt', [x + 9.8, Y + 1.7, sz[1] + 0.1], [1, 0, 0], [0, 1, 0], 1.0, 0.68);
+  // Pfosten: hinten an den Ecken, vorn seitlich neben den Läufen – vor dem Antritt bleibt es frei. Jeder endet unter dem
+  // obersten Absatz seiner Seite. Die vorderen Absätze liegen auf Kragarmen und hängen am Kranbein.
+  const vz = sz[0] - 1.0; const vx = [ax[0] - 0.14, bxs[1] + 0.14];
+  for (const [px, pz, y1] of [[ax[0], nz[0], top - 0.14], [bxs[1], nz[0], top - 0.14], [vx[0], vz, Y + 23.86], [vx[1], vz, Y + 23.86]]) {
+    bx(px, pz, 0.16, 0.16, Y + 0.02, y1, C); hit(px, pz, 0.2, 0.2, Y - 1, y1, { cam: false });
+    bx(px, pz, 0.36, 0.36, Y, Y + 0.03, D, { key: 'hDH' }); for (const u of [-0.13, 0.13]) for (const v of [-0.13, 0.13]) T.pipe('stahl', [px + u, Y + 0.02, pz + v], [px + u, Y + 0.06, pz + v], 0.018, 6, FARBE.zink, { ends: true, key: 'hDH' });
+  }
+  for (let k = 6; k <= 24; k += 6) {
+    const h = Y + k - 0.21; const vorn = sz[1] - 0.08;
+    for (const px of vx) { T.balken('stahl', [px, h, vz], [px, h, vorn], 0.12, 0.14, C); T.balken('stahl', [px, h - 1.25, vz + 0.04], [px, h - 0.05, vorn - 0.12], 0.09, 0.09, C); }
+    T.balken('stahl', [vx[0], h, vorn], [vx[1], h, vorn], 0.12, 0.14, C);
+    T.balken('stahl', [vx[0], h, vorn], [x + BEIN + 0.45, h, Z1 - 0.66], 0.12, 0.14, C); bx(x + BEIN + 0.42, Z1 - 0.69, 0.36, 0.05, h - 0.2, h + 0.2, D, { key: 'hDH' });
+  }
+  bx((x + BEIN + ax[0]) / 2 + 0.2, nz[0], ax[0] - x - BEIN - 0.4, 0.14, Y + 11.7, Y + 11.84, C); // hinten am Portalriegel
+  // Hinweis neben dem Antritt, auf eigenen Pfosten
+  { const u = x + 9.88; const v = sz[0] + 0.1; T.tafel('zutritt', [u, Y + 1.62, v + 0.06], [1, 0, 0], 1.0, 0.68); for (const s of [-1, 1]) { T.pipe('stahl', [u + s * 0.36, Y, v], [u + s * 0.36, Y + 1.9, v], 0.028, 7, FARBE.zink, { ends: true }); bx(u + s * 0.36, v, 0.16, 0.16, Y, Y + 0.02, FARBE.zink, { key: 'hDH' }); } hit(u, v, 1.0, 0.1, Y - 1, Y + 1.96, { cam: false }); }
   // oberer Absatz und Übergang zum Laufsteg
   const wx0 = x + 2.72; const wx1 = x + 3.85;
   S.plate([ax[0], nz[0], bxs[1], nz[1]], top, { zu: 'no' });

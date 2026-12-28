@@ -1167,6 +1167,13 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - Balken (js/ladebalken.js): keine CSS-Überblendung mehr, sondern Web-Animationen mit eigenem Anfang und Ende; `fuelle(p)` geht nie zurück.
 - Merker `opencity.laden.v1` = { p, n }: bleibt nur stehen, wenn die Seite beim Laden abgeschossen wurde (`pagehide` und das Ende des Ladens löschen ihn). Danach 1,2 s Pause vor dem Bauen, ab dem zweiten Abbruch in Folge ohne `primeAround()`.
 
+## 0.78.3: Krantreppe
+
+- **Treppenturm** (`js/city/kran.js`): vordere Pfosten bei `sz[0] − 1.0`, 14 cm außerhalb der Läufe (vorher `sz[1]`, also 1,2 m vor dem Antritt). Oberkante = Unterseite des letzten Absatzes ihrer Seite (hinten `top − 0.14`, vorn `Y + 23.86`). Kragarme, Streben und Anbindung ans Landbein je Absatz (`Y + 6, 12, 18, 24`). Kein Querträger zwischen den vorderen Pfosten: Er läge mitten im Lauf.
+- **`T.tafel(name, c, r, w, h)`** (`hafenteile.js`): Blechschild mit Rückseite. `T.decal` ist nur eine Aufschrift und von hinten unsichtbar, also immer vor eine Fläche setzen.
+- Geprüft: beide Krantreppen aus fünf Richtungen betreten, neun Läufe hoch, Laufsteg, wieder herunter. Suche nach Aufschriften ohne Rückseite: keine freistehenden mehr übrig.
+- **Bedienbarer Hafen** (später, README „Geplant“ Punkt 16): Grundlage gibt es schon. `js/heber.js` setzt Container zwischen Plätzen aus `plan.plaetze` um. Für den Spieler daraus eine gemeinsame Platzliste machen (Boden, Stapel, Lkw, Deck), bewegliche Container aus der festen Kulisse in `terminal.js` herauslösen, Rücksetzen bei Entfernung.
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

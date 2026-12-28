@@ -86,7 +86,7 @@ export function buildTerminal(kit, T, Y) {
     const zn = ZAUN;
     zaun([558, zn], [577.2, zn]); zaun([588.6, zn], [602.8, zn]); zaun([590.2, zn + 0.4], [600.2, zn + 0.4], { tor: true });
     for (const x of [577.2, 588.6]) { B.at(x, zn); T.block('stahl', x, zn, 1, 0, 0.24, 0.24, Y, Y + 2.8, LACK); hit(x - 0.14, x + 0.14, zn - 0.14, zn + 0.14, Y - 1, Y + 2.8, { cam: false }); }
-    T.block('stahl', 583, zn + 0.3, 1, 0, 11.4, 0.08, Y + 0.002, Y + 0.02, Z, { key: 'hB' }); T.decal('zutritt', [575.6, Y + 1.55, zn - 0.05], [-1, 0, 0], [0, 1, 0], 1.0, 0.68); T.decal('lasten', [591, Y + 1.55, zn - 0.05], [-1, 0, 0], [0, 1, 0], 1.0, 0.68);
+    T.block('stahl', 583, zn + 0.3, 1, 0, 11.4, 0.08, Y + 0.002, Y + 0.02, Z, { key: 'hB' }); T.tafel('zutritt', [575.6, Y + 1.55, zn - 0.05], [-1, 0, 0], 1.0, 0.68); T.tafel('lasten', [591, Y + 1.55, zn - 0.05], [-1, 0, 0], 1.0, 0.68);
     zaun([557.4, TOR.z + 7], [557.4, 503.6]); zaun([557.4, 503.6], [562, 503.6]);
     // Einfahrt zwischen den Hallen
     const gx = TOR.x; const gz = TOR.z; const y0 = Y;

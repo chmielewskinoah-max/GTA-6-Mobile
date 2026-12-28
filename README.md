@@ -200,6 +200,10 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Krantreppe (0.78.3)** – Aufgang zu den beiden Containerbrücken:
+  - Vor der untersten Stufe steht kein Pfeiler mehr. Die vorderen Pfeiler stehen seitlich neben den Läufen, die Absätze liegen auf Kragarmen mit Streben und sind am Kranbein befestigt
+  - Alle Pfeiler enden unter dem obersten Absatz ihrer Seite, nichts ragt mehr darüber hinaus; unten haben sie Fußplatten mit Schrauben
+  - Das Schild „Hafengelände“ steht auf eigenen Pfosten neben dem Antritt, ist aus Blech und von hinten sichtbar. Die zwei Schilder am Zaun der Terminalzufahrt ebenso; das Schild „Kasse“ am Riesenrad steckte in der Wand und ist jetzt zu sehen
 - **Sparsamer Start (0.78.2)** – Abbrüche beim Laden auf dem Handy:
   - Das Spiel braucht **beim Laden rund 45 % weniger Arbeitsspeicher** (gemessen: Spitze gut 770 statt 1370 MB). Vorher war das für das iPhone zu viel: Safari brach ab, lud von vorn (der Balken sprang zurück) und zeigte am Ende „wiederholt ein Problem aufgetreten“. Die Welt sieht genau gleich aus
   - Auch **im laufenden Spiel** werden etwa 140 MB weniger belegt
@@ -615,7 +619,12 @@ Noch nicht umgesetzt – kommt in den nächsten Updates:
 14. **Flughafen verlegen** (Aufwand sehr groß, Last mittel, nur in der Nähe): näher an die Stadt, von der Stadt aus gesehen nach links (rechts liegt das Villenviertel), deutlich größer und detailreicher, Gelungenes übernehmen. Dazu ein kleiner Privatflugplatz am Skigebiet für Privatjets und Propellermaschinen
 15. **Kahle Fläche und Häuser zwischen Stadt und Skigebiet** aufwerten, zusammen mit Punkt 14 planen
 
-*Schon früher vorgemerkt:* Boote, Gabelstapler und Containerbrücke steuern, Lkw im Verkehr; Kran mit Mission; Handy-Browser mit Auto- und Apartmentseite.
+16. **Hafen zum Selberbedienen** (Wunsch vom 28.12.2026, in dieser Reihenfolge):
+    - **a) Fahren, immer und überall** (Aufwand mittel bis groß, Last kaum): Lkw, Boote und neue Jetskis, ohne Mission
+    - **b) Container und Paletten bewegen** (Aufwand groß, Last kaum): Gabelstapler, Containerheber und Containerbrücke. Vorschlag: allgemein bedienbar, aber mit **festen Stellplätzen** statt freiem Abstellen. Etwa 15 bis 20 Container sind beweglich (der Rest bleibt Kulisse). Abgesetzt wird nur auf markierten Plätzen, auf einem Stapel, auf einem Lkw oder an Deck, der Container rastet dort ein. Ist man weit genug weg, steht alles wieder am Ausgangsort. Nur in der Mission wäre etwa ein Drittel weniger Arbeit, völlig freies Abstellen ein Vielfaches
+    - **c) Mission im Hafen**: nutzt dieselben Stellplätze mit festem Ablauf („Container von Platz A auf Lkw B“)
+
+*Schon früher vorgemerkt:* Lkw im Verkehr; Handy-Browser mit Auto- und Apartmentseite.
 
 ## Steuerung
 

@@ -147,7 +147,7 @@ export function buildRadbau({ kit, T, S, box, hit, birne, rnd, farben }) {
   function kasse() {
     const x = west[0] - 6.1; const v = -6.4; pavillon(x, v, 1.35, Y, { fenster: [2, 3, 1] });
     // Schild über dem Fenster, Preistafel daneben
-    T.decal('kasse', w(x - 1.2, Y + 2.2, v), [0, 0, 1], [0, 1, 0], 0.95, 0.24, [1, 1, 1], 'hL');
+    T.decal('kasse', w(x - 1.264, Y + 2.2, v), [0, 0, 1], [0, 1, 0], 0.95, 0.24, [1, 1, 1], 'hL');
     const t = [x + 2.6, v + 0.6]; for (const s of [-1, 1]) T.balken('holz', w(t[0], Y, t[1] + s * 0.52), w(t[0] + 0.06, Y + 2.0, t[1] + s * 0.52), 0.08, 0.08, LACK); box('glatt', t[0] + 0.05, t[1], 0.06, 1.2, Y + 0.65, Y + 2.05, GRUEN); T.decal('radinfo', w(t[0] + 0.012, Y + 1.35, t[1]), [0, 0, 1], [0, 1, 0], 1.08, 1.28); hit(t[0] - 0.05, t[0] + 0.15, t[1] - 0.6, t[1] + 0.6, Y, Y + 2);
     live.pools.push([x - 1.5, Z + v + 1, 6, Y]);
   }

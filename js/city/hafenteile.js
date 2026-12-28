@@ -153,13 +153,19 @@ export function hafenKit({ B, V, tone, rnd, pick, colliders }) {
     const p = (s, t) => [0, 1, 2].map((k) => c[k] + (r[k] * s * w) / 2 + (o[k] * t * h) / 2);
     B.quad(key, p(-1, -1), p(1, -1), p(1, 1), p(-1, 1), color, [S[0], S[1], S[2], S[1], S[2], S[3], S[0], S[3]]);
   }
+  /** Blechschild mit Dicke: vorn die Aufschrift, hinten blankes Blech. Mitte c, waagerechte Richtung nach rechts r */
+  function tafel(name, c, r, w, h, { back = FARBE.zink } = {}) {
+    const n = [-r[2], r[0]]; // zeigt nach vorn
+    block('stahl', c[0] - n[0] * 0.018, c[2] - n[1] * 0.018, r[0], r[2], w - 0.026, 0.028, c[1] - h / 2 + 0.013, c[1] + h / 2 - 0.013, back, { bottom: true });
+    decal(name, c, r, [0, 1, 0], w, h);
+  }
   /** Zahl aus einzelnen Ziffern */
   function number(n, c, r, o, h, color, key = 'hS') {
     const s = String(n); const w = h * 0.62;
     for (let i = 0; i < s.length; i++) { const t = (i - (s.length - 1) / 2) * w; decal(`z${s[i]}`, [0, 1, 2].map((k) => c[k] + r[k] * t), r, o, w, h, color, key); }
   }
   let nahDraussen = 0;
-  return { innen: (an, licht = null, kachel = 0) => { if (an && !B.raum) nahDraussen = B.nah; drin = an ? 32 : 0; B.licht = (an && licht) || [1, 1, 1]; if (kachel || B.raum) { B.raum = an ? kachel : 0; B.nah = B.raum || nahDraussen; } }, lage: (name) => use(name)[0] + drin, schild: (name) => SCHILD[name], face, flat, block, balken, pipe, drum, ring, chain, container, decal, number, CC, sub, len, norm };
+  return { innen: (an, licht = null, kachel = 0) => { if (an && !B.raum) nahDraussen = B.nah; drin = an ? 32 : 0; B.licht = (an && licht) || [1, 1, 1]; if (kachel || B.raum) { B.raum = an ? kachel : 0; B.nah = B.raum || nahDraussen; } }, lage: (name) => use(name)[0] + drin, schild: (name) => SCHILD[name], face, flat, block, balken, pipe, drum, ring, chain, container, decal, tafel, number, CC, sub, len, norm };
 }
 
 // ---------------------------------------------------------------- Aufschriften, Schilder und Flecken
