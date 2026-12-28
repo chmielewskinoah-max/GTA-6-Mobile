@@ -8,10 +8,11 @@ import { mulberry32 } from '../textures.js';
 import { frame, HELL, HOLZ } from './sights.js';
 import { addLadder } from '../leitern.js';
 import { polyCollider } from '../polybox.js';
+import { buildRadbau } from './radbau.js';
 
 // Seebrücke mit Riesenrad: nostalgischer Holzsteg am Strand. Lageplan und Höhen: stegplan.js.
 // Widerlager mit Rampe und Eingangsbogen, Pfahljoche mit Balken und Streben, Bohlen, weißes Geländer,
-// Lichtmasten mit Lichterketten, Strandtreppen, Angelsteg. Das Rad dreht sich in sightslive.js.
+// Lichtmasten mit Lichterketten, Strandtreppen, Angelsteg. Riesenrad: radbau.js und ../riesenrad.js.
 
 const TAU = Math.PI * 2;
 const WEISS = rgb('#f1eee4');
@@ -29,6 +30,7 @@ export function buildSeebruecke(kit) {
   anschluss(H);
   // drei Teile (Steg, Kopf), feine Teile noch einmal geteilt: gezeichnet wird nur, was im Bild und nah genug ist
   B.sector = (x) => [4, x < PIER.kopf ? 1 : 2, x < 690 ? 3 : x < PIER.kopf ? 4 : 0];
+  live.gluehen = []; live.pools ||= [];
   const T = hafenKit({ ...kit, rnd, pick: (a) => a[(R() * a.length) | 0] }); const S = stegKit(kit, T);
   const box = (name, x, v, w, d, y0, y1, c, e = {}) => T.block(name, x, Z + v, 1, 0, w, d, y0, y1, c, { bottom: true, ...e });
   const hit = (x0, x1, v0, v1, y0, y1, e = {}) => colliders.push({ minX: Math.min(x0, x1), maxX: Math.max(x0, x1), minZ: Z + Math.min(v0, v1), maxZ: Z + Math.max(v0, v1), minY: y0, maxY: y1, cam: false, ...e });
@@ -36,8 +38,11 @@ export function buildSeebruecke(kit) {
   const sand = (x, v) => H(x, Z + v);
   /** Glühbirne: Oktaeder, leuchtet nachts */
   const birne = (x, y, z, r = 0.06, c = BIRNE) => {
-    const p = [[x + r, y, z], [x, y, z + r], [x - r, y, z], [x, y, z - r]]; const o = [x, y + r, z]; const u = [x, y - r * 1.25, z];
-    const n = [0, 1, 0]; for (let i = 0; i < 4; i++) B.smooth('hG', [p[i], o, p[(i + 1) % 4], u], [n, n, n, n], c); // Normale nach oben: auch von unten hell
+    live.gluehen.push([x, y, z, r * 13, [c[0] * 0.9, c[1] * 0.9, c[2] * 0.9]]); // Lichtschein (glimmer.js)
+    const n = [0, 1, 0]; const N = [n, n, n, n]; // Normale nach oben: auch von unten hell
+    const p = (k, h) => { const a = (k / 6) * TAU; return [x + Math.cos(a) * r * 0.87, y + h * r * 0.55, z + Math.sin(a) * r * 0.87]; }; const o = [x, y + r, z]; const u = [x, y - r * 1.15, z];
+    for (let k = 0; k < 6; k++) B.smooth('hG', [p(k + 1, -1), p(k, -1), p(k, 1), p(k + 1, 1)], N, c);
+    for (let k = 0; k < 6; k += 2) { B.smooth('hG', [o, p(k + 2, 1), p(k + 1, 1), p(k, 1)], N, c); B.smooth('hG', [u, p(k, -1), p(k + 1, -1), p(k + 2, -1)], N, c); }
   };
 
   /** Pfahl: Rundholz mit senkrechter Maserung */
@@ -49,7 +54,7 @@ export function buildSeebruecke(kit) {
     }
   };
 
-  bohlen(); unterbau(); gelaender(); masten(); bogen(); strandtreppen(); angelsteg(); ausstattung(); altesRad();
+  bohlen(); unterbau(); gelaender(); masten(); bogen(); strandtreppen(); angelsteg(); ausstattung(); buildRadbau({ kit, T, S, box, hit, birne, rnd, farben: { WEISS, GRUEN, GOLD, LACK } });
   B.sector = null;
 
   // ---------------------------------------------------------------- Bohlenbelag
@@ -333,16 +338,5 @@ export function buildSeebruecke(kit) {
       const q = F.p(0, 1.32); B.box(q[0], q[1], F.c, F.s, 3, 0.08, Y + 1.05, Y + 2.15, rgb('#efc77a'), 'hG'); const t = F.p(0, 1.5); B.box(t[0], t[1], F.c, F.s, 3.3, 0.5, Y + 0.98, Y + 1.05, HOLZ, 'hP', true);
       for (let i = 0; i < 8; i++) { const u0 = -2.3 + (i * 4.6) / 8; const u1 = u0 + 4.6 / 8; const cc = i % 2 ? HELL : c; const a = (u, w, k) => V(F.p(u, w), Y + k); for (const [l, r, d] of [[u0, u1, 0], [u1, u0, -0.03]]) { const e = d ? tone(cc, 0.7) : cc; B.quad('hP', a(l, 2.3, 2.35 + d), a(r, 2.3, 2.35 + d), a(r, 0, 3.1 + d), a(l, 0, 3.1 + d), e); B.quad('hP', a(r, -1.6, 2.5 + d), a(l, -1.6, 2.5 + d), a(l, 0, 3.1 + d), a(r, 0, 3.1 + d), e); } }
     }
-  }
-
-  // ---------------------------------------------------------------- Riesenrad (noch das alte, größere Stützen; dreht sich in sightslive.js)
-  function altesRad() {
-    const { beam } = kit; const wx = PIER.wheel.x; const r = 18.5; const hub = Y + r + 3.4; const W = rgb('#e8ecee'); B.at(wx, Z);
-    for (const s of [-1, 1]) {
-      for (const d of [-9.5, 9.5]) { const p = [wx + s * 3.4, Y, Z + d]; beam(p, [wx + s * 2.0, hub, Z], 0.42, W); box('beton', p[0], d, 1.6, 1.8, Y, Y + 0.35, FARBE.beton); hit(p[0] - 0.8, p[0] + 0.8, d - 0.9, d + 0.9, Y - 1, Y + 0.35); hit(p[0] - 0.6, p[0] + 0.6, d - 0.8, d + 0.8, Y - 1, Y + 4); }
-      beam([wx + s * 2.75, Y + 9, Z - 5.6], [wx + s * 2.75, Y + 9, Z + 5.6], 0.2, W);
-    }
-    beam([wx - 2.4, hub, Z], [wx + 2.4, hub, Z], 0.6, rgb('#a8412f')); box('holz', wx, 0, 7, 7, Y, Y + 0.45, tone(HOLZ, 1.1)); hit(wx - 3.5, wx + 3.5, -3.5, 3.5, Y - 0.5, Y + 0.45);
-    live.wheel = { x: wx, y: hub, z: Z, r };
   }
 }

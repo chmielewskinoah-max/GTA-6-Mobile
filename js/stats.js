@@ -16,7 +16,7 @@ const fresh = () => ({
   dist: { foot: 0, car: 0, ski: 0, ride: 0, fly: 0, lift: 0 },
   top: { car: 0, ski: 0, fly: 0, ride: 0 },
   max: { carJump: 0, carAir: 0, skiJump: 0, skiAir: 0, drift: 0, height: 0, alt: 0, money: 0 },
-  n: { carJumps: 0, skiJumps: 0, falls: 0, wrecks: 0, deaths: 0, landings: 0, lifts: 0, photos: 0, sleeps: 0, coffee: 0 },
+  n: { carJumps: 0, skiJumps: 0, falls: 0, wrecks: 0, deaths: 0, landings: 0, lifts: 0, rad: 0, photos: 0, sleeps: 0, coffee: 0 },
   far: { rain: 0, night: 0 },
   lifts: [],
   days: [],          // besondere Tage, an denen man dabei war
@@ -67,6 +67,7 @@ export const AWARDS = [
   ['skijump', '🐦', 'Vogelfrei', 'Auf Ski 30 m weit gesprungen', (S) => S.max.skiJump, 30, 3000, fmtM],
   ['park', '🏅', 'Parkstar', '3.000 Punkte in einer Funpark-Runde', (S) => S.x.round, 3000, 5000, fmtN],
   ['lifts', '🚠', 'Alles in Betrieb', 'Gondel, Sessellift und Schlepplift gefahren', (S) => S.lifts.length, 3, 1500, fmtN],
+  ['rad', '🎡', 'Ganz oben', 'Eine Runde im Riesenrad gefahren', (S) => S.n.rad, 1, 500, fmtN],
   ['summit', '⛰️', 'Gipfelstürmer', 'Auf über 540 m gestanden', (S) => S.max.height, 540, 2000, fmtM],
   ['groom', '🚜', 'Kettenfahrzeug', '5 km mit Schneemobil oder Pistenraupe', (S) => S.dist.ride, 5000, 2500, fmtKm],
   ['pilot', '🛩️', 'Flugschein', 'Gestartet und heil gelandet', (S) => S.n.landings, 1, 2500, fmtN],
@@ -199,7 +200,7 @@ export class Stats {
     if (C.state === 'drive') this.driving(dt, C.car, ok ? step : 0);
     else if (C.state === 'fly') this.flying(dt, C.plane);
     else if (C.state === 'ski') this.top('ski', this.skiing.skier.speed * DISP, dt);
-    else if (C.state === 'lift') this.liftKey = C.lifts?.ride?.key || this.liftKey;
+    else if (C.state === 'lift') this.liftKey = C.fahrt === C.rad ? 'rad' : C.lifts?.ride?.key || this.liftKey;
     else if (C.state === 'ride') this.top('ride', Math.abs(C.ride?.speed || 0) * DISP, dt);
     if (this.rush) this.rushing(dt);
 
@@ -222,7 +223,8 @@ export class Stats {
     this.fast = 0;
     if (before === 'drive') { this.air = null; this.endDrift(); }
     if (before === 'fly') this.endFlight();
-    if (before === 'lift') {
+    if (before === 'lift' && this.liftKey === 'rad') { this.count('rad'); this.liftKey = null; }
+    else if (before === 'lift') {
       this.count('lifts');
       if (this.liftKey && !this.data.lifts.includes(this.liftKey)) this.data.lifts.push(this.liftKey);
     }
@@ -381,7 +383,7 @@ export class Stats {
         ['Beste Funpark-Runde', `${fmtN(D.x.round)} Pkt.`],
         ['Bester Trick', `${fmtN(D.x.jump)} Pkt.`],
         ['Stürze', fmtN(D.n.falls)],
-        ['Liftfahrten', fmtN(D.n.lifts)],
+        ['Liftfahrten', fmtN(D.n.lifts)], ['Riesenradfahrten', fmtN(D.n.rad)],
         ['Schneemobil & Raupe', fmtKm(D.dist.ride)],
         ['Höchster Punkt', fmtM(D.max.height)],
       ]],

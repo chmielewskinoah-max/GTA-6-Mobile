@@ -22,6 +22,7 @@ const MODES = {
   // Lifte: weiter weg, zoombar (zwei Finger / Mausrad) und fest mit dem Fahrzeug mitgeführt
   lift: { height: 1.35, distance: 7.5, minDist: 0.8, ride: true },   // Sessel / Schlepplift
   gondola: { height: 1.3, distance: 9.5, minDist: 0.8, ride: true },  // Gondel: Kabine mittig im Bild
+  rad: { height: 1.1, distance: 7.5, minDist: 0.8, ride: true },       // Riesenrad (radfahrt.js)
 };
 const ZOOM_MIN = 0.35;      // Lift-Zoom: Faktor auf den Abstand
 const ZOOM_MAX = 2.4;
@@ -47,6 +48,7 @@ export class ThirdPersonCamera {
     this.aimDist = 2.8;
     this.side = 0;
     this.sideCur = 0;
+    this.frei = false;                  // Riesenrad mit eigenen Augen: auch nach oben schauen
     this.pitchMin = PITCH_MIN;          // beim Zielen weiter nach oben schauen
     this.pivot = new THREE.Vector3();   // Punkt, auf den die Kamera schaut (Bildmitte)
     this.right = new THREE.Vector3();

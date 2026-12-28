@@ -1101,6 +1101,16 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - Schilderbogen ist jetzt 2048 × 1472. Segelboote werden nachträglich aus dem Umkreis der Seebrücke geschoben (Zufallsfolge bleibt).
 - Bilder von feinen Teilen: Die Sichtweite richtet sich nach der **Figur**, nicht nach der freien Kamera.
 
+### Seebrücke, Teil 2: Riesenrad (0.74.0)
+- **Drei Dateien**: `js/city/radbau.js` baut alles Feste (landet in den Stadt-Netzen), `js/riesenrad.js` alles, was sich dreht, `js/radfahrt.js` das Mitfahren.
+  `RAD` (riesenrad.js) enthält die Maße; `live.wheel = {x, y, z, podest}` verbindet beide Seiten. Achse x = 773, z = −56, 31 m über den Bohlen.
+- **Antrieb**: `turn` ist der Drehwinkel, `haltAn(i)` bremst so, dass Gondel i genau unten steht, `weiter()` lässt laufen, `sprung(i)` setzt sofort.
+  Der Winkel wird nur umgebrochen, wenn kein Ziel gesetzt ist – sonst wäre das Ende einer Runde falsch. Nach dem Aussteigen setzt `frei` das Rad wieder in Gang, sobald die Tür zu ist.
+- **Mitfahren** hat dieselben Funktionen wie `LiftRider`; `carCtl.fahrt` ist entweder `lifts` oder `rad`, der Zustand heißt bei beiden 'lift'. Statistik unterscheidet über `carCtl.fahrt`.
+- **Blick aus der Gondel**: `ich` = true, dann stellt `kamera()` die Kamera, die Figur ist unsichtbar und `tpCam.frei` erlaubt den Blick nach unten.
+- **Sparsam**: feine Teile und einzelne Birnen nur bis 190 m, dahinter ein einfaches Rad; der Schein (`glimmer.js`) ist ein einziges Punktnetz für alle Birnen, die Lichtspiele rechnet der Shader.
+- Gondeln sind keine Hindernisse; ihre Bahn ist mit Gittern abgesperrt.
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

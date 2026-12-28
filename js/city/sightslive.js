@@ -5,9 +5,11 @@ import { paintGeo } from '../breakables.js';
 import { canvasTexture } from '../textures.js';
 import { SEA } from './plan.js';
 import { Boote } from '../boote.js';
+import { Riesenrad } from '../riesenrad.js';
+import { Glimmer } from '../glimmer.js';
 
 // Bewegliches an den besonderen Orten der Stadt: Turmuhren (gehen nach der Spielzeit), Brunnen,
-// Riesenrad, Boote, Leuchtfeuer und die wenigen Schilder. Wenige Netze, Lage kommt aus sights.js.
+// Boote, Leuchtfeuer, das Riesenrad (riesenrad.js) und die wenigen Schilder. Wenige Netze, Lage kommt aus sights.js.
 
 const TAU = Math.PI * 2;
 const box = (w, h, d, hex, x = 0, y = 0, z = 0) => paintGeo(new THREE.BoxGeometry(w, h, d).translate(x, y, z), hex);
@@ -17,8 +19,6 @@ const _q = new THREE.Quaternion();
 const _e = new THREE.Euler();
 const _p = new THREE.Vector3();
 const _s = new THREE.Vector3(1, 1, 1);
-const _x = new THREE.Vector3(1, 0, 0);
-const _c = new THREE.Color();
 
 /** Bootsrumpf: Länge, Breite, Höhe; Bug = +x, Ursprung = Wasserlinie */
 function hull(l, w, h, hex, inner = '#8a6a48', depth = 0.35) {
@@ -56,10 +56,14 @@ export class SightsLive {
     this.signs(scene, renderer, nightLights);
     this.boats(scene, plain);
     this.boote = new Boote(scene, live.boats); // alles zum Draufsteigen: js/boote.js
-    if (live.wheel) this.wheelBuild(scene, plain, nightLights);
+    if (live.wheel) this.rad = new Riesenrad({ scene, renderer, nightLights, ...live.wheel }); // js/riesenrad.js
+    if (live.gluehen?.length) { this.schein = new Glimmer(live.gluehen); scene.add(this.schein.mesh); this.scheinM = this.schein.mesh.geometry.boundingSphere.center; }
     if (live.beam) this.beamBuild(scene);
     for (const b of live.beacons) nightLights.beacons.push({ ...b, p: (b.x * 0.13) % 1, s: 2 });
   }
+
+  /** Für das Mitfahren (js/radfahrt.js) */
+  radTeile() { return { rad: this.rad, podest: this.live.wheel.podest }; }
 
   // ---------- Uhren
   clocks(scene, renderer, nl) {
@@ -162,45 +166,6 @@ export class SightsLive {
     }
   }
 
-  // ---------- Riesenrad
-  wheelBuild(scene, mat, nl) {
-    const { x, y, z, r } = this.live.wheel;
-    const N = 16; this.gondolas = N;
-    const parts = []; const lights = [];
-    const COL = ['#d1493a', '#e9b53c', '#2f7fb5', '#3f9a78'];
-    for (const s of [-1, 1]) {
-      parts.push(paintGeo(new THREE.TorusGeometry(r, 0.13, 6, 64).rotateY(Math.PI / 2).translate(s * 1.3, 0, 0), '#eef1f2'), paintGeo(new THREE.TorusGeometry(r - 2.2, 0.08, 5, 56).rotateY(Math.PI / 2).translate(s * 1.3, 0, 0), '#d5dadd'));
-      for (let i = 0; i < N; i++) {
-        const a = (i / N) * TAU;
-        parts.push(paintGeo(new THREE.BoxGeometry(0.1, r, 0.1).translate(0, r / 2, 0).rotateX(a).translate(s * 1.3, 0, 0), '#dfe4e6'));
-        parts.push(paintGeo(new THREE.BoxGeometry(0.07, 2.4, 0.07).translate(0, 0, 0).rotateX(0.62).translate(0, r - 1.1, 0).rotateX(a + TAU / N / 2).translate(s * 1.3, 0, 0), '#d5dadd'));
-        for (let k = 0; k < 4; k++) { const b = a + (k / 4) * (TAU / N); lights.push(paintGeo(new THREE.OctahedronGeometry(0.17).translate(s * 1.46, Math.cos(b) * r, Math.sin(b) * r), k % 2 ? '#ffe6a8' : COL[(i + 1) % 4])); }
-        for (let k = 1; k < 5; k++) lights.push(paintGeo(new THREE.OctahedronGeometry(0.11).translate(s * 1.4, Math.cos(a) * r * k / 5, Math.sin(a) * r * k / 5), '#fff1cf'));
-      }
-    }
-    for (let i = 0; i < N; i++) { const a = (i / N) * TAU; parts.push(paintGeo(new THREE.CylinderGeometry(0.07, 0.07, 2.8, 6).rotateZ(Math.PI / 2).translate(0, Math.cos(a) * r, Math.sin(a) * r), '#c4cacd')); }
-    parts.push(paintGeo(new THREE.CylinderGeometry(1.0, 1.0, 3.2, 16).rotateZ(Math.PI / 2), '#a8412f'));
-    const glow = new THREE.MeshStandardMaterial({ vertexColors: true, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.4 });
-    glow.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance *= vColor.rgb * 2.2;'); };
-    glow.customProgramCacheKey = () => 'wheelGlow';
-    nl.windows.push(glow);
-    this.wheel = new THREE.Group();
-    this.wheel.position.set(x, y, z);
-    const rim = new THREE.Mesh(mergeGeometries(parts), mat); rim.castShadow = true; this.wheel.add(rim);
-    this.wheelLights = new THREE.Mesh(mergeGeometries(lights), glow); this.wheel.add(this.wheelLights);
-    scene.add(this.wheel);
-    const gon = mergeGeometries([
-      box(2.0, 0.1, 1.7, '#8f9498', 0, -2.55), box(2.0, 0.75, 0.06, '#ffffff', 0, -2.15, 0.84), box(2.0, 0.75, 0.06, '#ffffff', 0, -2.15, -0.84), box(0.06, 0.75, 1.7, '#ffffff', 0.98, -2.15), box(0.06, 0.75, 1.7, '#ffffff', -0.98, -2.15),
-      ...[[-0.95, -0.8], [0.95, -0.8], [-0.95, 0.8], [0.95, 0.8]].map(([a, b]) => box(0.07, 1.4, 0.07, '#e8ecee', a, -1.2, b)), paintGeo(new THREE.CylinderGeometry(0.5, 1.5, 0.45, 8).translate(0, -0.35, 0), '#ffffff'), box(0.1, 0.4, 0.1, '#c4cacd', 0, 0),
-      box(1.7, 0.08, 0.4, '#c69a63', 0, -2.1, 0.55), box(1.7, 0.08, 0.4, '#c69a63', 0, -2.1, -0.55),
-    ]);
-    this.cabins = new THREE.InstancedMesh(gon, mat, N);
-    for (let i = 0; i < N; i++) this.cabins.setColorAt(i, _c.set(COL[i % 4]));
-    this.cabins.castShadow = true; this.cabins.frustumCulled = false;
-    scene.add(this.cabins);
-    this.turn = 0;
-  }
-
   // ---------- Leuchtfeuer
   beamBuild(scene) {
     const b = this.live.beam; const len = 190;
@@ -236,21 +201,8 @@ export class SightsLive {
       });
       f.im.instanceMatrix.needsUpdate = true;
     }
-    if (this.wheel) {
-      const w = this.live.wheel;
-      const near = Math.hypot(cam.x - w.x, cam.z - w.z) < 700;
-      this.wheel.visible = this.cabins.visible = near;
-      this.turn = (this.turn + dt * TAU / 95) % TAU;
-      if (near) {
-        this.wheel.quaternion.setFromAxisAngle(_x, this.turn);
-        for (let i = 0; i < this.gondolas; i++) {
-          const a = (i / this.gondolas) * TAU + this.turn;
-          _q.setFromAxisAngle(_x, Math.sin(t * 1.3 + i) * 0.03);
-          this.cabins.setMatrixAt(i, _m.compose(_p.set(w.x, w.y + Math.cos(a) * w.r, w.z + Math.sin(a) * w.r), _q, _s.setScalar(1)));
-        }
-        this.cabins.instanceMatrix.needsUpdate = true;
-      }
-    }
+    this.rad?.update(dt, cam, night);
+    this.schein?.update(t, night, Math.hypot(cam.x - this.scheinM.x, cam.z - this.scheinM.z) < 900);
     if (this.beam) {
       this.beam.visible = night > 0.25;
       if (this.beam.visible) { this.beam.rotation.y = t * 0.55; this.beam.material.uniforms.k.value = Math.min(1, night); }

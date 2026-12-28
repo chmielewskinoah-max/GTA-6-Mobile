@@ -2081,6 +2081,9 @@ body.in-lift.lift-ctl .lift-btn { animation: lift-in .35s ease-out; }
 .lift-speed .lift-mul { font-size: calc(26px * var(--ui)); font-weight: 900; line-height: 1; letter-spacing: 0; }
 .lift-speed.fast { border-color: #ffc400; background: rgba(255,196,0,.28); }
 .lift-skip { right: calc(120px * var(--ui) + env(safe-area-inset-right)); width: calc(118px * var(--ui)); }
+.lift-cam { right: calc(254px * var(--ui) + env(safe-area-inset-right)); width: calc(84px * var(--ui)); display: none; }
+body.in-rad .lift-cam { display: flex; }
+/* Riesenrad: steht es unten, bleibt neben „Aussteigen“ nur die Ansicht */
 body.dying #lift-ui { display: none; }
 
 /* ---------- iPad/iPhone-App vom Home-Bildschirm: Fenster bis ganz unten (WebKit-Bug 301108, viewport.js) ----------

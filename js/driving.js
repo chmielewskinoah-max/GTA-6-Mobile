@@ -203,11 +203,13 @@ export class CarController {
       fn();
     });
     liftTap(this.liftSpeedBtn, () => this.liftSpeed());
-    liftTap(document.getElementById('btn-lskip'), () => this.lifts.skip());
+    liftTap(document.getElementById('btn-lskip'), () => this.fahrt.skip());
+    liftTap(document.getElementById('btn-lcam'), () => this.fahrt.ansicht?.());
     window.addEventListener('keydown', (e) => {
       if (this.state !== 'lift' || e.repeat) return;
       if (e.code === 'KeyT') this.liftSpeed();
-      if (e.code === 'KeyN') this.lifts.skip();
+      if (e.code === 'KeyN') this.fahrt.skip();
+      if (e.code === 'KeyC') this.fahrt.ansicht?.();
     });
     this.label = '';
     this.tmp = { x: 0, z: 0 };
@@ -221,6 +223,8 @@ export class CarController {
     this.onRideImpact = null;    // (Aufprall m/s, Fahrzeug) – Schaden am Spieler (survival.js)
     // Lifte (liftride.js): Zustand 'lift' – mitfahren ohne Steuerung, Aussteigen automatisch
     this.lifts = null;           // setzt main.js
+    this.rad = null;             // Riesenrad (radfahrt.js), gleiche Schnittstelle
+    this.fahrt = null;           // womit man gerade fährt: lifts oder rad
     // Flugzeuge (planes.js): Zustand 'fly'
     this.planes = null;          // setzt main.js
     this.plane = null;           // gerade geflogenes Flugzeug
@@ -304,11 +308,11 @@ export class CarController {
     }
     if (this.state === 'foot') {
       // Lift-Einstieg (dreht nebenbei die Drehkreuze) – hat im Einstiegsbereich Vorrang
-      const lift = this.lifts ? this.lifts.near(this.player.position, this.player.onGround) : null;
+      const lift = (this.lifts ? this.lifts.near(this.player.position, this.player.onGround) : null) || this.rad?.near(this.player.position, this.player.onGround);
       if (lift) {
         this.setPair(null);
         this.setButton('Einsteigen');
-        if (pressed || pick >= 0) this.enterLift(lift, this.skiCarry?.() || null, false);
+        if (pressed || pick >= 0) { if (lift.rad) this.enterRad(lift); else this.enterLift(lift, this.skiCarry?.() || null, false); }
         this.shards.update(dt);
         return;
       }
@@ -391,8 +395,8 @@ export class CarController {
       this.boarding.update(dt, pressed && !this.boarding.fader.active);
     } else if (this.state === 'lift') {
       // kein Aussteigen während der Fahrt
-      this.setButton('');
-      if (this.lifts.update(dt, this.player)) this.exitLift();
+      this.setButton(this.fahrt.aktion || '');
+      if (this.fahrt.update(dt, this.player, pressed)) this.exitLift();
       else this.updateLiftUi();
     } else if (this.state === 'action') {
       this.setButton('');
@@ -1071,18 +1075,30 @@ export class CarController {
     this.lifts.skiModel = c.L.T.key === 'gondola' ? null : skiModel;
     this.liftSki = keepSki && c.L.T.key !== 'gondola' ? skiModel : null;
     const [model, brand] = this.lifts.board(c, this.player);
+    const down = c.L.T.key === 'gondola' && c.end === 1;
+    this.mitfahren(this.lifts, c.L.T.key === 'gondola' ? 'gondola' : 'lift', model, `${brand} · ${down ? 'Talfahrt' : 'Bergfahrt'}`);
+  }
+
+  /** Ins Riesenrad (radfahrt.js) */
+  enterRad(c) {
+    this.rad.board(c, this.player);
+    document.body.classList.add('in-rad');
+    this.mitfahren(this.rad, 'rad', ...this.rad.titel);
+  }
+
+  mitfahren(fahrt, kamera, titel, zeile) {
+    this.fahrt = fahrt;
     this.state = 'lift';
     this.action = null;
-    this.tpCam.setMode(c.L.T.key === 'gondola' ? 'gondola' : 'lift');
+    this.tpCam.setMode(kamera);
     this.controls.setLookAll(true); // ganzer Bildschirm zum Umsehen, zwei Finger zoomen
     document.body.classList.add('in-lift');
     // Name kurz einblenden, darunter wohin es geht
-    const down = c.L.T.key === 'gondola' && c.end === 1;
     this.carName.innerHTML = '';
     const top = document.createElement('small');
-    top.textContent = `${brand} · ${down ? 'Talfahrt' : 'Bergfahrt'}`;
+    top.textContent = zeile;
     const name = document.createElement('b');
-    name.textContent = model;
+    name.textContent = titel;
     this.carName.append(top, name);
     this.carName.classList.remove('hidden', 'fade');
     clearTimeout(this.carNameTimer);
@@ -1094,14 +1110,13 @@ export class CarController {
 
   /** Tempo-Stufe weiterschalten (1× → 2× → 4× → 8× → 1×). */
   liftSpeed() {
-    const m = this.lifts.cycleSpeed();
-    this.liftMulEl.textContent = `${m}×`;
-    this.liftSpeedBtn.classList.toggle('fast', m > 1);
+    this.fahrt.cycleSpeed();
   }
 
   /** Knöpfe ein-/ausblenden, Abblenden beim Überspringen, Kamera springt mit. */
   updateLiftUi() {
-    const L = this.lifts;
+    const L = this.fahrt;
+    if (this.liftMul !== L.speed) { this.liftMul = L.speed; this.liftMulEl.textContent = `${L.speed}×`; this.liftSpeedBtn.classList.toggle('fast', L.speed > 1); }
     if (L.canControl !== this.liftCtl) {
       this.liftCtl = L.canControl;
       document.body.classList.toggle('lift-ctl', this.liftCtl);
@@ -1121,8 +1136,8 @@ export class CarController {
     this.action = null;
     this.tpCam.setMode('foot');
     this.controls.setLookAll(false);
-    document.body.classList.remove('in-lift', 'lift-ctl');
-    this.liftCtl = false;
+    document.body.classList.remove('in-lift', 'lift-ctl', 'in-rad');
+    this.liftCtl = false; this.liftMul = 1;
     this.liftFade.style.opacity = '0';
     this.liftMulEl.textContent = '1×';
     this.liftSpeedBtn.classList.remove('fast');
@@ -1153,7 +1168,7 @@ export class CarController {
       return;
     }
     if (this.state === 'lift') {
-      this.lifts.abort(this.player);
+      this.fahrt.abort(this.player);
       this.exitLift(false);
       return;
     }

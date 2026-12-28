@@ -464,14 +464,19 @@ export class LiftRider {
     this.release();
     this.ride = null;
     this.showSkis(player, false);
+    this.loese(player);
+    player.velocity.set(0, 0, 0);
+    player.onGround = true;
+  }
+
+  /** Sitzhaltung auflösen */
+  loese(player) {
     const rig = player.rig;
     rig.upper.rotation.set(0, 0, 0);
     for (const arm of [rig.armL, rig.armR]) if (arm.grip) { arm.grip.w = 0; arm.grip.faust = null; }
     rig.armL.shoulder.rotation.y = 0; // nur die Sitzhaltung dreht die Schultern um y
     rig.armR.shoulder.rotation.y = 0;
     rig.hips.position.y = 0.95;
-    player.velocity.set(0, 0, 0);
-    player.onGround = true;
   }
 
   /** Sofort heraus (Tod, Neustart): Figur bleibt, wo sie ist. */

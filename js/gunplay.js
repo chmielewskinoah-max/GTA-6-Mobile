@@ -471,7 +471,7 @@ export class Guns {
     const tp = this.tpCam;
     tp.aim = this.camAim;
     tp.side = damp(tp.side, armed ? 0.45 + 0.4 * this.camAim : 0, 7, dt);
-    tp.pitchMin = armed && this.aiming ? -1.05 : PITCH_MIN;
+    tp.pitchMin = tp.frei ? -1.2 : armed && this.aiming ? -1.05 : PITCH_MIN;
 
     // Zielfernrohr: Kamera ins Auge der Figur
     if (this.scoped) this.scopeCamera();

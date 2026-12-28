@@ -191,6 +191,13 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Riesenrad zum Mitfahren (0.74.0)** – das neue Wahrzeichen am Ende der Seebrücke
+  - **Rund 60 m hoch**, mit 24 bunten, nummerierten Gondeln, gestreiften Dächern, Speichen, Gitterstützen und Antriebsrädern, die sich wirklich mitdrehen
+  - **Mitfahren**: die Treppe zum Podest hoch, an der Pforte „Einsteigen“. Das Rad hält an, die Tür geht auf, die Figur setzt sich hinein. Ganz oben bleibt es kurz stehen
+  - **Unterwegs**: ANSICHT wechselt zwischen außen und dem Blick aus der Gondel, dazu TEMPO (1× / 2× / 4×) und ÜBERSPRINGEN. Unten kann man aussteigen oder sitzen bleiben
+  - **Nachts** leuchten Hunderte Birnen am Rad in vier wechselnden Lichtspielen, das sieht man bis weit in die Stadt
+  - Podest mit Eingangsschild, Kassenhäuschen, Preistafel, Warteschlange, Steuerstand, Motorhaus und Blumenkästen
+  - Statistik zählt die Fahrten, dazu ein neuer Erfolg „Ganz oben“
 - **Seebrücke (0.73.0)** – der Steg mit dem Riesenrad ist neu gebaut, im Stil alter Seebäder
   - **190 m lang**, die Plattform am Ende ist gut doppelt so groß (64 × 60 m). Auf halber Strecke liegt ein **Budenplatz**
   - **Eingangsbogen** mit zwei Türmchen, Kupferdächern, Fahnen und Glühbirnen; das Schild leuchtet nachts
@@ -549,6 +556,7 @@ Noch nicht umgesetzt – kommt in den nächsten Updates:
 | Im Stand: LAUNCH halten + Gas, LAUNCH loslassen = Launch-Start (oder Bremse + Gas, dann Bremse loslassen) | L (oder S) halten + W, dann loslassen |
 | Schneemobil / Pistenraupe (Einstellung „Joystick + Tasten“): Joystick links lenkt, rechts GAS und BREMSE (Bremse im Stand = rückwärts). „Nur Joystick“: zur Seite lenken, nach vorne Gas, nach hinten Bremse/rückwärts | A/D lenken, W/S Gas/Bremse, E aussteigen |
 | Lift: im Einstieg „Einsteigen“ antippen; während der Fahrt überall wischen zum Umsehen, zwei Finger zoomen, TEMPO (1× / 2× / 4× / 8×) und ÜBERSPRINGEN unten rechts, Aussteigen automatisch | E einsteigen, Maus ziehen, Mausrad zoomen, T Tempo, N überspringen |
+| Riesenrad: oben an der Pforte „Einsteigen“ antippen; ANSICHT (außen / aus der Gondel), TEMPO (1× / 2× / 4×), ÜBERSPRINGEN; unten „Aussteigen“ oder sitzen bleiben | E ein- und aussteigen, C Ansicht, T Tempo, N überspringen |
 | Flugzeug: Joystick links nicken/rollen (am Boden: Bugrad lenken), rechts Gas-Schieber, BREMSE halten, FAHRWERK, KAMERA; wischen zum Umsehen | W/S nicken, A/D rollen, Shift/R mehr Gas, Strg/Q weniger Gas, Leertaste/B Bremse, G Fahrwerk, C Kamera, E ein-/aussteigen |
 | Auto-Knopf oben rechts: eigene Fahrzeuge, Händler | V |
 | Handy-Knopf oben rechts: Nachrichten, Statistik, Erfolge, Fotos | H (Esc zurück) |
@@ -622,7 +630,8 @@ js/city/leuchtturm.js  Begehbarer Leuchtturm
 js/city/terminal.js  Containerlager, Hafenfahrzeuge, Lichtmasten, Zaun und Einfahrt
 js/city/hafentex.js, hafenteile.js  Oberflächen des Hafens (Beton, Stahl, Container, Holz …), Baukasten dafür und Schilderbogen
 js/city/ladders.js  Aussehen der Leitern
-js/city/sightslive.js  Bewegliches daran: Riesenrad, Turmuhren, Brunnen, Boote, Leuchtfeuer
+js/city/radbau.js   Riesenrad: Stützen, Podest, Treppen, Kasse, Steuerstand, Motorhaus
+js/city/sightslive.js  Bewegliches daran: Riesenrad (js/riesenrad.js), Turmuhren, Brunnen, Boote, Leuchtfeuer
 js/city/street.js, props.js  Laternen, Bäume, Ampeln, Haltestellen, Stadtmöbel
 js/city/lanes.js, drivers.js  Fahrspuren mit Abbiegewegen und Vorfahrt, Fahrer in der Stadt
 js/city/walk.js     Laufwege der Fußgänger
@@ -677,6 +686,8 @@ js/cars.js          Automodelle (6 Sportwagen in zwei Detailstufen, Leistungs-, 
 js/traffic.js       Parkende Autos + Verkehr, Detailstufen, Kreuzungslogik, Fahrphysik
 js/driving.js       Einbrechen, Rausziehen, Ein-/Aussteigen, Fahren, Launch Control, Karosserieneigung, Glassplitter; Auf-/Absteigen bei Schneemobil und Pistenraupe
 js/rides.js         Sonderfahrzeuge im Skigebiet (Schneemobil, Pistenraupe): Arcade-Physik am Hang, Kollision, Sitzhaltung der Figur, bewegliche Hindernisse
+js/riesenrad.js     Riesenrad: Speichenrad, Gondeln, Türen, Antrieb, Lichtspiele (js/glimmer.js = Schein der Birnen)
+js/radfahrt.js      Im Riesenrad mitfahren: Ablauf, Sitzen, Blick aus der Gondel, Tempo, Überspringen
 js/liftride.js      Mit den Liften fahren: Drehkreuze, Einstiegszonen, Sitz-/Stehhaltung, eigene Gondelkabine mit Glas, eigene Ski an den Füßen, automatisches Aussteigen
 js/skiing.js        Skifahren: Ski-Physik (fester Zeitschritt), Carven/Rutschen/Bremsen, Sprünge und Tricks, Halfpipe, Box/Rail, Landung, Sturz, Haltung der Figur, Kamera, Ski und Stöcke (SkiGear)
 js/skicontrols.js   Ski-Steuerung: LINKS/RECHTS-Tasten mit mehreren Fingern, Gesten (springen, Hocke, Tricks), Tastatur, Hinweise beim ersten Mal

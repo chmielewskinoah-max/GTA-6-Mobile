@@ -25,6 +25,7 @@ import { sparsam } from './sparsam.js';
 import { analyseType } from './damage.js';
 import { Rides } from './rides.js';
 import { LiftRider } from './liftride.js';
+import { RadFahrt } from './radfahrt.js';
 import { Skiing, SKI } from './skiing.js';
 import { SkiControls } from './skicontrols.js';
 import { SkiFx } from './skifx.js';
@@ -65,7 +66,7 @@ import { Festive } from './festive.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.73.0 · Seebrücke';
+const VERSION = '0.74.0 · Riesenrad';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 
@@ -170,6 +171,8 @@ const rides = new Rides({ scene, world, traffic, npcs });
 const liftRider = new LiftRider({ world, scene });
 carCtl.rides = rides;
 carCtl.lifts = liftRider;
+const radFahrt = new RadFahrt({ ...world.liveSpots.sights.radTeile(), haltung: liftRider }); // Riesenrad auf der Seebrücke
+carCtl.rad = radFahrt;
 // Skifahren: eigene Physik (skiing.js), Steuerung mit LINKS/RECHTS-Buttons und Gesten (skicontrols.js)
 const skiControls = new SkiControls({ controls, holdSteer: SKI.HOLD_STEER });
 const skiing = new Skiing({ world, player, tpCam, traffic, input: skiControls });
@@ -372,6 +375,8 @@ const outfits = new Outfits(player);
 const apartment = new Apartment({ renderer, scene, camera, world, player, tpCam, dayNight, traffic, survival, fader });
 const ambience = new Ambience({ audio: engineAudio, world, traffic, dayNight, player, camera, carCtl });
 const leiterHinweis = new LeiterHinweis(player, world, camera);
+radFahrt.hint = (t) => survival.flash(t, 3.2);
+radFahrt.sound = (name) => ambience.event(name);
 const boarding = new Boarding({ carCtl, player, world, planes, tpCam, camera, fader, sound: (name) => ambience.event(name) });
 carCtl.boarding = boarding;
 breakables.onKlang = (art, x, y, z, v) => ambience.laut(art, x, y, z, 120, v);
@@ -930,11 +935,15 @@ function frame(now) {
   } else if (carCtl.state === 'lift') {
     // im Lift: überall frei umsehen (Wischen), zwei Finger / Mausrad zoomen; die Kamera fährt mit
     tpCam.zoom(input.zoom);
-    tpCam.update(dt, liftRider.focus);
+    const ich = !!carCtl.fahrt.ich; // Riesenrad: mit eigenen Augen aus der Gondel
+    player.object.visible = !ich; tpCam.frei = ich;
+    if (ich) carCtl.fahrt.kamera(camera, tpCam.yaw, tpCam.pitch);
+    else tpCam.update(dt, carCtl.fahrt.focus);
   } else if (carCtl.state === 'fly') {
     // Flugzeug: Verfolger- oder Cockpitkamera
     planeCam.update(dt, carCtl.plane, input.lookX, input.lookY);
   } else {
+    tpCam.frei = false;
     // auf der Leiter schwenkt die Kamera hinter die Figur
     if (player.ladder) tpCam.update(dt, survival.focus(), player.heading, 0, 0.7);
     else tpCam.update(dt, survival.focus());
