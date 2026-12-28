@@ -56,10 +56,18 @@ const toSRGB = (c) => {
   return Math.round(255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055));
 };
 
-/** Ist von einem deckend gemalten Bild nichts mehr da? */
+/**
+ * Ist von einem deckend gemalten Bild nichts mehr da? Gelesen wird über ein eigenes 1-Pixel-Bild: Direktes Auslesen
+ * würde der Browser nach dem zweiten Mal damit beantworten, die Kachel nicht mehr auf der Grafikkarte zu halten.
+ */
+let probe = null;
 export function leer(canvas) {
   if (!canvas.width || !canvas.height) return true;
-  return canvas.getContext('2d').getImageData(canvas.width >> 1, canvas.height >> 1, 1, 1).data[3] < 128;
+  const x = canvas.width >> 1; const y = canvas.height >> 1;
+  if (!probe) { const c = document.createElement('canvas'); c.width = c.height = 1; probe = c.getContext('2d', { willReadFrequently: true }); }
+  probe.clearRect(0, 0, 1, 1); probe.drawImage(canvas, x, y, 1, 1, 0, 0, 1, 1);
+  if (probe.getImageData(0, 0, 1, 1).data[3] >= 128) return false;
+  return canvas.getContext('2d').getImageData(x, y, 1, 1).data[3] < 128; // Verdacht: am Bild selbst nachsehen
 }
 
 export class Minimap {
