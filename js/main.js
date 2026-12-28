@@ -65,39 +65,27 @@ import { PhotoMode } from './photo.js';
 import { CharStudio } from './charstudio.js';
 import { Festive } from './festive.js';
 import { FERN } from './nebellicht.js';
+import { abbruch, breathe, fuelle, geladen, merke, schritt } from './ladebalken.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.78.1 · Kaikante';
+const VERSION = '0.78.2 · Sparsamer Start';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
-document.getElementById('load-version').textContent = `Version ${VERSION}`;
+document.getElementById('load-version').textContent = `Version ${VERSION}${abbruch ? ` · Neustart nach Abbruch bei ${Math.round(abbruch.p * 100)} %` : ''}`;
 
 // ---------- Ladebildschirm ----------
 // Der Aufbau läuft in Etappen; dazwischen darf der Browser zeichnen (Ladebalken, Bilder).
 const overlay = document.getElementById('overlay');
-const loadFill = document.getElementById('load-fill');
-const loadText = document.getElementById('load-text');
-function breathe() {
-  return new Promise((resolve) => {
-    let done = false;
-    const go = () => {
-      if (done) return;
-      done = true;
-      setTimeout(resolve, 0);
-    };
-    requestAnimationFrame(go);
-    setTimeout(go, 150); // im Hintergrund gibt es keine Bildwechsel – trotzdem weiterladen
-  });
-}
 const loadLog = (window.__loadLog = []); // Zeiten der Etappen (zum Nachmessen)
 async function loadStage(p, text) {
   loadLog.push([Math.round(performance.now()), p, text || '']);
-  loadFill.style.transform = `scaleX(${p})`;
-  if (text) loadText.textContent = text;
+  fuelle(p, text);
+  merke(p);
   await breathe();
   await breathe(); // zweimal: sicher, dass der neue Stand auch gezeichnet ist
 }
 await loadStage(0.06, 'Stadt und Umland werden gebaut …');
+if (abbruch) await new Promise((r) => setTimeout(r, 1200)); // dem Handy Zeit geben, den Speicher des abgebrochenen Starts freizugeben
 
 // Einstellungen (vor dem Renderer: die Kantenglättung lässt sich nur beim Anlegen wählen)
 const settings = new Settings();
@@ -152,9 +140,9 @@ sun.shadow.normalBias = 0.04;
 scene.add(sun, sun.target);
 
 // ---------- Spielobjekte ----------
-const world = buildWorld(scene, renderer);
+const world = await buildWorld(scene, renderer, (t) => schritt(0.06 + t * 0.42));
 world.rooms.sun = sun;
-await loadStage(0.45, 'Figuren und Verkehr …');
+await loadStage(0.48, 'Figuren und Verkehr …');
 const player = new Player();
 // Die realistische Figur lädt nebenher; ohne Verbindung bleibt die einfache Figur
 const dressed = player.dress(loadLook()).catch((e) => { console.info('Figur:', e.message); });
@@ -1060,7 +1048,7 @@ async function compileShaders(p0, p1) {
       // egal
     }
     if (performance.now() - t > 60) {
-      loadFill.style.transform = `scaleX(${p0 + ((p1 - p0) * i) / mats.length})`;
+      fuelle(p0 + ((p1 - p0) * i) / mats.length);
       await breathe();
       t = performance.now();
     }
@@ -1078,10 +1066,10 @@ function primeAround() {
   }
 }
 await Promise.race([dressed, new Promise((r) => setTimeout(r, 12000))]); // sehr langsames Netz: nicht ewig warten
-await loadStage(0.55, 'Grafik wird vorbereitet …');
-await compileShaders(0.55, 0.8);
+await loadStage(0.6, 'Grafik wird vorbereitet …');
+await compileShaders(0.6, 0.8);
 await loadStage(0.8);
-primeAround();
+if (!(abbruch?.n > 1)) primeAround(); // nach zwei Abbrüchen ohne Vorrat starten: dann ruckelt es anfangs etwas, braucht aber weniger auf einmal
 // Die Aufwärm-Dreiecke (unsichtbar, nur damit die Shader schon übersetzt sind) haben ihren Zweck
 // erfüllt – ab jetzt nicht mehr jedes Bild zeichnen
 scene.traverse((o) => { if (o.userData.warmUp) o.visible = false; });
@@ -1093,8 +1081,8 @@ minimap.prime(player.position.x, player.position.z, 350); // Karte rund um den S
 // das Spiel läuft kurz hinter dem Ladebildschirm an (Verkehr, Passanten, Gelände um den Startpunkt)
 requestAnimationFrame(frame);
 await new Promise((r) => setTimeout(r, 1200));
-loadFill.style.transform = 'scaleX(1)';
-loadText.textContent = 'Tippen zum Starten';
+fuelle(1, 'Tippen zum Starten');
+geladen();
 overlay.classList.add('ready');
 overlay.addEventListener('pointerdown', startGame, { once: true });
 

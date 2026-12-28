@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { triangles } from './ground.js';
 import { L, G } from './facade.js';
+import { Liste } from './liste.js';
 
 // Baukasten für die Häuser der Stadt: Wände mit Fassaden-Daten, Dächer, Gesimse, Balkone, Aufbauten.
 // Alles landet je 200-m-Kachel in vier Netzen: Fassaden, Dächer, Ziegel, Anbauteile (+ feine Details,
@@ -35,6 +36,13 @@ const LAYOUT = {
   hS: { uv: 2, color: 3 },              // Aufschriften und Flecken (hafenteile.js), durchsichtig
 };
 
+/** Verzeichnis für die nächsten 3 (Dreieck) oder 4 Ecken (Viereck) ergänzen – vor dem Anhängen der Ecken */
+function ecken(b, n) {
+  const k = b.p.length / 3;
+  b.i.push(k, k + 1, k + 2);
+  if (n > 3) b.i.push(k, k + 2, k + 3);
+}
+
 export class Builder {
   constructor() {
     this.tiles = new Map();
@@ -59,8 +67,8 @@ export class Builder {
     const oz = key === 'hDH' && this.nah || this.oz; const k = `${key}_${this.ox}_${oz}`;
     let b = this.tiles.get(k);
     if (!b) {
-      b = { key, x: (this.ox + 0.5) * TILE, z: (oz + 0.5) * TILE, p: [], n: [] };
-      for (const a of Object.keys(LAYOUT[key])) b[a] = [];
+      b = { key, x: (this.ox + 0.5) * TILE, z: (oz + 0.5) * TILE, p: new Liste(), n: new Liste(), i: new Liste(Uint32Array) };
+      for (const a of Object.keys(LAYOUT[key])) b[a] = new Liste();
       this.tiles.set(k, b);
     }
     return b;
@@ -75,12 +83,12 @@ export class Builder {
     let nx = uy * vz - uz * vy; let ny = uz * vx - ux * vz; let nz = ux * vy - uy * vx;
     const l = Math.hypot(nx, ny, nz) || 1;
     nx /= l; ny /= l; nz /= l;
-    const P = [a, b, c, a, c, d];
-    const I = [0, 1, 2, 0, 2, 3];
-    for (let i = 0; i < 6; i++) {
+    const P = [a, b, c, d];
+    ecken(q, 4);
+    for (let i = 0; i < 4; i++) {
       q.p.push(P[i][0], P[i][1], P[i][2]);
       q.n.push(nx, ny, nz);
-      if (q.uv) q.uv.push(uv[I[i] * 2], uv[I[i] * 2 + 1]);
+      if (q.uv) q.uv.push(uv[i * 2], uv[i * 2 + 1]);
       if (q.color) q.color.push(color[0], color[1], color[2]);
       if (q.lay) { q.lay.push(this.layer); q.tint.push(color[0] * this.licht[0], color[1] * this.licht[1], color[2] * this.licht[2]); }
     }
@@ -89,7 +97,9 @@ export class Builder {
   smooth(key, P, N, color, uv) {
     const q = this.bag(key);
     const gleich = (a, b) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
-    for (const i of gleich(P[0], P[1]) ? [0, 2, 3] : gleich(P[2], P[3]) ? [0, 1, 2] : [0, 1, 2, 0, 2, 3]) { // Spitzen: nur ein Dreieck
+    const E = gleich(P[0], P[1]) ? [0, 2, 3] : gleich(P[2], P[3]) ? [0, 1, 2] : [0, 1, 2, 3]; // Spitzen: nur ein Dreieck
+    ecken(q, E.length);
+    for (const i of E) {
       q.p.push(P[i][0], P[i][1], P[i][2]);
       q.n.push(N[i][0], N[i][1], N[i][2]);
       if (q.uv) q.uv.push(uv[i * 2], uv[i * 2 + 1]);
@@ -104,6 +114,7 @@ export class Builder {
     const vx = c[0] - a[0]; const vy = c[1] - a[1]; const vz = c[2] - a[2];
     let nx = uy * vz - uz * vy; let ny = uz * vx - ux * vz; let nz = ux * vy - uy * vx;
     const l = Math.hypot(nx, ny, nz) || 1;
+    ecken(q, 3);
     [a, b, c].forEach((p, i) => {
       q.p.push(p[0], p[1], p[2]);
       q.n.push(nx / l, ny / l, nz / l);
@@ -133,8 +144,8 @@ export class Builder {
     const c = o.tint;
     const u0 = o.u0 || 0;
     const P = [[q[0], y0, q[1], u0, v0], [p[0], y0, p[1], u0 + U, v0], [p[0], y1, p[1], u0 + U, v1], [q[0], y1, q[1], u0, v1]];
-    for (const i of [0, 1, 2, 0, 2, 3]) {
-      const v = P[i];
+    ecken(b, 4);
+    for (const v of P) {
       b.p.push(v[0], v[1], v[2]);
       b.n.push(nx, 0, nz);
       b.uv.push(v[3], v[4]);
@@ -157,8 +168,8 @@ export class Builder {
     nx /= l; ny /= l; nz /= l;
     const v1 = v0 + (y1 - y0);
     const P = [[...A, 0, v0], [...B, U, v0], [...C, U, v1], [...D, 0, v1]];
-    for (const i of [0, 1, 2, 0, 2, 3]) {
-      const v = P[i];
+    ecken(b, 4);
+    for (const v of P) {
       b.p.push(v[0], v[1], v[2]);
       b.n.push(nx, ny, nz);
       b.uv.push(v[3], v[4]);
@@ -300,28 +311,30 @@ export class Builder {
     this.sector = () => [0, 0];
     fn();
     const teile = {};
-    this.flush((x, z, k, m, g) => { teile[k.split('_')[0]] = g; }, {});
+    this.flush((x, z, k, m, g) => { teile[k.split('_')[0]] = g.toNonIndexed(); }, {});
     [this.tiles, this.sector] = alt;
     return teile;
   }
 
   /** Alles ausgeben: put(x, z, key, material, geo) */
   flush(put, mats) {
-    const T = Float32Array;
     for (const [k, b] of this.tiles) {
+      this.tiles.delete(k); // gleich freigeben, nicht erst am Ende
       if (!b.p.length) continue;
+      const platz = b.p.length / 3 < 65535 ? Uint16Array : Uint32Array;
       const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(new T(b.p), 3));
-      g.setAttribute('normal', new THREE.BufferAttribute(new T(b.n), 3));
-      if (b.uv) g.setAttribute('uv', new THREE.BufferAttribute(new T(b.uv), 2));
-      if (b.w1) g.setAttribute('aW1', new THREE.BufferAttribute(new T(b.w1), 4));
-      if (b.w2) g.setAttribute('aW2', new THREE.BufferAttribute(new T(b.w2), 4));
-      if (b.lay) g.setAttribute('aLay', new THREE.BufferAttribute(new T(b.lay), 1));
-      if (b.tint) g.setAttribute('aTint', new THREE.BufferAttribute(new T(b.tint), 3));
-      if (b.color) g.setAttribute('color', new THREE.BufferAttribute(new T(b.color), 3));
+      g.setAttribute('position', new THREE.BufferAttribute(b.p.nimm(), 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(b.n.nimm(), 3));
+      if (b.uv) g.setAttribute('uv', new THREE.BufferAttribute(b.uv.nimm(), 2));
+      if (b.w1) g.setAttribute('aW1', new THREE.BufferAttribute(b.w1.nimm(), 4));
+      if (b.w2) g.setAttribute('aW2', new THREE.BufferAttribute(b.w2.nimm(), 4));
+      if (b.lay) g.setAttribute('aLay', new THREE.BufferAttribute(b.lay.nimm(), 1));
+      if (b.tint) g.setAttribute('aTint', new THREE.BufferAttribute(b.tint.nimm(), 3));
+      if (b.color) g.setAttribute('color', new THREE.BufferAttribute(b.color.nimm(), 3));
+      g.setIndex(new THREE.BufferAttribute(new platz(b.i.nimm()), 1));
+      g.userData.eigen = true; // gehört niemandem sonst: darf ohne Kopie weiterverwendet werden
       put(b.x, b.z, k, mats[b.key], g);
     }
-    this.tiles.clear();
   }
 }
 

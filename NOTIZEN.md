@@ -1157,6 +1157,16 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - Am Nordkai ist die Fläche erst nach `AUFFAHRT` (17 m) auf Höhe `KAI`. Alles an der Kante nimmt deshalb `Yx(s)` bzw. `boden(x, z)` (gezeichnete 4-m-Dreiecke), nie `KAI`. Schräge Kanten werden in 1,4-m-Stücke geteilt; die Zufallswerte werden weiter je 12-m-Stück gezogen, damit der übrige Hafen gleich bleibt.
 - `waterLevelAt` (terrain.js) kennt das Meer nur östlich von `coastX − 40`. Buchten weiter westlich brauchen eine eigene Zeile (Nordkai, Fischereibecken), sonst sinkt die Figur dort auf den Grund.
 
+## 0.78.2: Sparsamer Start
+
+- **Abbruch beim Laden** (iPhone, „wiederholt ein Problem aufgetreten“): Safari beendet die Seite bei zu viel Speicher und lädt sie von selbst neu. Gemessen in Chromium (privater Speicher des Seitenprozesses): 0.70 = 1200 MB, 0.78.1 = 1371 MB, 0.78.2 = rund 770 MB. Auf dem iPhone selbst ist das nicht messbar, der Zusammenhang ist aus dem Verhalten erschlossen.
+- Ursachen: `Builder` und `Bag` sammelten in gewöhnlichen Listen (8 Byte je Zahl, beim Wachsen doppelt), alle Vorstufen lagen bis zum Ende im Speicher, und die Töpfe `ob`/`buckets` in world.js hielten 145 MB Einzelteile für immer fest.
+- Jetzt: `Liste` (js/city/liste.js), Vierecke gleich mit Verzeichnis (4 statt 6 Ecken), jede Kachel wird nach dem Ausgeben gelöscht. Teile mit `geo.userData.eigen` übernimmt `buendeln()` ohne Kopie. **Nie eine Geometrie als `eigen` markieren, die mehrfach verwendet wird.** `Builder.lose()` liefert weiterhin Geometrien ohne Verzeichnis.
+- Prüfung: Fingerabdruck aller 297 Netze (1 270 548 Dreiecke mit allen Werten) ist gleich geblieben.
+- `buildWorld`, `buildCity`, `buildGround`, `buildHouses` sind jetzt `async` und rufen `weiter(t)` auf (t = Anteil 0..1). Dazwischen darf der Browser zeichnen. Neue lange Bauschritte bitte ebenso unterbrechen.
+- Balken (js/ladebalken.js): keine CSS-Überblendung mehr, sondern Web-Animationen mit eigenem Anfang und Ende; `fuelle(p)` geht nie zurück.
+- Merker `opencity.laden.v1` = { p, n }: bleibt nur stehen, wenn die Seite beim Laden abgeschossen wurde (`pagehide` und das Ende des Ladens löschen ihn). Danach 1,2 s Pause vor dem Bauen, ab dem zweiten Abbruch in Folge ohne `primeAround()`.
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

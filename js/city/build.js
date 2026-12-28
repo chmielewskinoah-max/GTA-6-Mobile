@@ -31,16 +31,19 @@ export function cityGround(H, x, z, y) {
   return RIVER_BED;
 }
 
-export function buildCity({ scene, renderer, put, mats, colliders, terrain, nightLights, roads, villas }) {
+export async function buildCity({ scene, renderer, put, mats, colliders, terrain, nightLights, roads, villas, weiter }) {
   const H = (x, z) => terrain.heightAt(x, z);
   measureJunctions();
   const lanes = new LaneNet(NET, roads);
   const walks = buildWalks();
   const M = cityMaterials(renderer, mats);
   const bag = new Bag(H);
-  buildGround({ bag, colliders });
+  await buildGround({ bag, colliders, weiter });
+  await weiter(0.44);
   const houseMats = houseMaterials(renderer, nightLights);
-  const houses = buildHouses({ bag, colliders, H, put, mats: houseMats, beacons: nightLights.beacons, villas });
+  await weiter(0.55);
+  const houses = await buildHouses({ bag, colliders, H, put, mats: houseMats, beacons: nightLights.beacons, villas, weiter });
+  await weiter(0.7);
   bag.flush(put, M);
   // Wasser: ein eigenes Netz für alles
   const wet = new Bag(H);

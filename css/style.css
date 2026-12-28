@@ -1025,8 +1025,7 @@ body.lc-ready .btn-launch {
   height: 100%;
   background: linear-gradient(90deg, #ff5a8c, #ffb347);
   transform: scaleX(.02);
-  transform-origin: left;
-  transition: transform .5s ease-out;
+  transform-origin: left; /* bewegt von js/ladebalken.js */
 }
 .ls-row {
   width: 100%;

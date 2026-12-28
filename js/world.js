@@ -155,9 +155,18 @@ function bushyCrownGeometry(detail = 2) {
   return g;
 }
 
+/** Teile eines Materials zu einem Netz verbinden, Ecken teilen; ein einzelnes eigenes Teil wird ohne Kopie übernommen */
+function buendeln(geos) {
+  const mit = geos.filter((g) => g.index).length;
+  if (geos.length === 1 && geos[0].userData.eigen) return mit ? geos[0] : teileEcken(geos[0]);
+  if (mit === geos.length) return mergeGeometries(geos);
+  return teileEcken(mergeGeometries(mit ? geos.map((g) => (g.index ? g.toNonIndexed() : g)) : geos));
+}
+
 // ---------------------------------------------------------------- Welt
 
-export function buildWorld(scene, renderer) {
+/** weiter(t): Anteil 0..1 melden; der Browser darf dann kurz zeichnen (Ladebalken, gedrehtes Handy) */
+export async function buildWorld(scene, renderer, weiter = async () => {}) {
   const rand = TX.mulberry32(1337);
   const colliders = [];
   const dummy = new THREE.Object3D();
@@ -272,7 +281,7 @@ export function buildWorld(scene, renderer) {
   for (const p of PLOTS) if (p.id !== 'werkstatt') gunSites.push({ id: p.id, x: p.x - p.nx * 5.5, z: p.z - p.nz * 5.5, y: cityHeight(p.x, p.z) + CURB, rot: p.rot });
 
   // ---------- Umland: Gelände, Straßen, Vorstadt, Hof, Flugplatz ----------
-  const outer = buildOuter();
+  const outer = await buildOuter();
   const p = PLOTS.find((q) => q.id === 'werkstatt');
   addWorkshop({ x: p.x - p.nx * 0.4, z: p.z - p.nz * 0.4, y: outer.terrain.heightAt(p.x, p.z) + CURB, rot: p.rot });
   // Eingang der eigenen Wohnung: gerades Stück Sockelwand, das dem Wunschpunkt am nächsten liegt
@@ -292,7 +301,7 @@ export function buildWorld(scene, renderer) {
   const [tx, tz] = HOME_AT.tower;
   const homeSite = { ...best, y: outer.terrain.heightAt(best.x + best.nx, best.z + best.nz) + CURB, eye: [tx - HOME_AT.r, 84, tz - HOME_AT.r] };
 
-  function buildOuter() {
+  async function buildOuter() {
     const net = buildRoadNetwork();
     const plan = planOutskirts(net);
     const heightFn = (x, z) => {
@@ -392,7 +401,7 @@ export function buildWorld(scene, renderer) {
     const ob = new Map();
     const put = (x, z, key, material, geo) => {
       if (!geo) return;
-      if (geo.index) geo = geo.toNonIndexed();
+      if (geo.index && !geo.userData.eigen) geo = geo.toNonIndexed();
       if (material.userData.live && !geo.attributes.aLive) geo.setAttribute('aLive', new THREE.Float32BufferAttribute(new Float32Array(geo.attributes.position.count), 1));
       const sk = MAP_SURF[key];
       if (sk) captureSurface(mapSurf[sk], geo);
@@ -426,13 +435,17 @@ export function buildWorld(scene, renderer) {
         vertexColors: true, transparent: true, depthWrite: false, roughness: 0.85, ...po(-6),
       }),
     };
+    await weiter(0.12);
     const roadParts = buildRoadMeshes(net, mats, put, heightFn);
     colliders.push(...roadParts.colliders);
-    const city = buildCity({ scene, renderer, put, mats, colliders, terrain, nightLights, roads: net, villas: plan.villas });
+    await weiter(0.16);
+    const city = await buildCity({ scene, renderer, put, mats, colliders, terrain, nightLights, roads: net, villas: plan.villas, weiter });
+    await weiter(0.72);
 
     const treeSpots = [];
     const out = buildOutskirts(scene, renderer, { net, plan, heightFn, put, colliders, palmSpots, nightLights, mats, treeSpots, brk, bales, gunSites, rooms });
 
+    await weiter(0.82);
     const fields = plan.fields;
     const trees = buildTrees(scene, treeSpots, {
       heightFn,
@@ -453,9 +466,10 @@ export function buildWorld(scene, renderer) {
     const FLAT = /^(c[A-Z]|h[SLBXG]|road|mark|sidewalk|curb|lot|dirtLot|field|reeds|glassIn)/; // werfen keine Schatten
     const meshes = [];
     for (const b of ob.values()) {
-      const geo = teileEcken(mergeGeometries(b.geos));
+      await weiter(0.86);
+      const geo = buendeln(b.geos);
+      b.geos = null; // die Einzelteile sofort freigeben: zusammen sind das auf dem Handy über 100 MB
       if (!geo) { console.warn('Umland: Geometrien passen nicht zusammen', b.key); continue; }
-      b.geos.forEach((g) => g.dispose());
       const m = new THREE.Mesh(geo, b.material);
       m.receiveShadow = true;
       m.name = b.key;
@@ -487,17 +501,19 @@ export function buildWorld(scene, renderer) {
   // Uhren, Brunnen, Riesenrad, Boote
   const sightsLive = new SightsLive({ scene, renderer, live: outer.city.houses.live, nightLights });
 
+  await weiter(0.9);
   // zusammengeführte Gebäude-Meshes
-  for (const { material, geos } of buckets.values()) {
-    const mesh = new THREE.Mesh(teileEcken(mergeGeometries(geos)), material);
+  for (const [key, { material, geos }] of buckets) {
+    buckets.delete(key);
+    const mesh = new THREE.Mesh(buendeln(geos), material);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.matrixAutoUpdate = false;
     mesh.userData.cityMass = 266; // wirft in der Stadt auch in Räume Schatten (rooms.js)
     scene.add(mesh);
-    geos.forEach((g) => g.dispose());
   }
 
+  await weiter(0.93);
   // Laubbäume
   const trunkGeo = new THREE.CylinderGeometry(0.14, 0.24, 2.6, 8);
   trunkGeo.translate(0, 1.3, 0);
@@ -637,6 +653,7 @@ export function buildWorld(scene, renderer) {
   }
   dummy.scale.set(1, 1, 1);
 
+  await weiter(0.96);
   // ---------- Stadtmöbel (Hydranten, Bänke, Mülltonnen, Schilder) und Ampeln ----------
   {
     const DEF = {

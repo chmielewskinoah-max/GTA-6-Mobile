@@ -7,6 +7,7 @@ import { NORDRAND, NORDKAI } from './streets.js';
 import { lengths, offset, resample, inPoly } from './graph.js';
 import { addLadder } from '../leitern.js';
 import { flussBruecken, bruestungAb, baueBruestungen, gelaenderStueck, pfeiler, quader } from './bruecken.js';
+import { Liste } from './liste.js';
 
 // Boden der Stadt: Asphalt, Gehwege mit Bordstein, Höfe und Plätze, Flusskanal mit Kaimauern, Brücken
 // und Markierungen. Alle Flächen werden an denselben 4-m-Dreiecken geschnitten, aus denen auch die
@@ -28,7 +29,7 @@ export class Bag {
     const j = Math.floor(z / TILE);
     const k = `${key}|${i}|${j}`;
     let b = this.m.get(k);
-    if (!b) this.m.set(k, (b = { key, x: (i + 0.5) * TILE, z: (j + 0.5) * TILE, p: [], n: [], u: [] }));
+    if (!b) this.m.set(k, (b = { key, x: (i + 0.5) * TILE, z: (j + 0.5) * TILE, p: new Liste(), n: new Liste(), u: new Liste() }));
     return b;
   }
   /** Bodennormale aus dem Gelände */
@@ -73,14 +74,15 @@ export class Bag {
     }
   }
   flush(put, mats) {
-    for (const b of this.m.values()) {
+    for (const [k, b] of this.m) {
+      this.m.delete(k);
       const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3));
-      g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3));
-      g.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2));
+      g.setAttribute('position', new THREE.BufferAttribute(b.p.nimm(), 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(b.n.nimm(), 3));
+      g.setAttribute('uv', new THREE.BufferAttribute(b.u.nimm(), 2));
+      g.userData.eigen = true; // gehört niemandem sonst: darf ohne Kopie weiterverwendet werden
       put(b.x, b.z, b.key, mats[b.key], g);
     }
-    this.m.clear();
   }
 }
 
@@ -331,7 +333,7 @@ export const yardOf = (b) => USE_YARD[b.use] || YARD[b.zone] || ['cSlab', 3];
 /**
  * Boden der ganzen Stadt. heightAt = Höhe des Geländes, colliders bekommt Geländer und Brüstungen.
  */
-export function buildGround({ bag, colliders }) {
+export async function buildGround({ bag, colliders, weiter }) {
   const H = bag.H;
   // ---------- Flächen, Zelle für Zelle ----------
   const strips = new Map(); // Vieleck → Streifen (4 m) → abgeschnittenes Vieleck
@@ -347,6 +349,7 @@ export function buildGround({ bag, colliders }) {
   };
   const inside = (P, x, z) => inPoly(P, x, z) && inPoly(P, x + Q, z) && inPoly(P, x, z + Q) && inPoly(P, x + Q, z + Q);
   for (let z = Math.floor(BOX.z0 / Q) * Q; z < BOX.z1; z += Q) {
+    await weiter(0.18 + (0.24 * (z - BOX.z0)) / (BOX.z1 - BOX.z0));
     for (let x = Math.floor(BOX.x0 / Q) * Q; x < BOX.x1; x += Q) {
       const i0 = x - BOX.x0;
       const j0 = z - BOX.z0;

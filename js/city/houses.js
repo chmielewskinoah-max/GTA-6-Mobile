@@ -32,7 +32,7 @@ const SCHIEFER = ['#4a5058', '#565b60', '#3f464c', '#5f5a55'].map(rgb);
 /** Farbe leicht verändern */
 const tone = (c, k) => [Math.min(1, c[0] * k), Math.min(1, c[1] * k), Math.min(1, c[2] * k)];
 
-export function buildHouses({ bag, colliders, H, put, mats, beacons, villas }) {
+export async function buildHouses({ bag, colliders, H, put, mats, beacons, villas, weiter }) {
   const B = new Builder();
   const out = { trees: [], palms: [], shops: [], podiums: [], doors: [], roofs: [], chimneys: [], garages: [] };
   let seed = 11;
@@ -816,10 +816,12 @@ export function buildHouses({ bag, colliders, H, put, mats, beacons, villas }) {
   }
   for (const c of corners) { R = mulberry32((c.x * 31 + c.z * 17) | 0); house(c.P, c.kind, c.spec); }
   out.corners = corners;
+  await weiter(0.6);
   // besondere Orte: Rathaus, Oper, Kirche, Stadion, Parks …
   R = mulberry32(99);
   out.live = buildSights({ B, bag, house, style: (k) => STYLE[k](), ngon, colliders, H, out, tone, villas }).live;
   out.live.stoffe = mats; // für bewegliche Stücke (B.lose)
+  await weiter(0.68);
   B.flush(put, mats);
   return out;
 }

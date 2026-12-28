@@ -200,6 +200,12 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Sparsamer Start (0.78.2)** – Abbrüche beim Laden auf dem Handy:
+  - Das Spiel braucht **beim Laden rund 45 % weniger Arbeitsspeicher** (gemessen: Spitze gut 770 statt 1370 MB). Vorher war das für das iPhone zu viel: Safari brach ab, lud von vorn (der Balken sprang zurück) und zeigte am Ende „wiederholt ein Problem aufgetreten“. Die Welt sieht genau gleich aus
+  - Auch **im laufenden Spiel** werden etwa 140 MB weniger belegt
+  - Der **Ladebalken** kann nicht mehr zurückspringen und bewegt sich auch, während gebaut wird
+  - **Handy beim Laden drehen**: Das Ladebild passt sich gleich an, statt halb stehen zu bleiben
+  - Bricht ein Start trotzdem ab, steht beim nächsten Mal unten rechts, bei wie viel Prozent es war
 - **Kaikante (0.78.1)** – vier Punkte aus deinen Screenshots:
   - An der **Kaikante** sinkt man nicht mehr ein: Man steht jetzt überall bis an den gelben Rand auf dem Beton
   - Die **Leiter**, die durch die Treppe zum Bootssteg ging, steht jetzt links daneben
@@ -674,6 +680,7 @@ js/city/plan.js     Stadtplan zum Rechnen: Blöcke, Viertel, Höhen und „was i
 js/city/build.js    Setzt Boden, Häuser und besondere Orte zusammen
 js/city/ground.js   Boden: Asphalt, Gehwege, Höfe, Flusskanal mit Kaimauern, Brücken, Markierungen
 js/city/builder.js  Baukasten für Häuser: Wände, Dächer, Gesimse, Balkone, Aufbauten
+js/city/liste.js    Platzsparende Zahlenlisten für die Bauteile der Stadt
 js/city/facade.js   Fassaden-Material: alle Baustile in einer Textur, unechte Räume hinter den Fenstern
 js/city/houses.js   Häuser je Viertel: Baustile, Höhen, Eckhäuser, Hochhäuser, wenige Läden
 js/city/lots.js, plots.js  Grundstücke entlang der Straßen, freigehaltene Plätze (Werkstatt, Waffenläden)
@@ -819,6 +826,7 @@ js/minimap.js       Minimap: Bodenfarbe im Hintergrund berechnen, Kartenkacheln 
 js/bigmap.js        Große Karte: Vollbild, verschieben/zoomen, drei Kachel-Detailstufen, grauer Nebel, Ortsnamen, Legende, Maßstab, Auswahl „Ziel hierhin“ / „Spawnpunkt hier“
 js/explore.js       Erkundung: welche 25-m-Zellen schon gesehen wurden, Speichern/Laden im Browser
 js/fps.js           FPS-Anzeige (Bilder pro Sekunde, auf Wunsch mit Bildzeit und Prozessorzeit)
+js/ladebalken.js    Ladebildschirm: Balken, Atempausen beim Bauen, Merker für abgebrochene Starts
 js/sparsam.js       Schneller zeichnen bei gleichem Bild: Figuren, Schattenkarte, gemeinsame Eckpunkte (wichtig für iPad und iPhone)
 js/graphics.js      Grafik-Einstellungen: Auflösung (auch automatisch), Schatten, Detailgrad, Effekte, Bildratenbegrenzung, Voreinstellungen
 js/marks.js         Reifenspuren als durchgehende Bänder (Drift, Schnee)
