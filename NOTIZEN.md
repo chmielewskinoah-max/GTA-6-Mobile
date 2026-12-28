@@ -1136,6 +1136,11 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - **Musik** `ambience.musik` + `musikanten()`: Drehorgel (eigener Walzer, Tabelle `WALZER`) und Klavier, taktweise vorausgeplant. Spielt im Café niemand, läuft leise Musik vom Band.
 - **Licht**: Wer in einer Bude oder im Café steht, bekommt `figurenStoff(fill)` mit eigenem Raumlicht, sonst wäre er abends schwarz vor heller Wand.
 
+### Neues Menü (0.77.0)
+- `TABS` in js/menu.js ordnet die Optionen aus js/settings.js den Reitern zu; eine Option darf in mehreren Reitern stehen (Start = Schnellzugriff). Fehlt eine in `TABS`, erscheint sie unter „Spiel → Weiteres“.
+- Öffnet immer im Reiter Start; die Fußleiste (Weiterspielen, Neustart, Version) gehört nur dazu und liegt außerhalb des Scrollbereichs.
+- Grafikzeit gemessen (1376 × 1032, Stadt / Seebrücke): Niedrig 255 / 290 ms, Mittel 490 / 526, Hoch 665 / 844, Ultra 757 / 936 (Rechner ohne Grafikkarte, nur das Verhältnis zählt).
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

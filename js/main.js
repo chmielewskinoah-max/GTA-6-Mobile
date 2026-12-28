@@ -68,7 +68,7 @@ import { Festive } from './festive.js';
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.76.0 · Leben am Steg';
+const VERSION = '0.77.0 · Neues Menü';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}`;
 
@@ -261,7 +261,7 @@ settings.watch('frameCap', (v) => gfx.setFrameCap(v === '30' ? 30 : v === '60' ?
   def.status = () => (def.current() === 'custom' ? 'Eigene' : '');
   // Kantenglättung wirkt erst nach dem Neuladen
   const aaOn = settings.get('antialias') !== false;
-  SETTINGS.find((d) => d.id === 'antialias').pending = (v) => ((v !== false) !== aaOn ? '→ Wird nach „Neu laden“ wirksam' : '');
+  SETTINGS.find((d) => d.id === 'antialias').pending = (v) => ((v !== false) !== aaOn ? '→ Wird nach „Spiel neu starten“ wirksam' : '');
   // Ultra-Schatten nur, wenn die Grafikkarte so große Texturen kann
   SETTINGS.find((d) => d.id === 'shadows').unavailable = (v) => (gfx.canShadow(v) ? '' : `Dieses Gerät kann keine Schattenkarte mit ${SHADOW_LEVELS[v].size} Pixeln`);
   // Auflösung über 100 % nur, wo das Display es hergibt

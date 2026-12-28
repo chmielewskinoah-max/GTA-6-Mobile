@@ -1,9 +1,9 @@
 // Einstellungen: hier neue Optionen eintragen – das Menü baut die Regler automatisch.
+// In welchem Reiter eine Option steht, legt TABS in js/menu.js fest.
 // Werte werden im Browser gespeichert (localStorage), falls verfügbar.
 
 export const SETTINGS = [
   {
-    section: 'Ton & Spiel',
     id: 'volume',
     label: 'Motorsound',
     hint: 'Motor, Funkschlüssel, Ski und Kasse. Ganz links: aus. Auf iPhone/iPad erst nach dem ersten Tippen hörbar.',
@@ -112,18 +112,17 @@ export const SETTINGS = [
   },
   {
     id: 'gfxPreset',
-    section: 'Grafik / Performance',
-    label: 'Voreinstellung',
+    label: 'Grafikstufe',
     hint: 'Stellt Auflösung, Schatten, Detailgrad, Effekte, Gras & Pflanzen, Sichtweite, Verkehr und Fußgänger auf einmal ein. Danach kannst du jeden Regler einzeln anpassen („Eigene“). Hoch = so wie bisher. Ultra = alles auf Maximum, mit Gras und Blumen und 1000 m Sicht – nur für starke Geräte (PC, aktuelle Oberklasse-Handys und -Tablets).',
     type: 'choice',
     options: [
-      { value: 'low', label: 'Niedrig' },
-      { value: 'mid', label: 'Mittel' },
-      { value: 'high', label: 'Hoch' },
-      { value: 'ultra', label: 'Ultra' },
+      { value: 'low', label: 'Niedrig', note: 'Meiste FPS' },
+      { value: 'mid', label: 'Mittel', note: 'Flüssig' },
+      { value: 'high', label: 'Hoch', note: 'Ausgewogen' },
+      { value: 'ultra', label: 'Ultra', note: 'Schönstes Bild' },
     ],
     default: 'high',
-    perf: { impact: 4, load: 'CPU + GPU', text: 'Gemessene Grafikzeit gegenüber „Hoch“: Niedrig ≈ 40 %, Mittel ≈ 65–95 %, Ultra ≈ 130–180 % (am meisten im Umland, wegen Gras und Pflanzen).' },
+    perf: { impact: 4, load: 'CPU + GPU', text: 'Gemessene Grafikzeit gegenüber „Hoch“: Niedrig ≈ 35–40 %, Mittel ≈ 65–75 %, Ultra ≈ 110–180 % (am meisten im Umland, wegen Gras und Pflanzen).' },
   },
   {
     id: 'fpsCounter',
@@ -173,7 +172,7 @@ export const SETTINGS = [
   {
     id: 'antialias',
     label: 'Kantenglättung',
-    hint: 'Glättet treppenartige Kanten. Wirkt erst nach „Neu laden“ (unten im Menü).',
+    hint: 'Glättet treppenartige Kanten. Wirkt erst nach „Spiel neu starten“ (Reiter Start).',
     type: 'toggle',
     default: true,
     perf: { impact: 2, load: 'GPU', text: 'Kostet je nach Gerät etwa 5–15 % Grafikleistung und etwas Grafikspeicher, bei hoher Auflösung mehr.' },
@@ -268,7 +267,6 @@ export const SETTINGS = [
     perf: { impact: 2, load: 'CPU + GPU', text: 'Jeder Passant kostet etwas Prozessorzeit (Wege, Animation) und wird gezeichnet. Auf einem Handy ≈ 0,03–0,05 ms pro Person und Bild – 50 % ≈ 1 ms.' },
   },
   {
-    section: 'Steuerung',
     id: 'driveControls',
     label: 'Fahrzeug-Steuerung',
     hint: 'Tasten: Gas-/Bremspedal und Lenkpfeile. Schieberegler: links hoch = Gas, runter = Bremse; rechts zur Seite schieben = lenken.',
@@ -353,7 +351,6 @@ export const SETTINGS = [
     format: (v) => `${v} %`,
   },
   {
-    section: 'Anzeige',
     id: 'minimap',
     label: 'Minimap',
     hint: 'Karte oben links: dreht sich mit der Kamera und zoomt beim schnellen Fahren heraus.',

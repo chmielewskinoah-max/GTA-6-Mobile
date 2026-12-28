@@ -13,6 +13,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 - **Aus dem Wasser auf den Steg** (seit 0.68.0): Gegen eine niedrige Kante schwimmen (Bootssteg, Boote, flache Mauern) oder Springen drücken, dann zieht sich die Figur mit den Armen hoch. Nur an hohen Kaimauern braucht man noch eine Leiter; der Pfeil im Wasser zeigt immer das Nähere
 - **Hochklettern** (seit 0.64.0): Vor einem Hindernis **zweimal Springen** drücken – die Figur streckt die Hände hoch, greift die Kante und zieht sich hinauf. Geht im ganzen Spiel bis etwa 3 m: Zäune, Mauern, Container, Autos, niedrige Dächer; gestapelte Container Stufe für Stufe. Über dünne Zäune steigt sie drüber und lässt sich auf der anderen Seite herunter
 - **Drahtzäune, Tore und Schranken zum Umfahren** (seit 0.64.0): am Hafen und am Flugplatz. Jedes Zaunfeld reißt einzeln ab und fliegt scheppernd davon, das Auto wird etwas langsamer. Ist man eine Weile weit genug weg, steht alles wieder
+- **Menü mit Reitern** (seit 0.77.0): Start, Spiel, Grafik, Steuerung, Ton & Anzeige; Grafikstufen stellen alles auf einmal um
 - **Seebrücke** (0.73.0–0.76.0 komplett neu gebaut): 190 m langer Holzsteg im Stil alter Seebäder mit Eingangsbogen, Laternen und Lichterketten, Treppen zum Strand und Angelsteg. Autos dürfen hinauf
   - **Riesenrad zum Mitfahren** (seit 0.74.0): rund 60 m hoch, 24 Gondeln, Blick von außen oder aus der Gondel, nachts wechselnde Lichtspiele
   - **Budenplatz** (seit 0.75.0): sechs Buden mit eigenen Auslagen und einer Figur auf dem Dach; Zuckerwatte, Eis, Popcorn und Limonade füllen das Leben auf
@@ -197,6 +198,11 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Neues Menü (0.77.0)** – das Einstellungsmenü ist komplett neu aufgebaut: schwarz mit weißer Schrift, breit statt hochkant (auf dem iPad quer etwa 84 % des Bildschirms)
+  - **Reiter** Start, Spiel, Grafik, Steuerung, Ton & Anzeige: es ist immer nur der Inhalt des gewählten Reiters zu sehen, keine lange Liste mehr
+  - **Start** öffnet sich immer zuerst: Schnellzugriff auf Tageszeit, Wetter, Grafikstufe und Ton, unten ohne Scrollen „Weiterspielen“ und „Spiel neu starten“
+  - Erklärungen und Leistungsangaben stecken hinter dem kleinen „i“ neben jeder Option
+  - **Grafikstufen** Niedrig und Mittel sparen mehr als vorher (Auflösung, Sichtweite, Verkehr, Fußgänger, Mittel auch bei den Effekten); gemessen gegenüber „Hoch“: Mittel etwa 25–35 %, Niedrig etwa 60–65 % weniger Grafikzeit. Ultra unverändert mit 1000 m Sichtweite
 - **Leben am Steg (0.76.0)** – die Seebrücke ist jetzt richtig belebt
   - **An den Buden** bedienen Verkäufer, davor wird gegessen, getrunken, geplaudert, fotografiert und auf Dosen geworfen
   - **Im Café** arbeiten zwei Leute hinter der Theke, eine Bedienung trägt das Tablett auf die Terrasse, Gäste sitzen an den Tischen, nachmittags und abends spielt jemand Klavier
@@ -802,5 +808,5 @@ js/zaun.js          Drahtzäune, Gittertore und Schranken (Hafen, Flugplatz), di
 js/signals.js       Ampeln an den großen Kreuzungen
 js/daynight.js      Tag-Nacht-Zyklus: Himmel-Shader, Licht, Nebel, Stadtbeleuchtung
 js/settings.js      Einstellungen (neue Optionen hier eintragen)
-js/menu.js          Pause-/Optionsmenü
+js/menu.js          Pause-/Optionsmenü mit Reitern (TABS legt fest, was wo steht)
 ```

@@ -27,8 +27,8 @@ export const GROUND_COVER = { off: 0, near: 55, far: 95 };
 
 // Voreinstellungen (Kantenglättung und Bildrate bleiben, wie sie sind)
 export const PRESETS = {
-  low: { renderScale: 70, shadows: 'off', detail: 'low', effects: 'low', groundCover: 'off', viewDistance: 350, trafficDensity: 25, npcDensity: 25 },
-  mid: { renderScale: 85, shadows: 'low', detail: 'mid', effects: 'high', groundCover: 'off', viewDistance: 450, trafficDensity: 40, npcDensity: 40 },
+  low: { renderScale: 60, shadows: 'off', detail: 'low', effects: 'low', groundCover: 'off', viewDistance: 300, trafficDensity: 20, npcDensity: 20 },
+  mid: { renderScale: 80, shadows: 'low', detail: 'mid', effects: 'low', groundCover: 'off', viewDistance: 450, trafficDensity: 35, npcDensity: 35 },
   high: { renderScale: 100, shadows: 'high', detail: 'high', effects: 'high', groundCover: 'off', viewDistance: 600, trafficDensity: 50, npcDensity: 50 },
   ultra: { renderScale: 100, shadows: 'ultra', detail: 'ultra', effects: 'high', groundCover: 'far', viewDistance: 1000, trafficDensity: 50, npcDensity: 50 },
 };

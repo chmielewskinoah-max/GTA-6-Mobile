@@ -230,17 +230,21 @@
   <!-- Waffenrad (Zeitlupe, solange offen) -->
   <div id="wheel" class="hidden" role="dialog" aria-label="Waffenrad"><div class="wheel-ring"></div><div class="wheel-center"></div></div>
 
-  <div id="menu" class="hidden" role="dialog" aria-label="Pause">
-    <div class="menu-panel">
-      <div class="menu-title">Pause</div>
-      <button id="btn-resume" class="menu-btn">Weiter</button>
+  <!-- Menü: Reiter oben, darunter nur die Einstellungen des gewählten Reiters (js/menu.js) -->
+  <div id="menu" class="hidden" role="dialog" aria-label="Menü">
+    <div class="menu-panel" data-tab="start">
+      <div class="menu-top">
+        <div class="menu-tabs" role="tablist"></div>
+        <button id="btn-menu-close" class="menu-close" aria-label="Menü schließen"></button>
+      </div>
       <div id="settings-list"></div>
       <div class="menu-footer">
-        <span><span id="game-version"></span><span id="view-info" class="view-info"></span></span>
         <div class="menu-actions">
-          <button id="btn-install" class="menu-link js-install hidden">App installieren</button>
-          <button id="btn-pagereload" class="menu-link">Neu laden</button>
+          <button id="btn-resume" class="menu-btn main">Weiterspielen</button>
+          <button id="btn-pagereload" class="menu-btn">Spiel neu starten</button>
+          <button id="btn-install" class="menu-btn js-install hidden">App installieren</button>
         </div>
+        <div class="menu-info"><span id="game-version"></span><span id="view-info" class="view-info"></span></div>
       </div>
     </div>
   </div>
