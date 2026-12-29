@@ -1280,12 +1280,15 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - **Klemme** (`gripGeo`) ist ein eigenes Netz je Lift (+1 Zeichenaufruf für Gondel und Sessel), weil sie der Seilneigung folgt. Die Kamera hängt am Seil und pendelt nicht mit.
 - **Wendigkeit**: `RIDE_TYPES` und `SLED_VARIANTS` in `rides.js` (`turn`, `turnHigh`, `turnDrop`, `yawResp`).
 
-## In Arbeit: Neue Liftstationen (nur mit `?lift=neu`)
+## 0.86.0: Neue Liftstationen
 
 - `js/liftstation.js` baut die neuen Stationen, hell verkleidet mit grauen Kanten, Bauch und Fensterband nach dem Referenzbild des Nutzers (weniger Glas, vorne gefaltete Form; reines Weiß war „bisschen zu weiß“). `haube()` = Verkleidung der Umlenkung mit Visier, `buehne()` = Wartungsbühne mit Fachwerk, `huelle()` = gefaltete Hallenhülle aus Platten (Querschnitt `prof`, Teilung `zs`, schräge Vorderkante `vorn`, Öffnungen `loch`, Fenster `fenster`), `loft()` = Nadel und Stützen.
 - Sessellift ohne Bahnsteig. Gondel im Tal mit Bahnsteig im Obergeschoss, Treppe und stehender Rolltreppe; Aufzugstürme sind nur Deko.
 - Licht: `stationMats().innen` bleibt nachts hell (Halle), `aussen` geht mit `setStationNacht()` herunter.
-- Schalter `NEU` in `js/lifts.js` (Adresse mit `?lift=neu`). Ohne Schalter bleibt alles wie in 0.85.0. Nach dem Go des Nutzers: Schalter und alten Stationsbau (`buildDetachStation`) entfernen.
+- Der Vorschau-Schalter `?lift=neu` und der alte Stationsbau sind entfernt.
+- Vor dem Einbau geprüft: deckungsgleiche Flächen (Flimmern), Fahrweg der Kabinen und Sessel gegen alle Bauteile (frei), Schilder ohne Dicke. Behoben: Ausgang am Berg war zur Hälfte von einem Wandfeld verdeckt, Stirnbalken ragte durch die Hülle, Ecken der Rückwand.
+- `signAt(..., both)` in `js/ski.js` baut für frei stehende Schilder jetzt eine 6-cm-Tafel.
+- Leistung an den Stationen gleich oder etwas besser als vorher (Gondel Tal 102 statt 152 Zeichenaufrufe).
 - `T.deck` = Höhe des Bahnsteigs im Tal; `lift.yA` ist dann der Bahnsteig, `lift.gA` der Schnee. Drehkreuze mit `quer` werden in z-Richtung durchquert.
 - Später: Rolltreppe soll sich bewegen.
 
@@ -1294,8 +1297,6 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.
 - Kabinen, Sessel und Bügel sind keine Hindernisse.
   - Wer über das Geländer in die Fahrbahn bzw. in die Schleppspur läuft, wird nicht angestoßen.
-- Am Sessellift steigt man oben direkt auf die Plattform aus, statt eine Rampe hinunterzufahren.
-  Mit Ski gleitet man über die Plattformkante (gut 30 cm) auf den Schnee – kurzer Hüpfer.
 
 - Auf ein abgestelltes Schneemobil kann man nicht hinaufspringen; es ist nur ein seitliches Hindernis.
 - Autos behandeln ein Schneemobil beim Zusammenstoß wie eine feste Wand.

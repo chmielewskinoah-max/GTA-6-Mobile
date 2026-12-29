@@ -29,16 +29,20 @@ const FURN = { cam: false };
  */
 export const LIFT_RATE = 2;
 
+/**
+ * deck: Gondel, Bahnsteig im Tal im Obergeschoss (m über dem Schnee). Sessel: man steht im Schnee (floor 0),
+ * Klemmen hoch oben, Gehänge um hang länger.
+ */
 export const LIFT_TYPES = {
   gondola: {
-    key: 'gondola', label: 0, gauge: 6.4, cableH: 5.4, clear: 13, span: 190, minSpan: 40, towerMin: 10, towerMax: 34,
+    key: 'gondola', label: 0, gauge: 6.4, cableH: 5.4, deck: 4.25, clear: 13, span: 190, minSpan: 40, towerMin: 10, towerMax: 34,
     length: 2.0, reach: 5.2, over: 1.3, front: 8, swing: 0.2, period: 4.2,
     speed: 5, spacing: 42, station: 22, width: 15.4, roof: 8.6, sag: 0.012,
     detach: true, slow: 0.3, turn: 1.2, house: 3.5, entry: [5.6, 8.4], exit: [6, 10], board: [9, 12.3], unload: [8.5, 11.7],
   },
   chair: {
-    key: 'chair', label: 1, gauge: 4.6, cableH: 3.2, clear: 8.5, span: 105, minSpan: 26, towerMin: 7.5, towerMax: 20,
-    length: 1.4, reach: 3.3, over: 0.7, front: 14, swing: 0.17, period: 3.4,
+    key: 'chair', label: 1, gauge: 4.6, cableH: 3.93, hang: 0.8, floor: 0, clear: 9.3, span: 105, minSpan: 26, towerMin: 7.5, towerMax: 20,
+    length: 1.4, reach: 4.1, over: 0.7, front: 14, swing: 0.17, period: 3.4,
     speed: 5, spacing: 24, station: 14, width: 11.4, roof: 5.6, sag: 0.01,
     detach: true, slow: 1.0, turn: 1.0, house: 1.5, entry: [3.2, 6], exit: [2.5, 6.5], board: [2, 6], unload: [3, 6.5],
   },
@@ -48,14 +52,6 @@ export const LIFT_TYPES = {
     board: 3.5, release: 8,
   },
 };
-
-/** Neue Stationen (liftstation.js) – bis zur Freigabe nur mit ?lift=neu in der Adresse. */
-export const NEU = /[?&]lift=neu/.test(globalThis.location?.search || '');
-if (NEU) {
-  // Gondel: Bahnsteig im Tal im Obergeschoss. Sessel: man steht im Schnee, Haube und Klemmen höher, Gehänge länger
-  Object.assign(LIFT_TYPES.gondola, { deck: 4.25 });
-  Object.assign(LIFT_TYPES.chair, { cableH: 3.93, hang: 0.8, reach: 4.1, clear: 9.3, floor: 0 });
-}
 
 const ARC = 28; // Stützpunkte des Halbkreises um ein Umlenkrad
 const DROP = 0.7; // so weit taucht das Seil in der Station unter die abgekuppelten Klemmen
@@ -871,7 +867,7 @@ export function buildLiftSystem(ski, H) {
 
     // Stationen
     if (T.detach) {
-      for (const end of [0, 1]) (NEU ? buildNeueStation : buildDetachStation)(L, end, H);
+      for (const end of [0, 1]) buildStation(L, end, H);
     } else {
       buildTbarStation(L, 0, H);
       buildTbarStation(L, 1, H);
@@ -884,7 +880,7 @@ export function buildLiftSystem(ski, H) {
 
     // Umlenkräder (drehen sich mit dem Seil)
     for (const [x, z, y] of [[lift.ax, lift.az, lift.hA], [lift.bx, lift.bz, lift.hB]]) {
-      const m = new THREE.Mesh(NEU && T.detach ? scheibeGeo(L.g2) : bullwheelGeo(L.g2), NEU ? stationMats().innen.metall : H.metalMat);
+      const m = new THREE.Mesh(T.detach ? scheibeGeo(L.g2) : bullwheelGeo(L.g2), T.detach ? stationMats().innen.metall : H.metalMat);
       m.position.set(x, y - (T.detach ? DROP : 0) + 0.02, z);
       H.scene.add(m);
       L.wheels.push(m);
@@ -1023,7 +1019,7 @@ export function buildLiftSystem(ski, H) {
     },
   };
   H.updaters.push((dt, cam) => sys.update(dt, cam));
-  if (NEU) H.updaters.push(() => setStationNacht(H.nightLights.night ?? 0));
+  H.updaters.push(() => setStationNacht(H.nightLights.night ?? 0));
   return sys;
 
   // ---------------------------------------------------------------- Platzieren
@@ -1311,234 +1307,13 @@ function bench(F, lx, lz, face = 0, y = 0.25) {
 /** Kleines Glashäuschen (Liftwart), Mitte lx/lz, Bodenhöhe 0,25. */
 function booth(F, lx, lz, w, d, door = 0) {
   F.box(lx, 0.25, lz, w, 1.0, d, '#d8d2c6');
-  F.win(lx, 1.25, lz, w + 0.03, 1.05, d + 0.03);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) F.box(lx + sx * (w / 2 - 0.03), 0.25, lz + sz * (d / 2 - 0.03), 0.08, 2.1, 0.08, '#3b4046', true);
+  F.win(lx, 1.25, lz, w, 1.05, d);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) F.box(lx + sx * (w / 2 - 0.02), 0.25, lz + sz * (d / 2 - 0.02), 0.08, 2.1, 0.08, '#3b4046', true);
   F.box(lx, 2.3, lz, w + 0.4, 0.16, d + 0.4, '#3b4046');
   F.box(lx, 2.46, lz, w + 0.3, 0.1, d + 0.3, '#f2f5f8');
   if (door) F.box(lx + door * (w / 2 + 0.01), 0.25, lz, 0.04, 2.0, 0.8, '#6c737a');
   F.col(lx, lz, w / 2, d / 2, -1, 2.5);
   F.glow(lx, 2.1, lz, [1, 0.9, 0.7]);
-}
-
-function buildDetachStation(line, end, H) {
-  const { lift, T } = line;
-  const top = end === 1;
-  const x0 = top ? lift.bx : lift.ax;
-  const z0 = top ? lift.bz : lift.az;
-  const y = top ? lift.yB : lift.yA;
-  const rot = Math.atan2(lift.ux, lift.uz) + (top ? Math.PI : 0);
-  const F = frame(H, x0, z0, y, rot);
-  const L = T.station;
-  const hw = T.width / 2;
-  const R = T.roof;
-  const g2 = T.gauge / 2;
-  const CH = T.cableH;
-  const RED = '#b3202a';
-  const WALL = '#c8c4bc';
-  const back = -6;
-  const house = T.house;
-  const gondola = T.key === 'gondola';
-  const hasEntry = !top || gondola; // Einstieg (Abfahrtsseite, −x)
-  const hasExit = top || gondola; // Ausgang (Ankunftsseite, +x)
-  const atlas = H.atlas;
-
-  // ---------- Boden, Maschinenhaus, Seitenwände ----------
-  F.box(0, -0.05, (L - 6) / 2, T.width, 0.3, L + 6, '#b9b4ab');
-  F.col(0, (L - 6) / 2, hw, (L + 6) / 2, -1, 0.25, FURN);
-  F.box(0, 0, back + 0.15, T.width, R, 0.3, WALL);
-  F.box(0, R * 0.55, back + 0.15, T.width + 0.05, R * 0.45, 0.32, RED);
-  F.col(0, back + 0.15, hw, 0.2, -1, R);
-  for (const wx of [-hw * 0.55, 0, hw * 0.55]) F.win(wx, 2.0, back - 0.02, 2.4, 1.2, 0.06);
-  F.box(hw * 0.78, 0, back - 0.03, 1.1, 2.1, 0.08, '#6c737a'); // Tür zum Maschinenraum
-  for (const sx of [-1, 1]) {
-    const len = house - back;
-    F.box(sx * (hw - 0.15), 0, (back + house) / 2, 0.3, R, len, WALL);
-    F.box(sx * (hw - 0.15), R * 0.55, (back + house) / 2, 0.32, R * 0.45, len + 0.02, RED);
-    F.col(sx * (hw - 0.15), (back + house) / 2, 0.2, len / 2, -1, R);
-    F.win(sx * (hw + 0.01), 2.0, (back + house) / 2, 0.06, 1.2, len - 2.4);
-    // vorderer Teil: Brüstung mit Handlauf und Stützen, Lücke für Ein-/Ausgang
-    const gap = sx < 0 ? (hasEntry ? T.entry : null) : hasExit ? T.exit : null;
-    const runs = gap ? [[house, gap[0]], [gap[1], L]] : [[house, L]];
-    for (const [za, zb] of runs) {
-      if (zb - za < 0.2) continue;
-      F.box(sx * (hw - 0.12), 0.25, (za + zb) / 2, 0.22, 1.0, zb - za, WALL);
-      F.box(sx * (hw - 0.12), 1.25, (za + zb) / 2, 0.3, 0.08, zb - za, '#5f656c', true);
-      F.col(sx * (hw - 0.12), (za + zb) / 2, 0.15, (zb - za) / 2, -1, 1.35);
-    }
-    const nC = Math.max(1, Math.ceil((L - house) / 6));
-    for (let k = 0; k <= nC; k++) {
-      const lz = house + (k * (L - house - 0.3)) / nC;
-      if (gap && lz > gap[0] - 0.2 && lz < gap[1] + 0.2) continue;
-      F.box(sx * (hw - 0.3), 0, lz, 0.35, R, 0.35, '#5f656c', true);
-      F.col(sx * (hw - 0.3), lz, 0.2, 0.2, -1, R);
-    }
-  }
-
-  // ---------- Dach ----------
-  F.box(0, R, (L - 6) / 2, T.width + 1.2, 0.5, L + 7, '#3b4046');
-  F.box(0, R - 0.25, (L - 6) / 2, T.width + 1.3, 0.45, L + 7.1, RED);
-  F.box(0, R + 0.5, (L - 6) / 2, T.width + 0.9, 0.22, L + 6.7, '#f2f5f8');
-  F.col(0, (L - 6) / 2, hw + 0.6, (L + 7) / 2, R - 0.25, R + 0.75, { cam: true });
-
-  // ---------- Antrieb: Welle, Getriebe, Motor ----------
-  F.geo(cyl(0.22, 0.22, R - CH + DROP - 1.6, 8, '#5f656c').translate(0, CH - DROP, 0), true);
-  F.box(0, R - 1.7, 0, 1.4, 1.1, 1.2, '#2f5f8f', true);
-  F.geo(paint(new THREE.CylinderGeometry(0.45, 0.45, 1.6, 12).rotateX(Math.PI / 2).translate(0, R - 1.2, -1.5), '#2f5f8f'), true);
-  F.box(0, R - 0.65, -0.6, 0.3, 0.6, 2.6, '#5f656c', true);
-
-  // ---------- Schiene, Reifenförderer mit Träger ----------
-  // Fahrweg in Stations-Koordinaten: Ankunft x=+g2 (z: L→0), Halbkreis um (0,0), Abfahrt x=−g2 (z: 0→L)
-  const P = (sd) => {
-    const U = Math.PI * g2;
-    if (sd <= L) return [g2, L - sd];
-    if (sd <= L + U) {
-      const a = (sd - L) / g2;
-      return [g2 * Math.cos(a), -g2 * Math.sin(a)];
-    }
-    return [-g2, sd - L - U];
-  };
-  const U = Math.PI * g2;
-  const S = 2 * L + U;
-  const steps = Math.ceil(S / 0.8);
-  for (let k = 0; k < steps; k++) {
-    const [xa, za] = P((k * S) / steps);
-    const [xb, zb] = P(((k + 1) * S) / steps);
-    F.rod(xa, CH + 0.06, za, xb, CH + 0.06, zb, 0.12, '#3a3f45');
-    F.rod(xa, CH + 0.86, za, xb, CH + 0.86, zb, 0.22, '#c9a227');
-  }
-  // Hänger vom Dach zum Träger
-  for (let sd = 2; sd < S; sd += 4.5) {
-    const [xa, za] = P(sd);
-    F.rod(xa, CH + 0.95, za, xa, R - 0.05, za, 0.1, '#5f656c');
-  }
-  // Reifen: dort, wo die Klemme offen ist (zwischen Ab- und Ankuppeln)
-  const st = end;
-  const prof = st === 0 ? line.profA : line.profB;
-  const k0 = prof.k[1][0];
-  const k1 = prof.k[prof.k.length - 2][0];
-  const o = {};
-  for (let sd = k0 + 0.2; sd < k1; sd += 0.62) {
-    line.sample(line.dOfStation(st, sd), null, 0, o);
-    line.tires.push({ x: o.x, y: o.y + 0.4, z: o.z, h: o.h, st, sd, ang: sd * 1.7 });
-  }
-
-  // ---------- Geländer zwischen Gehweg und Fahrbahn (offen an Ein- und Ausstieg) ----------
-  const cw = gondola ? 1.05 : 1.2; // halbe Breite des Fahrzeugs quer
-  for (const sx of [-1, 1]) {
-    const rx = sx * (g2 + cw + 0.3);
-    const zone = sx < 0 ? T.board : T.unload;
-    const open = (sx < 0 && hasEntry) || (sx > 0 && hasExit);
-    const parts = open ? [[house + 0.3, zone[0] - 0.4], [zone[1] + 0.4, L - 0.5]] : [[house + 0.3, L - 0.5]];
-    for (const [za, zb] of parts) {
-      if (zb - za < 0.5) continue;
-      F.box(rx, 0.25, za, 0.08, 1.0, 0.08, '#6c737a', true);
-      F.box(rx, 0.25, zb, 0.08, 1.0, 0.08, '#6c737a', true);
-      F.box(rx, 1.2, (za + zb) / 2, 0.07, 0.07, zb - za, '#e0b020', true);
-      F.box(rx, 0.75, (za + zb) / 2, 0.05, 0.05, zb - za, '#9aa1a8', true);
-      F.col(rx, (za + zb) / 2, 0.06, (zb - za) / 2, -0.5, 1.3, FURN);
-    }
-  }
-  // gelbe Markierung an der Einstiegskante
-  if (hasEntry) {
-    const [za, zb] = T.board;
-    F.box(-(g2 + cw + 0.15), 0.25, (za + zb) / 2, 0.25, 0.012, zb - za, '#f0c020');
-  }
-
-  // ---------- Drehkreuze im Einstieg ----------
-  if (hasEntry) {
-    const [e0, e1] = T.entry;
-    const xw = -hw + 0.45;
-    const lanes = Math.max(1, Math.floor((e1 - e0 - 0.3) / 0.95));
-    const pitch = (e1 - e0 - 0.3) / lanes;
-    for (let k = 0; k <= lanes; k++) {
-      const lz = e0 + 0.15 + k * pitch;
-      F.box(xw, 0.25, lz, 0.75, 1.0, 0.2, '#9aa1a8', true);
-      F.box(xw, 1.25, lz, 0.78, 0.05, 0.24, '#2d3136', true);
-      F.box(xw - 0.38, 1.0, lz + 0.11, 0.02, 0.12, 0.02, '#35d05a'); // grüne Lampe
-      F.col(xw, lz, 0.38, 0.12, -0.5, 1.3, FURN);
-      if (k < lanes) {
-        const [gx, gz] = F.W(xw, lz + 0.1);
-        line.gates.push({ x: gx, y: y + 1.1, z: gz, h: rot, lx: xw, lz: lz + 0.1 + pitch / 2, st: end, w: pitch });
-      }
-    }
-    portalSign(F, atlas.slots.entry, -1, T.entry, hw);
-  }
-  if (hasExit) portalSign(F, top ? atlas.slots.exitTop : atlas.slots.exitOut, 1, T.exit, hw);
-
-  // ---------- Liftwart-Häuschen ----------
-  const bw = gondola ? 2.0 : 1.7;
-  if (!top || gondola) booth(F, -hw + 0.2 + bw / 2, L - 2.2, bw, 2.2, 1);
-  if (top) booth(F, hw - 0.2 - bw / 2, L - 2.2, bw, 2.2, -1);
-
-  // ---------- Schilder, Licht ----------
-  const sw = T.width * 0.48;
-  F.sign(T.label, 0, R + 0.1, L + 0.62, 0, sw, sw / 4);
-  F.sign(T.label, 0, R * 0.72, back - 0.05, Math.PI, sw, sw / 4);
-  for (let lz = 1; lz < L; lz += 6) F.glow(0, R - 0.4, lz);
-
-  // ---------- Außen: Tal = Warteschlange, Kasse, Bänke, Lampen; Berg = Ausstiegsplattform, Wegweiser ----------
-  if (!top) {
-    const [e0, e1] = T.entry;
-    const X = -hw;
-    const xa = X - 1.6;
-    const xb = X - 3.2;
-    const xc = X - 4.8;
-    const zBack = e0 - 9;
-    const zFront = e1 + 1.2;
-    barrier(F, xc, zBack, xc, zFront);
-    barrier(F, xc, zFront, X - 0.2, zFront);
-    barrier(F, xb, zBack, xb, zFront - 1.5);
-    barrier(F, xa, zBack + 1.5, xa, zFront);
-    barrier(F, xb, zBack, X - 0.2, zBack);
-    // Kasse am Eingang der Schlange
-    const kx = X - 8.2;
-    const kz = zBack + 0.5;
-    F.box(kx, 0, kz, 2.8, 2.6, 2.4, '#8a5a33');
-    F.box(kx, 2.6, kz, 3.3, 0.22, 2.9, '#3b4046');
-    F.box(kx, 2.82, kz, 3.1, 0.14, 2.7, '#f2f5f8');
-    F.win(kx, 1.2, kz - 1.21, 1.6, 1.0, 0.06);
-    F.box(kx, 1.0, kz - 1.4, 1.8, 0.08, 0.4, '#5b3a22');
-    F.col(kx, kz, 1.45, 1.25, -1, 2.9);
-    F.sign(atlas.slots.tickets, kx, 2.25, kz - 1.26, Math.PI, 2.0, 0.5);
-    F.glow(kx, 2.4, kz - 1.6, [1, 0.9, 0.7]);
-    // Torbogen mit Liftnamen über dem Eingang der Schlange
-    for (const xx of [xc - 0.15, xb + 0.15]) {
-      F.box(xx, 0, zBack - 0.25, 0.14, 3.3, 0.14, '#5b3a22');
-      F.col(xx, zBack - 0.25, 0.1, 0.1, -1, 3.3);
-    }
-    F.box((xb + xc) / 2, 3.25, zBack - 0.25, xb - xc + 0.5, 0.14, 0.16, '#5b3a22');
-    F.sign(T.label, (xb + xc) / 2, 2.75, zBack - 0.25, Math.PI, 2.2, 0.55, true);
-    line.queueEntry = F.W((xb + xc) / 2, zBack - 1.6);
-    bench(F, X - 7.4, e0 + 0.5, Math.PI / 2);
-    bench(F, X - 7.4, e0 + 3.2, Math.PI / 2);
-    F.lamp(xc - 0.9, zBack - 0.8, 3.8);
-    F.lamp(xc - 0.9, zFront + 0.8, 3.8);
-  } else {
-    const [e0, e1] = T.exit;
-    const X = hw;
-    F.box(X + 2, -0.3, (e0 + e1) / 2, 4, 0.55, e1 - e0 + 1, '#8a6a4a');
-    F.col(X + 2, (e0 + e1) / 2, 2, (e1 - e0 + 1) / 2, -1, 0.25, FURN);
-    const ramp = box(2.2, 0.08, e1 - e0 + 1, '#8a6a4a').translate(0, -0.04, 0).rotateZ(-0.11).translate(X + 5.05, 0.13, (e0 + e1) / 2);
-    F.geo(ramp);
-    for (const zz of [e0 - 0.5, e1 + 0.5]) {
-      F.box(X + 2, 1.2, zz, 4, 0.07, 0.07, '#5b3a22');
-      for (let k = 0; k <= 3; k++) F.box(X + 0.3 + k * 1.2, 0.25, zz, 0.08, 1.0, 0.08, '#5b3a22');
-      F.col(X + 2, zz, 2, 0.06, -0.5, 1.3, FURN);
-    }
-    wegweiser(F, X + 7.5, e1 + 3, H);
-    F.lamp(X + 4.6, e0 - 1.2, 3.6);
-    bench(F, X + 3.5, e1 + 3.5, Math.PI);
-  }
-  // Bergstation der Gondel: Einstieg zur Talfahrt mit kurzer Absperrung
-  if (top && gondola) {
-    const [e0, e1] = T.entry;
-    const X = -hw;
-    barrier(F, X - 0.2, e0 - 3, X - 2.6, e0 - 3);
-    barrier(F, X - 2.6, e0 - 3, X - 2.6, e1 - 0.8);
-    F.lamp(X - 3.4, e1 + 1.0, 3.6);
-    buildViewHut(F, hw + 15, 6, H);
-  }
-  F.flush();
 }
 
 /** Wegweiser mit den Schildern der Pisten, die hier beginnen. */
@@ -1556,8 +1331,8 @@ function wegweiser(F, wx, wz, H) {
   });
 }
 
-/** Neue Stationen: Haube (liftstation.js) und das, was draußen steht. */
-function buildNeueStation(line, end, H) {
+/** Gondel- und Sesselstationen: Haube (liftstation.js) und das, was draußen steht. */
+function buildStation(line, end, H) {
   const { lift, T } = line;
   const top = end === 1;
   const x0 = top ? lift.bx : lift.ax;
@@ -1589,7 +1364,8 @@ function buildNeueStation(line, end, H) {
       F.win(kx, 1.1, kz - 1.21, 1.9, 1.1, 0.06);
       F.box(kx, 1.0, kz - 1.4, 2.1, 0.07, 0.4, '#a87b4f');
       F.col(kx, kz, 1.45, 1.25, -1, 2.9);
-      F.sign(atlas.slots.tickets, kx, 2.36, kz - 1.26, Math.PI, 1.6, 0.4);
+      F.box(kx, 2.11, kz - 1.24, 1.72, 0.5, 0.08, '#2d3136');
+      F.sign(atlas.slots.tickets, kx, 2.36, kz - 1.3, Math.PI, 1.6, 0.4);
       F.glow(kx, 2.3, kz - 1.6, [1, 0.9, 0.7]);
       line.queueEntry = F.W(X - 4, zB - 1.6);
       bench(F, X - 7.4, e0 + 0.5, Math.PI / 2, 0);
@@ -1599,13 +1375,13 @@ function buildNeueStation(line, end, H) {
     }
     const [e0, e1] = T.exit;
     if (holz) {
-      F.box(hw + 2, -0.3, (e0 + e1) / 2, 4, 0.55, e1 - e0 + 1, '#8a6a4a');
+      F.box(hw + 2.29, -0.3, (e0 + e1) / 2, 3.42, 0.55, e1 - e0 + 1, '#8a6a4a');
       F.col(hw + 2, (e0 + e1) / 2, 2, (e1 - e0 + 1) / 2, -1, 0.25, FURN);
       F.geo(box(2.2, 0.08, e1 - e0 + 1, '#8a6a4a').translate(0, -0.04, 0).rotateZ(-0.11).translate(hw + 5.05, 0.13, (e0 + e1) / 2));
     }
     wegweiser(F, hw + 7.5, e1 + 3, H);
     F.lamp(hw + 4.6, e0 - 1.2, 3.6);
-    bench(F, hw + 3.5, e1 + 3.5, Math.PI, holz ? 0.25 : 0);
+    bench(F, hw + 3.5, e1 + 3.5, Math.PI, 0);
     if (gondola) {
       const X = -hw;
       barrier(F, X - 0.2, T.entry[0] - 3, X - 2.6, T.entry[0] - 3);

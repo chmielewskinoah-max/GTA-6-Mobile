@@ -3,12 +3,12 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { paint, cyl } from './geom.js';
 
 // Stationen der Kuppelbahnen: Umlenkung, Reifen und Klemmenöffner stecken in einer gewölbten Haube
-// (weiße Platten, schmales Fensterband). Darunter sieht man nur das gelbe Umlenkrad auf
+// (helle Platten mit grauen Kanten, schmales Fensterband). Darunter sieht man nur das gelbe Umlenkrad auf
 // Seilhöhe, das Seil mit seinen Ablenkrollen und den Schlitz, in dem die Gehänge laufen.
 //   Sesselbahn: Haube auf zwei Pfeilern, darunter direkt der Schnee, daneben ein Wärterhäuschen.
-//   Gondelbahn: Haube in einer großen, weiß verkleideten Halle mit gefaltetem Querschnitt; vorn ist das Dach
-//   in der Mitte ausgeschnitten, dort ragt die Technik mit ihrer Wartungsbühne heraus, davor steht eine weiße Nadel. Im Tal liegt der Bahnsteig im Obergeschoss
-//   (T.deck über dem Schnee); hinauf führen eine gerade Treppe und eine Rolltreppe.
+//   Gondelbahn: Haube in einer großen, hell und grau verkleideten Halle mit gefaltetem Querschnitt; vorn ist
+//   das Dach in der Mitte ausgeschnitten, dort ragt die Technik mit ihrer Wartungsbühne heraus, davor steht
+//   eine schlanke Nadel. Im Tal liegt der Bahnsteig im Obergeschoss (T.deck über dem Schnee); hinauf führen eine gerade Treppe und eine Rolltreppe.
 //
 // Alle Maße in Stations-Koordinaten: Ursprung im Umlenkrad auf Bahnsteighöhe, +z zur Strecke,
 // −x Abfahrtsseite (Einstieg), +x Ankunftsseite (Ausstieg).
@@ -90,7 +90,7 @@ export function scheibeGeo(R) {
   for (let k = 0; k < n; k++) {
     const a = (k * 2 * Math.PI) / n;
     p.push(paint(new THREE.BoxGeometry(R - 0.7, 0.13, 0.07).translate(0.4 + (R - 0.7) / 2, -0.1, 0).rotateY(a), '#b98a0e'));
-    p.push(paint(new THREE.CylinderGeometry(R * 0.1, R * 0.1, 0.1, 14).translate(R * 0.66, -0.02, 0).rotateY(a + Math.PI / n), '#22262b'));
+    p.push(paint(new THREE.CylinderGeometry(R * 0.1, R * 0.1, 0.12, 14).translate(R * 0.66, -0.02, 0).rotateY(a + Math.PI / n), '#22262b'));
   }
   for (let k = 0; k < 10; k++) { // Schrauben am Nabenflansch
     const a = (k * 2 * Math.PI) / 10;
@@ -151,8 +151,8 @@ function haube(F, T, zf, k = 1) {
     const tx = -w[3] * 0.022;
     const tz = w[2] * 0.022;
     for (let j = 0; j < nQ - 1; j++) {
-      const a = P(w, ...Q[j], 0.012);
-      const b = P(w, ...Q[j + 1], 0.012);
+      const a = P(w, ...Q[j], 0.02);
+      const b = P(w, ...Q[j + 1], 0.02);
       if (j === nQ - 2) { a[1] += 0.012; b[1] += 0.012; }
       const q = [[a[0] - tx, a[1], a[2] - tz], [a[0] + tx, a[1], a[2] + tz], [b[0] + tx, b[1], b[2] + tz], [b[0] - tx, b[1], b[2] - tz]];
       quer.push(q);
@@ -161,7 +161,7 @@ function haube(F, T, zf, k = 1) {
   for (let i = 0; i < nW - 1; i++) {
     for (const [j, h] of [[BAND, 0.035], [BAND + 1, 0.035]]) {
       const [o, y] = Q[j];
-      fug.push([P(weg[i], o, y - h, 0.015), P(weg[i], o, y + h, 0.015), P(weg[i + 1], o, y + h, 0.015), P(weg[i + 1], o, y - h, 0.015)]);
+      fug.push([P(weg[i], o, y - h, 0.03), P(weg[i], o, y + h, 0.03), P(weg[i + 1], o, y + h, 0.03), P(weg[i + 1], o, y - h, 0.03)]);
     }
   }
   F.geo(quads(fug, FUGE));
@@ -212,7 +212,7 @@ function haube(F, T, zf, k = 1) {
       st.push(s > 0 ? q : q.reverse());
     }
     // dunkle Leibung der Öffnung (einen Meter tief) und Einlauftrichter
-    F.box(s * g2, yo - 0.02, zf - 0.5, 1.34, 0.04, 1.0, '#0d0f11', true);
+    F.box(s * g2, yo - 0.03, zf - 0.52, 1.34, 0.04, 0.96, '#0d0f11', true);
     F.box(s * g2, CH - 0.1, zf - 1.6, 1.3, 0.9, 0.05, '#0d0f11', true);
     F.box(s * g2, yo, zf + 0.03, 1.5, 0.07, 0.07, GELB, true);
     for (const o of [-0.68, 0.74]) F.box(s * (g2 + o), CH + yL, zf + 0.03, 0.07, 1.25, 0.07, GELB, true);
@@ -274,6 +274,16 @@ function ablenkung(F, T, drop) {
     F.box(s * (g2 - 0.95), CH - 0.78, (L + g2 + 1) / 2, 0.24, 0.3, L - g2 - 1.5, RAHMEN, true);
   }
   for (let z = g2 + 1.4; z < L; z += 2.6) F.box(0, CH - 0.74, z, T.gauge - 1.7, 0.16, 0.16, RAHMEN, true);
+}
+
+/** Schneeauflage: Flächen (Oberseite) mit Rand nach unten, damit sie von der Seite nicht hauchdünn aussieht. */
+function schnee(F, list, dick = 0.16) {
+  const q = [];
+  for (const f of list) {
+    q.push(f);
+    for (let i = 0; i < 4; i++) { const a = f[i]; const b = f[(i + 1) % 4]; q.push([a, b, [b[0], b[1] - dick, b[2]], [a[0], a[1] - dick, a[2]]]); }
+  }
+  F.aussen(quads(q, '#fbfcfd'));
 }
 
 /** Stab aus vier Kanten zwischen Querschnitten [y, Mitte z, halbe Breite, Tiefe vorn, Tiefe hinten]. */
@@ -385,7 +395,7 @@ function huelle(F, { prof, zs, vorn, loch = () => false, fenster = () => null, r
         // Fugen: quer zwischen den Feldern und eine Längsfuge in der Mitte hoher Flächen
         const du = 0.02;
         const dt = 0.02 / Math.max(0.3, Math.abs(zb - za));
-        for (const o of [-0.012]) {
+        for (const o of [-0.022]) {
           fug.push([pt(k, 0, L || 0, o), pt(k, dt, L || 0, o), pt(k, dt, 1, o), pt(k, 0, 1, o)]);
           fug.push([pt(k, 0, 1 - du, o), pt(k, 1, 1 - du, o), pt(k, 1, 1, o), pt(k, 0, 1, o)]);
         }
@@ -394,7 +404,7 @@ function huelle(F, { prof, zs, vorn, loch = () => false, fenster = () => null, r
         for (let i = 0; i < nr; i++) {
           const t = (i + 0.5) / nr;
           if (c && t > Math.min(c[0][0], c[3][0]) && t < Math.max(c[1][0], c[2][0])) {
-            for (const [u0, u1] of [[0, Math.min(c[0][1], c[1][1])], [Math.max(c[2][1], c[3][1]), 1]]) rip.push([pt(k, t, u0, 0.01), pt(k, t, u1, 0.01), pt(k, t, u1, 0.24), pt(k, t, u0, 0.24)]);
+            for (const [u0, u1] of [[0, Math.min(c[0][1], c[1][1]) - 0.012], [Math.max(c[2][1], c[3][1]) + 0.012, 1]]) rip.push([pt(k, t, u0, 0.01), pt(k, t, u1, 0.01), pt(k, t, u1, 0.24), pt(k, t, u0, 0.24)]);
           } else rip.push([pt(k, t, L || 0, 0.01), pt(k, t, 1, 0.01), pt(k, t, 1, 0.24), pt(k, t, L || 0, 0.24)]);
         }
       }
@@ -459,7 +469,7 @@ function haeuschen(F, x, z, w, d, y0, tuer) {
   F.box(xr - t * 0.06, y, z - d * 0.15, 0.05, 2.05, 0.9, '#8b9196'); // Tür hinten
   F.box(xr - t * 0.1, y + 1.0, z - d * 0.15 + 0.34, 0.05, 0.04, 0.14, '#c9ced3', true);
   F.box(xr - t * 0.5, y0 - 0.1, z - d * 0.15, 0.8, 0.22, 1.2, BETON);
-  F.box(xs(0.75) + t * 0.03, y + 0.7, z, 0.03, 0.08, d, ROT);
+  F.box(xs(0.75) + t * 0.03, y + 0.7, z, 0.05, 0.08, d + 0.02, ROT);
   F.box(x + t * 0.18, y + 2.5, z, w + 1.0, 0.18, d + 0.7, GRAU);
   F.box(x + t * 0.18, y + 2.46, z, w + 0.9, 0.05, d + 0.6, RIPPE);
   F.box(x + t * 0.18, y + 2.68, z, w + 0.8, 0.14, d + 0.5, '#fbfcfd');
@@ -514,7 +524,8 @@ export function sesselStation({ F, line, end, H, T, rot, drop, barrier, bench, o
   // gelb-schwarze Warnkanten an den Pfeilern
   for (let k = 0; k < 5; k++) F.box(0, 0.4 + k * 0.1, g2 + 1.35 + 0.745, 1.4, 0.1, 0.02, k % 2 ? FUGE : GELB);
   // Name der Bahn auf der Kehre und an der Stirn
-  F.sign(T.label, 0, T.cableH + 0.86 + 0.03, -(g2 + 1.47), Math.PI, 2.2, 0.55);
+  F.box(0, T.cableH + 0.55, -(g2 + 1.36), 2.36, 0.68, 0.3, RAHMEN);
+  F.sign(T.label, 0, T.cableH + 0.89, -(g2 + 1.52), Math.PI, 2.2, 0.55);
   // … vorn als Tafel am Geländer der Bühne
   F.box(0, T.cableH + 2.66, L + 2.84, 3.0, 0.78, 0.06, RAHMEN);
   F.sign(T.label, 0, T.cableH + 3.05, L + 2.89, 0, 2.8, 0.7);
@@ -601,7 +612,7 @@ export function gondelStation({ F, line, end, H, T, rot, drop, barrier, bench, b
   const vorn = (k) => [zM + 0.5, zM + 1.3, zM + 4.2, zM + 3.7, zM - 2.6][k + (D ? 0 : 1)];
   const ein = top ? T.entry : null;
   const aus = top ? T.exit : null;
-  const zs = top ? [back, -4.4, -0.6, 2.8, T.entry[0], T.entry[1], T.exit[1], 13.4, 16.8, 20.2] : [back, -4.8, -1, 2.8, 6.6, 10.4, 14.2, 17.4, 20.4];
+  const zs = top ? [back, -4.4, -0.6, 2.8, T.entry[0], T.exit[0], T.entry[1], T.exit[1], 13.4, 16.8, 20.2] : [back, -4.8, -1, 2.8, 6.6, 10.4, 14.2, 17.4, 20.4];
   const TUER = (3.95 - yW) / (6.5 - yW);
   huelle(F, {
     prof, zs, vorn,
@@ -612,7 +623,7 @@ export function gondelStation({ F, line, end, H, T, rot, drop, barrier, bench, b
       return k === w && t && za >= t[0] - 0.05 && zb <= t[1] + 0.05 ? TUER : false;
     },
     fenster: (k, i, za, zb) => {
-      if (k !== w || i === 0 || zb > 20.6) return null;
+      if (k !== w || i === 0 || zb > 20.6 || zb - za < 2) return null;
       const u = (y) => (y - yW) / (6.5 - yW);
       return [[0.1, u(1.45)], [0.78, u(1.45)], [0.9, u(3.0)], [0.22, u(3.0)]]; // schräge Scheiben
     },
@@ -640,7 +651,7 @@ export function gondelStation({ F, line, end, H, T, rot, drop, barrier, bench, b
     sch.push([[s * (hw - 0.3), y(hw - 0.3), back + 0.4], [s * 4.5, y(4.5), back + 0.4], [s * 4.5, y(4.5), 18.6], [s * (hw - 0.3), y(hw - 0.3), 21.5]]);
     sch.push([[s * 4.5, y(4.5), back + 0.4], [0, 9.19, back + 0.4], [0, 9.19, zD - 0.5], [s * 4.5, y(4.5), zD - 0.5]]);
   }
-  F.aussen(quads(sch, '#fbfcfd'));
+  schnee(F, sch);
   // Dachträger und Leuchtbänder
   for (const z of zR.slice(1, -1).concat(zD)) F.box(0, 8.45, z - 0.15, 8.3, 0.3, 0.2, RIPPE);
   for (const s of [-1, 1]) for (let z = -5; z < L; z += 6.5) { leuchte(F, s * 6.0, dachY(6) - 0.42, z, 0.2, 0.06, 2.6); F.rod(s * 6, dachY(6) - 0.36, z, s * 6, dachY(6), z, 0.03, STAHL); F.glow(s * 6.0, dachY(6) - 0.5, z); }
@@ -654,9 +665,26 @@ export function gondelStation({ F, line, end, H, T, rot, drop, barrier, bench, b
   F.box(0, E - 0.3, mz, 2 * B0, 0.3, lz, '#a3a29e');
   F.col(0, mz, B0, lz / 2, -D - 1, E, FURN);
   for (let z = back + 2; z < zM; z += 2.4) F.box(0, E - 0.002, z, 2 * B0, 0.008, 0.025, '#83827e'); // Plattenfugen
-  for (const s of [-1, 1]) F.box(s * (hw + 0.42), E, mz, 0.26, 0.34, lz, DUNKEL); // Sockelleiste
-  F.box(0, E - 0.95, zM + 0.1, 2 * B0 + 0.2, 0.95, 0.3, GRAU);
-  F.box(0, E - 0.62, zM + 0.26, 2 * B0 + 0.2, 0.12, 0.02, ROT);
+  for (const s of [-1, 1]) { // Sockelleiste, offen an den Türen
+    const tor = s < 0 ? ein : aus;
+    for (const [a, b] of tor ? [[back + 0.02, tor[0] - 0.15], [tor[1] + 0.15, zM]] : [[back + 0.02, zM]]) F.box(s * (hw + 0.42), E, (a + b) / 2, 0.26, 0.34, b - a, DUNKEL);
+  }
+  {
+    const xo = hw + 0.44; // Stirnbalken: bleibt innerhalb der Hülle, unten schräg wie der Kiel
+    const xu = D ? hw - 0.45 : xo;
+    const za = zM - 0.05;
+    const zv = zM + 0.25;
+    const [yo, ym, yu] = [E - 0.02, -0.34, E - 0.95];
+    const q = [[[-xo, ym, zv], [xo, ym, zv], [xo, yo, zv], [-xo, yo, zv]], [[-xu, yu, zv], [xu, yu, zv], [xo, ym, zv], [-xo, ym, zv]], [[-xo, yo, zv], [xo, yo, zv], [xo, yo, za], [-xo, yo, za]], [[-xu, yu, za], [xu, yu, za], [xu, yu, zv], [-xu, yu, zv]]];
+    F.geo(quads(q, GRAU));
+    F.box(0, E - 0.52, zM + 0.255, 2 * xo - 0.1, 0.12, 0.03, ROT);
+    if (D) {
+      // Querbalken schließt den Rahmen unten zwischen den beiden Kielspitzen
+      const [a, b, c] = [zM + 0.5, zM + 0.6, zM - 0.27];
+      const [x0, x1, y0, y1] = [5.4, 5.15, -1.65, -1.09];
+      F.aussen(quads([[[-x0, y0, a], [x0, y0, a], [x1, y1, b], [-x1, y1, b]], [[-x1, y1, b], [x1, y1, b], [x1, y1, c], [-x1, y1, c]], [[-x0, y0, c], [x0, y0, c], [x0, y0, a], [-x0, y0, a]], [[-x1, y1, c], [x1, y1, c], [x0, y0, c], [-x0, y0, c]]], GRAU));
+    }
+  }
   if (D) {
     // Untergeschoss: zurückgesetzt, weiße Platten, darüber ein Streifen Fenster; davor schräge V-Stützen
     F.box(0, -1.7, mz, 11.4, 0.2, lz - 0.6, RIPPE);
@@ -689,7 +717,7 @@ export function gondelStation({ F, line, end, H, T, rot, drop, barrier, bench, b
   loft(F, [[-D - 4, zN + 0.5, 1.0, 1.1, 0.7], [-D + 0.4, zN + 0.35, 0.92, 1.0, 0.66], [1.5, zN + 0.1, 0.6, 0.66, 0.46], [CH + 1.6, zN - 0.3, 0.42, 0.44, 0.34], [CH + 5.0, zN - 0.75, 0.1, 0.1, 0.08]], HELLGRAU, true);
   F.box(0, -D - 1, zN + 0.4, 2.7, 1.25, 2.5, BETON);
   F.rod(0, CH + 2.2, zN - 0.4, 0, CH + 2.2, L + 1.9, 0.3, PLATTE);
-  F.box(0, CH + 2.05, zN - 0.4, 2.2, 0.24, 0.3, PLATTE);
+  F.box(0, CH + 2.05, zN - 0.4, 2.2, 0.26, 0.34, PLATTE);
   F.glow(0, CH + 5.1, zN - 0.75, [1, 0.3, 0.25]);
   F.col(0, zN + 0.4, 0.95, 0.95, -D - 3, CH + 3);
   buehne(F, T, L + 0.4, 9.2);
@@ -703,7 +731,7 @@ export function gondelStation({ F, line, end, H, T, rot, drop, barrier, bench, b
     const [a, b] = tor;
     F.col(x, (a + b) / 2, 0.25, (b - a) / 2, 3.95, 8.0);
     // weißes Portal, steht nach außen vor
-    for (const z of [a - 0.02, b + 0.02]) F.box(s * (hw + 0.72), -0.4, z, 1.35, 4.6, 0.26, GRAU);
+    for (const z of [a - 0.02, b + 0.02]) F.box(s * (hw + 0.72), -1.3, z, 1.35, 5.5, 0.26, GRAU);
     F.box(s * (hw + 0.72), 3.95, (a + b) / 2, 1.35, 0.3, b - a + 0.3, GRAU);
     F.box(s * (hw + 1.41), 3.98, (a + b) / 2, 0.03, 0.1, b - a, ROT);
     leuchte(F, s * (hw + 0.6), 3.88, (a + b) / 2, 0.16, 0.05, b - a - 0.5);
@@ -714,18 +742,21 @@ export function gondelStation({ F, line, end, H, T, rot, drop, barrier, bench, b
     const y0 = top ? -0.6 : 4.3;
     const [f0, f1] = top ? [1.45, 3.0] : [5.75, 6.4];
     const bf = top ? hw - 0.6 : 5.4;
-    const Q4 = (xa, xb, ya, yb) => [[xa, ya, zW], [xb, ya, zW], [xb, yb, zW], [xa, yb, zW]];
+    const xw = (y) => hw + 0.56 + (0.45 * (y - yW)) / (6.5 - yW); // Seitenwand steht schräg
+    const kante = (v, y) => (Math.abs(v) === x ? Math.sign(v) * xw(y) : v);
+    const Q4 = (xa, xb, ya, yb) => [[kante(xa, ya), ya, zW], [kante(xb, ya), ya, zW], [kante(xb, yb), yb, zW], [kante(xa, yb), yb, zW]];
     F.geo(quads([Q4(-x, x, y0, f0), Q4(-x, -bf, f0, f1), Q4(bf, x, f0, f1), Q4(-x, x, f1, 6.5),
-      [[-x, 6.5, zW], [x, 6.5, zW], [hw + 0.1, 7.7, zW], [-hw - 0.1, 7.7, zW]], [[-hw - 0.1, 7.7, zW], [hw + 0.1, 7.7, zW], [4.1, 8.8, zW], [-4.1, 8.8, zW]], [[-4.1, 8.8, zW], [4.1, 8.8, zW], [0, 9.05, zW], [0, 9.05, zW]]], PLATTE));
+      [[-xw(6.5), 6.5, zW], [xw(6.5), 6.5, zW], [hw + 0.1, 7.7, zW], [-hw - 0.1, 7.7, zW]], [[-hw - 0.1, 7.7, zW], [hw + 0.1, 7.7, zW], [4.1, 8.8, zW], [-4.1, 8.8, zW]], [[-4.1, 8.8, zW], [4.1, 8.8, zW], [0, 9.05, zW], [0, 9.05, zW]]], PLATTE));
     F.aussen(quads([Q4(-x, x, y0, f0), Q4(-x, -bf, f0, f1), Q4(bf, x, f0, f1), Q4(-x, x, f1, 6.5),
-      [[-x, 6.5, zW], [x, 6.5, zW], [hw + 0.1, 7.7, zW], [-hw - 0.1, 7.7, zW]], [[-hw - 0.1, 7.7, zW], [hw + 0.1, 7.7, zW], [4.1, 8.8, zW], [-4.1, 8.8, zW]], [[-4.1, 8.8, zW], [4.1, 8.8, zW], [0, 9.05, zW], [0, 9.05, zW]]].map((q) => q.map(([a, b, c]) => [a, b, c - 0.14])), PLATTE));
+      [[-xw(6.5), 6.5, zW], [xw(6.5), 6.5, zW], [hw + 0.1, 7.7, zW], [-hw - 0.1, 7.7, zW]], [[-hw - 0.1, 7.7, zW], [hw + 0.1, 7.7, zW], [4.1, 8.8, zW], [-4.1, 8.8, zW]], [[-4.1, 8.8, zW], [4.1, 8.8, zW], [0, 9.05, zW], [0, 9.05, zW]]].map((q) => q.map(([a, b, c]) => [a, b, c - 0.14])), PLATTE));
     F.glas(quads([Q4(-bf, bf, f0, f1)], '#ffffff'));
     for (let k = 0; k <= 5; k++) F.box(-bf + (k * 2 * bf) / 5, f0, zW, 0.1, f1 - f0, 0.14, RAHMEN);
     for (const y of [f0, f1]) F.box(0, y - 0.05, zW, 2 * bf + 0.1, 0.1, 0.14, RAHMEN);
     for (let k = -5; k <= 5; k++) F.box((k * x) / 5.5, f1 + 0.1, zW - 0.02, 0.03, dachY(Math.max(4.1, Math.abs((k * x) / 5.5))) - f1 - 0.3, 0.02, '#8f959a');
     if (top) {
       F.col(0, zW, hw + 0.6, 0.14, -0.5, 8.6);
-      F.sign(T.label, 0, 6.0, back - 0.02, Math.PI, 6.4, 1.6);
+      F.box(0, 4.7, back - 0.07, 5.7, 1.5, 0.12, RAHMEN);
+      F.sign(T.label, 0, 5.45, back - 0.14, Math.PI, 5.4, 1.35);
     }
   }
   // Schild über der Ausfahrt an der Dachblende
@@ -768,12 +799,12 @@ export function gondelStation({ F, line, end, H, T, rot, drop, barrier, bench, b
 
   // ---------- Eingangshalle ----------
   const B = -D + 0.12; // Fußboden unten
-  F.box(0, -D - 1, (zE + back) / 2, T.width, 1.12, back - zE, '#9a9995');
+  F.box(0, -D - 1, (zE + back) / 2 + 0.03, T.width, 1.12, back - zE - 0.06, '#9a9995');
   F.col(0, (zE + back) / 2, hw, (back - zE) / 2, -D - 2, B, FURN);
   F.box(0, B, zE + 1.7, 4.6, 0.012, 2.6, '#4a4f55'); // Schmutzfangmatte
   // Stirn des Bahnsteigs: Holzwand mit Kasse
   F.box(0, B, back - 0.06, 5.9, D + E - 0.12, 0.12, '#a87b4f');
-  for (let k = -9; k <= 9; k++) F.box(k * 0.31, B, back - 0.13, 0.025, D + E - 0.14, 0.03, '#7d5836');
+  for (let k = -9; k <= 9; k++) F.box(k * 0.31, B, back - 0.125, 0.025, D + E - 0.14, 0.03, '#7d5836');
   F.win(0, B + 1.05, back - 0.14, 3.4, 1.15, 0.05);
   F.box(0, B, back - 0.55, 3.9, 1.02, 0.8, DUNKEL);
   F.box(0, B + 1.02, back - 0.6, 4.1, 0.06, 0.95, '#d8d2c6');
@@ -794,7 +825,7 @@ export function gondelStation({ F, line, end, H, T, rot, drop, barrier, bench, b
       const za = z0 + k * tT + (k >= nS / 2 ? pod : 0);
       const tief = tT + (k === nS / 2 - 1 ? pod : 0);
       const yo = B + hub * (k + 1);
-      F.box(xT, B - 0.02, za + tief / 2, bT, yo - B + 0.02, tief + 0.005, k % 2 ? '#b4b2ac' : '#bab8b2');
+      F.box(xT, B - 0.02, za + tief / 2, bT, yo - B + 0.02, tief, k % 2 ? '#b4b2ac' : '#bab8b2');
       F.box(xT, yo - 0.005, za + 0.03, bT, 0.012, 0.05, '#e0b020');
       F.col(xT, za + tief / 2, bT / 2, tief / 2, -D - 1, yo, FURN);
     }
@@ -823,7 +854,7 @@ export function gondelStation({ F, line, end, H, T, rot, drop, barrier, bench, b
     },
   });
   const dE = (x) => 5.35 - (Math.abs(x) * 0.8) / (hw + 0.05);
-  F.aussen(quads([-1, 1].map((s) => [[s * (hw - 0.5), dE(hw - 0.5) + 0.13, back], [0, 5.48, back], [0, 5.48, zE - 3.4], [s * (hw - 0.5), dE(hw - 0.5) + 0.13, zE - 2.5]]), '#fbfcfd'));
+  schnee(F, [-1, 1].map((s) => [[s * (hw - 0.5), dE(hw - 0.5) + 0.13, back + 0.4], [0, 5.48, back + 0.4], [0, 5.48, zE - 3.4], [s * (hw - 0.5), dE(hw - 0.5) + 0.13, zE - 2.5]]));
   F.col(0, (zE + back) / 2 - 1, hw + 0.9, (back - zE) / 2 + 1.6, 4.7, 5.5, { cam: true });
   // Stirn: weiße Flügel außen, Glas nur in der Mitte um das Portal
   const yT = B + 3.0;
@@ -854,11 +885,14 @@ export function gondelStation({ F, line, end, H, T, rot, drop, barrier, bench, b
     F.col(s * 2.05, zE + 0.1, 0.55, 0.08, -D - 1, yT);
     F.col(s * (hw + 0.1), (zE + back) / 2, 0.14, (back - zE) / 2, -D - 1, 4.8);
     // Abschluss neben den Treppen zum zurückgesetzten Untergeschoss
-    F.box(s * (hw + 5.0) / 2 + s * 0.45, -D - 0.6, back + 0.12, hw - 5.0 + 0.95, D + 0.4, 0.14, PLATTE);
+    F.aussen(quads([
+      [[s * 5, -D - 0.6, back + 0.045], [s * (hw - 0.5), -D - 0.6, back + 0.045], [s * (hw + 1), -D + 2.5, back + 0.045], [s * 5, -D + 2.5, back + 0.045]],
+      [[s * 5, -D + 2.5, back + 0.045], [s * (hw + 1), -D + 2.5, back + 0.045], [s * (hw + 1), -0.2, back + 0.045], [s * 5, -0.2, back + 0.045]],
+      [[s * (hw + 0.4), -0.2, back + 0.045], [s * (hw + 1), -0.2, back + 0.045], [s * (hw + 1), 3.5, back + 0.045], [s * (hw + 0.72), 3.82, back + 0.045]]], PLATTE));
   }
   for (let z = zE + 3; z < back - 1; z += 4) for (const s of [-1, 1]) { leuchte(F, s * 3.4, dE(3.4) - 0.34, z, 0.2, 0.06, 2.4); F.glow(s * 3.4, dE(3.4) - 0.4, z); }
   // Vordach und Name über dem Portal
-  F.box(0, yT + 0.1, zE - 1.1, 6.4, 0.2, 2.3, GRAU);
+  F.box(0, yT + 0.1, zE - 1.1, 6.4, 0.18, 2.3, GRAU);
   F.box(0, yT + 0.08, zE - 2.26, 6.4, 0.06, 0.03, ROT);
   F.box(0, yT + 0.3, zE - 1.1, 6.2, 0.1, 2.1, '#fbfcfd');
   for (const s of [-1, 1]) { F.rod(s * 2.9, yT + 0.2, zE - 2.0, s * 2.9, yT + 1.9, zE - 0.05, 0.05, STAHL); leuchte(F, s * 1.6, yT + 0.05, zE - 1.1, 0.9, 0.05, 0.16); F.glow(s * 1.8, yT, zE - 1.2); }
@@ -952,7 +986,7 @@ export function gondelStation({ F, line, end, H, T, rot, drop, barrier, bench, b
       const [cx, cz] = quer ? [x + o, z] : [x, z + o];
       const [bx, bz] = quer ? [0.18, 0.8] : [0.8, 0.18];
       F.box(cx, E, cz, bx, 1.0, bz, '#aeb4ba', true);
-      F.box(cx, E + 1.0, cz, bx + 0.04, 0.05, bz + 0.04, '#23272c', true);
+      F.box(cx, E + 1.0, cz, bx + 0.04, 0.065, bz + 0.04, '#23272c', true);
       F.box(quer ? cx : cx - 0.41, E + 0.8, quer ? cz - 0.41 : cz, quer ? 0.05 : 0.02, 0.12, quer ? 0.02 : 0.05, '#35d05a');
       F.col(cx, cz, bx / 2, bz / 2, -0.3, E + 1.05, FURN);
       if (k < n) {
@@ -975,7 +1009,7 @@ export function gondelStation({ F, line, end, H, T, rot, drop, barrier, bench, b
       const za = zu + k * t;
       const letzte = k === nS - 1;
       const tief = letzte ? back - za : t;
-      F.box(x, yo - hub, za + tief / 2, b, hub, tief + 0.004, k % 2 ? '#6d747b' : '#7a8188', true);
+      F.box(x, yo - hub, za + tief / 2, b, hub, tief, k % 2 ? '#6d747b' : '#7a8188', true);
       F.box(x, yo - 0.004, za + 0.025, b, 0.01, 0.045, '#e0b020');
       for (const o of [-0.3, -0.1, 0.1, 0.3]) F.box(x + o, yo - 0.002, za + tief / 2, 0.05, 0.008, tief, '#596067');
       F.col(x, za + tief / 2, b / 2 + 0.02, tief / 2, -D - 1, yo, FURN);

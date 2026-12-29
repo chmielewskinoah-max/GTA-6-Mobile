@@ -203,6 +203,11 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Neue Liftstationen (0.86.0)**:
+  - Der Gondellift hat im Tal und auf dem Berg eine große Halle in Hellgrau und Dunkelgrau, vorne mit gefalteter Form.
+  - Im Tal liegt der Bahnsteig oben: hinauf geht es über eine gerade Treppe oder eine Rolltreppe (sie steht noch still). Oben auf dem Berg geht man ebenerdig auf die Piste.
+  - Beim Sessellift stecken Seil und Umlenkung in einer Haube auf zwei Pfeilern. Darunter steht man direkt im Schnee, daneben ein kleines Wärterhäuschen.
+  - Freistehende Schilder im ganzen Skigebiet sind jetzt richtige Tafeln mit Dicke.
 - **Lifte und Schneefahrzeuge (0.85.0)**:
   - **Rollen an den Liftstützen** liegen jetzt schräg am Seil an, jede Seite für sich (vorher alle waagerecht). Die Klemmen folgen dem Seil und greifen um die Rollen herum, Kabine und Sessel hängen darunter lotrecht
   - **Bergstationen**: Gondeln und Sessel fahren nicht mehr durch den Hang. Eine Stütze direkt vor der Station hebt das Seil über die Geländekante
@@ -821,6 +826,7 @@ js/terrain.js       Höhenfeld (Hügel, Schlucht, Wasser, Berge, Schneedecke) un
 js/roads.js         Landstraßen, Highway und Panoramastraße: Kurven, Höhenprofil, Brücken, Markierungen, Leitplanken
 js/outskirts.js     Vorstadt, Tankstelle, Diner, Bauernhof, Felder, Flugplatz, Windräder, Wälder
 js/lifts.js         Lifte: Seilführung, Stützen, Tal-/Bergstationen (Warteschlange, Drehkreuze, Kasse, Schilder), Kuppel-Fahrprofil, fahrende Kabinen/Sessel/Bügel, Reifenförderer, Türen und Bügel
+js/liftstation.js   Bau der Gondel- und Sesselstationen: Haube, Umlenkung, gefaltete Halle, Eingangshalle mit Treppe und Rolltreppe, Wärterhäuschen, Nachtlicht
 js/ski.js           Skigebiet: Planung der Lifte und Pisten, Pistenmarkierung, Skidorf (Häuser an der Dorfstraße, Gärten, Dorfplatz, Kapelle, Läden, Fußwege, Schneewälle), Almhütte, Gipfelrestaurant, Funpark, Aussichtspunkt, Abstellplätze der Pistenraupen und Schneemobile
 js/interiors.js     Begehbare Gebäude: Bausatz (Wände mit Türen/Fenstern, Decken, Treppen, Raum-Zonen, Aktionspunkte) und Diner, Terminal, Werkstatt/Autohaus, Tower, Hangars
 js/rooms.js         Innenräume in Stufen: beim Annähern aufbauen, drinnen verdeckte Außenwelt weglassen, abgeschlossene Räume (Wohnung)

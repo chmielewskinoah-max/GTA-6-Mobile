@@ -504,7 +504,15 @@ export function buildSki(scene, renderer, ctx) {
   /** Schild aus dem Atlas (beidseitig), Mitte (x, y, z), Blick nach face. */
   const signAt = (slot, x, y, z, face, w, h, both = true) => {
     const g = [atlas.quad(slot, w, h).rotateY(face)];
-    if (both) g.push(atlas.quad(slot, w, h).rotateY(face + Math.PI).translate(-Math.sin(face) * 0.02, 0, -Math.cos(face) * 0.02));
+    if (both) {
+      // frei stehende Schilder: richtige Tafel (6 cm) mit Rahmen, Schrift auf beiden Seiten
+      const o = 0.04;
+      const nx = Math.sin(face) * o;
+      const nz = Math.cos(face) * o;
+      g[0].translate(nx, 0, nz);
+      g.push(atlas.quad(slot, w, h).rotateY(face + Math.PI).translate(-nx, 0, -nz));
+      put(x, z, 'metal', metalMat, box(w + 0.08, h + 0.08, 0.06, '#2d3136').translate(0, -h / 2 - 0.04, 0).rotateY(face).translate(x, y, z));
+    }
     put(x, z, 'skiSigns', atlas.mat, mergeGeometries(g).translate(x, y, z));
   };
   const lampPost = (x, z, h = 4.2) => {
