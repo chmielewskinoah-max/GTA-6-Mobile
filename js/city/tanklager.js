@@ -1,4 +1,5 @@
 import { polyCollider } from '../polybox.js';
+import { dicht } from '../horizont.js';
 import { rgb } from './builder.js';
 import { wagenKit } from './fahrzeuge.js';
 import { STELLPLATZ } from './plan.js';
@@ -50,6 +51,7 @@ export function buildTanks(kit, T, S, Y) {
     for (let k = 1; k < 6; k++) T.drum('stahl', x, z, [[r + 0.012, Y + (h * k) / 6 - 0.02], [r + 0.012, Y + (h * k) / 6 + 0.02]], seg, tone(c, 0.84), NAH);
     T.drum('stahl', x, z, [[r, Y + h - 0.16], [r + 0.09, Y + h - 0.16], [r + 0.09, Y + h + 0.012], [r * 0.5, Y + h + r * 0.045], [0, Y + h + r * 0.09]], seg, tone(c, 0.95));
     colliders.push(polyCollider(Array.from({ length: 24 }, (_, i) => [x + (Math.cos((i / 24) * TAU) * r) / Math.cos(Math.PI / 24), z + (Math.sin((i / 24) * TAU) * r) / Math.cos(Math.PI / 24)]), Y - 1, Y + h + 0.02, { cam: true }));
+    dicht(Array.from({ length: 16 }, (_, i) => [x + Math.cos((i / 16) * TAU) * r * 0.99, z + Math.sin((i / 16) * TAU) * r * 0.99]), Y + h - 0.2);
     const dach = (px, pz) => { const q = Math.hypot(px - x, pz - z); return q > r ? null : Y + h + r * 0.09 * (1 - q / r); };
     colliders.push({ minX: x - r, maxX: x + r, minZ: z - r, maxZ: z + r, minY: Y + h - 0.2, maxY: Y + h + r * 0.09, solid: false, cam: false, roof: dach });
     // Rost- und Schmutzfahnen, Nummer nach Osten und Süden

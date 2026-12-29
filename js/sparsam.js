@@ -119,6 +119,8 @@ function schattenShader() {
  * Schattenbild am Stück: three.js darf wie immer durch die Szene gehen und Daten hochladen, das Zeichnen wird dabei
  * nur gemerkt und danach ohne Unterbrechung nachgeholt.
  */
+const _pv = new THREE.Matrix4();
+const _kegel = new THREE.Frustum();
 function amStueck(renderer, S) {
   const basis = S.render;
   const ziele = []; // Schattenkarten, die in diesem Bild neu gezeichnet werden
@@ -144,11 +146,16 @@ function amStueck(renderer, S) {
     const vorher = renderer.getRenderTarget();
     let z = -1;
     const weiter = (bis) => { while (z < bis) { renderer.setRenderTarget(ziele[++z]); renderer.clear(); } };
+    let kam = null;
     for (let i = 0; i < n; i++) {
       const e = liste[i];
       weiter(e.ziel);
       e.mat.side = e.side; // das Tiefen-Material wird geteilt
-      renderer.renderBufferDirect(e.cam, null, e.geo, e.mat, e.obj, e.group);
+      const p = e.obj.userData.portionen;
+      if (p) { // große Kacheln: nur die Teile im Bereich der Schattenkarte (portionen.js)
+        if (kam !== e.cam) { kam = e.cam; _kegel.setFromProjectionMatrix(_pv.multiplyMatrices(kam.projectionMatrix, kam.matrixWorldInverse)); }
+        p.imSchatten(renderer, _kegel.planes, () => renderer.renderBufferDirect(e.cam, null, e.geo, e.mat, e.obj, e.group));
+      } else renderer.renderBufferDirect(e.cam, null, e.geo, e.mat, e.obj, e.group);
       e.geo = e.obj = e.group = null;
     }
     weiter(ziele.length - 1);

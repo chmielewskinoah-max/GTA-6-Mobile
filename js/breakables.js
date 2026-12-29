@@ -96,10 +96,10 @@ export class Breakables {
     this.pieceGeos = new Map();
   }
 
-  /** Instanzierte Art anlegen (Geometrie mit Vertexfarben). colorable: Farbe je Instanz. */
-  kind(name, geo, { material = null, shadow = true, colorable = false } = {}) {
+  /** Instanzierte Art anlegen (Geometrie mit Vertexfarben). colorable: Farbe je Instanz, fern: einfache Form ab 60 m. */
+  kind(name, geo, { material = null, shadow = true, colorable = false, fern = null } = {}) {
     if (!this.kinds.has(name)) {
-      this.kinds.set(name, { geo, material: material || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }), shadow, colorable, mats: [], colors: [], mesh: null });
+      this.kinds.set(name, { geo, material: material || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }), shadow, colorable, fern, mats: [], colors: [], mesh: null });
     }
     return this.kinds.get(name);
   }
@@ -148,15 +148,16 @@ export class Breakables {
   build() {
     for (const k of this.kinds.values()) {
       if (!k.mats.length) continue;
-      if (this.pools && !k.colorable) {
+      if (this.pools) {
         // nur Teile im Bild zeichnen, kleine Sachen in der Ferne weglassen (instpool.js)
         k.geo.computeBoundingBox();
         const bb = k.geo.boundingBox;
         const cy = (bb.min.y + bb.max.y) / 2;
         const r = Math.max(Math.hypot(bb.max.x, bb.max.z), Math.hypot(bb.min.x, bb.min.z), Math.hypot(bb.max.x, bb.min.z), Math.hypot(bb.min.x, bb.max.z));
         const R = Math.hypot(r, (bb.max.y - bb.min.y) / 2);
-        k.mesh = this.pools.add({ n: k.mats.length, cy, r: R, far: R < 1.3 ? 280 : Infinity, parts: [{ hi: k.geo, mat: k.material, shadow: k.shadow }] });
+        k.mesh = this.pools.add({ n: k.mats.length, cy, r: R, far: R < 1.3 && !k.colorable ? 280 : Infinity, lod: k.fern ? 60 : 0, parts: [{ hi: k.geo, lo: k.fern, mat: k.material, shadow: k.shadow, colored: k.colorable }] });
         k.mats.forEach((m, i) => k.mesh.setMatrixAt(i, m));
+        if (k.colorable) k.colors.forEach((c, i) => k.mesh.setColorAt(i, _c.set(c ?? 0xffffff)));
         k.mats = null;
         continue;
       }

@@ -658,7 +658,7 @@ export class Traffic {
    * Am Bild ändert sich nichts: was außerhalb liegt, wäre ohnehin nicht zu sehen.
    */
   /** Detaillierte Autos: erst die im Bild, dann die, die nur einen Schatten ins Bild werfen können. */
-  cullHi(camera, F) {
+  cullHi(camera, F, H) {
     const cx = camera.position.x;
     const cz = camera.position.z;
     for (const t of this.types) {
@@ -676,8 +676,8 @@ export class Traffic {
         for (let s = 0; s < list.length; s++) {
           const o = s * 16;
           _sph.center.set(S.src[o + 12], S.src[o + 13] + 0.7, S.src[o + 14]);
-          const f = S.hidden[s] ? 0 : F.intersectsSphere(_sph) ? 2
-            : Math.hypot(_sph.center.x - cx, _sph.center.z - cz) < this.shadowRange && Math.abs(_sph.center.y - camera.position.y) < 250 ? 1 : 0;
+          const f = S.hidden[s] ? 0 : F.intersectsSphere(_sph) && !(H && H.kugel(_sph.center.x, _sph.center.y, _sph.center.z, _sph.radius)) ? 2
+            : Math.hypot(_sph.center.x - cx, _sph.center.z - cz) < this.shadowRange && Math.abs(_sph.center.y - camera.position.y) < 250 && (!H || this.sicht.wirft(_sph.center.x, _sph.center.y, _sph.center.z, _sph.radius)) ? 1 : 0;
           _flags.push(f);
         }
         for (let pass = 2; pass > 0; pass--) {
@@ -717,7 +717,7 @@ export class Traffic {
   }
 
   /** Fahrer: nur in der Nähe und im Bild (hinter Glas, klein – weiter weg nicht zu erkennen). */
-  cullDrivers(camera, F) {
+  cullDrivers(camera, F, H) {
     const S = this.driverStore;
     const im = this.driverTorso.instanceMatrix;
     const c0 = this.driverTorso.instanceColor;
@@ -728,7 +728,7 @@ export class Traffic {
       if (S.hidden[s]) continue;
       const o = s * 16;
       _sph.center.set(S.src[o + 12], S.src[o + 13] + 0.5, S.src[o + 14]);
-      if (_sph.center.distanceToSquared(camera.position) > this.driverRange * this.driverRange || !F.intersectsSphere(_sph)) continue;
+      if (_sph.center.distanceToSquared(camera.position) > this.driverRange * this.driverRange || !F.intersectsSphere(_sph) || (H && H.kugel(_sph.center.x, _sph.center.y, _sph.center.z, _sph.radius))) continue;
       for (let i = 0; i < 16; i++) im.array[k * 16 + i] = S.src[o + i];
       for (let i = 0; i < 3; i++) {
         c0.array[k * 3 + i] = this.driverCol[0][s * 3 + i];
@@ -754,6 +754,7 @@ export class Traffic {
     if (narrow) _pv.copy(narrow);
     else _pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     const F = this.cullFrustum.setFromProjectionMatrix(_pv);
+    const H = this.sicht?.horizont.aktiv ? this.sicht.horizont : null; // hinter Häusern (sicht.js)
     const ws = this.wheelStore;
     const wsrc = ws.src;
     const whid = ws.hidden;
@@ -777,7 +778,7 @@ export class Traffic {
         if (hidden[s]) continue;
         const o = s * 16;
         _sph.center.set(src[o + 12], src[o + 13] + 0.7, src[o + 14]);
-        if (!F.intersectsSphere(_sph)) continue;
+        if (!F.intersectsSphere(_sph) || (H && H.kugel(_sph.center.x, _sph.center.y, _sph.center.z, _sph.radius))) continue;
         if (_sph.center.distanceToSquared(camera.position) > far2) {
           for (let i = 0; i < 16; i++) fm.array[kf * 16 + i] = src[o + i];
           for (let i = 0; i < 3; i++) fc.array[kf * 3 + i] = col[s * 3 + i];
@@ -819,8 +820,8 @@ export class Traffic {
         ic.needsUpdate = true;
       }
     }
-    this.cullHi(camera, F);
-    this.cullDrivers(camera, F);
+    this.cullHi(camera, F, H);
+    this.cullDrivers(camera, F, H);
     this.wheels.count = kw;
     this.wheels.visible = kw > 0;
     if (kw) {

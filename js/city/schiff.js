@@ -2,6 +2,7 @@ import { SEA } from './plan.js';
 import { rgb } from './builder.js';
 import { railCollider } from './ground.js';
 import { polyCollider } from '../polybox.js';
+import { dichtKasten } from '../horizont.js';
 import { FARBE } from './hafenteile.js';
 import { CDZ, SCHIFF } from './hafenplan.js';
 
@@ -72,6 +73,7 @@ export function buildShip(kit, T, S, Y) {
   for (let i = 0; i < back.length - 1; i++) { const [u0, h0] = back[i]; const [u1, h1] = back[i + 1]; B.at(X(u0), CZ); T.flat('deck', [[X(u1), Z(-h1)], [X(u1), Z(h1)], [X(u0), Z(h0)], [X(u0), Z(-h0)]], BACK, DROT); }
   { const h = halb(BU, 1) + inn; B.at(X(BU), CZ); T.face('stahl', [X(BU), DECK, Z(-h)], [X(BU), DECK, Z(h)], [X(BU), BACK, Z(back[0][1])], [X(BU), BACK, Z(-back[0][1])], CREME); T.balken('stahl', [X(BU), BACK - 0.04, Z(-h)], [X(BU), BACK - 0.04, Z(h)], 0.1, 0.1, D); }
   const rand = (von, bis) => { const P = []; const us = [von]; for (let i = 0; i <= N; i++) { const u = stat(i, 1); if (u > von + 0.2 && u < bis - 0.2) us.push(u); } us.push(bis); for (const u of us) P.push([X(u), Z(-halb(u, 1))]); for (const u of [...us].reverse()) P.push([X(u), Z(halb(u, 1))]); return P; };
+  dichtKasten(X(-29), X(15), Z(-HB * 0.93), Z(HB * 0.93), DECK - 0.1); // Rumpf ohne Bug und Heck
   colliders.push(polyCollider(rand(-L, 41.6), Y0, DECK), polyCollider(rand(BU, 41.6), DECK, BACK));
   for (const side of [1, -1]) for (let i = 0; i < N; i += 1) { const u0 = stat(i, 1); const u1 = stat(i + 1, 1); if (side > 0 && offen(i)) continue; const y = u0 > BU - 0.5 ? BACK : DECK; railCollider(colliders, [X(u0), Z(side * Math.max(0.05, halb(u0, 1) - 0.06))], [X(u1), Z(side * Math.max(0.05, halb(u1, 1) - 0.06))], y, y, 1.14, { hw: 0.07 }); }
   railCollider(colliders, [X(-L) + 0.06, Z(-7.4)], [X(-L) + 0.06, Z(7.4)], DECK, DECK, 1.14, { hw: 0.07 });

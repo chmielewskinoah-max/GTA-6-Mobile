@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { imNebel, alsBoden, RAND } from './nebellicht.js';
+import { Sicht } from './sicht.js';
+import { Portionen } from './portionen.js';
 import { wetSurface } from './wet.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { teileEcken } from './sparsam.js';
@@ -180,6 +182,7 @@ export async function buildWorld(scene, renderer, weiter = async () => {}) {
   const brk = new Breakables(scene, instPools);
   const bales = new Bales(scene);
   const rooms = new Rooms(scene, renderer);
+  const sicht = new Sicht(scene, renderer); // Verdecktes und Fernes weglassen (sicht.js)
 
   const dashMat = new THREE.MeshStandardMaterial({ color: 0xe8b93a, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }); // gelbe Bodenmarkierung
   // ---------- Materialien ----------
@@ -484,6 +487,7 @@ export async function buildWorld(scene, renderer, weiter = async () => {}) {
         const q = geo.boundingBox;
         o.x0 = q.min.x; o.x1 = q.max.x; o.z0 = q.min.z; o.z1 = q.max.z;
       }
+      if (geo.index) sicht.kacheln.push(new Portionen(m));
       meshes.push(o);
     }
     return { city, net, plan, terrain, heightFn, colorFn, mapSurf, trees, meshes, lamps: roadParts.lamps, walks: [...roadParts.walks, ...out.walks], parking: [...out.parking, ...(city?.houses.live.cars || [])], interiors: out.interiors, gunShops: out.gunShops, update: out.update, kit: out.kit };
@@ -613,16 +617,13 @@ export async function buildWorld(scene, renderer, weiter = async () => {}) {
   for (const [kind, geo, headGeo2, height, out] of [[0, lampGeo, new THREE.BoxGeometry(0.26, 0.04, 0.5).translate(0, 5.78, 1.3), 6, 1.3], [1, lantern.pole, lantern.head, 4.3, 0], [2, kugeln.pole, kugeln.head, 4.4, 0]]) {
     const list = lampSpots.filter((q) => (q[4] || 0) === kind);
     if (!list.length) continue;
-    const poles = instPools.add({ n: list.length, cy: height / 2, r: height * 0.58, lod: 78, receive: false, parts: [{ hi: geo, lo: lampFar[kind], mat: kind === 2 ? gussMat : poleMat, shadow: true }] });
-    const heads = new THREE.InstancedMesh(headGeo2, headMat, list.length); // leuchtende Köpfe
-    scene.add(heads);
+    const poles = instPools.add({ n: list.length, cy: height / 2, r: height * 0.58, lod: 78, receive: false, parts: [{ hi: geo, lo: lampFar[kind], mat: kind === 2 ? gussMat : poleMat, shadow: true }, { hi: headGeo2, lo: kind === 2 ? kugeln.fern : headGeo2, mat: headMat }] }); // Mast und leuchtender Kopf
     const piece = paintGeo(geo.clone(), kind === 2 ? '#2b5a53' : '#3a3d42'); // Laternen brechen ab, wenn ein Auto schnell genug dagegen fährt
     list.forEach(([x, z, rot, y], i) => {
       dummy.position.set(x, y, z);
       dummy.rotation.y = rot;
       dummy.updateMatrix();
       poles.setMatrixAt(i, dummy.matrix);
-      heads.setMatrixAt(i, dummy.matrix);
       const col = { minX: x - 0.15, maxX: x + 0.15, minZ: z - 0.15, maxZ: z + 0.15, minY: y - 1, maxY: y + height, cam: false, camPush: true };
       colliders.push(col);
       // Bodenpunkt unter dem Lampenkopf; an Hängen liegt der Lichtfleck in der Neigung des Bodens
@@ -640,7 +641,7 @@ export async function buildWorld(scene, renderer, weiter = async () => {}) {
       dummy.rotation.set(0, 0, 0);
       brk.add({
         type: 'lamp', x, z, y, rot, hl: 0.15, hw: 0.15, h: height, thr: 8, mass: 140, metal: true,
-        refs: [[poles, i], [heads, i], [pools, poolN]], piece, col,
+        refs: [[poles, i], [pools, poolN]], piece, col,
       }, colliders);
       poolN++;
     });
@@ -826,6 +827,7 @@ export async function buildWorld(scene, renderer, weiter = async () => {}) {
     return wl === null || y > wl + 0.3 ? 0 : Math.max(0, wl - groundHeightAt(x, z, y));
   }
 
+  sicht.horizont.fertig(); // Häuser, Hallen und Container als Sichtblocker
   brk.build();
   bales.init({ groundHeightAt, waterDepthAt, resolveCollisions });
   bales.build();
@@ -1428,6 +1430,7 @@ export async function buildWorld(scene, renderer, weiter = async () => {}) {
   function setViewDistance(d) {
     viewDist = d;
     instPools.fern = d + RAND;
+    sicht.fern = d + BODEN_VOR + 20; // etwas hinter dem Rand des Bodens
     instPools.force = true;
     visTimer = 0;
   }
@@ -1488,12 +1491,14 @@ export async function buildWorld(scene, renderer, weiter = async () => {}) {
     preRender(cam) {
       sightsLive.boote.bild(cam); // vor rooms: das blendet drinnen wieder aus
       const narrow = rooms.preRender(cam);
-      if (rooms.inside?.detached) return null;
-      instPools.cull(cam, narrow, rooms.sealed);
+      if (rooms.inside?.detached) { sicht.nach(); return null; }
+      sicht.vor(cam);
+      instPools.cull(cam, narrow, rooms.sealed, sicht.horizont.aktiv ? sicht : null);
       return narrow;
     },
     cityGuard: outer.city.guard, // Fassadenbilder nach einem Grafik-Neustart (city/facade.js)
-    postRender: () => rooms.postRender(),
+    postRender() { sicht.nach(); rooms.postRender(); },
+    sicht,
     setViewDistance,
     setDetail,
     groundCover,

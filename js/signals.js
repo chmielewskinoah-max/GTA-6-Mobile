@@ -46,6 +46,7 @@ export class TrafficSignals {
     const poleKind = brk.kind('signalPole', poleGeo);
     this.lensKind = brk.kind('signalLens', lensGeo, {
       material: new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), shadow: false, colorable: true,
+      fern: paintGeo(new THREE.CircleGeometry(0.105, 8).translate(0, 0, 0.015), '#ffffff'),
     });
     this.pieceGeo = poleGeo;
     const m = new THREE.Matrix4();

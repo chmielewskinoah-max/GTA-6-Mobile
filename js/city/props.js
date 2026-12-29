@@ -127,6 +127,6 @@ export function pierLantern() {
     G.push(new THREE.TubeGeometry(bogen, 6, 0.026, 5), c(0.1, 0.05, 0.09, 3.4, 8, s * 0.56));
     G.push(new THREE.TorusGeometry(0.11, 0.018, 4, 8).translate(s * 0.2, 3.3, 0));
   }
-  const kugel = (x, y, r) => new THREE.SphereGeometry(r, 10, 7).translate(x, y, 0);
-  return { pole: mergeGeometries(G.map((g) => (g.index ? g.toNonIndexed() : g))), head: mergeGeometries([kugel(0, 4.08, 0.2), kugel(-0.56, 3.65, 0.17), kugel(0.56, 3.65, 0.17)]) };
+  const kugel = (x, y, r, n = 10, m = 7) => new THREE.SphereGeometry(r, n, m).translate(x, y, 0);
+  return { pole: mergeGeometries(G.map((g) => (g.index ? g.toNonIndexed() : g))), head: mergeGeometries([kugel(0, 4.08, 0.2), kugel(-0.56, 3.65, 0.17), kugel(0.56, 3.65, 0.17)]), fern: mergeGeometries([kugel(0, 4.08, 0.2, 6, 4), kugel(-0.56, 3.65, 0.17, 6, 4), kugel(0.56, 3.65, 0.17, 6, 4)]) };
 }

@@ -1,4 +1,5 @@
 import { rgb } from './builder.js';
+import { dichtKasten } from '../horizont.js';
 import { wagenKit } from './fahrzeuge.js';
 import { FARBE } from './hafenteile.js';
 import { HALLE } from './hafenplan.js';
@@ -31,7 +32,7 @@ export function buildStore(kit, T, S, g, Y) {
   const FZ = [356, 362.4, 368.8, 375.2, 381.6, 388]; const FB = 2.3; // Fenster in den Längswänden
   for (const [x, s] of [[x0, -1], [x1, 1]]) {
     const n = [s, 0];
-    if (s < 0) wand(x, x, z0, z1, 0, FY[0], n);
+    if (s < 0) { wand(x, x, z0, z1, 0, FY[0], n); dichtKasten(x - 0.1, x + 0.1, z0, z1, Y + FY[0] - 0.05); }
     else { wand(x, x, z0, z1, 0, LH[0], n); wand(x, x, z0, z1, LH[1], FY[0], n); let p = z0; for (const t of LADE) { wand(x, x, p, t - LB, LH[0], LH[1], n); p = t + LB; } wand(x, x, p, z1, LH[0], LH[1], n); }
     wand(x, x, z0, z1, FY[1], H, n); let p = z0; for (const f of FZ) { wand(x, x, p, f - FB, FY[0], FY[1], n); p = f + FB; } wand(x, x, p, z1, FY[0], FY[1], n);
     for (const f of FZ) { B.at(x, f); const G = rgb('#a9c0c6'); for (const [a, b] of [[f - FB, f + FB], [f + FB, f - FB]]) B.quad('hX', [x, Y + FY[0], a], [x, Y + FY[0], b], [x, Y + FY[1], b], [x, Y + FY[1], a], G); for (const o of [-1, -0.5, 0, 0.5, 1]) box('stahl', x, f + o * (FB - 0.03), 0.14, 0.07, FY[0], FY[1], FARBE.eisen, NAH); for (const y of FY) box('stahl', x, f, 0.32, 2 * FB + 0.1, y - 0.05, y + 0.03, FARBE.eisen); }

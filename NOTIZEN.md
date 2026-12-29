@@ -1178,6 +1178,17 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 
 - Fallschaden (`landed()` in `js/survival.js`): Faktor 1,5 statt 3, Schwelle bleibt 13 m/s. Skistürze laufen über `ev.hurt` aus `js/skiing.js` und sind nicht betroffen.
 
+## 0.79.0: Verdecktes weglassen
+
+- **`js/horizont.js`**: Sichtblocker sind senkrechte Klötze bis in den Boden. Anmelden beim Bauen mit `dicht(P, y)` (Grundriss, Oberkante) oder `dichtKasten(x0, x1, z0, z1, y)`; `world.js` ruft einmal `horizont.fertig()`. Bisher: Häuser (`houses.js`), Lagerhallen (`harbor.js`), feste Containerstapel (`terminal.js`), Schiffsrumpf ohne Bug und Heck, Tanks, Westwand der begehbaren Halle. **Nie anmelden:** alles mit Durchblick oder offenen Toren und alles, was sich bewegt. Werden Container später beweglich, muss ihr Kasten hier wieder heraus.
+- Je Strahl eine Treppe [Entfernung, Steigung]; `kugel(x, y, z, r)` und `kasten(…)` sagen, ob etwas ganz verdeckt ist. Gilt nur zwischen `world.preRender` und `postRender`. Kamera in einem Haus: nichts wird weggelassen; dichter als 35 cm vor einer Wand: dieses Haus zählt nicht (die Kamera schneidet die Wand an).
+- **`js/portionen.js`**: sortiert die Dreiecke einer Kachel nach Lage (etwa 900 je Portion, nicht feiner als 14 m). Es bleibt ein Netz, gezeichnet wird in Strecken (`drawRange` und weitere `gl.drawElements` in `onAfterRender`).
+- **`js/sicht.js`**: versteckte Netze bekommen `layers.mask = 2` (nur Schattenbild) oder 0, Gruppen werden unsichtbar; `nach()` stellt alles zurück. `wirft()` prüft, ob ein Schatten im Bild landen könnte. Umkreis einer Gruppe: bei `InstancedMesh` die Hülle aller Teile (sonst fehlt das Riesenrad); Gruppen mit einzeln bewegten Teilen bleiben immer im Bild.
+- In Innenräumen gilt für einzelne Dinge der volle Blick der Kamera, nicht der enge durch die Tür (sonst fehlen Schilder und Schränke im Raum).
+- `instpool.js`: verdeckte Instanzen stehen in `zu` und werden in jedem Bild geprüft, damit nichts zu spät auftaucht.
+- Bewegte Dinge: vor der Prüfung wird ihre Lage neu berechnet (`updateWorldMatrix`), sonst fehlt eine neu auftauchende Person ein Bild lang.
+- Geprüft: über 600 zufällige Blicke (Stadt, Hafen, Umland, von oben, Skigebiet, Flughafen, Nacht mit Regen) und alle 15 Innenräume mit und ohne Filter. Übrig bleiben einzelne Funkelpunkte, die vorher durch Fugen in den Wänden schienen und jetzt fehlen.
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

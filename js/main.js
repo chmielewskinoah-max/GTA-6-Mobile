@@ -69,7 +69,7 @@ import { abbruch, breathe, fuelle, geladen, merke, schritt } from './ladebalken.
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.78.4 · Weiche Landung';
+const VERSION = '0.79.0 · Nur was man sieht';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}${abbruch ? ` · Neustart nach Abbruch bei ${Math.round(abbruch.p * 100)} %` : ''}`;
 
@@ -155,6 +155,8 @@ const npcs = new NpcManager(scene, world);
 const fx = new Effects(scene, world, renderer, camera);
 fx.warmUp();
 const traffic = new Traffic(scene, world, fx);
+traffic.sicht = world.sicht;
+world.sicht.sonne = sun;
 const carCtl = new CarController({ scene, world, player, traffic, npcs, tpCam, controls });
 // Schneemobile und Pistenraupen im Skigebiet
 const rides = new Rides({ scene, world, traffic, npcs });
@@ -240,6 +242,7 @@ settings.watch('shadows', (v) => gfx.setShadows(v));
 settings.watch('detail', (v) => gfx.setDetail(v));
 settings.watch('effects', (v) => gfx.setEffects(v));
 settings.watch('groundCover', (v) => gfx.setGroundCover(v));
+settings.watch('verdeckt', (v) => { world.sicht.an = v === 'on'; world.instPools.force = true; });
 settings.watch('frameCap', (v) => gfx.setFrameCap(v === '30' ? 30 : v === '60' ? 60 : 0));
 {
   // Voreinstellungen: setzen mehrere Regler; markiert ist die, die gerade genau passt

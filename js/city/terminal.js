@@ -1,4 +1,5 @@
 import { rgb } from './builder.js';
+import { dichtKasten } from '../horizont.js';
 import { wagenKit } from './fahrzeuge.js';
 import { FARBE } from './hafenteile.js';
 import { CDX, CDZ, TOR, ZAUN } from './hafenplan.js';
@@ -13,7 +14,7 @@ export function buildTerminal(kit, T, Y) {
   const { hit, lokal, melde, stapler, palette } = wagenKit(kit, T, Y);
 
   // ---------------------------------------------------------- Containerlager
-  const slot = (x, z, n) => { for (let i = 0; i < n; i++) T.container(x, z, true, Y + i * 2.6); if (n) hit(x - 1.22, x + 1.22, z - 6.05, z + 6.05, Y - 1, Y + n * 2.6 - 0.02); };
+  const slot = (x, z, n) => { for (let i = 0; i < n; i++) T.container(x, z, true, Y + i * 2.6); if (n) hit(x - 1.22, x + 1.22, z - 6.05, z + 6.05, Y - 1, Y + n * 2.6 - 0.02); if (n) dichtKasten(x - 1.22, x + 1.22, z - 6.09, z + 6.09, Y + n * 2.6 - 0.02); };
   const strich = (x0, z0, x1, z1, w = 0.12) => { B.at((x0 + x1) / 2, (z0 + z1) / 2); const v = Math.abs(z1 - z0) > Math.abs(x1 - x0); T.flat('beton', v ? [[x0 - w / 2, z0], [x0 + w / 2, z0], [x1 + w / 2, z1], [x1 - w / 2, z1]] : [[x0, z0 - w / 2], [x1, z0 - w / 2], [x1, z0 + w / 2], [x0, z0 + w / 2]], Y + 0.015, FARBE.weiss, { key: 'hB', turn: v }); };
   // je zwei Reihen nördlich und südlich der Quergasse zum Containerpier
   const HOCH = { A: [[2, 3, 1], [3, 3, 2], [3, 2, 1], [2, 2, 1]], B: [[1, 2], [2, 3], [2, 1], null] };
@@ -29,7 +30,7 @@ export function buildTerminal(kit, T, Y) {
     B.at(586, z); T.decal('zB', [585.5, Y + 0.02, z + 0.5], [0, 0, -1], [-1, 0, 0], 0.72, 1.1, FARBE.weiss); T.number(k + 1, [585.5, Y + 0.02, z - 0.35], [0, 0, -1], [-1, 0, 0], 1.1, FARBE.weiss);
   }
   // Containerpier: zwei Reihen zwischen den Kranschienen
-  [[612, 2, 3], [625, 1, 2], [650.4, 2, 1], [663.4, 1, 2], [681.4, 2, 2]].map(([x, a, b]) => [x + CDX, a, b]).forEach(([x, a, b]) => [[410.2 + CDZ, a], [412.8 + CDZ, b]].forEach(([z, n]) => { for (let i = 0; i < n; i++) T.container(x, z, false, Y + i * 2.6); hit(x - 6.05, x + 6.05, z - 1.22, z + 1.22, Y - 1, Y + n * 2.6 - 0.02); }));
+  [[612, 2, 3], [625, 1, 2], [650.4, 2, 1], [663.4, 1, 2], [681.4, 2, 2]].map(([x, a, b]) => [x + CDX, a, b]).forEach(([x, a, b]) => [[410.2 + CDZ, a], [412.8 + CDZ, b]].forEach(([z, n]) => { for (let i = 0; i < n; i++) T.container(x, z, false, Y + i * 2.6); hit(x - 6.05, x + 6.05, z - 1.22, z + 1.22, Y - 1, Y + n * 2.6 - 0.02); dichtKasten(x - 6.09, x + 6.09, z - 1.22, z + 1.22, Y + n * 2.6 - 0.02); }));
 
   heber(496.6); // arbeitet zwischen A4 und dem freien Platz B4, die Quergasse bleibt offen
   sattelzug(629.6 + CDX, 401.4 + CDZ, [1, 0]);

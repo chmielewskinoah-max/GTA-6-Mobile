@@ -1,5 +1,6 @@
 import { mulberry32 } from '../textures.js';
 import { polyCollider } from '../polybox.js';
+import { dicht } from '../horizont.js';
 import { BLOCKS, CURB } from './plan.js';
 import { inPoly, polyArea } from './graph.js';
 import { Builder, shrink, rgb, L, G } from './builder.js';
@@ -175,6 +176,7 @@ export async function buildHouses({ bag, colliders, H, put, mats, beacons, villa
     if (o.balcony) balconies(P, kind, y1, o);
     if (o.erker) erker(P, kind, y1, o, s);
     colliders.push(polyCollider(P, lo - 1, roofFn ? y2 : top, roofFn ? { roof: roofFn } : {}));
+    dicht(P, y2);
     return { y, y1, y2, top };
   }
 
@@ -588,6 +590,7 @@ export async function buildHouses({ bag, colliders, H, put, mats, beacons, villa
         B.ledge(P, y1 - 0.3, 0.8, 0.35, o.trim);
         B.cap(P, y1 + 0.45);
         solid(P, i ? y0 : y - 8, y1 + 0.5);
+        dicht(P, y1);
         y0 = y1 + 0.45; a *= 0.78; b *= 0.78;
       });
       B.cyl(cx, cz, a * 0.42, 0.9, y0, y0 + 9, 8, tone(o.trim, 0.9), 'hP', false);
@@ -599,6 +602,7 @@ export async function buildHouses({ bag, colliders, H, put, mats, beacons, villa
       const P = rect(cx, cz, w, d, rot);
       const y1 = prism(P, y, floors, o);
       solid(P, y - 8, y1 + 1.3);
+      dicht(P, y1);
       crown(P, y1, o, chance(0.5) ? rnd(6, 14) : 0);
       // senkrechte Rippen an den Schmalseiten
       for (const s of [-1, 1]) { const c = Math.cos(rot); const n = Math.sin(rot); B.box(cx + c * s * (w / 2 + 0.25), cz + n * s * (w / 2 + 0.25), -n, c, 2.4, 0.5, y, y1 + 3, o.trim, 'hP'); }
@@ -609,6 +613,7 @@ export async function buildHouses({ bag, colliders, H, put, mats, beacons, villa
       const P = ngon(cx, cz, w / 2, 14, rot);
       const y1 = prism(P, y, floors, { ...o, corner: 'zu0' });
       solid(P, y - 8, y1 + 1.3);
+      dicht(P, y1);
       for (let f = 6; f < floors; f += 6) B.ledge(P, y + f * 3 - 0.15, 0.3, 0.5, o.trim);
       const Q = ngon(cx, cz, w / 2 + 0.9, 14, rot);
       B.ledge(P, y1 - 0.2, 1, 0.9, o.trim);
@@ -628,6 +633,7 @@ export async function buildHouses({ bag, colliders, H, put, mats, beacons, villa
         const y1 = y0 + f * 3;
         for (let e = 0; e < 8; e++) { const a = P[e]; const b = P[(e + 1) % 8]; const l = Math.hypot(P[e][0] - b[0], P[e][1] - b[1]); void a; B.skin(P[e], b, y0, T[e], T[(e + 1) % 8], y1, { layer: L[o.up], kind: 1, tint: o.tint, seed: s, n: Math.max(1, Math.round((e % 2 ? 4.2 : l) / 3)) }, v0); }
         solid(P, i ? y0 : y - 8, y1);
+        dicht(T, y1);
         P = T; y0 = y1;
       }
       const m = y0 + 11;
@@ -648,6 +654,7 @@ export async function buildHouses({ bag, colliders, H, put, mats, beacons, villa
       }
       const y1 = y + N * per * 3;
       solid(ngon(cx, cz, w / 2 + 0.8, 12), y - 8, y1 + 1);
+      dicht(ngon(cx, cz, Math.min(w, d) / 2 - 0.1, 12), y1);
       crown(oct(cx, cz, w - 1, d - 1, rot + N * 0.045, 2.4), y1, o, 14);
     },
     /** zwei Scheiben mit Himmelsbrücke */

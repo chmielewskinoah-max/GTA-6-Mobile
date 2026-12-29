@@ -231,6 +231,18 @@ export const SETTINGS = [
     perf: { impact: 3, load: 'GPU + CPU', text: 'Im Umland ≈ 65.000 (Nah) bzw. ≈ 140.000 (Weit) zusätzliche kleine Dreiecke – gemessen ≈ +35 % bzw. +50 % Grafikzeit; in der Stadt nur in den Parks, kostet dort kaum etwas. Dazu beim Fahren etwas Prozessorzeit für neue Flächen (in kleinen Portionen, höchstens ≈ 2,5 ms pro Bild).' },
   },
   {
+    id: 'verdeckt',
+    label: 'Verdecktes weglassen',
+    hint: 'Was ganz hinter Häusern steckt, wird nicht gezeichnet. Am Bild ändert sich dadurch nichts. Zum Vergleichen ausschalten und auf den FPS-Zähler schauen.',
+    type: 'choice',
+    options: [
+      { value: 'off', label: 'Aus' },
+      { value: 'on', label: 'An' },
+    ],
+    default: 'on',
+    perf: { impact: 2, load: 'GPU + CPU', text: 'Gemessen in Stadt und Hafen: „An“ zeichnet im Schnitt etwa 55 % weniger Dreiecke mit etwa 35–40 % weniger Aufrufen. Am Berg und im Umland kaum Unterschied.' },
+  },
+  {
     id: 'viewDistance',
     label: 'Sichtweite',
     hint: 'Wie weit man ins Umland sieht (dahinter Dunst).',

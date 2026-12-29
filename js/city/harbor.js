@@ -1,6 +1,7 @@
 import { BLOCKS, CURB, SEA, slabHeight } from './plan.js';
 import { shrink, rgb, L, G } from './builder.js';
 import { polyCollider } from '../polybox.js';
+import { dicht } from '../horizont.js';
 import { addLadder } from '../leitern.js';
 import { hafenKit, FARBE } from './hafenteile.js';
 import { stegKit } from './stege.js';
@@ -78,6 +79,7 @@ function warehouse({ B, solid, out }, gy, x, z, w, d, t, rot) {
   const y = Math.max(...P.map((p) => gy(p[0], p[1]))) + 0.02; B.at(x, z);
   for (let i = 0; i < 4; i++) { const p = P[i]; const q = P[(i + 1) % 4]; const lo = Math.min(gy(p[0], p[1]), gy(q[0], q[1])) - 0.6; B.wall(p, q, lo, y, { layer: G.stein[0], off: G.stein[1], tint: STEIN, plain: true, seed: 1 }); B.wall(p, q, y, y + 4.5, { layer: G.tor[0], off: G.tor[1], tint: rgb(t), seed: 7 + i, kind: 0 }); B.wall(p, q, y + 4.5, y + 7.5, { layer: L.loft, tint: rgb(t), seed: 9 + i, off: -1 }); }
   B.gable(P, y + 7.5, 3.4, rgb('#6f6a64'), rgb(t), { over: 0.5, side: 0.4 }); solid(P, y - 3, y + 7.5, { roof: (px, pz) => y + 7.5 + Math.max(0, 3.4 * (1 - Math.abs(rot ? px - x : pz - z) / (w / 2))) });
+  dicht(P, y + 7.5);
   out.doors.push([P[0][0], P[0][1], y]);
 }
 

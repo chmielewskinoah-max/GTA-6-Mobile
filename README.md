@@ -15,6 +15,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 - **Drahtzäune, Tore und Schranken zum Umfahren** (seit 0.64.0): am Hafen und am Flugplatz. Jedes Zaunfeld reißt einzeln ab und fliegt scheppernd davon, das Auto wird etwas langsamer. Ist man eine Weile weit genug weg, steht alles wieder
 - **Villenhügel** (überarbeitet in 0.78.0): gepflasterte Einfahrten mit Randsteinen, die genau am Gehweg anschließen, an Abhängen mit Mauer und Brüstung
 - **Flussbrücken** (überarbeitet in 0.78.0): Mauern und Geländer enden an gemauerten Pfeilern, die Ufergeländer schließen lückenlos an
+- **Verdecktes wird weggelassen** (seit 0.79.0): Was ganz hinter Häusern, Hallen oder Containern steckt, wird nicht gezeichnet. Das Bild bleibt gleich, die Grafikkarte hat in der Stadt weniger als die Hälfte zu tun. Schalter: Grafik → Details → „Verdecktes weglassen“
 - **Menü mit Reitern** (seit 0.77.0): Start, Spiel, Grafik, Steuerung, Ton & Anzeige; Grafikstufen stellen alles auf einmal um
 - **Seebrücke** (0.73.0–0.76.0 komplett neu gebaut): 190 m langer Holzsteg im Stil alter Seebäder mit Eingangsbogen, Laternen und Lichterketten, Treppen zum Strand und Angelsteg. Autos dürfen hinauf
   - **Riesenrad zum Mitfahren** (seit 0.74.0): rund 60 m hoch, 24 Gondeln, Blick von außen oder aus der Gondel, nachts wechselnde Lichtspiele
@@ -200,6 +201,13 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Nur was man sieht (0.79.0)** – weniger Arbeit für die Grafikkarte bei gleichem Bild:
+  - Was **ganz hinter Häusern, Hallen, Tanks oder Containern** liegt, wird nicht mehr gezeichnet: Gebäude, Bäume, Laternen, Autos und Möbel dahinter. Kommt etwas hinter einer Ecke hervor, ist es im selben Bild da
+  - Die großen **Kacheln von Stadt und Hafen** sind in 1930 kleine Portionen geteilt. Ist nur eine Ecke im Bild, wird auch nur diese gezeichnet
+  - **Schatten** bleiben. Weggelassen werden nur Schatten, die im Bild gar nicht zu sehen wären
+  - Ampellichter und Laternenköpfe der ganzen Stadt sowie die Skilifte hinter dem Dunst wurden bisher immer mitgezeichnet, jetzt nur noch in Sichtweite
+  - Gemessen: in der Stadt im Schnitt 861.000 → 394.000 Dreiecke je Bild und 317 → 193 Zeichenaufrufe, am Hafen 1.062.000 → 459.000 und 260 → 171. Im freien Umland und am Berg ändert sich wenig, dort steht kaum etwas im Weg
+  - Neuer Schalter **Grafik → Details → „Verdecktes weglassen“** (An/Aus) zum Vergleichen mit dem FPS-Zähler
 - **Weiche Landung (0.78.4)** – Der Fallschaden zu Fuß ist halbiert. Bis etwa 3 m passiert weiterhin nichts, tödlich wird es mit voller Gesundheit erst ab rund 16 m statt vorher gut 10 m. Stürze beim Skifahren sind unverändert
 - **Krantreppe (0.78.3)** – Aufgang zu den beiden Containerbrücken:
   - Vor der untersten Stufe steht kein Pfeiler mehr. Die vorderen Pfeiler stehen seitlich neben den Läufen, die Absätze liegen auf Kragarmen mit Streben und sind am Kranbein befestigt
@@ -840,6 +848,9 @@ js/explore.js       Erkundung: welche 25-m-Zellen schon gesehen wurden, Speicher
 js/fps.js           FPS-Anzeige (Bilder pro Sekunde, auf Wunsch mit Bildzeit und Prozessorzeit)
 js/ladebalken.js    Ladebildschirm: Balken, Atempausen beim Bauen, Merker für abgebrochene Starts
 js/sparsam.js       Schneller zeichnen bei gleichem Bild: Figuren, Schattenkarte, gemeinsame Eckpunkte (wichtig für iPad und iPhone)
+js/sicht.js         Verdecktes weglassen: blendet vor jedem Bild aus, was man nicht sieht, und danach wieder ein
+js/horizont.js      Häuser, Hallen und Container als Sichtblocker: 2048 Strahlen rund um die Kamera
+js/portionen.js     Große Netze in kleine Portionen teilen und nur die sichtbaren zeichnen
 js/graphics.js      Grafik-Einstellungen: Auflösung (auch automatisch), Schatten, Detailgrad, Effekte, Bildratenbegrenzung, Voreinstellungen
 js/marks.js         Reifenspuren als durchgehende Bänder (Drift, Schnee)
 js/groundcover.js   Gras & Pflanzen: Grasbüschel, Blumen, Steine, Büsche rund um die Kamera (Instanzen, Wind, weiches Ausblenden)

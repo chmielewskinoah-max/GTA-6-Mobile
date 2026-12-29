@@ -48,14 +48,15 @@ export class InstPools {
   }
 
   /** sealed: in einem Raum ohne Fensterblick – nur noch Schatten, die hineinfallen könnten. */
-  cull(cam, narrow = null, sealed = false) {
-    if (sealed !== this.sealed) this.force = true;
+  cull(cam, narrow = null, sealed = false, sicht = null) {
+    if (sealed !== this.sealed || !sicht !== !this.sicht) this.force = true;
     this.sealed = sealed;
+    this.sicht = sicht; // was hinter Häusern liegt (sicht.js)
     const q = cam.quaternion;
     const c = Math.abs(this.quat.x * q.x + this.quat.y * q.y + this.quat.z * q.z + this.quat.w * q.w);
     const still = !narrow && !this.narrow && !this.force && c > TURN && this.pos.distanceToSquared(cam.position) < MOVE * MOVE && Math.abs(cam.fov - this.fov) < 1;
     if (still) {
-      for (const P of this.list) if (P.dirty) P.pack(this, narrow);
+      for (const P of this.list) if (P.dirty || (sicht && P.frei(sicht.horizont))) P.pack(this, narrow);
       return;
     }
     this.force = false;
@@ -88,6 +89,8 @@ class Pool {
     // breakables.js setzt nach setMatrixAt nur instanceMatrix.needsUpdate – hier: neu packen
     const self = this;
     this.instanceMatrix = { set needsUpdate(v) { self.dirty = true; } };
+    this.instanceColor = this.instanceMatrix;
+    this.zu = [];            // Instanzen im Bild, aber hinter Häusern
     const mk = (geo, p, shadow) => {
       const m = new THREE.InstancedMesh(teileEcken(geo, true), p.mat, n);
       m.castShadow = shadow;
@@ -141,9 +144,18 @@ class Pool {
     this.dirty = true;
   }
 
+  /** Ist eine der verdeckten Instanzen hinter ihrem Haus hervorgekommen? */
+  frei(H) {
+    const s = this.sph;
+    for (const i of this.zu) if (!H.kugel(s[i * 4], s[i * 4 + 1], s[i * 4 + 2], s[i * 4 + 3])) return true;
+    return false;
+  }
+
   /** Sichtbare Instanzen nach vorne packen. */
   pack(O, narrow) {
     this.dirty = false;
+    const H = O.sicht?.horizont;
+    this.zu.length = 0;
     const { src, on, sph, n, hi, lo, xs } = this;
     const pl = _F.planes;
     const cx = O.pos.x;
@@ -177,11 +189,12 @@ class Pool {
         const q = pl[p];
         if (q.normal.x * x + q.normal.y * y + q.normal.z * z + q.constant < -r) vis = false;
       }
+      if (vis && H && H.kugel(x, y, z, sph[o + 3])) { vis = false; this.zu.push(i); }
       if (vis) {
         if (d < lod) copy(src, i, A.array, kh, this.col, ca, kh++);
         else if (d < lod2) copy(src, i, B.array, kl, this.col, cb, kl++);
         else copy(src, i, C.array, kx, this.col, cc, kx++);
-      } else if (d < sr) _late[later++] = i;
+      } else if (d < sr && (!H || O.sealed || O.sicht.wirft(x, y, z, sph[o + 3], MOVE * 2 + d * SLACK))) _late[later++] = i;
     }
     const seen = kh;
     for (let q = 0; q < later; q++) copy(src, _late[q], A.array, kh, this.col, ca, kh++);

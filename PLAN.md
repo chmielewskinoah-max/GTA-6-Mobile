@@ -9,7 +9,7 @@ Bleibt eine Frage offen, gilt der **Vorschlag**.
 
 Startsignal: „Go für Punkt 1, danach Nachtstimmung“ (ab 10 Uhr, wenn das Kontingent zurückgesetzt ist)
 
-### 1. Verdecktes nicht mehr zeichnen (Version 0.79)
+### 1. Verdecktes nicht mehr zeichnen (Version 0.79) – fertig, wartet auf deinen Test
 
 - Was ganz hinter Häusern oder Containern steckt, wird weggelassen. Schatten bleiben erhalten, nichts darf sichtbar aufploppen
 - Große Kacheln im Hafen feiner aufteilen, damit nicht alles gezeichnet wird, nur weil eine Ecke im Bild ist
