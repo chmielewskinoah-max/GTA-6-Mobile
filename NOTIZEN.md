@@ -1271,6 +1271,15 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - **Fensterblick** (`CityView`): Kantenlänge = 1,7 × Leinwandhöhe (höchstens 2560), in Stücken mit `setViewOffset` gezeichnet und mit `copyTexSubImage2D` kopiert. Drei Bilder Abstand je Stück beim Erneuern.
 - **Teleskop**: ist ein weiterer Platz in `fernrohr.plaetze` mit `auge` = Aufnahmepunkt vor dem Hochhaus. Die Kamera steht dort wirklich draußen, der Raum ist solange ausgeblendet (`zurueck()` holt ihn sofort wieder).
 
+## 0.85.0: Lifte und Schneefahrzeuge
+
+- **Stützen** (`towerGeo`): `wT`/`wB` = Seilneigung auf Tal- und Bergseite, kommt aus `layoutLift` (`lift.towers`). Jede Hälfte der Rollenbatterie kippt für sich.
+- **Vorstütze**: `T.front` = Abstand vor der Bergstation, `T.reach` = so weit reicht das Fahrzeug unter das Seil, `T.over` = Luft darunter. `layoutLift` plant die Strecke bis zu dieser Stütze (`sE`, `hE`) statt bis zur Station. Sie steht bewusst nicht mitten auf den Pisten 1, 4 und 5.
+- **Pendeln** (`LiftLine.buildSwing`): Da alle Fahrzeuge demselben Zeitplan folgen, gibt es eine Tabelle über die Fahrzeit, kein Zustand je Fahrzeug. `T.swing` = größter Ausschlag (Bogenmaß), `T.period` = Schwingungsdauer in Spielsekunden. Dicht vor der nächsten Kabine wird der Ausschlag begrenzt (`T.length`). `sway()` liefert `neig` und `roll`, auch für `liftride.js` über `poseAhead(…, dt)`.
+- **Wind**: `windA` aus `WIND.storm` (erst ab 0,45, also nur Sturm) und `WIND.gust`. In den Stationen ausgeblendet.
+- **Klemme** (`gripGeo`) ist ein eigenes Netz je Lift (+1 Zeichenaufruf für Gondel und Sessel), weil sie der Seilneigung folgt. Die Kamera hängt am Seil und pendelt nicht mit.
+- **Wendigkeit**: `RIDE_TYPES` und `SLED_VARIANTS` in `rides.js` (`turn`, `turnHigh`, `turnDrop`, `yawResp`).
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

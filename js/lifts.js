@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { paint, box, cyl } from './geom.js';
 import { ALPS } from './layout.js';
+import { WIND } from './nature.js';
 
 // Lifte im Skigebiet: Gondelbahn und Sesselbahn sind kuppelbar wie echte Anlagen – in beiden
 // Stationen lösen sich die Klemmen vom Seil, die Kabinen/Sessel laufen über eine Reihe sichtbar
@@ -29,11 +30,13 @@ export const LIFT_RATE = 2;
 export const LIFT_TYPES = {
   gondola: {
     key: 'gondola', label: 0, gauge: 6.4, cableH: 5.4, clear: 13, span: 190, minSpan: 40, towerMin: 10, towerMax: 34,
+    length: 2.0, reach: 5.2, over: 1.3, front: 8, swing: 0.2, period: 4.2,
     speed: 5, spacing: 42, station: 22, width: 15.4, roof: 8.6, sag: 0.012,
     detach: true, slow: 0.3, turn: 1.2, house: 3.5, entry: [5.6, 8.4], exit: [6, 10], board: [9, 12.3], unload: [8.5, 11.7],
   },
   chair: {
     key: 'chair', label: 1, gauge: 4.6, cableH: 3.2, clear: 8.5, span: 105, minSpan: 26, towerMin: 7.5, towerMax: 20,
+    length: 1.4, reach: 3.3, over: 0.7, front: 14, swing: 0.17, period: 3.4,
     speed: 5, spacing: 24, station: 14, width: 11.4, roof: 5.6, sag: 0.01,
     detach: true, slow: 1.0, turn: 1.0, house: 1.5, entry: [3.2, 6], exit: [2.5, 6.5], board: [2, 6], unload: [3, 6.5],
   },
@@ -139,11 +142,9 @@ function gondolaBodyGeo(glassOut = null) {
   const W = 1.9;
   const D = 2.0;
   const p = [
-    box(0.3, 0.28, 0.72, '#3a3f45').translate(0, -0.46, 0), // Klemme
-    box(0.08, 0.14, 0.9, '#c9ccd0').translate(0.2, -0.36, 0), // Reibbelag für die Reifen
-    // Gehänge: von der Klemme nach außen gekröpft (läuft an Rollen und Querträger vorbei), dann zur Dachmitte
-    rod(0, -0.5, 0, -0.55, -0.75, 0, 0.12, 0.12, '#8d939a'),
-    rod(-0.55, -0.75, 0, -0.55, -2.3, 0, 0.12, 0.12, '#8d939a'),
+    // Gehänge: vom Gelenk der Klemme (gripGeo) nach außen gekröpft (läuft an Rollen und Querträger vorbei), dann zur Dachmitte
+    rod(-0.28, -0.14, 0, -0.55, -0.6, 0, 0.12, 0.12, '#8d939a'),
+    rod(-0.55, -0.58, 0, -0.55, -2.3, 0, 0.12, 0.12, '#8d939a'),
     rod(-0.55, -2.3, 0, 0, -2.95, 0, 0.12, 0.12, '#8d939a'),
     box(1.3, 0.1, 0.14, '#8d939a').translate(0, -3.0, 0),
     box(W, 0.12, D, '#3a3d42').translate(0, yb, 0), // Boden
@@ -183,15 +184,28 @@ function gondolaDoorGeo(glassOut = null) {
   return mergeGeometries(p);
 }
 
+/**
+ * Seilklemme (Gondel, Sessel): sitzt über dem Seil und greift außen herum, läuft also an den Rollen
+ * der Stützen vorbei. Eigenes Teil, weil sie der Seilneigung folgt, während die Kabine lotrecht hängt.
+ */
+function gripGeo(k) {
+  const D = '#3a3f45';
+  return mergeGeometries([
+    box(0.46, 0.08, 0.34 * k, D).translate(-0.05, -0.005, 0), // Backe über dem Seil
+    box(0.2, 0.2, 0.66 * k, D).translate(-0.28, -0.24, 0), // Federkasten außen
+    box(0.08, 0.24, 0.14, D).translate(0.18, -0.22, 0), // Bügel innen
+    box(0.06, 0.12, 0.86 * k, '#c9ccd0').translate(0.2, -0.3, 0), // Reibbelag
+    paint(new THREE.CylinderGeometry(0.09, 0.09, 0.3, 10).rotateZ(Math.PI / 2).translate(-0.3, -0.14, 0), '#c9a227'), // Gelenk
+  ]);
+}
+
 /** Vierersessel (ohne Bügel), Ursprung an der Klemme, Blick in Fahrtrichtung (+z). */
 function chairBodyGeo() {
   const SEAT = '#1f3c6e';
   const FR = '#8d939a';
   const p = [
-    box(0.3, 0.26, 0.6, '#3a3f45').translate(0, -0.44, 0),
-    box(0.08, 0.12, 0.8, '#c9ccd0').translate(0.2, -0.34, 0),
-    rod(0, -0.45, 0, -0.45, -0.7, -0.1, 0.1, 0.1, FR),
-    rod(-0.45, -0.7, -0.1, -0.45, -1.55, -0.42, 0.1, 0.1, FR),
+    rod(-0.26, -0.13, 0, -0.45, -0.55, -0.05, 0.1, 0.1, FR),
+    rod(-0.45, -0.53, -0.05, -0.45, -1.55, -0.42, 0.1, 0.1, FR),
     rod(-0.45, -1.55, -0.42, 0, -1.98, -0.42, 0.1, 0.1, FR),
     box(2.4, 0.09, 0.09, FR).translate(0, -2.03, -0.42),
     box(2.3, 0.14, 0.58, SEAT).translate(0, -2.72, 0.04), // Sitzfläche (Oberkante −2,58)
@@ -221,8 +235,9 @@ function chairBarGeo() {
 /** Schlepplift: Klemme mit Seilrolle (Federkasten), Ursprung am Seil. */
 function tbarReelGeo() {
   return mergeGeometries([
-    box(0.22, 0.24, 0.34, '#3a3f45').translate(0, -0.24, 0),
-    rod(0, -0.3, 0, -0.32, -0.45, 0, 0.08, 0.08, '#3a3f45'),
+    box(0.3, 0.07, 0.24, '#3a3f45').translate(-0.08, -0.01, 0),
+    box(0.14, 0.24, 0.34, '#3a3f45').translate(-0.22, -0.24, 0),
+    rod(-0.22, -0.2, 0, -0.32, -0.45, 0, 0.08, 0.08, '#3a3f45'),
     box(0.3, 0.5, 0.38, '#e0a020').translate(-0.32, -0.95, 0),
     paint(new THREE.CylinderGeometry(0.16, 0.16, 0.32, 12).rotateZ(Math.PI / 2).translate(-0.32, -0.72, 0), '#c98a12'),
   ]);
@@ -288,8 +303,12 @@ function tireGeo() {
   return mergeGeometries(p);
 }
 
-/** Stütze: verjüngter Rohrmast, Querträger, Rollenbatterien unter dem Seil, Wartungssteg. */
-function towerGeo(key, T, H) {
+/**
+ * Stütze: verjüngter Rohrmast, Querträger, Rollenbatterien unter dem Seil, Wartungssteg.
+ * wT, wB = Neigung des Seils (Bogenmaß, bergauf positiv) auf der Tal- und der Bergseite: Jede Hälfte
+ * der Schwinge kippt um das Gelenk in der Mitte, alle Rollen liegen dadurch am Seil an.
+ */
+function towerGeo(key, T, H, wT = 0, wB = 0) {
   const g2 = T.gauge / 2;
   const big = key === 'gondola';
   const chair = key === 'chair';
@@ -303,7 +322,7 @@ function towerGeo(key, T, H) {
   const beamY = sheaveY - rs - 0.16;
   const armY = beamY - (big ? 0.9 : chair ? 0.7 : 0.5);
   const parts = [
-    box(r0 * 3, 0.6, r0 * 3, '#a9a49b').translate(0, -0.4, 0),
+    box(r0 * 3, 2, r0 * 3, '#a9a49b').translate(0, -1.8, 0),
     cyl(r0 * 0.6, r0, armY, 10, '#8d939a'),
     box(T.gauge - 0.2, armH, big ? 0.6 : 0.42, '#8d939a').translate(0, armY, 0),
   ];
@@ -311,13 +330,20 @@ function towerGeo(key, T, H) {
     const x = sx * g2;
     // Hänger vom Querträger (innen) zur Schwinge
     parts.push(box(0.16, beamY - armY - armH + 0.05, 0.16, '#5f656c').translate(x - sx * 0.14, armY + armH, 0));
-    // Schwinge (zwei Seitenbleche) und Rollen
-    for (const o of [-0.1, 0.1]) parts.push(box(0.04, 0.22, trainL + 0.1, '#2d3136').translate(x + o, beamY, 0));
-    for (let k = 0; k < nS; k++) {
-      const z = -trainL / 2 + pitch * (k + 0.5);
-      parts.push(paint(new THREE.CylinderGeometry(rs, rs, 0.12, 10).rotateZ(Math.PI / 2).translate(x, sheaveY, z), '#1e1f22'));
-      parts.push(paint(new THREE.CylinderGeometry(rs * 0.45, rs * 0.45, 0.14, 8).rotateZ(Math.PI / 2).translate(x, sheaveY, z), '#c9a227'));
+    // Schwinge (je Hälfte zwei Seitenbleche) und Rollen, beides entlang des Seils
+    for (const [sz, w] of [[-1, wT], [1, wB]]) {
+      const cs = Math.cos(w);
+      const sn = Math.sin(w);
+      // u = Weg am Seil ab Stützenmitte, q = Abstand senkrecht unter dem Seil
+      const at = (g, u, q) => g.rotateX(-w).translate(x, H + sz * u * sn - q * cs, sz * u * cs + q * sn);
+      for (const o of [-0.1, 0.1]) parts.push(at(paint(new THREE.BoxGeometry(0.04, 0.22, trainL / 2 + 0.05).translate(o, 0, 0), '#2d3136'), trainL / 4 + 0.025, 2 * rs + 0.08));
+      for (let k = 0; k < nS / 2; k++) {
+        const u = pitch * (k + 0.5);
+        parts.push(at(paint(new THREE.CylinderGeometry(rs, rs, 0.12, 10).rotateZ(Math.PI / 2), '#1e1f22'), u, rs + 0.03));
+        parts.push(at(paint(new THREE.CylinderGeometry(rs * 0.45, rs * 0.45, 0.14, 8).rotateZ(Math.PI / 2), '#c9a227'), u, rs + 0.03));
+      }
     }
+    parts.push(paint(new THREE.CylinderGeometry(0.13, 0.13, 0.32, 10).rotateZ(Math.PI / 2).translate(x, beamY + 0.08, 0), '#c9a227')); // Gelenk
   }
   if (key !== 'tbar') {
     parts.push(box(T.gauge - 0.6, 0.08, 0.9, '#c9a227').translate(0, armY - 0.45, big ? 0.85 : 0.65));
@@ -382,7 +408,8 @@ const _one = new THREE.Vector3(1, 1, 1);
 const _zero = new THREE.Vector3(0, 0, 0);
 const _up = new THREE.Vector3(0, 1, 0);
 const _ax = new THREE.Vector3(1, 0, 0);
-const _o = { x: 0, y: 0, z: 0, h: 0 };
+const _eu = new THREE.Euler(0, 0, 0, 'YXZ');
+const _o = { x: 0, y: 0, z: 0, h: 0, sl: 0, neig: 0, roll: 0 };
 const _e = { e: 0, st: -1, sd: 0 };
 
 export class LiftLine {
@@ -429,14 +456,17 @@ export class LiftLine {
     this.cablePts = cab;
     const cum = new Float64Array(loop.length);
     const hd = new Float64Array(loop.length - 1);
+    const sl = new Float64Array(loop.length - 1);
     for (let k = 1; k < loop.length; k++) {
       const [x0, y0, z0] = loop[k - 1];
       const [x1, y1, z1] = loop[k];
       cum[k] = cum[k - 1] + Math.hypot(x1 - x0, y1 - y0, z1 - z0);
       hd[k - 1] = Math.atan2(x1 - x0, z1 - z0);
+      sl[k - 1] = Math.atan2(y1 - y0, Math.hypot(x1 - x0, z1 - z0));
     }
     this.cum = cum;
     this.hd = hd;
+    this.sl = sl;
     const total = (this.total = cum[cum.length - 1]);
     const iTopR = nR - 1;
     const iTopL = nR + ARC - 1;
@@ -468,6 +498,7 @@ export class LiftLine {
     }
     const n = (this.n = Math.max(2, Math.round(this.Tcyc / (T.spacing / V))));
     this.dt = this.Tcyc / n;
+    this.buildSwing();
     this.clock = H.rand() * this.Tcyc;
     this.d = new Float64Array(n);
     this.e = new Float64Array(n);
@@ -489,6 +520,89 @@ export class LiftLine {
     this.tires = [];
     this.gates = [];
     this.frames = [this.frameOf(0), this.frameOf(1)];
+  }
+
+  /**
+   * Pendeln in Fahrtrichtung: Alle Fahrzeuge folgen demselben Zeitplan, also hat auch jedes an
+   * derselben Stelle denselben Ausschlag. Der wird einmal als Tabelle über die Fahrzeit gerechnet
+   * (gedämpftes Pendel, angestoßen von Beschleunigung und Seilneigung); in den langsamen Zonen der
+   * Stationen halten Führungsschienen die Fahrzeuge ruhig.
+   */
+  buildSwing() {
+    const T = this.T;
+    this.windT = 0;   // Uhr und Stärke des Windpendelns
+    this.windA = 0;
+    this.swayK = 1;   // schnelle Tempo-Stufen pendeln schwächer
+    this.swing = null;
+    if (!T.swing) return;
+    const n = Math.round(this.Tcyc / 0.1);
+    const h = this.Tcyc / n;
+    const vx = new Float32Array(n);
+    const free = new Float32Array(n);
+    const o = {};
+    for (let k = 0; k < n; k++) {
+      const q = this.eOf(k * h, _e);
+      const v = q.st < 0 ? T.speed : (q.st === 0 ? this.profA : this.profB).v(q.sd);
+      this.sample((q.e + this.dA0) % this.total, null, 0, o);
+      vx[k] = v * Math.cos(o.sl);
+      free[k] = sstep(T.slow * 1.3, T.speed * 0.5, v);
+    }
+    const w = (2 * Math.PI) / (T.period * LIFT_RATE);
+    const tab = new Float32Array(n + 1);
+    let a = 0;
+    let av = 0;
+    let max = 1e-6;
+    for (let lap = 0; lap < 2; lap++) {
+      for (let k = 0; k < n; k++) {
+        const acc = (vx[(k + 1) % n] - vx[k]) / h;
+        av += (acc - w * w * a - 2 * (0.8 - 0.71 * free[k]) * w * av) * h;
+        a += av * h;
+        tab[k] = a;
+        if (lap) max = Math.max(max, Math.abs(a));
+      }
+    }
+    for (let k = 0; k < n; k++) tab[k] *= T.swing / max;
+    // Beim Abbremsen dicht hinter der nächsten Kabine: nur so weit nach vorn, dass sie sich nicht berühren
+    const H0 = 5;
+    const lag = this.dt / h;
+    const eK = (k) => this.eOf((k % n) * h, _e).e + (k >= n ? this.total : 0);
+    const lim = tab.slice();
+    for (let k = 0; k < n; k++) {
+      const j = Math.round(k + lag);
+      const need = T.length + 0.15 - (eK(j) - eK(k)) + H0 * lim[j % n];
+      if (H0 * tab[k] < need) lim[k] = need / H0;
+    }
+    for (let k = 0; k < n; k++) {
+      let m = 0;
+      for (let q = -3; q <= 3; q++) m += lim[(k + q + n) % n];
+      tab[k] = m / 7;
+    }
+    tab[n] = tab[0];
+    this.swing = tab;
+    this.swingH = h;
+  }
+
+  /**
+   * Ausschlag eines Fahrzeugs: out.neig (Drehung um die Querachse, + = Kabine hängt nach hinten) und
+   * out.roll (quer, nur im Schneesturm). q = { e, st } aus eOf, t = Uhr des Windes.
+   */
+  sway(i, tau, q, t, out) {
+    out.neig = out.roll = 0;
+    const S = this.swing;
+    if (!S) return out;
+    const f = tau / this.swingH;
+    const k = Math.min(S.length - 2, Math.floor(f));
+    out.neig = (S[k] + (S[k + 1] - S[k]) * (f - k)) * this.swayK;
+    if (this.windA > 1e-4 && q.st < 0) {
+      const e = q.e;
+      const d = e < this.eB ? Math.min(e - this.SA, this.eB - e) : Math.min(e - this.eDown, this.total - e);
+      const A = this.windA * sstep(0, 25, d);
+      const w = (2 * Math.PI) / this.T.period;
+      const p = hash(i, 3.7) * 6.283;
+      out.roll = A * (0.7 * Math.sin(w * t + p) + 0.3 * Math.sin(w * 0.61 * t + p * 2.3));
+      out.neig += A * 0.3 * Math.sin(w * 0.83 * t + p * 1.7);
+    }
+    return out;
   }
 
   /** Weg e (ab Einfahrt Talstation) zur Fahrzeit τ; setzt st/sd. */
@@ -523,15 +637,17 @@ export class LiftLine {
 
   /**
    * Lage eines Fahrzeugs `ahead` Sekunden nach dem aktuellen Stand (für Mitfahrende im selben Bild,
-   * bevor die Lifte weiterrücken). Ändert keine Fahrzeug-Felder.
+   * bevor die Lifte weiterrücken; dt = dieselbe Spanne in Spielzeit für den Wind). Ändert keine
+   * Fahrzeug-Felder.
    */
-  poseAhead(i, ahead, out) {
+  poseAhead(i, ahead, out, dt = 0) {
     const tau = (((this.clock + ahead + i * this.dt) % this.Tcyc) + this.Tcyc) % this.Tcyc;
     const q = this.eOf(tau, _e);
     out.e = q.e;
     out.st = q.st;
     out.sd = q.sd;
     out.v = q.st < 0 ? this.T.speed : (q.st === 0 ? this.profA : this.profB).v(q.sd);
+    this.sway(i, tau, q, this.windT + dt, out);
     this.sample((q.e + this.dA0) % this.total, null, 0, out);
     return out;
   }
@@ -589,7 +705,7 @@ export class LiftLine {
     return (st === 0 ? this.profA : this.profB).v(this.sd[i]);
   }
 
-  /** Position und Fahrtrichtung zum Weg d (Segment-Cache je Fahrzeug). */
+  /** Position, Fahrtrichtung (h) und Seilneigung (sl) zum Weg d (Segment-Cache je Fahrzeug). */
   sample(d, cache, ci, out) {
     const cum = this.cum;
     let k = cache ? cache[ci] : 0;
@@ -617,10 +733,22 @@ export class LiftLine {
     const bl = Math.min(0.5, L * 0.5);
     const da = d - cum[k];
     const db = cum[k + 1] - d;
+    const sl = this.sl;
     let h = hd[k];
-    if (da < bl) h = lerpAngle(hd[(k - 1 + ns) % ns], hd[k], 0.5 + (0.5 * da) / bl);
-    else if (db < bl) h = lerpAngle(hd[k], hd[(k + 1) % ns], 0.5 - (0.5 * db) / bl);
+    let w = sl[k];
+    if (da < bl) {
+      const j = (k - 1 + ns) % ns;
+      const u = 0.5 + (0.5 * da) / bl;
+      h = lerpAngle(hd[j], hd[k], u);
+      w = sl[j] + (sl[k] - sl[j]) * u;
+    } else if (db < bl) {
+      const j = (k + 1) % ns;
+      const u = 0.5 - (0.5 * db) / bl;
+      h = lerpAngle(hd[k], hd[j], u);
+      w = sl[k] + (sl[j] - sl[k]) * u;
+    }
     out.h = h;
+    out.sl = w;
     return out;
   }
 
@@ -699,7 +827,7 @@ export function buildLiftSystem(ski, H) {
   const cableTubes = [];
   const geo = {
     gondola: gondolaBodyGeo(), door: gondolaDoorGeo(), chair: chairBodyGeo(), bar: chairBarGeo(),
-    reel: tbarReelGeo(), rope: tbarRopeGeo(), tbar: tbarBarGeo(), seated: seatedSkierGeo(), standing: standingSkierGeo(), tire: tireGeo(),
+    gripG: gripGeo(1), gripC: gripGeo(0.85), reel: tbarReelGeo(), rope: tbarRopeGeo(), tbar: tbarBarGeo(), seated: seatedSkierGeo(), standing: standingSkierGeo(), tire: tireGeo(),
   };
   const mat = H.propMatInst;
   const inst = (g, n, shadow = false) => {
@@ -722,7 +850,7 @@ export function buildLiftSystem(ski, H) {
       const x = ax + ux * t.s;
       const z = az + uz * t.s;
       const Ht = t.h - t.ground;
-      const g = towerGeo(lift.key, T, Ht);
+      const g = towerGeo(lift.key, T, Ht, t.wT, t.wB);
       g.rotateY(rot).translate(x, t.ground, z);
       H.put(x, z, 'metal', H.metalMat, g);
       const r = lift.key === 'gondola' ? 0.9 : 0.6;
@@ -757,9 +885,11 @@ export function buildLiftSystem(ski, H) {
     if (lift.key === 'gondola') {
       M.body = inst(geo.gondola, n, true);
       M.door = inst(geo.door, n * 2);
+      M.grip = inst(geo.gripG, n);
     } else if (lift.key === 'chair') {
       M.body = inst(geo.chair, n, true);
       M.bar = inst(geo.bar, n);
+      M.grip = inst(geo.gripC, n);
       M.dummy = inst(geo.seated, n * 4);
     } else {
       M.body = inst(geo.reel, n, true);
@@ -848,11 +978,16 @@ export function buildLiftSystem(ski, H) {
     cables: Float32Array.from(cableLines),
     update(dt, cam) {
       acc += dt;
+      // Schneesturm: Kabinen und Sessel pendeln im Wind, mit den Böen stärker und schwächer
+      const wind = sstep(0.45, 1, WIND.storm) * (0.45 + 0.75 * WIND.gust) * 0.08;
       for (const L of lines) {
         // LIFT_RATE: Grundtempo; L.mul: Tempo-Stufe beim Mitfahren (liftride.js) – das ganze Seil läuft schneller
         const dl = dt * LIFT_RATE * (L.mul || 1) * (L.run ?? 1); // L.run: nachts steht der Lift (daily.js)
         L.clock = (L.clock + dl) % L.Tcyc;
         L.pending += dl;
+        L.windT += dt;
+        L.windA += (wind - L.windA) * Math.min(1, dt * 0.7);
+        L.swayK += (1 / Math.sqrt(L.mul || 1) - L.swayK) * Math.min(1, dt * 3);
         const w = (dl * L.T.speed) / L.g2;
         for (const m of L.wheels) m.rotation.y += w;
         const d = cam ? Math.hypot(cam.x - L.cx, cam.z - L.cz) - L.rad : 0;
@@ -896,13 +1031,22 @@ export function buildLiftSystem(ski, H) {
       const d = (e + L.dA0) % L.total;
       L.d[i] = d;
       L.sample(d, L.seg, i, o);
+      _e.e = e;
+      _e.st = L.st[i];
+      L.sway(i, tau, _e, L.windT, o);
       _p.set(o.x, o.y, o.z);
-      _q.setFromAxisAngle(_up, o.h);
+      if (M.grip) M.grip.setMatrixAt(i, _m.compose(_p, _q.setFromEuler(_eu.set(-o.sl, o.h, 0)), _one));
+      _q.setFromEuler(_eu.set(o.neig, o.h, o.roll));
       M.body.setMatrixAt(i, _m.compose(_p, _q, _one));
       const ch = Math.cos(o.h);
       const sh = Math.sin(o.h);
-      // lokaler Versatz (lx, ly, lz) → Welt
-      const W = (lx, ly, lz) => _p.set(o.x + lx * ch + lz * sh, o.y + ly, o.z - lx * sh + lz * ch);
+      // lokaler Versatz (lx, ly, lz) → Welt, mit dem Pendeln
+      const W = (lx, ly, lz) => {
+        _p.set(lx, ly, lz).applyQuaternion(_q);
+        _p.x += o.x;
+        _p.y += o.y;
+        _p.z += o.z;
+      };
       const pl = L.player && L.player.i === i ? L.player : null;
       const nr = L.riders(i); // Puppen
       if (key === 'gondola') {
@@ -916,7 +1060,7 @@ export function buildLiftSystem(ski, H) {
         }
         if (own) {
           pl.cabin.position.set(o.x, o.y, o.z);
-          pl.cabin.rotation.set(0, o.h, 0);
+          pl.cabin.quaternion.copy(_q);
           for (const s of [-1, 1]) pl.cabin.userData.doors[s > 0 ? 1 : 0].position.set(-1.0, -4.12, s * (0.26 + op * 0.5));
         }
       } else if (key === 'chair') {

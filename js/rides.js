@@ -24,14 +24,14 @@ export const RIDE_TYPES = {
   sled: {
     name: 'Schneemobil', brand: 'Nordwind', model: 'Kufe 600',
     vmax: kmhToMs(240), accel: 14.4, brake: 24, rev: kmhToMs(25), roll: 1.1, drag: 0.004,
-    turn: 1.9, turnHigh: 0.42, yawResp: 7, slideLag: 0.38, grip: 2.6,
+    turn: 2.5, turnHigh: 0.72, yawResp: 10, slideLag: 0.34, grip: 3.2,
     slope: 0.62, cam: 'sled', probes: [[0.75, 0.62], [-0.75, 0.62]], mass: 1,
     enterDist: 2.1, exitSide: 1.25, follow: 0.12,
   },
   groomer: {
     name: 'Pistenraupe', brand: 'Bergbär', model: 'PR 480',
-    vmax: kmhToMs(70), accel: 4.6, brake: 12, rev: kmhToMs(15), roll: 2.2, drag: 0,
-    turn: 0.78, turnHigh: 0.55, turnDrop: 0.5, yawResp: 3, slideLag: 0, grip: 14, pivot: true,
+    vmax: kmhToMs(70), accel: 5.6, brake: 13, rev: kmhToMs(15), roll: 2.2, drag: 0,
+    turn: 1.3, turnDrop: 0.32, yawResp: 6, slideLag: 0, grip: 14, pivot: true,
     slope: 0.22, cam: 'groomer', probes: [[2.35, 2.3], [0, 2.4], [-2.35, 2.3]], mass: 8,
     enterDist: 3.6, exitSide: 3.1, follow: 0.4,
   },
@@ -43,15 +43,14 @@ export const RIDE_TYPES = {
  */
 const SLED_VARIANTS = {
   sport: { model: 'Vektor 600 R' },
-  mountain: { model: 'Gipfel 850', turn: 2.05, slope: 0.5, probes: [[0.8, 0.6], [-1.0, 0.6]] },
-  touring: { model: 'Fernweh LX', turn: 1.75, turnHigh: 0.38, probes: [[0.8, 0.66], [-0.95, 0.66]] },
+  mountain: { model: 'Gipfel 850', turn: 2.7, slope: 0.5, probes: [[0.8, 0.6], [-1.0, 0.6]] },
+  touring: { model: 'Fernweh LX', turn: 2.3, turnHigh: 0.64, probes: [[0.8, 0.66], [-0.95, 0.66]] },
 };
 /** Aufstellung am Parkplatz: Bauform und Farben (Haube, Akzent). */
 const SLED_LINEUP = [
   { variant: 'sport', colors: ['#c81e2a', '#f2f2f0'] },
   { variant: 'mountain', colors: ['#9bd21e', '#1b1c1f'] },
   { variant: 'touring', colors: ['#1f5fc8', '#d9dde2'] },
-  { variant: 'sport', colors: ['#e8b40e', '#1b1c1f'] },
 ];
 
 const _p = new THREE.Vector3();
@@ -241,7 +240,7 @@ class Ride {
       // Kettenfahrzeug: dreht auch im Stand (Ketten laufen gegenläufig)
       yawT = -this.steer * T.turn * (1 - T.turnDrop * Math.min(1, v / T.vmax)) * (sp < -0.2 ? -1 : 1);
     } else {
-      const k = Math.min(1, v / 3.5);
+      const k = Math.min(1, v / 2.4);
       const hi = Math.min(1, v / T.vmax) ** 0.7;
       yawT = -this.steer * (T.turn + (T.turnHigh - T.turn) * hi) * k * Math.sign(sp || 1);
     }

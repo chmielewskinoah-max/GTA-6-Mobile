@@ -33,7 +33,10 @@ const NAMES = {
   tbar: ['Schlepplift', 'Übungshang'],
 };
 
-const _o = { x: 0, y: 0, z: 0, h: 0 };
+const _q = new THREE.Quaternion();
+const _eu = new THREE.Euler(0, 0, 0, 'YXZ');
+const _v = new THREE.Vector3();
+const _o = { x: 0, y: 0, z: 0, h: 0, neig: 0, roll: 0 };
 const _l = { x: 0, z: 0 };
 const _w = { x: 0, z: 0 };
 const _s = { side: 0, z: 0 };
@@ -253,15 +256,18 @@ export class LiftRider {
     R.t += dt;
     if (R.skip) this.stepSkip(dt);
     // Lage nach diesem Bild (die Lifte rücken danach um dt × Grundtempo × Stufe weiter)
-    const o = L.poseAhead(R.i, dt * LIFT_RATE * (L.mul || 1) * (L.run ?? 1), _o);
+    const o = L.poseAhead(R.i, dt * LIFT_RATE * (L.mul || 1) * (L.run ?? 1), _o, dt);
     const ch = Math.cos(o.h);
     const sh = Math.sin(o.h);
+    _q.setFromEuler(_eu.set(o.neig, o.h, o.roll));
     const toW = (lx, ly, lz, out) => {
-      out.x = o.x + lx * ch + lz * sh;
-      out.y = o.y + ly;
-      out.z = o.z - lx * sh + lz * ch;
+      _v.set(lx, ly, lz).applyQuaternion(_q); // samt Pendeln der Kabine
+      out.x = o.x + _v.x;
+      out.y = o.y + _v.y;
+      out.z = o.z + _v.z;
       return out;
     };
+    let neig = 0; // so weit macht die Figur das Pendeln mit
     // Zielpunkt der Figur (Fußpunkt) und Blickrichtung
     const tgt = { x: 0, y: 0, z: 0 };
     if (R.key === 'tbar') {
@@ -314,11 +320,13 @@ export class LiftRider {
       player.position.set(x, y, z);
       player.heading = lerpAngle(R.h0, o.h, k);
       this.pose(player, R.key, dt, k);
+      neig = k;
       if (R.t >= BOARD_T) R.phase = 'ride';
     } else if (R.phase === 'ride') {
       player.position.set(tgt.x, tgt.y, tgt.z);
       player.heading = o.h;
       this.pose(player, R.key, dt, 1);
+      neig = 1;
       if (this.arrived(o)) this.startExit(player, o);
     } else if (R.phase === 'exit') {
       const dur = R.key === 'tbar' ? 1.4 : EXIT_T;
@@ -340,13 +348,18 @@ export class LiftRider {
         return true;
       }
     }
-    player.object.rotation.set(0, player.heading, 0);
-    // Kamera: Mitte der Kabine bzw. des Sessels (beim Ein- und Aussteigen weich von/zur Figur)
+    if (R.key === 'tbar') neig = 0;
+    player.object.rotation.set(o.neig * neig, player.heading, o.roll * neig, 'YXZ');
+    // Kamera: hängt am Seil und pendelt nicht mit, so sieht man das Schaukeln. Mitte der Kabine bzw. des Sessels (beim Ein- und Aussteigen weich von/zur Figur)
     if (R.key === 'tbar' || R.phase === 'wait') {
       this.focus.copy(player.position);
     } else {
       const a = this.anchor(R.key, R.seat);
-      const c = toW(0, a.y - SEAT_DROP, R.key === 'gondola' ? 0 : a.z, _c);
+      const az = R.key === 'gondola' ? 0 : a.z;
+      const c = _c;
+      c.x = o.x + az * sh;
+      c.y = o.y + a.y - SEAT_DROP;
+      c.z = o.z + az * ch;
       let k = 1;
       if (R.phase === 'board') k = sstep(Math.min(1, R.t / BOARD_T));
       else if (R.phase === 'exit') k = 1 - sstep(Math.min(1, R.t / EXIT_T));
@@ -465,6 +478,7 @@ export class LiftRider {
     this.ride = null;
     this.showSkis(player, false);
     this.loese(player);
+    player.object.rotation.set(0, player.heading, 0);
     player.velocity.set(0, 0, 0);
     player.onGround = true;
   }

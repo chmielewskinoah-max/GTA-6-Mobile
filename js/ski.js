@@ -150,7 +150,7 @@ export function planSki(net, pads) {
   // Waffenladen „Jagdhaus Firnwald“ hinter Café und Bäckerei, Front nach Osten zum Fußweg vom Parkplatz
   ski.gunShop = addB({ type: 'gunshop', x: -1768, z: -40, w: 12, d: 10, rot: Math.PI / 2 });
   // Schneemobile: Abstellplatz südöstlich der Gondel-Talstation, Blick zum Berg
-  ski.sleds = [-1867, -1864.2, -1861.4, -1858.6].map((x) => ({ x, z: 30, rot: 0.05 }));
+  ski.sleds = [-1866.4, -1863.2, -1860].map((x) => ({ x, z: 30, rot: 0.05 }));
 
   // ---------- Aussichtspunkt an der Bergstraße (östlich der letzten Kehre) ----------
   {
@@ -305,9 +305,23 @@ function layoutLift(lift, ground) {
   const s0 = T.station;
   const s1 = len - T.station;
   const nearC = Math.min(T.cableH - 0.3, T.clear);
+  // Kuppelbahnen: eigene Stütze kurz vor der Bergstation, etwas höher als die Station. Das Seil läuft
+  // dann fast waagrecht ein, und Kabinen und Sessel kommen frei über die Geländekante davor.
+  let sE = s1;
+  let hE = hB;
+  if (T.front) {
+    sE = s1 - T.front;
+    hE = hB + 0.25;
+    for (let s = sE; s < s1 - 2; s += 0.5) {
+      const q = (s1 - s) / T.front;
+      hE = Math.max(hE, hB + (gAt(s) + T.reach + T.over * Math.min(1, q * 1.6) - hB) / Math.max(q, 0.35));
+    }
+  }
+  const endC = T.front ? T.reach + 1.4 : nearC;
   const req = (s) => {
-    const near = Math.max(0, Math.min(1, (s - s0) / 35, (s1 - s) / 35));
-    return gAt(s) + nearC + (T.clear - nearC) * near;
+    const near = Math.max(0, Math.min(1, (s - s0) / 35, (sE - s) / 35));
+    const c = s < (s0 + sE) / 2 ? nearC : endC;
+    return gAt(s) + c + (T.clear - c) * near;
   };
   const sagAt = (span, t) => 4 * T.sag * span * t * (1 - t);
   const lineOK = (sa, ha, sb, hb) => {
@@ -329,15 +343,15 @@ function layoutLift(lift, ground) {
   let sc = s0;
   let hc = hA;
   for (let guard = 0; guard < 80; guard++) {
-    if (lineOK(sc, hc, s1, hB) || sc > s1 - T.minSpan * 0.75) break;
+    if ((lineOK(sc, hc, sE, hE) && sE - sc < T.span * 1.25) || sc > sE - T.minSpan * 0.75) break;
     let best = null;
-    for (let s = Math.min(s1 - T.minSpan * 0.6, sc + T.span); s >= sc + T.minSpan; s -= 2) {
+    for (let s = Math.min(sE - T.minSpan * 0.6, sc + T.span); s >= sc + T.minSpan; s -= 2) {
       const gb = gAt(s);
       const hb = Math.max(gb + T.towerMin, needH(sc, hc, s));
       if (hb - gb <= T.towerMax) { best = { s, h: hb, g: gb }; break; }
     }
     if (!best) {
-      const s = Math.min(s1 - 2, sc + T.minSpan);
+      const s = Math.min(sE - 2, sc + T.minSpan);
       const gb = gAt(s);
       best = { s, h: Math.max(gb + T.towerMin, needH(sc, hc, s)), g: gb };
     }
@@ -351,7 +365,7 @@ function layoutLift(lift, ground) {
   // hinter steilen Kanten ein sehr steiles Seilfeld mit hartem Knick an der Stütze.
   // (Schlepplift nicht: dort muss das Seil auf Bügelhöhe bleiben.)
   if (T.detach && towers.length) {
-    const kn = (i) => (i < 0 ? [s0, hA] : i >= towers.length ? [s1, hB] : [towers[i].s, towers[i].h]);
+    const kn = (i) => (i < 0 ? [s0, hA] : i >= towers.length ? [sE, hE] : [towers[i].s, towers[i].h]);
     const smooth = () => {
       for (let it = 0; it < 60; it++) {
         for (let i = 0; i < towers.length; i++) {
@@ -410,6 +424,7 @@ function layoutLift(lift, ground) {
       smooth();
     }
   }
+  if (T.front) towers.push({ s: sE, h: hE, g: gAt(sE) });
   // Seilverlauf entlang der Strecke (s, Höhe), Spannfelder mit leichtem Durchhang
   const prof = [[0, hA], [s0, hA]];
   const knots = [[s0, hA], ...towers.map((t) => [t.s, t.h]), [s1, hB]];
@@ -423,7 +438,13 @@ function layoutLift(lift, ground) {
     }
   }
   prof.push([len, hB]);
-  lift.towers = towers.map((t) => ({ ...t, ground: ground(ax + ux * t.s, az + uz * t.s) }));
+  // Seilneigung links und rechts jeder Stütze (die Rollen legen sich danach an)
+  const neig = (s, d) => {
+    const k = prof.findIndex((p) => Math.abs(p[0] - s) < 1e-6);
+    const [a, b] = d < 0 ? [prof[k - 1], prof[k]] : [prof[k], prof[k + 1]];
+    return Math.atan2(b[1] - a[1], b[0] - a[0]);
+  };
+  lift.towers = towers.map((t) => ({ ...t, ground: ground(ax + ux * t.s, az + uz * t.s), wT: neig(t.s, -1), wB: neig(t.s, 1) }));
   lift.prof = prof;
   lift.hA = hA;
   lift.hB = hB;
