@@ -29,7 +29,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Weite Asphaltflächen** (seit 0.65.0) mit Fahrspuren, Pfeilen, Parkplätzen, Lkw-Warteplätzen und Sperrflächen; Betonplatten nur noch an der Kaikante und auf den Piers
   - **Weiche Übergänge** (seit 0.65.0): Grünstreifen mit Bäumen zur Hafenstraße, breite Zufahrt vom Südring zum Terminal, im Süden ausgefranster Asphalt, Schotter, Dünen mit Gras, große Steine am Wasser und ein Strandweg, den man auch mit dem Auto fahren kann
   - **Zufahrt von der Strandpromenade** (seit 0.68.0): neues Stück Kai an der Nordwestecke mit breiter Straße, Mittelstreifen, Haltelinie, Grünstreifen, Schild „Möwenkai“, Besucherparkplätzen, Bänken und Fahrrädern
-  - **Alter Drehkran** (seit 0.66.0) auf dem Mittelpier, das Wahrzeichen des Hafens: unter seinem Portal fahren die Autos hindurch, über Treppen im Gitterturm geht es zur Galerie in 17 m Höhe und über eine Leiter in der Drehachse zum Aufbau. **Fahrerkabine und Maschinenhaus sind begehbar** (seit 0.82.0), mit Türen zum Öffnen und einem Stuhl zum Hinsetzen. Daneben Stückgut: Kisten, Rohre, Stahlrollen, Holz, Fässer
+  - **Alter Drehkran** (seit 0.66.0) auf dem Mittelpier, das Wahrzeichen des Hafens: unter seinem Portal fahren die Autos hindurch, über Treppen im Gitterturm geht es zur Galerie in 17 m Höhe und über eine Leiter in der Drehachse durch eine runde Bodenluke zum Aufbau (Auflage und Luke neu in 0.83.1). **Fahrerkabine und Maschinenhaus sind begehbar** (seit 0.82.0), mit Türen zum Öffnen und einem Stuhl zum Hinsetzen, in dem man die eigenen Arme und Beine sieht. Daneben Stückgut: Kisten, Rohre, Stahlrollen, Holz, Fässer
   - **Tanklager** (seit 0.66.0) an der Einfahrt: sechs Tanks hinter einem Schutzwall, Wendeltreppe bis aufs Dach mit Steg zum Nachbartank, Pumpen, dazu eine Rohrbrücke quer durch den Containerhafen bis zu den Verladearmen an der Kante; ein Tanklaster wartet auf seinem Platz
   - **Offene Lagerhalle** (seit 0.66.0): zu Fuß und mit dem Auto durch beide Tore; Hochregale voller Paletten, Laderampe mit Auffahrt, Stapler, Büro und ein Lkw-Auflieger, in den man hineingehen kann. Nachts ist sie hell beleuchtet
   - **Zwei Containerkräne zum Hinaufgehen** (seit 0.60.0): neun Treppenläufe am Bein, Laufsteg auf 27 m Höhe bis zur Spitze über dem Wasser, Fahrerkabine mit Glasboden über dem Schiff
@@ -203,6 +203,12 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Drehkran: Auflage, Luke und Fahrerstuhl (0.83.1)**:
+  - Die Drehplattform liegt jetzt sichtbar auf: Ein Kopfrahmen aus Trägern verbindet alle vier Stützen, darauf sitzen Grundplatte und Drehkranz. Unter der Plattform ist mehr Kopffreiheit
+  - **Neuer Weg nach oben**: Die Leiter steht genau in der Mitte und endet bündig im Boden der Plattform. Oben ist nur ein rundes Loch, ringsum freie Fläche ohne Geländer; man kommt aus dem Boden heraus und kann von jeder Seite wieder hinunter
+  - An den Streben der Galerie läuft man nicht mehr hindurch
+  - Im Fahrerstuhl sieht man die eigenen **Arme und Beine**, die Hände liegen an den beiden Steuerhebeln
+  - Die zwei schwarzen Linien vor der Scheibe (ein Scheibenwischer) sind weg
 - **Wimpern und Haarübergang (0.83.0)**:
   - Die Figur hat jetzt **richtige Wimpern**, oben und unten; sie gehen beim Blinzeln, Lächeln und bei allen Gesichtsreglern mit
   - **Echter Übergang bei den Haaren**: Haut, feine Stoppeln, kurze Haare, lange Haare. An Seiten und Nacken werden die Haare nach oben Stück für Stück länger, auch der Ansatz an der Stirn ist weich. Gilt für alle Frisuren und jede Haarfarbe

@@ -1230,10 +1230,10 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 
 ## 0.82.0: Alter Drehkran, Leiterbügel, Gras
 
-- `city/altkran.js` baut alles, was stehen bleibt: Portal, Turm (Treppe in fünf Läufen innen an den Wänden), Galerie, Drehkranz mit offenem Rohr (`RL` = 0,86 m) und die Mittelleiter. Der drehbare Teil benutzt nur `p(u, v, h)` (u = zum Ausleger, v = quer) und `dir`.
+- `city/altkran.js` baut alles, was stehen bleibt: Portal, Turm (Treppe in fünf Läufen innen an den Wänden), Galerie, Drehkranz und die Mittelleiter (Luke siehe 0.83.1). Der drehbare Teil benutzt nur `p(u, v, h)` (u = zum Ausleger, v = quer) und `dir`.
 - `city/kranaufbau.js` baut Maschinenhaus und Kabine (Maße in `HAUS` und `KABINE`). Es liefert `live.drehkran` mit Lage, Maßen und den losen Türblättern.
 - `drehkran.js` bewegt Türen und Stuhl. Der Stuhl hat die `fahrt`-Schnittstelle wie Riesenrad und Fernrohr; `weit` = Ansicht von außen, dann gilt der enge Kameraabstand der Kabine nicht.
-- **Für die Mission:** Motor, Stromerzeuger und Schaltschrank stehen still, die Anzeigen auf 0, der Hauptschalter auf „AUS“. Zum Drehen müssen `buildAufbau`, Plattform und Ausleger mit `B.lose` als eigene Gruppe gebaut werden, dazu kommen die Hindernisse: `gh` legt sie heute fest für `dir` = 1,2 an. Luke, Leiter und Geländer der Luke bleiben stehen; bis 1,5 m um die Achse ist in jeder Stellung Platz.
+- **Für die Mission:** Motor, Stromerzeuger und Schaltschrank stehen still, die Anzeigen auf 0, der Hauptschalter auf „AUS“. Zum Drehen müssen `buildAufbau`, Plattform und Ausleger mit `B.lose` als eigene Gruppe gebaut werden, dazu kommen die Hindernisse: `gh` legt sie heute fest für `dir` = 1,2 an. Leiter und Rohr bleiben stehen, das Loch im Boden ist rund und dreht sich mit.
 - Leiterbügel: `buegel(tief)` in `klettern.js` ist die gemeinsame Tiefe für Aussehen und Handbewegung, `GRIFF` die Höhe. Der Kasten zwischen den Bügeln trägt `frei: true`: hält auf, trägt aber niemanden.
 - Gras und Büsche (Ultra) prüfen jetzt `stegAt` und `supportAt`, wachsen also durch keinen festen Boden.
 
@@ -1245,6 +1245,15 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - **Haarrückseiten** drehen ihre Normale nicht mehr um (`hairMaterial`) – das machte bei hellen Haaren schwarze Ränder.
 - `buzz` hat jetzt eine eigene Datei `haar-buzz.fig`. Dreiecke: Locken 34.022, crop 15.320, flow 18.442, slick 19.838, surf 18.990, buzz 9.296. Ganze Figur mit Locken 77.800 Dreiecke in unverändert 5 Zeichenaufrufen.
 - Vorschaubilder (`img/figur/`, 200 px) sind mit der echten Figur im Licht der Charakter-App gerendert und müssen nach Änderungen an Frisuren oder Bärten neu gemacht werden.
+
+## 0.83.1: Drehkran – Auflage, Luke, Körper im Fahrerstuhl
+
+- **Aufbau von unten nach oben** (`city/altkran.js`): Stützen → Kopfrahmen (Träger unter `DREH - RK`) → quadratische Grundplatte (`KR`) → fester Drehkranz mit Rohr (`RL` = 0,68 m) → drehbarer Boden mit Loch (`RH` = 0,6 m). `DREH` ist von 20,3 auf 20,9 m gestiegen, damit unter dem Rahmen 2,3 m frei bleiben.
+- **Leiter mit `luke`** (Halbmesser des Lochs): steht in der Achse, endet bündig, hat keine Bügel und ist von beiden Seiten zu benutzen (`L.gegen` = gleiche Leiter von der anderen Seite, `seite()` in `leitern.js` wählt). `klettern.js` stützt die Hände dann flach auf den Boden und macht einen großen Schritt über das Loch. Beim Drehen des Krans muss sich nichts mehr anpassen.
+- Über dem Loch steht ein unsichtbares Hindernis (`frei: true`), damit niemand hineinläuft. Klettern umgeht Hindernisse.
+- **Eigener Körper aus der Ich-Sicht**: `Figur.ohneKopf(an, brust)` blendet Kopf, Augen, Haare und Bart aus, mit `brust` = false auch Brust, Schultern und Oberarme (`ohneBrust` tauscht nur die Liste der Dreiecke, die Knochen stehen in `BRUST`). Eine `fahrt` mit `koerper` = true zeigt den Rest und bekommt ein um 10° weiteres Sichtfeld (bisher nur der Fahrerstuhl; Riesenrad und Fernrohr nicht). Fotomodus und Charakter-App schalten alles wieder ein.
+- **Auge im Stuhl** (`Drehkran.kamera`): Geradeaus sitzt man angelehnt (`LEHNE`), nur so sind Hände, Unterarme und Knie im Bild, auch auf dem iPad mit 4:3. Dann fehlt die Brust, und die Nahebene liegt bei 0,36 m. Beim Blick nach unten, zur Seite und nach hinten wandert das Auge um den Hals nach vorn (`HALS`, `VOR`), sonst schaut man in den eigenen Kragen.
+- Hände am Hebel: `Drehkran.haende()` über `arm.grip`, Griffpunkte in `KABINE.hebel`.
 
 ## Bekannte Probleme
 

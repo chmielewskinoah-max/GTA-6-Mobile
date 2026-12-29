@@ -7,7 +7,7 @@ import { FARBE } from './hafenteile.js';
 
 /** Außenmaße (innen gleich, abzüglich der dünnen Wände); tuer = Öffnung [v0, v1], hoch = bis zur Decke */
 export const HAUS = { u0: -7.05, u1: -1.85, v: 1.65, tuer: [-1.2, -0.3], hoch: 3.1 };
-export const KABINE = { u0: 1.2, u1: 3.8, v0: 1.35, v1: 3.55, tuer: [1.46, 2.36], hoch: 2.35, stuhl: [2.42, 2.45], sitz: 0.52 };
+export const KABINE = { u0: 1.2, u1: 3.8, v0: 1.35, v1: 3.55, tuer: [1.46, 2.36], hoch: 2.35, stuhl: [2.42, 2.45], sitz: 0.52, hebel: [[0.41, -0.475, 0.925], [0.39, 0.495, 0.925]] }; // hebel: Griffe links und rechts, vom Stuhl aus (u, v) und über dem Boden
 const TUER = 2.05; // Höhe der Türen
 
 const NAH = { key: 'hDH' };
@@ -205,7 +205,6 @@ export function buildAufbau(k) {
     const pfosten = (u, v, h0 = 0) => gb('stahl', u, v, 0.09, 0.09, D0 + h0, D0 + H, tone(K, 0.86)); for (const u of [u0 + 0.03, u1 - 0.03]) for (const v of [v0 + 0.03, v1 - 0.03]) pfosten(u, v); for (const v of [v0 + 0.04, v1 - 0.04]) pfosten(um + 0.15, v, BR); pfosten(u0 + 0.04, tuer[1] + 0.05); for (const o of [-0.68, 0.68]) gb('stahl', u1 - 0.04, vm + o, 0.07, 0.05, D0 + 0.34, D0 + 2.12, tone(K, 0.86)); // die Mitte bleibt frei: Blick auf den Haken
     const gl = 0.045; scheibe([u0, v0 + gl], [u1, v0 + gl], D0 + BR, D0 + 2.12); scheibe([u0, v1 - gl], [u1, v1 - gl], D0 + BR, D0 + 2.12); scheibe([u1 - gl, v0], [u1 - gl, v1], D0 + 0.34, D0 + 2.12); scheibe([u0 + gl, tuer[1]], [u0 + gl, v1], D0 + BR, D0 + 2.12);
     for (const h of [BR, 2.12]) { gb('stahl', um, v0 + 0.03, L, 0.1, D0 + h - 0.02, D0 + h + 0.02, tone(K, 0.8), NAH); gb('stahl', um, v1 - 0.03, L, 0.1, D0 + h - 0.02, D0 + h + 0.02, tone(K, 0.8), NAH); } gb('stahl', u1 - 0.03, vm, 0.1, W, D0 + 0.95, D0 + 0.99, tone(K, 0.8), NAH); gb('stahl', u1 - 0.03, vm, 0.1, W, D0 + 0.32, D0 + 0.36, tone(K, 0.8), NAH);
-    rohr([u1 + 0.03, vm - 0.05, D0 + 2.08], [u1 + 0.03, vm + 0.52, D0 + 1.78], 0.009, DUN, 4); rohr([u1 + 0.028, vm + 0.36, D0 + 1.6], [u1 + 0.028, vm + 0.6, D0 + 1.98], 0.012, DUN, 4); // Scheibenwischer
     rohr([u0 - 0.06, tuer[1] + 0.12, D0 + 0.85], [u0 - 0.06, tuer[1] + 0.12, D0 + 1.7], 0.018, GELB, 6); schild('zutritt', u0 - 0.012, tuer[1] + 0.6, D0 + 0.5, 'u-', 0.5, 0.34);
     // Dach mit Überstand, Regenrinne, Suchscheinwerfer
     gb('stahl', um + 0.05, vm, L + 0.4, W + 0.35, D0 + H, D0 + H + 0.13, ROST); gb('stahl', um + 0.05, vm, L + 0.44, W + 0.39, D0 + H + 0.03, D0 + H + 0.08, D, NAH); gh(um + 0.05, vm, L + 0.4, W + 0.35, D0 + H, D0 + H + 0.15, { ceil: true });

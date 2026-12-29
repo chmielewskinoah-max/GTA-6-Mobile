@@ -71,7 +71,7 @@ import { abbruch, breathe, fuelle, geladen, merke, schritt } from './ladebalken.
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.83.0 · Wimpern und Haarübergang';
+const VERSION = '0.83.1 · Drehkran-Luke und Fahrerstuhl';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}${abbruch ? ` · Neustart nach Abbruch bei ${Math.round(abbruch.p * 100)} %` : ''}`;
 
@@ -855,8 +855,8 @@ function frame(now) {
   if (gfx.skip(now)) return;
   const realDt = Math.min(clock.getDelta(), 0.05);
   // pausiert: nichts berechnen und nichts zeichnen (das letzte Bild bleibt stehen)
-  if (photo.isOpen) { photo.frame(realDt); return; } // (das Spiel steht, nur die Kamera bewegt sich)
-  if (studio.isOpen) { studio.frame(realDt); return; } // (Handy-App „Charakter“)
+  if (photo.isOpen) { player.fig?.ohneKopf(false); photo.frame(realDt); return; } // (das Spiel steht, nur die Kamera bewegt sich)
+  if (studio.isOpen) { player.fig?.ohneKopf(false); studio.frame(realDt); return; } // (Handy-App „Charakter“)
   if (paused) return;
   gfx.takt(now);
   const frameStart = performance.now();
@@ -950,9 +950,11 @@ function frame(now) {
     // im Lift: überall frei umsehen (Wischen), zwei Finger / Mausrad zoomen; die Kamera fährt mit
     if (fernrohr.active) fernrohr.zoom(input.zoom); else tpCam.zoom(input.zoom);
     const ich = !!carCtl.fahrt.ich; // Riesenrad: mit eigenen Augen aus der Gondel
-    player.object.visible = !ich; tpCam.frei = ich;
+    const leib = ich && !!carCtl.fahrt.koerper; // … im Kran sieht man dabei seine Arme und Beine
+    player.object.visible = !ich || leib; tpCam.frei = ich;
     if (ich) carCtl.fahrt.kamera(camera, tpCam.yaw, tpCam.pitch);
     else tpCam.update(dt, carCtl.fahrt.focus);
+    player.fig?.ohneKopf(leib, !leib || carCtl.fahrt.brust);
   } else if (carCtl.state === 'fly') {
     // Flugzeug: Verfolger- oder Cockpitkamera
     planeCam.update(dt, carCtl.plane, input.lookX, input.lookY);
@@ -1006,7 +1008,7 @@ function frame(now) {
   // Launch-Kick: Sichtfeld weitet sich beim Start und geht langsam zurück
   // im Cockpit etwas weiteres Sichtfeld
   // Ski: Sichtfeld weitet sich mit dem Tempo (skiing.updateCamera)
-  const kickT = carCtl.driving ? carCtl.kick * 10 : carCtl.state === 'fly' && planeCam.mode === 'cockpit' ? 10 : carCtl.state === 'ski' ? skiing.fovKick : 0;
+  const kickT = carCtl.driving ? carCtl.kick * 10 : carCtl.state === 'fly' && planeCam.mode === 'cockpit' ? 10 : carCtl.state === 'ski' ? skiing.fovKick : carCtl.state === 'lift' && carCtl.fahrt.ich && carCtl.fahrt.koerper ? 10 : 0;
   if (kickT || fovKick) {
     fovKick += (kickT - fovKick) * Math.min(1, dt * 9);
     if (!kickT && fovKick < 0.02) fovKick = 0;

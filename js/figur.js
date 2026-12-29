@@ -248,6 +248,7 @@ export const START = { frisur: 'curls', haarfarbe: '#17100c', bart: 'none', haut
 // ---------------------------------------------------------------- Figur
 
 const I4 = new THREE.Matrix4();
+const BRUST = /^(upper|chest|neck|head|clav|shoulder)/; // Knochen, deren Dreiecke in der Ich-Sicht aus dem Stuhl fehlen
 
 export class Figur extends THREE.Group {
   constructor(look = START) {
@@ -510,6 +511,24 @@ export class Figur extends THREE.Group {
       m[1] = b;
     }
     if (this.meshes.bart) this.meshes.bart.morphTargetInfluences[0] = this.froh;
+  }
+
+  /** Blick aus den eigenen Augen: Kopf, Haare und Bart weglassen, der Körper bleibt zu sehen */
+  ohneKopf(an, brust = true) {
+    for (const n of ['kopf', 'auge', 'haar', 'bart']) if (this.meshes[n]) this.meshes[n].visible = !an;
+    for (const n of ['haut', 'kleid']) if (this.meshes[n]) this.ohneBrust(this.meshes[n].geometry, an && !brust);
+  }
+
+  /** Dreiecke an Brust, Schultern und Hals weglassen (angelehnt im Stuhl stehen sie vor dem Auge); nur die Liste der Dreiecke wird getauscht */
+  ohneBrust(g, an) {
+    const U = g.userData; if (!an === !U.ohne) return;
+    if (!U.teil) {
+      const weg = this.bones.map((b) => BRUST.test(b.name)); const I = g.index.array; const S = g.attributes.skinIndex; const W = g.attributes.skinWeight; const out = [];
+      const viel = (v) => { let s = 0; for (let c = 0; c < 4; c++) if (weg[S.getComponent(v, c)]) s += W.getComponent(v, c); return s > 0.5; };
+      for (let i = 0; i < I.length; i += 3) if (!viel(I[i]) && !viel(I[i + 1]) && !viel(I[i + 2])) out.push(I[i], I[i + 1], I[i + 2]);
+      U.voll = g.index; U.teil = new THREE.BufferAttribute(new I.constructor(out), 1);
+    }
+    U.ohne = an; g.setIndex(an ? U.teil : U.voll);
   }
 
   /** Finger schließen (0 = locker, 1 = Faust um einen Griff) */

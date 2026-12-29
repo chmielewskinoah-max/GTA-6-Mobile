@@ -8,10 +8,12 @@ import * as THREE from 'three';
 const ZEIT = 0.95;                      // Sekunden für einmal auf oder zu
 const SEAT_DROP = 0.85;                 // Sitzfläche → Fußpunkt der Figur (wie liftride.js)
 const SITZEN = 0.8; const AUFSTEHEN = 0.7; const FLUG = 0.55; // Kamera gleitet in Augenhöhe
-const AUGE = 0.79;                      // Augen über der Sitzfläche
+const AUGE = 0.84; const HALS = 0.08; const VOR = 0.16; const LEHNE = 0.34; const BLICK = 0.34; // Augen über der Sitzfläche; Hals vor der Stuhlmitte, Augen vor dem Hals
 const FERN = 420;                       // so weit sind die Türblätter zu sehen
 const ss = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 const dreh = (a, b, t) => { const d = b - a; return a + Math.atan2(Math.sin(d), Math.cos(d)) * t; };
+const _q = new THREE.Quaternion(); const _m = new THREE.Matrix4(); const _a = new THREE.Vector3(); const _f = new THREE.Vector3(); const _x = new THREE.Vector3(); const _qz = new THREE.Quaternion();
+const POL_L = new THREE.Vector3(0.55, -0.8, -0.25).normalize(); const POL_R = new THREE.Vector3(-0.55, -0.8, -0.25).normalize(); // Ellbogen nach unten außen
 const _v = new THREE.Vector3(); const _d = new THREE.Vector3(); const _von = new THREE.Vector3();
 
 export class Drehkran {
@@ -30,7 +32,7 @@ export class Drehkran {
       const m = this.p(u, v - w / 2, 0); // Mitte der Öffnung
       const col = { obb: true, cx: 0, cz: 0, ux: 1, uz: 0, hl: w / 2, hw: 0.05, minX: 0, maxX: 0, minZ: 0, maxZ: 0, minY: o[1] - 0.05, maxY: o[1] + plan.tuerHoch, cam: false, camPush: false };
       world.addDynamic?.(col);
-      const it = { x: m.x, y: m.y, z: m.z, r: 1.3, label: 'Tür öffnen', id: `kran:tuer:${k}` }; world.interiors.interactions.push(it);
+      const it = { x: m.x, y: m.y, z: m.z, r: 1.05, label: 'Tür öffnen', id: `kran:tuer:${k}` }; world.interiors.interactions.push(it);
       const T = { g, w, auf, col, it, t: 0, ziel: 0, zu: this.dir - Math.PI / 2, am: { x: g.position.x, z: g.position.z } }; this.stelle(T); return T;
     };
     this.tueren = [
@@ -87,6 +89,22 @@ export class Drehkran {
   /** Ansicht von außen (kein Raum, der die Kamera nah heranholt) */
   get weit() { return !!this.S && !this.innen; }
 
+  /** im Sitzen aus den eigenen Augen: Arme und Beine sind zu sehen */
+  get koerper() { return true; }
+
+  /** Hände an die beiden Steuerhebel, w = wie fest (nach haltung.pose) */
+  haende(player, w) {
+    const { rig } = player; const K = this.K; const U = rig.upper; if (w <= 0) return; U.updateWorldMatrix(true, false); _q.copy(U.quaternion).invert();
+    for (const [arm, sg, h] of [[rig.armL, 1, K.hebel[0]], [rig.armR, -1, K.hebel[1]]]) {
+      const G = arm.grip; if (!G) continue;
+      G.p.lerp(U.worldToLocal(this.p(K.stuhl[0] + h[0], K.stuhl[1] + h[1], h[2], _v)), w);
+      // Faust um den senkrechten Hebel: Daumen oben, Finger nach vorn und leicht nach innen
+      _a.set(sg * 0.12, 1, 0.1).normalize(); _f.set(-sg * 0.45, 0, 1); _f.addScaledVector(_a, -_f.dot(_a)).normalize();
+      _qz.setFromRotationMatrix(_m.makeBasis(_a, _f, _x.crossVectors(_a, _f))).premultiply(_q); G.q.slerp(_qz, w);
+      if (w > 0.5) G.pole = arm === rig.armL ? POL_L : POL_R; G.faust = w;
+    }
+  }
+
   start(player) {
     this.S = { phase: 'setzen', t: 0, von: player.position.clone(), h0: player.heading, k: 0 };
     player.velocity.set(0, 0, 0); player.standCar = null; this.innen = true; this.focus.copy(player.position); this.focus.y += 1.4;
@@ -95,7 +113,7 @@ export class Drehkran {
   ansicht() {
     if (this.S?.phase !== 'sitz') return;
     this.innen = !this.innen; const T = this.tpCam;
-    if (this.innen) { this.S.k = 1; T.yaw = this.blick; T.pitch = 0.06; } else { T.yaw = this.blick + 2.5; T.pitch = 0.1; T.initialized = false; T.currentDist = T.distance; } // von vorn seitlich durch die Scheiben
+    if (this.innen) { this.S.k = 1; T.yaw = this.blick; T.pitch = BLICK; } else { T.yaw = this.blick + 2.5; T.pitch = 0.1; T.initialized = false; T.currentDist = T.distance; } // von vorn seitlich durch die Scheiben
   }
 
   sitz(out) { const K = this.K; this.p(K.stuhl[0] + 0.03, K.stuhl[1], K.sitz - SEAT_DROP, out); return out; }
@@ -103,10 +121,15 @@ export class Drehkran {
   kamera(cam, yaw, pitch) {
     const S = this.S; const T = this.tpCam; T.pitch = pitch = THREE.MathUtils.clamp(pitch, -0.9, 1.05);
     const c = Math.cos(pitch); _d.set(-Math.sin(yaw) * c, -Math.sin(pitch), -Math.cos(yaw) * c);
-    this.p(this.K.stuhl[0] + 0.1, this.K.stuhl[1], this.K.sitz + AUGE, _v); _v.addScaledVector(_d, 0.07);
+    // Geradeaus sitzt man angelehnt (dann sind Hände und Knie im Blick), nach unten und nach hinten beugt sich der Kopf vor (sonst schaut man in den eigenen Kragen)
+    const lehn = (1 - ss((pitch - 0.42) / 0.34)) * ss((Math.cos(yaw - this.blick) - 0.35) / 0.5);
+    this.brust = lehn < 0.5; // angelehnt stünde die eigene Brust vor dem Auge (figur.js: ohneKopf)
+    this.p(this.K.stuhl[0] + HALS - LEHNE * lehn, this.K.stuhl[1], this.K.sitz + AUGE + 0.05 * lehn, _v); _v.addScaledVector(_d, 0.05);
+    const vor = (VOR + 0.05 * Math.max(0, Math.sin(pitch))) * (1 - lehn * 0.5); _v.x -= Math.sin(yaw) * vor; _v.z -= Math.cos(yaw) * vor; // der Kopf dreht sich um den Hals
     if (S.k < 1 && S.cam) _v.lerpVectors(S.cam, _v, ss(S.k)); // aus der Kabine heraus in die Augen gleiten
     cam.position.copy(_v); cam.lookAt(_v.add(_d));
-    if (Math.abs(cam.near - 0.06) > 0.005) { cam.near = 0.06; cam.updateProjectionMatrix(); }
+    const nah = 0.06 + 0.3 * Math.min(1, lehn * 1.5) * ss(S.k); // angelehnt: Kragen und Schultern dicht vor dem Auge wegschneiden, Unterarme und Beine bleiben
+    if (Math.abs(cam.near - nah) > 0.002) { cam.near = nah; cam.updateProjectionMatrix(); }
   }
 
   /** true, sobald die Figur wieder frei steht */
@@ -114,13 +137,13 @@ export class Drehkran {
     const S = this.S; if (!S) return true;
     S.t += dt; const vorn = Math.PI / 2 - this.dir; const p = player.position; const rad = (h) => { player.heading = h; player.object.rotation.set(0, h, 0); };
     if (S.phase === 'setzen') {
-      const k = ss(S.t / SITZEN); this.sitz(_v); p.lerpVectors(S.von, _v, k); p.y += Math.sin(Math.PI * k) * 0.12; rad(dreh(S.h0, vorn, Math.min(1, k * 1.6))); this.haltung.pose(player, 'chair', dt, k);
-      if (S.t >= SITZEN) { S.phase = 'sitz'; S.k = 0; S.cam = _von.copy(this.tpCam.camera.position); this.tpCam.yaw = dreh(this.tpCam.yaw, this.blick, 1); this.tpCam.pitch = 0.06; }
+      const k = ss(S.t / SITZEN); this.sitz(_v); p.lerpVectors(S.von, _v, k); p.y += Math.sin(Math.PI * k) * 0.12; rad(dreh(S.h0, vorn, Math.min(1, k * 1.6))); this.haltung.pose(player, 'chair', dt, k); this.haende(player, ss(k * 2 - 1));
+      if (S.t >= SITZEN) { S.phase = 'sitz'; S.k = 0; S.cam = _von.copy(this.tpCam.camera.position); this.tpCam.yaw = dreh(this.tpCam.yaw, this.blick, 1); this.tpCam.pitch = BLICK; }
     } else if (S.phase === 'sitz') {
-      this.sitz(p); rad(vorn); this.haltung.pose(player, 'chair', dt, 1); if (S.k < 1) S.k = Math.min(1, S.k + dt / FLUG);
+      this.sitz(p); rad(vorn); this.haltung.pose(player, 'chair', dt, 1); this.haende(player, 1); if (S.k < 1) S.k = Math.min(1, S.k + dt / FLUG);
       if (druck) { S.phase = 'auf'; S.t = 0; this.teleported = true; }
     } else {
-      const k = ss(S.t / AUFSTEHEN); this.sitz(_v); p.lerpVectors(_v, this.stand, k); this.haltung.pose(player, 'chair', dt, 1 - k);
+      const k = ss(S.t / AUFSTEHEN); this.sitz(_v); p.lerpVectors(_v, this.stand, k); this.haltung.pose(player, 'chair', dt, 1 - k); this.haende(player, ss(1 - k * 2));
       if (S.t >= AUFSTEHEN) { this.abort(player); return true; }
     }
     this.focus.copy(p); this.focus.y += S.phase === 'sitz' ? 1.25 : 1.4; player.onGround = true; player.velocity.set(0, 0, 0);
@@ -133,6 +156,6 @@ export class Drehkran {
 
   abort(player) {
     if (!this.S) return; if (this.S.phase !== 'auf') this.sitz(player.position); player.position.copy(this.stand); this.S = null;
-    this.haltung.loese(player); player.velocity.set(0, 0, 0); player.onGround = true; this.tpCam.initialized = false;
+    this.haltung.loese(player); player.fig?.ohneKopf(false); player.velocity.set(0, 0, 0); player.onGround = true; this.tpCam.initialized = false;
   }
 }

@@ -2,7 +2,8 @@ import { SPROSSE, OBEN, ABSTAND, weg } from './klettern.js';
 
 // Leitern der Spielwelt: Lage, Suche in der Nähe und der Zustand, während die Figur daran klettert.
 // Eine Leiter: { x, z = Mitte der Sprossen, nx, nz = Richtung zum Kletternden (von der Mauer weg),
-//                y0 = unterste Sprosse, y1 = Oberkante, käfig?: true }
+//                y0 = unterste Sprosse, y1 = Oberkante, käfig?: true,
+//                luke?: Halbmesser des runden Lochs im Boden, in dessen Mitte die Leiter steht (von beiden Seiten zu benutzen) }
 
 export const LADDERS = [];
 const TEMPO = 1.05;      // m/s
@@ -13,9 +14,13 @@ export function addLadder(x, z, nx, nz, y0, y1, extra = {}) {
   const l = Math.hypot(nx, nz) || 1;
   const n = Math.max(3, Math.floor((y1 - y0) / SPROSSE));
   const L = { x, z, nx: nx / l, nz: nz / l, y0: y1 - n * SPROSSE, y1, n, ...extra };
+  if (L.luke) L.gegen = { ...L, nx: -L.nx, nz: -L.nz, gegen: L }; // die gleiche Leiter von der anderen Seite
   LADDERS.push(L);
   return L;
 }
+
+/** Seite einer Leiter in einer Luke: vorn = 1 dort, wo p steht (von unten), −1 gegenüber (von oben) */
+const seite = (L, p, vorn) => (L.luke && ((p.x - L.x) * L.nx + (p.z - L.z) * L.nz) * vorn < 0 ? L.gegen : L);
 
 export class Leitern {
   constructor(list) {
@@ -39,7 +44,8 @@ export class Leitern {
       for (let j = j0 - m; j <= j0 + m; j++) {
         for (const L of this.cells.get(`${i}|${j}`) || []) {
           if (ok && !ok(L)) continue;
-          const d = Math.hypot(L.x + L.nx * ABSTAND - x, L.z + L.nz * ABSTAND - z);
+          let d = Math.hypot(L.x + L.nx * ABSTAND - x, L.z + L.nz * ABSTAND - z);
+          if (L.luke) d = Math.min(d, Math.hypot(L.x - L.nx * ABSTAND - x, L.z - L.nz * ABSTAND - z));
           if (d < r && (!best || d < best.d)) best = { L, d };
         }
       }
@@ -52,6 +58,7 @@ export class Leitern {
     const f = this.nearest(p.x, p.z, 2.4, (L) => Math.abs(p.y - L.y1) < 0.5);
     if (!f) return null;
     const { L } = f;
+    if (L.luke) return Math.hypot(p.x - L.x, p.z - L.z) < 1.5 ? seite(L, p, -1) : null; // offene Luke: von überall
     const s = -((p.x - L.x) * L.nx + (p.z - L.z) * L.nz);
     const q = (p.x - L.x) * L.nz - (p.z - L.z) * L.nx;
     return s > -0.25 && s < 1.5 && Math.abs(q) < 0.8 ? L : null;
@@ -61,7 +68,7 @@ export class Leitern {
   front(p, reach) {
     const f = this.nearest(p.x, p.z, reach, (L) => p.y > L.y0 - 1.6 && p.y < L.y1 - 0.6);
     if (!f) return null;
-    const { L } = f;
+    const L = seite(f.L, p, 1);
     return (p.x - L.x) * L.nx + (p.z - L.z) * L.nz > -0.1 ? L : null;
   }
 }
@@ -79,7 +86,7 @@ export class Aufstieg {
   /** Lage des Fußpunkts der Figur */
   place(out) {
     const { L } = this;
-    const o = weg(this.u, this.off);
+    const o = weg(this.u, this.off, L.luke);
     return out.set(L.x - L.nx * o.z, L.y1 + o.y, L.z - L.nz * o.z);
   }
 

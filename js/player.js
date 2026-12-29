@@ -652,7 +652,7 @@ export class Player {
     this.velocity.set(0, 0, 0);
     this.onGround = true;
     this.raised = false;
-    if (this.kletter) return this.kletter.update(dt, A.u, Math.max(-1, Math.min(1, A.v / 3)));
+    if (this.kletter) return this.kletter.update(dt, A.u, Math.max(-1, Math.min(1, A.v / 3)), A.L.luke);
     // einfache Ersatzfigur
     animateRig(this.rig, dt, Math.min(3, Math.abs(A.v)), true, RUN_SPEED);
     const r = Math.sin(A.u * Math.PI) * 0.4;

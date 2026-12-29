@@ -42,7 +42,7 @@ Entschieden: gemischte Farben, Stärke deutlich, nachts etwas öfter Regen. Die 
 ### Zwischenpaket: Leitern und alter Drehkran (Version 0.82) – fertig, wartet auf deinen Test
 
 - Bügel an allen Leitern kürzer und niedriger, kein Gras mehr im Steg
-- Drehkran mit Leiter in der Mitte, begehbarer Kabine und begehbarem Maschinenhaus
+- Drehkran mit Leiter in der Mitte, begehbarer Kabine und begehbarem Maschinenhaus (Auflage, Luke und Fahrerstuhl nachgebessert in 0.83.1)
 - **Kommt mit der Mission:** Stromerzeuger und Motor reparieren, Kran bedienen und drehen, Lkw beladen
 - **Noch offen, sobald du Zeit hast:** zwei bis drei Punkte am Wasser; Werkstatt innen und außen gleich groß
 
