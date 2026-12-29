@@ -1,12 +1,10 @@
-// Handy-Nachrichten: bewusst wenige. Von allein melden sich nur
-//  - der Wetterdienst bei einer Unwetterwarnung und
-//  - Kanal 6, wenn man seinen eigenen Rekord im Autosprung deutlich überbietet.
-// Alles andere läuft nur noch als Zeile im Fernseher (addTicker). Aufträge und Missionen können über push()
-// jederzeit schreiben, auch mit Antworten (opts/re) und Route zum Ort (go).
+// Handy-Nachrichten. Von allein schreibt niemand: Was in der Stadt passiert, läuft nur als Zeile im Fernseher
+// (addTicker). Nachrichten kommen erst mit Aufträgen, Missionen, neuen Leveln und Autoangeboten – über push(),
+// auf Wunsch mit Antworten (opts/re) und Route zum Ort (go).
 // Gespeichert werden die letzten Nachrichten im Browser. Anzeige: phone.js.
 
-const KEY = 'opencity.messages.v2';
-const ALT = 'opencity.messages.v1';   // bis 0.80.0: alle 30 s eine Nachricht – wird beim ersten Start geleert
+const KEY = 'opencity.messages.v3';
+const ALT = ['opencity.messages.v1', 'opencity.messages.v2']; // bis 0.80.1 schrieb ständig jemand: weg damit
 const KEEP = 60;
 
 // Sender: erfunden, keine echten Firmen
@@ -35,7 +33,6 @@ export const SPOTS = {
   workshop: null,
 };
 
-const pick = (a) => a[(Math.random() * a.length) | 0];
 const m = (v) => Math.round(v);
 
 // Zeilen für den Nachrichten-Ticker im Fernseher
@@ -50,44 +47,24 @@ const ZEILE = {
   shots: (e) => `Schüsse ${e.at.at} gemeldet – Lage ruhig`,
 };
 
-const REKORD = [
-  (e) => `Neuer Stadtrekord: Unbekannter springt mit dem Auto ${m(e.dist)} m weit ${e.at.at}! „Ich dachte erst, das ist ein Film“, sagt eine Augenzeugin.`,
-  (e) => `Fliegendes Auto ${e.at.at}! ${m(e.dist)} m – so weit ist hier noch niemand gesprungen. Die Redaktion sucht Videos.`,
-];
-
-const STURM = {
-  city: ['⚠️ Unwetterwarnung für Stadt und Umland: Blitz, Donner, starker Regen und Böen. Auf dem Wasser wird es rau.', '⚠️ Gewitter über der Stadt! Bremsweg länger, Boote bitte im Hafen lassen.'],
-  ski: ['⚠️ Schneesturm am Gipfel. Sicht schlecht, Wind stark – besser unten bleiben.'],
-};
-
-const HELLO = {
-  id: 'hello', from: 'mila', text: 'Neues Handy? Endlich! 📱 Hier findest du Nachrichten, deine Statistik, Erfolge, das Wetter und die Kamera. Mach mal ein Foto!',
-  opts: ['Mach ich!', 'Wer ist da?'], re: ['Aber nicht wieder dein Daumen im Bild!', 'MILA. Unverschämt.'],
-};
-
 export class Messages {
   constructor({ stats, weather, dayNight, garage, skiScore, player, world }) {
     Object.assign(this, { stats, weather, dayNight, garage, skiScore, player, world });
     this.list = this.load();
     this.onNew = null;      // (Nachricht) → Hinweis im Spiel
-    this.enabled = true;    // Nachrichten, die von allein kommen (Einstellung)
     this.queue = [];
     this.gap = 12;          // Pause bis zur nächsten Meldung
     this.cool = {};         // Ereignis → Zeit bis zur nächsten Meldung dieser Art
     this.wx = { city: weather.city.kind, ski: weather.ski.kind };
     this.wxT = 0;
-    this.rekord = stats.data?.max?.carJump || 0; // zuletzt gemeldeter oder schon bekannter Rekord
     this.ticker = [];
     this.shots = 0;
     stats.on((ev) => this.onEvent(ev));
-    if (this.neu) this.queue.push(HELLO);
   }
 
   load() {
     try {
-      const alt = localStorage.getItem(ALT) !== null;
-      if (alt) { localStorage.removeItem(ALT); if (localStorage.getItem(KEY) === null) localStorage.setItem(KEY, '[]'); }
-      this.neu = !alt && localStorage.getItem(KEY) === null; // zum ersten Mal im Spiel: Mila erklärt das Handy
+      for (const k of ALT) localStorage.removeItem(k);
       const raw = JSON.parse(localStorage.getItem(KEY) || 'null');
       if (Array.isArray(raw)) return raw.filter((x) => x && CONTACTS[x.from] && typeof x.text === 'string').slice(-KEEP);
     } catch { /* leer */ }
@@ -164,13 +141,8 @@ export class Messages {
   }
 
   onEvent(ev) {
-    if (ev.type === 'carJump') {
-      if (ev.dist > 22) this.melde('carJump', ev, 150);
-      if (ev.record && ev.dist > 30 && ev.dist > this.rekord * 1.1) {
-        this.rekord = ev.dist;
-        if (this.enabled && !(this.cool.rekord > 0)) { this.cool.rekord = 900; this.push('news', pick(REKORD)(ev)); }
-      }
-    } else if (ev.type === 'skiJump') { if (ev.dist > (ev.at.id === 'park' ? 18 : 24)) this.melde('skiJump', ev, 200); }
+    if (ev.type === 'carJump') { if (ev.dist > 22) this.melde('carJump', ev, 150); }
+    else if (ev.type === 'skiJump') { if (ev.dist > (ev.at.id === 'park' ? 18 : 24)) this.melde('skiJump', ev, 200); }
     else if (ev.type === 'speeding') this.melde('speeding', ev, 200);
     else if (ev.type === 'drift') this.melde('drift', ev, 260);
     else if (ev.type === 'landing') { if (ev.low) this.melde('lowFly', ev, 240); }
@@ -185,18 +157,13 @@ export class Messages {
     this.melde('shots', { at: this.stats.place() }, 420);
   }
 
-  /** Unwetterwarnung: höchstens alle 15 Minuten, nur für die Gegend, in der man gerade ist */
+  /** Unwetter: Zeile im Fernseher */
   watchWeather() {
     for (const id of ['city', 'ski']) {
       const k = this.weather[id].kind;
       if (k === this.wx[id]) continue;
       this.wx[id] = k;
-      if (k !== 'storm') continue;
-      this.addTicker(id === 'ski' ? 'Schneesturm am Firngrat: Bergwacht mahnt zur Vorsicht' : 'Unwetter über Open City: Böen, Blitz und Donner');
-      const here = (this.weather.local === this.weather.ski) === (id === 'ski');
-      if (!here || !this.enabled || this.cool.wx > 0) continue;
-      this.cool.wx = 900;
-      this.push(id === 'ski' ? 'rescue' : 'weather', pick(STURM[id]));
+      if (k === 'storm') this.addTicker(id === 'ski' ? 'Schneesturm am Firngrat: Bergwacht mahnt zur Vorsicht' : 'Unwetter über Open City: Böen, Blitz und Donner');
     }
   }
 

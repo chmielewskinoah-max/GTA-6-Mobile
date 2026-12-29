@@ -7,7 +7,7 @@ const TABS = [
   { id: 'start', label: 'Start', groups: [['Schnellzugriff', ['timeOfDay', 'weather', 'gfxPreset', 'volume']]] },
   { id: 'game', label: 'Spiel', groups: [
     ['Uhrzeit & Wetter', ['timeOfDay', 'weather', 'dayCycle', 'festive']],
-    ['Spielregeln', ['damageLevel', 'respawn', 'phoneNotes']],
+    ['Spielregeln', ['damageLevel', 'respawn']],
   ] },
   { id: 'gfx', label: 'Grafik', groups: [
     ['Alles auf einmal', ['gfxPreset']],

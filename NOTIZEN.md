@@ -1205,7 +1205,7 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 
 - `riesenrad.js`: `tuer()` liegt jetzt um die Gondelachse (nicht mehr um ein Scharnier) und dreht um `SCHIEB` (rad) an der Außenwand entlang; Laufschiene am Kübel. Die Nummernschilder liegen auf der anderen Seite. Pforte = Schiebetor (`PFORTE` m), Schiene am Boden in `radbau.js`. Zierringe über `reif(…, cy, cz)`, also ohne Lücken.
 - `nachtlicht.js`: im Dunst (`uDunst`) wird der helle Kern des Scheins mit `vK` gedämpft, die Lichtkegel sättigen (`l * 1.5 / (1 + 0.8 l)`). Bei klarer Nacht ist beides unverändert.
-- `messages.js`: Speicher jetzt `opencity.messages.v2`, `v1` wird beim ersten Start gelöscht. Von allein schreibt nur noch `watchWeather()` (Unwetter) und der Sprungrekord. Für Missionen: `messages.push(kontakt, text, { opts, re, go })`.
+- `messages.js`: Speicher jetzt `opencity.messages.v3`, ältere werden beim Start gelöscht. Seit 0.80.2 schreibt von allein niemand (Entscheidung nach dem iPad-Test), Ereignisse landen nur im Fernseher (`ZEILE`). Für Missionen, Level und Autoangebote: `messages.push(kontakt, text, { opts, re, go })`. Der Schalter „Handy-Nachrichten“ ist weg, bis es wieder welche gibt.
 
 ## Bekannte Probleme
 

@@ -70,7 +70,7 @@ import { abbruch, breathe, fuelle, geladen, merke, schritt } from './ladebalken.
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.80.1 · Nachtstimmung';
+const VERSION = '0.80.2 · Nachtstimmung';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}${abbruch ? ` · Neustart nach Abbruch bei ${Math.round(abbruch.p * 100)} %` : ''}`;
 
@@ -465,7 +465,6 @@ const explore = new Exploration();
 // Statistik und Erfolge, Handy-Nachrichten (phone.js kommt nach den Menüs), Schmuck und Feuerwerk nach Datum
 const stats = new Stats({ world, player, carCtl, garage, skiing, skiScore, explore, weather, dayNight, survival });
 const messages = new Messages({ stats, weather, dayNight, garage, skiScore, player, world });
-settings.watch('phoneNotes', (v) => { messages.enabled = v; });
 apartment.news = () => messages.news();
 {
   const spot = (type, name) => { const b = minimap.blips.find((q) => q.type === type); return b ? { x: b.x, z: b.z, name: name || b.name } : null; };

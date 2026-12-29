@@ -67,13 +67,6 @@ export const SETTINGS = [
     default: 'auto',
   },
   {
-    id: 'phoneNotes',
-    label: 'Handy-Nachrichten',
-    hint: 'Wenige Nachrichten: Unwetterwarnungen und neue Sprungrekorde. Erfolge werden immer gemeldet.',
-    type: 'toggle',
-    default: true,
-  },
-  {
     id: 'festive',
     label: 'Feste',
     hint: 'Nach Datum: vom 1. Dezember bis 6. Januar leuchten Lichterketten im Skidorf und in der Innenstadt, an Silvester und Neujahr steigt um Mitternacht (Spielzeit) ein Feuerwerk. Advent und Silvester lassen sich auch dauerhaft einschalten.',

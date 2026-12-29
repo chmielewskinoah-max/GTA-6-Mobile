@@ -202,10 +202,10 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
-- **Kleine Runde nach dem iPad-Test (0.80.1)**:
+- **Kleine Runde nach dem iPad-Test (0.80.1/0.80.2)**:
   - **Riesenrad**: Die Gondeltür und die Pforte am Podest sind jetzt **Schiebetüren**. Die Tür läuft außen um die Gondel herum, die Pforte auf einer Schiene am Geländer entlang – nichts schwingt mehr ins Geländer. Die grünen und goldenen Zierringe am Rad sind rund und geschlossen
   - **Laternen bei Regen und Nebel**: Der Schein streut weiter in den Dunst, ist direkt an der Lampe aber nicht mehr grell weiß. Bei klarer Nacht bleibt alles wie vorher
-  - **Handy**: Von allein kommen nur noch zwei Arten von Nachrichten: Unwetterwarnungen und neue Rekorde im Autosprung. Alle alten Nachrichten werden beim ersten Start einmal geleert
+  - **Handy (0.80.2)**: Von allein kommen gar keine Nachrichten mehr, alle alten sind gelöscht. Erst mit Aufträgen, Missionen, Leveln und Autoangeboten meldet sich wieder jemand
 - **Nachtstimmung (0.80.0)** – die Nacht ist komplett neu beleuchtet:
   - **Farben**: Die Nacht war überall gleichmäßig lila. Jetzt ist der Himmel dunkelblau, die Schatten sind kühl, und Laternen und Fenster leuchten warm und golden
   - **Echtes Licht**: Rund 1000 Laternen, dazu Schaufenster, Hauseingänge, Hafenmasten, Tankstelle, Diner, Flugplatz und das Skidorf mit seiner Tanne werfen Licht auf Gehwege, Hauswände, Bäume, Autos und Personen. Auch der Verkehr leuchtet jetzt: Scheinwerfer hellen die Straße auf, Rücklichter färben den Boden rot, beim Bremsen kräftiger. Wird eine Laterne umgefahren, geht ihr Licht aus
@@ -445,7 +445,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - Gemessen ohne Grafikkarte im Software-Modus; auf iPhone und iPad noch nicht geprüft
 - **Handy & Feste (0.49.0)** – siebter Teil von „Mehr Leben“:
   - **Handy** (Knopf oben rechts, PC: **H**): Nachrichten, Kamera, Fotos, Statistik, Erfolge, Wetter, Kalender, Karte, Fahrzeuge und (seit 0.56.0) Charakter. Das Spiel ist dabei pausiert.
-  - **Wenige, dafür wichtige Nachrichten** (seit 0.80.1): Der Wetterdienst warnt vor Unwetter, Kanal 6 meldet deine neuen Rekorde im Autosprung. Alles andere läuft als Zeile im Fernseher der Wohnung. In den Einstellungen abschaltbar („Handy-Nachrichten“). Später kommen Nachrichten zu Aufträgen und Missionen dazu
+  - **Nachrichten** (seit 0.80.2 still): Von allein schreibt niemand mehr. Später kommen Aufträge und Missionen, neue Level und seltene Autoangebote übers Handy. Was in der Stadt passiert, läuft als Zeile im Fernseher der Wohnung
   - **Statistik**: gefahrene, geflogene und gelaufene Strecke, Höchsttempo mit Ort, weitester Sprung, längster Drift und vieles mehr – bleibt gespeichert.
   - **38 Erfolge** mit Geldprämien, zwei davon geheim.
   - **Fotomodus** (im Handy unter „Kamera“, PC: **O**): Das Spiel steht still, die Kamera fliegt frei. 10 Filter, Zoom, Neigung, Helligkeit, Vignette, Uhrzeit, Kino- und Sofortbild-Rahmen, 8 Haltungen für die Figur. Fotos lassen sich sichern oder teilen; die letzten 12 liegen im Handy, eins kann Hintergrundbild werden.
@@ -835,7 +835,7 @@ js/wet.js           Nasse Fahrbahnen und Pfützen (Zusatz im Straßen-Shader)
 js/nebellicht.js    Licht im Dunst: Lichtflecke und Leuchtpunkte werden im Nebel dunkler statt weiß
 js/places.js        Ortsnamen zu Koordinaten (für Statistik, Nachrichten und Fotos)
 js/stats.js         Statistik, Ereignisse (Sprung, Raserei, Drift …) und Erfolge
-js/messages.js      Kontakte und Nachrichten (Unwetter, Sprungrekord), Zeilen für den Fernseher
+js/messages.js      Kontakte und Nachrichten (für Missionen), Zeilen für den Fernseher
 js/phone.js         Handy: Startbildschirm, Apps, Einblendungen, Fotospeicher
 js/photo.js         Fotomodus: freie Kamera, Filter, Rahmen, Haltungen, Aufnahme
 js/festive.js       Schmuck im Advent, Marktstände, Feuerwerk an Silvester
