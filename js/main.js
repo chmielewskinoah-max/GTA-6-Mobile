@@ -58,6 +58,7 @@ import { HafenLeben } from './hafenleben.js';
 import { StegLeben } from './stegleben.js';
 import { Fernrohr } from './fernrohr.js';
 import { Drehkran } from './drehkran.js';
+import { Essen } from './essen.js';
 import { Apartment } from './apartment.js';
 import { Outfits, loadLook } from './outfits.js';
 import { Stats } from './stats.js';
@@ -352,20 +353,24 @@ const SNACKS = {
   limo: ['🍋 Limonade – eiskalt!', '🍋 Erfrischt'],
   kuchen: ['🍰 Möwentorte – himmlisch!', '🍰 Gestärkt'],
 };
-carCtl.onInteract = (id) => {
+const SPEISE = { eat: 'burger', coffee: 'kaffee', fischbrot: 'fischbrot' }; // sonst wie die id (speisen.js)
+const essen = new Essen({ player, scene, warm: (m) => world.rooms.warm(m) });
+carCtl.onInteract = (id, it) => {
   if (id.startsWith('fernrohr:')) return carCtl.enterFernrohr(+id.slice(9));
   if (id.startsWith('kran:tuer:')) return drehkran.schalte(id);
   if (id === 'kran:stuhl') return carCtl.enterKran();
+  if (essen.active && (SNACKS[id] || id === 'home:coffee' || id === 'home:fridge')) return; // erst aufessen
   if (id === 'coffee' || id === 'home:coffee') stats.count('coffee');
-  if (SNACKS[id] || id === 'home:coffee' || id === 'home:fridge') player.happy(5); // schmeckt
-  else if (id === 'home:sleep') stats.count('sleeps');
+  if (id === 'home:sleep') stats.count('sleeps');
   if (id.startsWith('home:')) return apartment.action(id);
   if (id.startsWith('fest:')) return festive.action(id);
   if (SNACKS[id]) {
-    const satt = survival.hp >= 100;
-    survival.hp = 100;
-    survival.sinceHurt = 999;
-    survival.flash(satt ? SNACKS[id][0] : `${SNACKS[id][1]} – Leben voll`);
+    essen.start(SPEISE[id] || id, { zu: it?.zu, satt: () => { // nach dem ersten Bissen
+      const satt = survival.hp >= 100;
+      survival.hp = 100;
+      survival.sinceHurt = 999;
+      survival.flash(satt ? SNACKS[id][0] : `${SNACKS[id][1]} – Leben voll`);
+    } });
   } else if (id === 'dealer') {
     garageMenu.open('dealer', 'dealer'); // Autohaus am Flugplatz: Auto steht danach vor der Tür
   } else if (id.startsWith('gunshop:')) {
@@ -380,7 +385,7 @@ const outfits = new Outfits(player);
 const apartment = new Apartment({ renderer, scene, camera, world, player, tpCam, dayNight, traffic, survival, fader });
 const ambience = new Ambience({ audio: engineAudio, world, traffic, dayNight, player, camera, carCtl });
 radFahrt.hint = (t) => survival.flash(t, 3.2);
-drehkran.player = player; radFahrt.sound = drehkran.sound = (name) => ambience.event(name);
+drehkran.player = player; radFahrt.sound = drehkran.sound = essen.sound = (name) => ambience.event(name);
 const boarding = new Boarding({ carCtl, player, world, planes, tpCam, camera, fader, sound: (name) => ambience.event(name) });
 carCtl.boarding = boarding;
 breakables.onKlang = (art, x, y, z, v) => ambience.laut(art, x, y, z, 120, v);
@@ -440,6 +445,7 @@ traffic.onShotCar = (c, info) => {
 };
 // Schießen: Waffe in der Hand, Zielen, Feuern, Nachladen, Waffenrad, Munitionsanzeige
 const guns = new Guns({ scene, camera, player, tpCam, controls, carCtl, survival, arsenal, combat, npcs, fx });
+essen.guns = guns;
 guns.playerTarget = playerTarget;
 guns.isPaused = () => paused;
 settings.watch('aimAssist', (v) => { guns.assist = v; });
@@ -864,7 +870,7 @@ function frame(now) {
   const dt = realDt * survival.timeScale * guns.timeScale; // (Waffenrad offen: Zeitlupe)
   const input = survival.filter(controls.read());
   fader.update(realDt);
-  if (fader.active) { input.moveX = input.moveY = 0; input.jump = input.sprint = false; }
+  if (fader.active || essen.fest) { input.moveX = input.moveY = 0; input.jump = input.sprint = false; }
 
   // beim Zielen / im Zielfernrohr feiner umsehen
   { const k = guns.lookMul * fernrohr.lookMul; tpCam.rotate(input.lookX * k, input.lookY * k); }
@@ -989,6 +995,7 @@ function frame(now) {
   if (scopeFov) player.object.visible = false;
   // Waffe: Zielen, Feuern, Haltung (nach der Kamera: geschossen wird dorthin, wo sie hinschaut)
   guns.update(dt, input);
+  essen.update(dt, carCtl.state === 'foot' && !survival.ragdolled && !survival.dead);
   npcs.update(dt, player, camera, busy && carCtl.state !== 'ski');
   combat.update(dt);
   garageMenu.update(dt);
@@ -1104,4 +1111,4 @@ overlay.classList.add('ready');
 overlay.addEventListener('pointerdown', startGame, { once: true });
 
 // für Debugging / Tests
-window.__game = { drehkran, hafenLeben, stegLeben, fernrohr, drawScene, studio, player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, boarding, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, halls, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls, skiFx, skiScore, updateSkiResume, skiLocker, skiMenu, strapOn, inSkiArea, fader, apartment, outfits, ambience, nature, dots, daily, airTraffic, scenes, weather, stats, messages, phone, photo, festive, preparePoints };
+window.__game = { essen, drehkran, hafenLeben, stegLeben, fernrohr, drawScene, studio, player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, boarding, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, halls, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls, skiFx, skiScore, updateSkiResume, skiLocker, skiMenu, strapOn, inSkiArea, fader, apartment, outfits, ambience, nature, dots, daily, airTraffic, scenes, weather, stats, messages, phone, photo, festive, preparePoints };

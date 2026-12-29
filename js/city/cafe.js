@@ -31,7 +31,7 @@ export function buildCafe({ kit, T, hit, birne, rnd, farben }) {
   B.at(xm, Z);
   waende(); dach(); boden(); theke(); gastraum(); terrasse(); eingang();
   (live.zones ||= []).push({ cx: xm, cz: Z, ux: 0, uz: 1, hl: hw - 0.12, hw: (x1 - x0) / 2 - 0.12, minY: Y - 0.5, maxY: Y + 2.6, dist: 3.4 });
-  (live.interact ||= []).push({ x: 793.6, z: Z - 4.35, y: Y, r: 1.9, label: 'Kaffee trinken', id: 'coffee' }, { x: 797.4, z: Z - 4.35, y: Y, r: 1.9, label: 'Kuchen essen', id: 'kuchen' });
+  (live.interact ||= []).push({ x: 793.6, z: Z - 4.35, y: Y, r: 1.9, label: 'Kaffee trinken', id: 'coffee', zu: { x: 793.6, z: Z - 8 } }, { x: 797.4, z: Z - 4.35, y: Y, r: 1.9, label: 'Kuchen essen', id: 'kuchen', zu: { x: 797.4, z: Z - 8 } });
   live.pools.push([x0 - 2, Z, 8, Y], [806.6, Z - 5, 8, Y], [806.6, Z + 5, 8, Y]);
 
   // ---------------------------------------------------------------- Wände

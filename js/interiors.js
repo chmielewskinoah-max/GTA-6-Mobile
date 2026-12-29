@@ -467,9 +467,11 @@ export function createInteriorKit(renderer, ctx) {
         if (crop) { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, crop[0] + u.getX(i) * crop[2], 1 - crop[1] - (1 - u.getY(i)) * crop[3]); }
         F.geo(g.rotateY(face).translate(lx, ly + h / 2, lz), mat);
       },
-      interact(lx, lz, ly, r, label, id) {
+      interact(lx, lz, ly, r, label, id, zu = null) { // zu = [lx, lz]: Theke, zu der man sich dreht
         const [x, z] = W(lx, lz);
-        interactions.push({ x, z, y: y0 + ly, r, label, id });
+        const it = { x, z, y: y0 + ly, r, label, id };
+        if (zu) { const [zx, zz] = W(zu[0], zu[1]); it.zu = { x: zx, z: zz }; }
+        interactions.push(it);
       },
       repair(xa, za, xb, zb, name) {
         const [cx, cz] = W((xa + xb) / 2, (za + zb) / 2);
@@ -708,8 +710,8 @@ export function buildDiner(K, s, P, rot, ext) {
   F.box(-5.785, FL + 1.12, -1.6, 0.02, 0.12, 0.86, '#ff4f9a', { mat: M.glow });
   F.box(-5.785, FL + 0.12, -1.6, 0.02, 0.1, 0.86, '#59e1ff', { mat: M.glow });
   F.col(-6.1, -1.6, 0.3, 0.48, FL, FL + 1.7, FURN);
-  F.interact(-1.5, -0.25, FL, 2.3, 'Essen bestellen', 'eat');
-  F.interact(4.6, -0.25, FL, 2.3, 'Essen bestellen', 'eat');
+  F.interact(-1.5, -0.25, FL, 2.3, 'Essen bestellen', 'eat', [-1.5, 4]);
+  F.interact(4.6, -0.25, FL, 2.3, 'Essen bestellen', 'eat', [4.6, 4]);
 
   // Küche (rundes Ende rechts): Grill mit Haube, Fritteuse, Kühlschrank, Arbeitstisch, Durchreiche
   F.box(12.2, FL, -2.0, 1.4, 0.9, 0.8, '#7d8389', { mat: M.steel, col: FURN });
@@ -912,7 +914,7 @@ function buildTerminal(K, A, ext) {
     T.cyl(6.85, 0, z, 0.04, 0.04, 0.75, 8, '#2b2d30', { mat: M.steel });
     T.cyl(6.85, 0.75, z, 0.2, 0.18, 0.06, 12, '#7b4a2e');
   }
-  T.interact(2, 14.4, 0, 2.6, 'Kaffee bestellen', 'coffee');
+  T.interact(2, 14.4, 0, 2.6, 'Kaffee bestellen', 'coffee', [2, 19]);
 
   // ---- Obergeschoss: Flugschule (Briefing), Lounge mit Spinden und Küche, Simulatorraum
   T.wall(-7.8, -6, 7.8, -6, { y: UP, h: CE2 - UP, color: '#e9ecef', holes: [{ s: 9.3, w: 1.0, y1: 2.2 }] });

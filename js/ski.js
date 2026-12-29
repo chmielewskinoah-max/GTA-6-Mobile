@@ -1396,8 +1396,8 @@ export function buildSki(scene, renderer, ctx) {
       L.forEach((t, i) => { g2.fillText(t, 40, 96 + i * 32); g2.fillText(P[i], 400, 96 + i * 32); });
     });
     F.panel(menu, 1.5, FL + 2.0, -5.84, 2.4, 1.2, 0);
-    F.interact(0, -3.1, FL, 2.4, 'Essen bestellen', 'hut');
-    F.interact(3.2, -3.1, FL, 2.4, 'Essen bestellen', 'hut');
+    F.interact(0, -3.1, FL, 2.4, 'Essen bestellen', 'hut', [0, -8]);
+    F.interact(3.2, -3.1, FL, 2.4, 'Essen bestellen', 'hut', [3.2, -8]);
     // Kachelofen mit Bank
     F.box(-6.5, FL, -4.4, 1.6, 1.9, 1.6, '#3e7a5a', { mat: M.gloss, col: FURN });
     F.box(-6.5, FL + 1.9, -4.4, 1.7, 0.12, 1.7, '#e8e1d2', { mat: M.int });
@@ -1480,8 +1480,8 @@ export function buildSki(scene, renderer, ctx) {
       g2.fillText('Kuchen 4,20 · Kakao 3,90', w / 2, 128);
     });
     F.panel(menu, -2, FL + 2.45, -5.5, 3.4, 1.06, 0);
-    F.interact(-3.5, -3.3, FL, 2.4, 'Essen holen', 'hut');
-    F.interact(0.5, -3.3, FL, 2.4, 'Essen holen', 'hut');
+    F.interact(-3.5, -3.3, FL, 2.4, 'Essen holen', 'hut', [-3.5, -8]);
+    F.interact(0.5, -3.3, FL, 2.4, 'Essen holen', 'hut', [0.5, -8]);
     for (const [x, z] of [[-6.2, 3.8], [-2.6, 3.8], [2.6, 3.8], [6.2, 3.8], [6.6, -2.2], [4, 0.6], [-6.4, 0.2]]) {
       F.box(x, FL, z, 1.1, 0.75, 1.1, '#9a6a3c', { mat: M.int, col: FURN });
       F.box(x, FL + 0.72, z, 1.2, 0.05, 1.2, '#b27c48', { mat: M.int });

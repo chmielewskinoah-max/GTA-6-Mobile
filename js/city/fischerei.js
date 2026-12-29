@@ -227,7 +227,7 @@ export function buildFishery(kit, T, S, Y) {
     box('glatt', x, zb + 0.4, 4.0, 0.6, 0.12, 1.0, STAHL); for (const u of [-1.4, -0.7]) { box('glatt', x + u, zb + 0.42, 0.5, 0.42, 1.0, 1.12, tone(STAHL, 0.8), NAH); box('glatt', x + u, zb + 0.42, 0.42, 0.34, 1.12, 1.125, rgb('#c98a2c'), NAH); } for (const y of [1.55, 1.95]) { box('holz', x, zb + 0.2, 3.9, 0.28, y, y + 0.04, HOLZ); for (let i = 0; i < 14; i++) T.drum('glatt', x - 1.8 + i * 0.27, zb + 0.2, [[0.045, Y + y + 0.04], [0.045, Y + y + 0.2], [0.018, Y + y + 0.26], [0, Y + y + 0.27]], 6, rgb(['#e0a92e', '#c23a26', '#3f8a5c', '#f1eee4'][(i * 3 + (y > 1.7 ? 1 : 0)) % 4]), NAH); }
     for (const [u, c] of [[0.6, '#c23a26'], [0.75, '#e8c23a'], [0.9, '#f1eee4']]) T.drum('glatt', x + u, zf + 0.2, [[0.035, Y + 1.1], [0.035, Y + 1.26], [0.01, Y + 1.32], [0, Y + 1.33]], 7, rgb(c), NAH); T.innen(false); teller(x - 0.7, 1.1, zf + 0.2);
     for (const u of [-1.2, 0, 1.2]) B.box(x + u, z + 0.3, 1, 0, 0.5, 0.12, Y + H - 0.1, Y + H - 0.05, rgb('#ffe9bd'), 'hG', true);
-    (live.interact ||= []).push({ x, z: zf + 1.0, y: Y, r: 2.2, label: 'Fischbrötchen essen', id: 'fischbrot' });
+    (live.interact ||= []).push({ x, z: zf + 1.0, y: Y, r: 2.2, label: 'Fischbrötchen essen', id: 'fischbrot', zu: { x, z: zf - 2 } });
   }
 
   // ---------------------------------------------------------------- Haus des Leuchtturmwärters

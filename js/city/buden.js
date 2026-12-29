@@ -59,7 +59,7 @@ export function buildBuden({ kit, T, hit, birne, rnd, farben }) {
     hit(cx - B2, cx + B2, cv - T2, cv + T2, Y - 0.4, Y + HOCH + 0.16, { cam: true, roof: (x, z) => Y + HOCH + 0.16 + 1.15 * Math.max(0, Math.min(1, (T2 + 0.2 - Math.abs(z - Z)) / 1.5, (B2 + 0.2 - Math.abs(x - cx)) / 1.5)) });
     hit(cx - B2 - 0.05, cx + B2 + 0.05, cv + d * T2, cv + d * (T2 + 0.48), Y - 0.4, Y + 1.06);
     [zuckerwolke, eis, knusper, limo, dosen, treibgut][art]();
-    if (ESSEN[art]) (live.interact ||= []).push({ x: cx, z: V(T2 + 1.1), y: Y, r: 2.0, label: ESSEN[art][0], id: ESSEN[art][1] });
+    if (ESSEN[art]) (live.interact ||= []).push({ x: cx, z: V(T2 + 1.1), y: Y, r: 2.0, label: ESSEN[art][0], id: ESSEN[art][1], zu: { x: cx, z: Z } });
 
     /** Zeltdach mit Knick: unten steil, oben flacher, Bahnen im Wechsel */
     function dach() {

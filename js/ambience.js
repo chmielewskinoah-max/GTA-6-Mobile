@@ -455,7 +455,11 @@ export class Ambience {
       SHOTS.noise(G, to, t, { f: 420, v: 0.16, len: 1.1, a: 0.05, buf: 'pink', q: 1.2 });
       SHOTS.tone(G, to, t, { f: 118, v: 0.05, len: 1.0, type: 'sawtooth', a: 0.05 });
       SHOTS.noise(G, to, t + 1.4, { f: 2300, f2: 1500, v: 0.06, len: 1.7, a: 0.3 });
-    } else if (name === 'shower') SHOTS.noise(G, to, t, { f: 3000, v: 0.12, len: 2.2, a: 0.25, q: 0.4 });
+    } else if (name === 'nehmen') { SHOTS.noise(G, to, t, { f: 1500, v: 0.05, len: 0.05, q: 1.2 }); SHOTS.noise(G, to, t + 0.05, { f: 520, v: 0.07, len: 0.05, q: 1.2 }); }
+    else if (name === 'biss') { for (let i = 0; i < 4; i++) SHOTS.noise(G, to, t + i * 0.028 + rnd(0, 0.01), { f: rnd(1400, 2600), v: 0.055 * (1 - i * 0.17), len: 0.03, q: 1.4 }); for (let i = 0; i < 3; i++) SHOTS.noise(G, to, t + 0.55 + i * 0.36, { f: rnd(520, 760), v: 0.02, len: 0.09, a: 0.02, q: 1.1 }); }
+    else if (name === 'schleck') SHOTS.noise(G, to, t, { f: 900, f2: 1500, v: 0.025, len: 0.18, a: 0.04, q: 1.6 });
+    else if (name === 'schluck') { SHOTS.noise(G, to, t - 0.01, { f: 1900, f2: 1100, v: 0.02, len: 0.22, a: 0.05, q: 1.2 }); for (const d of [0.3, 0.5]) SHOTS.tone(G, to, t + d, { f: 190, f2: 118, v: 0.035, len: 0.08, a: 0.01, r: 0.05 }); }
+    else if (name === 'shower') SHOTS.noise(G, to, t, { f: 3000, v: 0.12, len: 2.2, a: 0.25, q: 0.4 });
     else if (name === 'piano') {
       const scale = pick([[57, 60, 62, 64, 67, 69, 72, 76], [55, 59, 62, 64, 67, 71, 74, 79], [53, 57, 60, 64, 65, 69, 72, 77]]);
       const beat = rnd(0.2, 0.28);

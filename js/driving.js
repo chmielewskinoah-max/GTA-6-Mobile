@@ -354,7 +354,7 @@ export class CarController {
         } else {
           this.setButton(e ? actionLabel(e.car) : it ? it.label : '', !e && !!it);
           if ((pressed || pick >= 0) && e) this.startAction(e.car, e.side);
-          else if (pressed && it && this.onInteract) this.onInteract(it.id);
+          else if (pressed && it && this.onInteract) this.onInteract(it.id, it);
         }
       }
     } else if (this.state === 'ride') {
