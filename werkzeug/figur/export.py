@@ -104,7 +104,7 @@ def kopf():
             i = B.bid[kd.query(a['position'])[1]]
             for k in rec: q['d_' + k] = BV[k].v[i] - v[i]
         write(name + '.fig', [{'name': 'haar', **q}])
-    for st in ('crop', 'curls', 'flow', 'surf', 'slick'): A = styles.style(H, st)[0]; hair('haar-' + st, ohrfrei(A) if st in ('flow', 'slick') else A)
+    for st in ('crop', 'curls', 'flow', 'surf', 'slick', 'buzz'): A = styles.style(H, st)[0]; hair('haar-' + st, styles.merge([ohrfrei(H.lang)] + H.kurz) if st in ('flow', 'slick') else A)
     for bd in ('full', 'tache'): hair('bart-' + bd, styles.beard(H, v, my, bd))
 LKJ = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'farben.json'))); LAYERS = ['fleece', 'rib', 'twill', 'canvas', 'rubber', 'leather', 'jersey', 'denim', 'wool', 'poplin', 'suede', 'cable', 'print']
 def keep(a, tri):

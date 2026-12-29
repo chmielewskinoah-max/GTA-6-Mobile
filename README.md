@@ -5,7 +5,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 
 ## Aktueller Stand
 
-- **Realistische Spielfigur** (seit 0.55.0): Mitte 20, sportlich, mit echten Körperformen, Gesicht, Hautporen, Locken und Stoffen mit Webmuster. Blinzelt, schaut ernst und lächelt in schönen Momenten (Essen, Kaffee, neues Outfit, Erfolg, Winken und Jubeln im Fotomodus). Hände greifen richtig um Waffe, Skistöcke und Lenker
+- **Realistische Spielfigur** (seit 0.55.0): Mitte 20, sportlich, mit echten Körperformen, Gesicht, Hautporen, Locken und Stoffen mit Webmuster. Mit Wimpern und weichem Haarübergang (seit 0.83.0). Blinzelt, schaut ernst und lächelt in schönen Momenten (Essen, Kaffee, neues Outfit, Erfolg, Winken und Jubeln im Fotomodus). Hände greifen richtig um Waffe, Skistöcke und Lenker
   - **Sechs Outfits** im Kleiderschrank der Wohnung (bleiben gespeichert): Lässig (Start), Streetwear, Sommer und Strand, Lederjacke und Jeans, Schick, Old Money
   - **Charakter-App im Handy** (seit 0.56.0, kostenlos): 7 Frisuren, 8 Haarfarben, 6 Bärte, 6 Hauttöne, 6 Augenfarben, 8 Regler fürs Gesicht (Kiefer, Kinn, Wangen, Nase, Lippen …) und 2 für den Körper. Die echte Figur steht daneben in einem Fotostudio: ziehen dreht, zwei Finger zoomen. Dazu Zufall, Rückgängig, Original und Lächeln; alles bleibt gespeichert
 - **Natürliche Bewegungen** (seit 0.57.0/0.58.0): Gehen, Rennen, Sprinten, Springen und Landen mit festen Füßen am Boden, dazu Wassertreten, Brustschwimmen und Kraulen
@@ -203,6 +203,11 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Wimpern und Haarübergang (0.83.0)**:
+  - Die Figur hat jetzt **richtige Wimpern**, oben und unten; sie gehen beim Blinzeln, Lächeln und bei allen Gesichtsreglern mit
+  - **Echter Übergang bei den Haaren**: Haut, feine Stoppeln, kurze Haare, lange Haare. An Seiten und Nacken werden die Haare nach oben Stück für Stück länger, auch der Ansatz an der Stirn ist weich. Gilt für alle Frisuren und jede Haarfarbe
+  - Locken sind runder, „Raspelkurz“ besteht aus echten kurzen Haaren statt nur aus aufgemalten Punkten, bei „Mittellang“ und „Nach hinten“ sind die Seiten über den Ohren gefüllt
+  - Neue Vorschaubilder in der Charakter-App
 - **Alter Drehkran und Leitern (0.82.0)**:
   - **Neuer Weg nach oben**: Die Treppe läuft jetzt außen im Gitterturm herum, die Mitte ist frei. Von der Galerie führt eine Leiter genau durch die Drehachse und eine runde Luke hinauf. Sie steht auch dann richtig, wenn sich der Kran später dreht. Die alte Leiter an der Seite ist weg, alle Geländer sind geschlossen
   - **Fahrerkabine zum Hineingehen** (2,6 × 2,2 m) mit großen Scheiben, Stuhl, Steuerhebeln, Anzeigen, Funkgerät und Kleinkram. „Hinsetzen“ antippen, umsehen, Ansicht wechseln, aufstehen

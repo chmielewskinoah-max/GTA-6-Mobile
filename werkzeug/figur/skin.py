@@ -123,7 +123,7 @@ if __name__ == '__main__':
     # Stoppeln
     tr = v[T[:, :, 0]]; ar = np.linalg.norm(np.cross(tr[:, 1] - tr[:, 0], tr[:, 2] - tr[:, 0]), axis=1) / 2; ce = tr.mean(1); tn = np.cross(tr[:, 1] - tr[:, 0], tr[:, 2] - tr[:, 0]); tn /= np.linalg.norm(tn, axis=1)[:, None] + 1e-12
     bz = (ce[:, 1] < ey - .018) & (ce[:, 1] > ey - .20) & (ce[:, 2] > -.02); sz = (ce[:, 1] > ey - .075) & ~((ce[:, 2] > .105) & (ce[:, 1] < ey + .055))
-    for z_, dens, ln, wd in ((bz, 62e4, (.0007, .0016), .15), (sz, 70e4, (.0012, .0028), .13)):
+    for z_, dens, ln, wd in ((bz, 62e4, (.0007, .0016), .15), (sz, 175e4, (.0009, .0021), .10)):   # Kopfhaar fein und dicht, damit der Übergang nicht gesprenkelt wirkt
         w = ar * z_; N_ = int(w.sum() * dens); ti = r.choice(len(w), N_, p=w / w.sum()); u = r.random((N_, 2)); u[u.sum(1) > 1] = 1 - u[u.sum(1) > 1]; pp = tr[ti, 0] + u[:, :1] * (tr[ti, 1] - tr[ti, 0]) + u[:, 1:] * (tr[ti, 2] - tr[ti, 0])
         for p3, nn in zip(pp, tn[ti]):
             t = np.array([0, -1, .15]) + r.normal(0, .35, 3); t -= nn * (t @ nn); stroke(1, p3, t, r.uniform(*ln), wd * 2 * mm, r.uniform(130, 255))

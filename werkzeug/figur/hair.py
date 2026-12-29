@@ -34,7 +34,7 @@ class Head:
             c = np.array(h[0]); n = np.array(h[1]); d = (q - c) @ n; k = clear if np.isscalar(clear) else clear[i]
             if d < k: out[i] = c + n * k if d < -.02 or np.linalg.norm(q - c) < k * 1.5 else q + n * (k - d)
         return out
-    def roots(s, zone, r0, seed=1, n=60000, low=.10):
+    def roots(s, zone, r0, seed=1, n=60000, low=.10, locker=False):
         r = np.random.default_rng(seed); t = s.v[s.T]; nn = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); ar = np.linalg.norm(nn, axis=1); w = ar * (t[:, :, 1].mean(1) > s.E[1] - low); i = r.choice(len(w), n, p=w / w.sum()); u = r.random((n, 2)); u[u.sum(1) > 1] = 1 - u[u.sum(1) > 1]
         p = t[i, 0] + u[:, :1] * (t[i, 1] - t[i, 0]) + u[:, 1:] * (t[i, 2] - t[i, 0]); nn = nn[i] / ar[i][:, None]; k = zone(p) > r.random(n); p, nn = p[k], nn[k]
         # gleichmäßig ausdünnen
@@ -43,6 +43,7 @@ class Head:
             if keep[i]:
                 for j in T.query_ball_point(p[i], rad[i]):
                     if j > i: keep[j] = False
+        if locker: keep &= zone(p) > r.random(len(p))   # am Rand wirklich weniger statt gleich dicht
         return p[keep], nn[keep]
 def grow(H, p, n, dirf, length, seg=6, lift=.5, grav=.25, clear=(.001, .006), curl=0, curlr=.006, jitter=.12, seed=2, stiff=.55):
     """-> Mittellinien (N, seg+1, 3)"""
@@ -55,13 +56,13 @@ def grow(H, p, n, dirf, length, seg=6, lift=.5, grav=.25, clear=(.001, .006), cu
         t = np.linspace(0, 1, seg + 1)[None, :]; T = np.gradient(P, axis=1); T /= np.linalg.norm(T, axis=2)[..., None] + 1e-9; a = np.cross(T, n[:, None]); a /= np.linalg.norm(a, axis=2)[..., None] + 1e-9; b = np.cross(T, a); an = ph[:, None] + t * curl * 6.28; amp = curlr * np.minimum(1, t * 2.2)
         P = P + (a * np.cos(an)[..., None] + b * np.sin(an)[..., None]) * amp[..., None]
     return P
-def cards(H, P, n, width, col=(0, 1, 2), tint=None, seed=3, taper=.25, twist=.35, soft=.75):
-    r = np.random.default_rng(seed); N, K = P.shape[:2]; T = np.gradient(P, axis=1); T /= np.linalg.norm(T, axis=2)[..., None] + 1e-9; c = P - H.C; out = c / np.linalg.norm(c, axis=2)[..., None]; out = out * .55 + n[:, None] * .45
+def cards(H, P, n, width, col=(0, 1, 2), tint=None, seed=3, taper=.25, twist=.35, soft=.75, tief=.62, kopf=.55):
+    r = np.random.default_rng(seed); N, K = P.shape[:2]; T = np.gradient(P, axis=1); T /= np.linalg.norm(T, axis=2)[..., None] + 1e-9; c = P - H.C; out = c / np.linalg.norm(c, axis=2)[..., None]; out = out * kopf + n[:, None] * (1 - kopf)
     s = np.cross(T, out); s /= np.linalg.norm(s, axis=2)[..., None] + 1e-9; a = r.normal(0, twist, N)[:, None, None]; fn = np.cross(s, T); s = s * np.cos(a) + fn * np.sin(a); t = np.linspace(0, 1, K); w = (width(P[:, 0]) if callable(width) else np.full(N, width)) * r.uniform(.8, 1.2, N); W = w[:, None] * (1 - taper * t[None] ** 2) / 2
     V = np.stack([P - s * W[..., None], P + s * W[..., None]], 2).reshape(-1, 3); fn = np.cross(s, T); fn *= np.sign((fn * out).sum(2))[..., None]; Nn = fn * (1 - soft) + out * soft; side = np.stack([Nn - s * .45, Nn + s * .45], 2).reshape(-1, 3); side /= np.linalg.norm(side, axis=1)[:, None]
-    cc = r.choice(col, N); u0 = (cc % 4) * .25 + .004; v0 = np.where(cc < 4, .006, .762); vh = np.where(cc < 4, .73, .232); fl = r.random(N) > .5; ua = np.where(fl, u0, u0 + .242); ub = np.where(fl, u0 + .242, u0); U = np.zeros((N, K, 2, 2)); U[..., 0, 0] = ua[:, None]; U[..., 1, 0] = ub[:, None]; U[..., 1] = (v0[:, None] + vh[:, None] * t[None])[..., None]
+    cc = col(P[:, 0], r) if callable(col) else r.choice(col, N); u0 = (cc % 4) * .25 + .004; v0 = np.where(cc < 4, .006, .762); vh = np.where(cc < 4, .73, .232); fl = r.random(N) > .5; ua = np.where(fl, u0, u0 + .242); ub = np.where(fl, u0 + .242, u0); U = np.zeros((N, K, 2, 2)); U[..., 0, 0] = ua[:, None]; U[..., 1, 0] = ub[:, None]; U[..., 1] = (v0[:, None] + vh[:, None] * t[None])[..., None]
     # tiefer liegende Strähnen dunkler (Schatten zwischen den Haaren)
-    br = np.repeat((r.uniform(.78, 1.12, N) if tint is None else tint(P[:, 0], r))[:, None], K, 1) * (.62 + .38 * np.minimum(1, t * 2.4))[None]; C = np.repeat(np.repeat(br[..., None], 3, 2)[:, :, None], 2, 2).reshape(-1, 3)
+    br = np.repeat((r.uniform(.78, 1.12, N) if tint is None else tint(P[:, 0], r))[:, None], K, 1) * (lambda q: q + (1 - q) * np.minimum(1, t * 2.4)[None])((tief(P[:, 0]) if callable(tief) else np.full(N, tief))[:, None]); C = np.repeat(np.repeat(br[..., None], 3, 2)[:, :, None], 2, 2).reshape(-1, 3)
     b = (np.arange(N)[:, None] * K * 2 + np.arange(K - 1)[None] * 2).ravel(); I = np.stack([b, b + 1, b + 3, b, b + 3, b + 2], 1).ravel()
     TT = np.repeat(T[:, :, None], 2, 2).reshape(-1, 3)
     return {'position': V, 'tan': TT, 'normal': side, 'uv': U.reshape(-1, 2), 'color': C, 'index': I}

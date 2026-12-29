@@ -137,8 +137,12 @@ function skinMaterial(tex, U, hair) {
   diffuseColor.rgb *= uTone;
 ${hair ? `  { float br = texture2D(uHair, vec2(vMapUv.x, vMapUv.y * .5 + .5)).r, st = texture2D(uHair, vec2(vMapUv.x, vMapUv.y * .5)).r;
     diffuseColor.rgb = mix(diffuseColor.rgb, uBrowCol, smoothstep(.04, .76, br) * .92);
-    float d = clamp(vMask.x + vMask.y, 0., 1.7); float k = clamp(st * min(d, 1.) * 1.1 + d * d * .34, 0., .95);
-    diffuseColor.rgb = mix(diffuseColor.rgb, mix(uHairCol, uBrowCol, clamp(vMask.x, 0., 1.) * .55), k); }` : ''}`],
+    float d = clamp(vMask.x, 0., 1.7); float k = clamp(st * min(d, 1.) * 1.1 + d * d * .34, 0., .95); // Bart
+    diffuseColor.rgb = mix(diffuseColor.rgb, mix(uHairCol, uBrowCol, min(d, 1.) * .55), k);
+    // Kopfhaar: erst einzelne Härchen auf der Haut, dann immer dichter, unter den langen Haaren ganz dunkel
+    d = clamp(vMask.y, 0., 1.7); st = smoothstep(.08, .7, st); k = smoothstep(.08, 1.1, d) * .92; k = max(k, st * smoothstep(0., .45, d) * mix(.75, .97, k));
+    vec3 hc = uHairCol * mix(.5, 1.15, st) * (1. - .55 * smoothstep(1.15, 1.7, d));
+    diffuseColor.rgb *= pow(clamp(hc / max(diffuseColor.rgb, vec3(.004)), vec3(.004), vec3(4.)), vec3(k)); }` : ''}`],
       ...(hair ? [['#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n{ float d = clamp(vMask.x + vMask.y, 0., 1.); roughnessFactor = mix(roughnessFactor, .95, d); }']] : []), // Stoppeln glänzen nicht
       ['#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${ROOM}`],
       ['#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= .6;'],
@@ -152,15 +156,16 @@ ${hair ? `  { float br = texture2D(uHair, vec2(vMapUv.x, vMapUv.y * .5 + .5)).r,
   return m;
 }
 
-/** Augen, Wimpern und Mundinnenraum teilen sich ein Bild (links Auge, rechts oben Wimpern | dunkel). */
+/** Augen, Wimpern und Mundinnenraum in einem Netz (Bild: links Auge, rechts dunkel; Wimpern sind echte Härchen ohne Bild). */
 function eyeMaterial(map, U) {
   const m = new THREE.MeshStandardMaterial({ map, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.2, metalness: 0 });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U, { uRoom: roomFill });
-    sh.fragmentShader = `uniform vec3 uIris; uniform float uRoom;\n${patch(sh.fragmentShader,
+    sh.fragmentShader = `uniform vec3 uIris; uniform vec3 uLash; uniform float uRoom;\n${patch(sh.fragmentShader,
       ['#include <map_fragment>', `#include <map_fragment>
   { vec2 q = (vMapUv - vec2(.25, .5)) * vec2(4., 2.); float r = length(q), l = dot(diffuseColor.rgb, vec3(.33));
-    if (vMapUv.x < .5) diffuseColor.rgb = mix(diffuseColor.rgb, uIris * l / .075, (1. - smoothstep(.31, .35, r)) * (1. - smoothstep(.35, .6, l))); }`],
+    if (vMapUv.x < .5) diffuseColor.rgb = mix(diffuseColor.rgb, uIris * l / .075, (1. - smoothstep(.31, .35, r)) * (1. - smoothstep(.35, .6, l)));
+    else if (vMapUv.x < .8) diffuseColor = vec4(uLash, 1.); }`],
       ['#include <roughnessmap_fragment>', 'float roughnessFactor = vMapUv.x < .5 ? .14 : .95;'],
       NOSELF,
       SOFT,
@@ -178,6 +183,7 @@ function hairMaterial(map, U) {
     sh.fragmentShader = `uniform vec3 uHairCol; uniform float uRoom; varying vec3 vTan; varying float vAo; vec3 hairT; vec3 hairC; float hairS;\n${patch(sh.fragmentShader,
       ['#include <map_fragment>', `#include <map_fragment>
   { vec2 q = vMapUv * 1024.; vec2 a = dFdx(q), b = dFdy(q); float mip = max(0., .5 * log2(max(dot(a, a), dot(b, b)))); diffuseColor.a *= 1. + mip * .30; hairS = sampledDiffuseColor.g; hairT = normalize(vTan); diffuseColor.rgb *= uHairCol * vAo; }`],
+      ['#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')], // Rückseiten nicht umdrehen, sonst steht am Umriss ein schwarzer Rand
       ['#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nhairC = diffuseColor.rgb;'],
       NOSELF,
       SOFT,
@@ -253,7 +259,7 @@ export class Figur extends THREE.Group {
     this.blinkT = 2;
     this.meshes = {};
     this.U = {
-      uTone: { value: new THREE.Color(1, 1, 1) }, uHairCol: { value: new THREE.Color() }, uBrowCol: { value: new THREE.Color() }, uIris: { value: new THREE.Color() },
+      uTone: { value: new THREE.Color(1, 1, 1) }, uHairCol: { value: new THREE.Color() }, uBrowCol: { value: new THREE.Color() }, uLash: { value: new THREE.Color() }, uIris: { value: new THREE.Color() },
     };
   }
 
@@ -283,7 +289,7 @@ export class Figur extends THREE.Group {
     return this;
   }
 
-  hairFile(id) { return id === 'none' || id === 'buzz' ? null : loadFig(`haar-${id}`); }
+  hairFile(id) { return id === 'none' ? null : loadFig(`haar-${id}`); }
 
   beardFile(id) { return id === 'full' || id === 'tache' ? loadFig(`bart-${id}`) : null; }
 
@@ -442,6 +448,7 @@ export class Figur extends THREE.Group {
     U.uHairCol.value.set(look.haarfarbe);
     const c = new THREE.Color(look.haarfarbe).getHex(THREE.SRGBColorSpace);
     U.uBrowCol.value.setRGB(((c >> 16) & 255) / 510, ((c >> 8) & 255) / 510, (c & 255) / 510, THREE.SRGBColorSpace);
+    U.uLash.value.set(look.haarfarbe).lerp(new THREE.Color('#0d0907'), 0.8); // auch bei hellem Haar kräftig dunkel
     U.uIris.value.set(look.augen);
   }
 

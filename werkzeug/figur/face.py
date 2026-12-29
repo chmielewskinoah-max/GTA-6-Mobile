@@ -26,16 +26,53 @@ def ball(c, r, side, aim=(0, 0), n=18, m=28):
     for i in range(n):
         for j in range(m): a = i * (m + 1) + j; f.append([[q, q] for q in (a, a + m + 1, a + m + 2, a + 1)])
     return v + c, v / r, np.array(uv), f
+def lid_grid(F):
+    """Lidstreifen (Hilfsnetz) als Gitter: Zeilen von der Wurzel zur Spitze, Spalten entlang der Lidkante"""
+    N = {}; q = {}
+    for f in F:
+        c = [a[0] for a in f]
+        for i, a in enumerate(c): N.setdefault(a, set()).update((c[i - 1], c[(i + 1) % 4])); q[a] = q.get(a, 0) + 1
+    ec = [a for a in q if q[a] == 1]; rand = {a for a in q if len(N[a]) < 4}
+    def lauf(a, b, erlaubt):
+        w = [a, b]
+        while len(N[w[-1]]) > 2: n = [x for x in N[w[-1]] if x != w[-2] and x in erlaubt and x not in w]; w.append(n[0])
+        return w
+    k = min((lauf(ec[0], b, rand) for b in N[ec[0]]), key=len); R = []; frei = set(q)   # k = kurze Seite (Wurzel -> Spitze oder umgekehrt)
+    lang = [b for b in N[ec[0]] if b != k[1]][0]; Z = lauf(ec[0], lang, rand); R.append(Z); vor = set(Z)
+    for a in k[1:]:
+        z = [a]
+        for o in Z[1:]: z.append(next(x for x in N[z[-1]] if x in N[o] and x not in vor and x not in z))
+        R.append(z); vor |= set(z); Z = z
+    return np.array(R)
+def lashes(v, G, s, c, q):
+    """Einzelne Wimpern als schmale, gebogene Dreiecksstreifen (oben und unten). Sie hängen am Lidstreifen und gehen deshalb beim Blinzeln und Lächeln mit."""
+    P, NN, UV, I = [], [], [], []; b = 0; unit = lambda a: a / (np.linalg.norm(a, axis=-1, keepdims=True) + 1e-12)
+    for up, n, r in ((2, 58, np.random.default_rng(41)), (1, 34, np.random.default_rng(42))):
+        R = lid_grid(G[f'helper-{s.lower()}-eyelashes-{up}'])
+        if np.linalg.norm(v[R[0]] - c, axis=1).mean() > np.linalg.norm(v[R[-1]] - c, axis=1).mean(): R = R[::-1]
+        if abs(mh_base()[R[0, 0], 0]) > abs(mh_base()[R[0, -1], 0]): R = R[:, ::-1]   # Spalte 0 = innen an der Nase
+        g = v[R]; m = g.shape[1] - 1; oben = 1 if up == 2 else -1
+        x = (np.arange(n) + r.uniform(.15, .85, n)) / n; x = (.10 + .90 * x if up == 2 else .22 + .76 * x) * m; j = np.minimum(x.astype(int), m - 1); w = (x - j)[:, None]; at = lambda row: g[row, j] * (1 - w) + g[row, j + 1] * w; u = x / m
+        k = int(WURZEL[up]); wz = at(k) * (1 - WURZEL[up] + k) + at(k + 1) * (WURZEL[up] - k); e = unit(at(-1) - at(0)); t = unit(g[0, j + 1] - g[0, j]); h = unit(np.cross(t, e)); h *= -q * oben
+        ln = (.0036 + .0026 * np.interp(u, [0, .3, .7, .88, 1], [0, .6, 1, .7, .2]) if up == 2 else .0022 + .0012 * np.interp(u, [0, .5, .85, 1], [0, .5, 1, .8])) * r.uniform(.82, 1.12, n); an = np.radians((8 if up == 2 else 24) + r.normal(0, 6, n))[:, None]
+        a = unit(np.array([q, 0, 0.]) * 1.0); fan = ((u - .42) * .42 + r.normal(0, .09, n))[:, None]; d0 = unit(e * np.cos(an) + h * np.sin(an) + a * fan); K = 5; ts = np.linspace(0, 1, K); wd = (.00022 if up == 2 else .00014) * r.uniform(.8, 1.2, n)
+        bi = unit(np.cross(d0, h)); ro = r.uniform(-.9, .9, n)[:, None]; bi = unit(bi * np.cos(ro) + unit(np.cross(bi, d0)) * np.sin(ro))
+        for i, T in enumerate(ts):
+            p = wz + d0 * (ln * T)[:, None] + h * (ln * (.62 if up == 2 else .30) * T * T)[:, None]; hw = (wd * (1 - T ** 1.6 * .92) / 2)[:, None]
+            P.append(np.stack([p - bi * hw, p + bi * hw], 1)); UV.append(np.broadcast_to(np.array([.5, T]), (n, 2, 2))); NN.append(np.broadcast_to(unit(e + h * .6)[:, None], (n, 2, 3)))
+        base = b + np.arange(n) * 2
+        for i in range(K - 1): o = base + i * 2 * n; z = o + 2 * n; I += [np.stack([o, o + 1, z + 1], 1), np.stack([o, z + 1, z], 1)]
+        b += 2 * n * K
+    return {'name': 'wimpern' + s, 'mat': 'wimpern', 'attr': {'position': np.concatenate([a.reshape(-1, 3) for a in P]), 'normal': np.concatenate([a.reshape(-1, 3) for a in NN]), 'uv': np.concatenate([a.reshape(-1, 2) for a in UV]), 'index': np.concatenate(I).ravel()}, 'src': None}
+WURZEL = {2: 1.5, 1: 1.5}   # Reihe des Lidstreifens, an der die Haut aufhört
+mh_base = lambda: mh.base()[0]
 def parts(v, J, G, vt, region=None):
     head, rest = skin.split(); inner = [q for q in rest if .74 < vt[q[0][1], 0] < .94 and vt[q[0][1], 1] < .15]; n = skin.vnormals(v, G['body']); out = [pack.part('kopf', 'kopf', v, n, head, skin.HU(vt), mask=region if region is not None else np.zeros((len(v), 2)))]
     out.append(pack.part('mund', 'mund', v, n, inner, vt))
     for s, q in (('L', 1), ('R', -1)):
         i = np.unique([c[0] for f in G[f'helper-{s.lower()}-eye'] for c in f]); lo, hi = v[i].min(0), v[i].max(0); c = (lo + hi) / 2; r = (hi[0] - lo[0]) / 2
         ev, en, eu, ef = ball(c - [0, 0, 0], r * 1.0, q, (q * 1.5, 0)); out.append(pack.part('auge' + s, 'auge', ev, en, ef, eu))
-        for up in (2,):
-            F = G[f'helper-{s.lower()}-eyelashes-{up}']; k = np.unique([a[0] for f in F for a in f]); d = np.linalg.norm(v[k] - c, axis=1); t = np.zeros(len(v)); t[k] = np.clip((d - np.percentile(d, 8)) / (np.percentile(d, 92) - np.percentile(d, 8)), 0, 1); X = v[k, 0]; sX = np.zeros(len(v)); sX[k] = np.abs(X - c[0] + q * r) / (2 * r)
-            uv = np.stack([sX * 1.0, t * (1.0 if up == 2 else 1.5)], 1); nn = np.zeros_like(v); nn[k] = (v[k] - c) / d[:, None]
-            out.append(pack.part(f'wimpern{s}{up}', 'wimpern', v, nn, [[[a[0], a[0]] for a in f] for f in F], uv))
+        out.append(lashes(v, G, s, c, q))
     return out
 if __name__ == '__main__':
     v = mh.finish(mh.shape(skin.rec)); _, vt, G = mh.base(); J = mh.joints(v)

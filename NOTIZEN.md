@@ -1237,6 +1237,15 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - Leiterbügel: `buegel(tief)` in `klettern.js` ist die gemeinsame Tiefe für Aussehen und Handbewegung, `GRIFF` die Höhe. Der Kasten zwischen den Bügeln trägt `frei: true`: hält auf, trägt aber niemanden.
 - Gras und Büsche (Ultra) prüfen jetzt `stegAt` und `supportAt`, wachsen also durch keinen festen Boden.
 
+## 0.83.0: Wimpern und Haarübergang
+
+- **Wimpern** (`werkzeug/figur/face.py`, `lashes()`): 58 obere und 34 untere Härchen je Auge als dünne gebogene Dreiecksstreifen im Netz `wimpern` von `kopf.fig` (zusammen 1.472 Dreiecke). Sie hängen an einem Hilfsstreifen am Lidrand und übernehmen dessen Formunterschiede, gehen also bei Blinzeln, Lächeln und Reglern mit. Gezeichnet im selben Aufruf wie die Augen; Farbe `uLash` = Haarfarbe, zu 80 % nach Schwarz.
+- **Übergang** entsteht aus drei Lagen: Maske in der Haut (`styles.mask()` → Punktfarbe, `skinMaterial` mischt Haut und Haarfarbe geometrisch, dadurch gleichmäßig), kurze Haare in wachsender Länge (`styles.seiten()`), feine Härchen an der Stirn (`styles.ansatz()`). Die lange Frisur beginnt erst darüber und ist am Rand kürzer und flacher.
+- `roots(..., locker=True)` dünnt den Rand wirklich aus (sonst füllt das Verfahren die Lücken wieder auf). Ohrmuscheln sind aus der Maske ausgenommen.
+- **Haarrückseiten** drehen ihre Normale nicht mehr um (`hairMaterial`) – das machte bei hellen Haaren schwarze Ränder.
+- `buzz` hat jetzt eine eigene Datei `haar-buzz.fig`. Dreiecke: Locken 34.022, crop 15.320, flow 18.442, slick 19.838, surf 18.990, buzz 9.296. Ganze Figur mit Locken 77.800 Dreiecke in unverändert 5 Zeichenaufrufen.
+- Vorschaubilder (`img/figur/`, 200 px) sind mit der echten Figur im Licht der Charakter-App gerendert und müssen nach Änderungen an Frisuren oder Bärten neu gemacht werden.
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

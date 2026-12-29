@@ -12,7 +12,7 @@ Bart, Haut- und Stoffbilder sind mit den Skripten hier selbst erzeugt. Programmc
 | Schritt | Aufruf | Ergebnis |
 | --- | --- | --- |
 | Bilder | `python skin.py`, `bodyskin.py`, `face.py`, `hair.py`, `fabric.py` | `out/*.png` |
-| Kopf, Frisuren, Bart | `python export.py kopf` | `kopf.fig`, `haar-*.fig`, `bart-full.fig` |
+| Kopf, Frisuren, Bart | `python export.py kopf` | `kopf.fig` (mit Wimpern), `haar-*.fig`, `bart-*.fig` |
 | Texturen fürs Spiel | `python export.py tex` | `*.webp` |
 | Outfits | `python export.py laessig street strand leder schick oldmoney` | `outfit-*.fig` |
 
