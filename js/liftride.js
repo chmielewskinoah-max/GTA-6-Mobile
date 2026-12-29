@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { LIFT_RATE } from './lifts.js';
+import { LIFT_RATE, LIFT_TYPES } from './lifts.js';
 import { handQ } from './gunplay.js';
 
 // Hände auf den Oberschenkeln: Lage (siehe handQ) und wohin die Ellbogen zeigen
@@ -135,9 +135,11 @@ export class LiftRider {
   turnstiles(L, end, loc, p) {
     for (const g of L.gates) {
       if (g.st !== end) continue;
-      const inLane = Math.abs(loc.x - g.lx) < 0.85 && Math.abs(loc.z - g.lz) < g.w / 2 && Math.abs(p.y - L.frames[end].y - 0.25) < 1.2;
+      const du = g.quer ? loc.z - g.lz : loc.x - g.lx; // in Gehrichtung
+      const dv = g.quer ? loc.x - g.lx : loc.z - g.lz;
+      const inLane = Math.abs(du) < 0.85 && Math.abs(dv) < g.w / 2 && Math.abs(p.y - L.frames[end].y - 0.25) < 1.2;
       if (inLane) {
-        if (!g.dir) g.dir = loc.x < g.lx ? 1 : -1; // von außen hinein → Arm schwenkt nach innen
+        if (!g.dir) g.dir = (du < 0 ? 1 : -1) * (g.quer ? -1 : 1); // von außen hinein → Arm schwenkt nach innen
         g.target = (g.dir * Math.PI) / 2;
       } else {
         g.dir = 0;
@@ -241,7 +243,7 @@ export class LiftRider {
   /** Sitz- bzw. Standpunkt in Fahrzeug-Koordinaten (x links, y vom Seil, z vorwärts). */
   anchor(key, seat) {
     if (key === 'gondola') return { x: 0.35, y: -4.52, z: -0.62 };
-    if (key === 'chair') return { x: -0.84 + seat * 0.56, y: -2.58, z: -0.12 };
+    if (key === 'chair') return { x: -0.84 + seat * 0.56, y: -2.58 - (LIFT_TYPES.chair.hang || 0), z: -0.12 };
     return null; // Schlepplift: am Boden hinter dem Bügel (eigene Rechnung)
   }
 
@@ -444,11 +446,11 @@ export class LiftRider {
       // vor der Lücke im Geländer bzw. in der Seitenwand (Ausgang) absetzen
       const lz = Math.max(T.exit[0] + 0.7, Math.min(T.exit[1] - 0.7, sp.z - 0.4));
       const out = L.toWorld(exitEnd, L.g2 + cw + 0.9, lz, {});
-      c = { x: out.x, y: F.y + 0.25, z: out.z };
+      c = { x: out.x, y: F.y + (T.floor ?? 0.25), z: out.z };
       // Gondel: über die Tür (Fahrzeug-links = −x zeigt zum Gehweg)
       const dl = R.key === 'gondola' ? -1.35 : -0.2;
       b = { x: o.x + dl * ch + 0.3 * sh, z: o.z - dl * sh + 0.3 * ch };
-      h = Math.atan2(F.c, -F.s); // Blick zur Außenseite (Stations-+x) = Ausgang
+      h = T.deck && exitEnd === 0 ? Math.atan2(-F.s, -F.c) : Math.atan2(F.c, -F.s); // Blick zum Ausgang: Außenseite (Stations-+x), im Tal zur Treppe (−z)
     }
     R.phase = 'exit';
     R.t = 0;

@@ -67,8 +67,14 @@ export function planSki(net, pads) {
     for (const [c, y] of [[cA, lift.yA], [cB, lift.yB]]) {
       pads.add({ cx: c[0], cz: c[1], ux, uz, hw: (T.station + 6) / 2 + 3, hd: T.width / 2 + 3, y, blend: 14 });
     }
+    if (T.deck) {
+      // Talstation mit Obergeschoss: Eingangshalle und Vorplatz hinter dem Umlenkrad auf Schneehöhe, Bahnsteig darüber
+      pads.add({ cx: ax - ux * 17.5, cz: az - uz * 17.5, ux, uz, hw: 13, hd: T.width / 2 + 3.5, y: lift.yA, blend: 10 });
+      lift.gA = lift.yA;
+      lift.yA += T.deck;
+    }
     // Warteschlange, Kasse und Bänke neben der Talstation (Abfahrtsseite = rechts der Strecke)
-    if (T.entry) {
+    if (T.entry && !T.deck) {
       const [e0, e1] = T.entry;
       const zc = (e0 - 11 + e1 + 2.5) / 2;
       const xr = T.width / 2 + 5; // Abstand nach rechts
@@ -636,11 +642,12 @@ export function buildSki(scene, renderer, ctx) {
       // Hotel → Parkplatz
       [[-1746, ski.hotel.z + ski.hotel.d / 2 + 2.5], [-1746, P.cz - P.hd + 0.5]],
     ];
+    if (ski.lifts[0].T.deck) foot[0] = [...foot[0].slice(0, 3), [-1848.6, 10.9]]; // endet vor der Eingangshalle der Bergbahn
     for (const pts of foot) paths.push({ pts, w: 2.4 });
     // vom Ende der Wege zum Eingang der Warteschlange an den Talstationen
     for (const [key, from] of [['gondola', [-1866, 10]], ['chair', [-1866, -258]]]) {
       const q = ski.liftSys.byKey[key]?.queueEntry;
-      if (q) paths.push({ pts: [from, [(from[0] + q[0]) / 2, (from[1] + q[1]) / 2], q], w: 2.2 });
+      if (q && !(key === 'gondola' && ski.lifts[0].T.deck)) paths.push({ pts: [from, [(from[0] + q[0]) / 2, (from[1] + q[1]) / 2], q], w: 2.2 });
     }
     // Pistenraupen-Spur: Garage → Parkplatz
     paths.push({ pts: [[ski.garage.x, ski.garage.z + ski.garage.d / 2 + 0.5], [-1803, -160], [-1790, P.cz - P.hd + 0.5]], w: 4.4, drive: true });

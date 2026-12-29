@@ -1280,6 +1280,13 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - **Klemme** (`gripGeo`) ist ein eigenes Netz je Lift (+1 Zeichenaufruf für Gondel und Sessel), weil sie der Seilneigung folgt. Die Kamera hängt am Seil und pendelt nicht mit.
 - **Wendigkeit**: `RIDE_TYPES` und `SLED_VARIANTS` in `rides.js` (`turn`, `turnHigh`, `turnDrop`, `yawResp`).
 
+## In Arbeit: Neue Liftstationen (nur mit `?lift=neu`)
+
+- `js/liftstation.js` baut die neuen Stationen: verkleidete Haube mit Fensterband, darunter nur das Umlenkrad; Sessellift ohne Bahnsteig, Gondel in einer Glashalle (im Tal Bahnsteig im Obergeschoss, Treppe und stehende Rolltreppe).
+- Schalter `NEU` in `js/lifts.js` (Adresse mit `?lift=neu`). Ohne Schalter bleibt alles wie in 0.85.0. Nach dem Go des Nutzers: Schalter und alten Stationsbau (`buildDetachStation`) entfernen.
+- `T.deck` = Höhe des Bahnsteigs im Tal; `lift.yA` ist dann der Bahnsteig, `lift.gA` der Schnee. Drehkreuze mit `quer` werden in z-Richtung durchquert.
+- Später: Rolltreppe soll sich bewegen.
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.
