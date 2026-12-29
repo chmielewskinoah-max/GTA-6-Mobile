@@ -3,7 +3,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { paint, box, cyl } from './geom.js';
 import { ALPS } from './layout.js';
 import { WIND } from './nature.js';
-import { sesselStation, gondelStation, scheibeGeo, glasMat, stationMats } from './liftstation.js';
+import { LICHT } from './nachtlicht.js';
+import { sesselStation, gondelStation, scheibeGeo, glasMat, stationMats, setStationNacht } from './liftstation.js';
 
 // Lifte im Skigebiet: Gondelbahn und Sesselbahn sind kuppelbar wie echte Anlagen – in beiden
 // Stationen lösen sich die Klemmen vom Seil, die Kabinen/Sessel laufen über eine Reihe sichtbar
@@ -883,7 +884,7 @@ export function buildLiftSystem(ski, H) {
 
     // Umlenkräder (drehen sich mit dem Seil)
     for (const [x, z, y] of [[lift.ax, lift.az, lift.hA], [lift.bx, lift.bz, lift.hB]]) {
-      const m = new THREE.Mesh(NEU && T.detach ? scheibeGeo(L.g2) : bullwheelGeo(L.g2), NEU ? stationMats().metall : H.metalMat);
+      const m = new THREE.Mesh(NEU && T.detach ? scheibeGeo(L.g2) : bullwheelGeo(L.g2), NEU ? stationMats().innen.metall : H.metalMat);
       m.position.set(x, y - (T.detach ? DROP : 0) + 0.02, z);
       H.scene.add(m);
       L.wheels.push(m);
@@ -1022,6 +1023,7 @@ export function buildLiftSystem(ski, H) {
     },
   };
   H.updaters.push((dt, cam) => sys.update(dt, cam));
+  if (NEU) H.updaters.push(() => setStationNacht(H.nightLights.night ?? 0));
   return sys;
 
   // ---------------------------------------------------------------- Platzieren
@@ -1182,6 +1184,7 @@ function frame(H, x, z, y, rot, neu = null) {
   const m = [];
   const w = [];
   const k = [];
+  const a = [];
   return {
     x, z, y, rot, c, s, W,
     box(lx, ly, lz, bw, bh, bd, hex, metal = false) {
@@ -1228,6 +1231,10 @@ function frame(H, x, z, y, rot, neu = null) {
       const [wx, wz] = W(lx, lz);
       H.glows.push({ x: wx, y: y + ly, z: wz, c: col });
     },
+    /** Außenhaut: nachts dunkel (nur neue Stationen) */
+    aussen(q) {
+      a.push(q);
+    },
     /** durchsichtiges Hallenglas */
     glas(q) {
       k.push(q);
@@ -1241,9 +1248,10 @@ function frame(H, x, z, y, rot, neu = null) {
       H.lampPost(wx, wz, h);
     },
     flush() {
-      H.putLocal(x, y, z, rot, neu ? 'liftMatt' : 'props', neu ? neu.matt : H.propMat, g);
-      H.putLocal(x, y, z, rot, neu ? 'liftMetall' : 'metal', neu ? neu.metall : H.metalMat, m);
+      H.putLocal(x, y, z, rot, neu ? (neu === stationMats().innen ? 'liftMatt' : 'liftMattA') : 'props', neu ? neu.matt : H.propMat, g);
+      H.putLocal(x, y, z, rot, neu ? (neu === stationMats().innen ? 'liftMetall' : 'liftMetallA') : 'metal', neu ? neu.metall : H.metalMat, m);
       H.putLocal(x, y, z, rot, 'skiWin', H.winMat, w);
+      if (a.length) H.putLocal(x, y, z, rot, 'liftHuelle', stationMats().aussen.matt, a);
       if (k.length) H.putLocal(x, y, z, rot, 'liftGlas', glasMat(), k);
     },
   };
@@ -1556,7 +1564,7 @@ function buildNeueStation(line, end, H) {
   const z0 = top ? lift.bz : lift.az;
   const y = top ? lift.yB : lift.yA;
   const rot = Math.atan2(lift.ux, lift.uz) + (top ? Math.PI : 0);
-  const F = frame(H, x0, z0, y, rot, stationMats());
+  const F = frame(H, x0, z0, y, rot, T.key === 'gondola' ? stationMats().innen : stationMats().aussen);
   const atlas = H.atlas;
   const hw = T.width / 2;
   const gondola = T.key === 'gondola';
@@ -1574,8 +1582,9 @@ function buildNeueStation(line, end, H) {
       barrier(F, X - 3.2, zB, X + 0.45, zB, 0);
       const kx = X - 8.2;
       const kz = zB + 0.5;
-      F.box(kx, 0, kz, 2.8, 2.6, 2.4, '#686d72');
-      F.box(kx, 2.6, kz, 3.3, 0.18, 2.9, '#484c50');
+      F.box(kx, 0, kz, 2.8, 2.6, 2.4, '#dfe2e4');
+      F.box(kx, 2.6, kz, 3.3, 0.18, 2.9, '#c3c8cc');
+      F.box(kx, 0.72, kz - 1.215, 2.8, 0.08, 0.03, '#b3222b');
       F.box(kx, 2.78, kz, 3.1, 0.14, 2.7, '#f2f5f8');
       F.win(kx, 1.1, kz - 1.21, 1.9, 1.1, 0.06);
       F.box(kx, 1.0, kz - 1.4, 2.1, 0.07, 0.4, '#a87b4f');
@@ -1605,6 +1614,10 @@ function buildNeueStation(line, end, H) {
       buildViewHut(F, hw + 15, 6, H);
     }
   };
+  { // Lichtschein auf dem Schnee
+    const licht = (lx, lz, r) => { const [wx, wz] = F.W(lx, lz); H.nightLights.licht.lampe({ x: wx, y: y - (top ? 0 : T.deck || 0), z: wz, r, farbe: LICHT.alt, k: 0.8 }); };
+    if (gondola) { if (!top) licht(0, -26, 9); else { licht(hw + 4, 8, 8); licht(-hw - 3, 6, 7); } } else { licht(0, 8, 11); licht(-4, 1, 8); }
+  }
   (gondola ? gondelStation : sesselStation)({ F, line, end, H, T, rot, drop: DROP, barrier, bench, booth, outside, portalSign });
   F.flush();
 }

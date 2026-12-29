@@ -528,7 +528,7 @@ export function buildSki(scene, renderer, ctx) {
   function buildLifts() {
     ski.liftSys = buildLiftSystem(ski, {
       scene, put, putLocal, obb, colliders, signAt, lampPost, glows, atlas, winMat, propMat, propMatInst, metalMat,
-      heightFn, updaters, pathGeo, pathMat, rand,
+      heightFn, updaters, pathGeo, pathMat, rand, nightLights,
     });
   }
 

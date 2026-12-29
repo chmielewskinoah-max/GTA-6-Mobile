@@ -1282,7 +1282,9 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 
 ## In Arbeit: Neue Liftstationen (nur mit `?lift=neu`)
 
-- `js/liftstation.js` baut die neuen Stationen: verkleidete Haube mit Fensterband, darunter nur das Umlenkrad; Sessellift ohne Bahnsteig, Gondel in einer Glashalle (im Tal Bahnsteig im Obergeschoss, Treppe und stehende Rolltreppe).
+- `js/liftstation.js` baut die neuen Stationen, weiß verkleidet nach dem Referenzbild des Nutzers (weniger Glas, vorne gefaltete Form). `haube()` = Verkleidung der Umlenkung mit Visier, `buehne()` = Wartungsbühne mit Fachwerk, `huelle()` = gefaltete Hallenhülle aus Platten (Querschnitt `prof`, Teilung `zs`, schräge Vorderkante `vorn`, Öffnungen `loch`, Fenster `fenster`), `loft()` = Nadel und Stützen.
+- Sessellift ohne Bahnsteig. Gondel im Tal mit Bahnsteig im Obergeschoss, Treppe und stehender Rolltreppe; Aufzugstürme sind nur Deko.
+- Licht: `stationMats().innen` bleibt nachts hell (Halle), `aussen` geht mit `setStationNacht()` herunter.
 - Schalter `NEU` in `js/lifts.js` (Adresse mit `?lift=neu`). Ohne Schalter bleibt alles wie in 0.85.0. Nach dem Go des Nutzers: Schalter und alten Stationsbau (`buildDetachStation`) entfernen.
 - `T.deck` = Höhe des Bahnsteigs im Tal; `lift.yA` ist dann der Bahnsteig, `lift.gA` der Schnee. Drehkreuze mit `quer` werden in z-Richtung durchquert.
 - Später: Rolltreppe soll sich bewegen.
