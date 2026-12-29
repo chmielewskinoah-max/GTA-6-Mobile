@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SPEED_DISPLAY } from './traffic.js';
+import { ANZEIGE } from './traffic.js';
 import { CELL, CHUNK } from './terrain.js';
 import { WORLD } from './layout.js';
 import { SKI_MODELS } from './skimodels.js';
@@ -91,7 +91,7 @@ const sstep = (a, b, v) => {
   return t * t * (3 - 2 * t);
 };
 const damp = (cur, tgt, rate, dt) => cur + (tgt - cur) * (1 - Math.exp(-rate * dt));
-export const kmh = (v) => Math.round(Math.abs(v) * 3.6 * SPEED_DISPLAY);
+export const kmh = (v) => Math.round(Math.abs(v) * ANZEIGE);
 
 // ================================================================ Boden
 

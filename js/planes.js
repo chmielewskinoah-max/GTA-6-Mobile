@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { SPEED_DISPLAY } from './traffic.js';
+import { ANZEIGE, SPEED_DISPLAY } from './traffic.js';
 import { AIRFIELD, PLAY } from './layout.js';
 import { buildLightPlane, PLANE_LIVERIES, PLANE_BOXES } from './aircraft.js';
 import { buildLuxuryJet, JET_LIVERY, jetLayout } from './jets.js';
@@ -265,7 +265,7 @@ export class Plane {
   }
 
   get kmh() {
-    return Math.round(this.vel.length() * 3.6 * SPEED_DISPLAY);
+    return Math.round(this.vel.length() * ANZEIGE);
   }
 
   /** Steht still am Boden (nur dann darf man aussteigen). */
@@ -553,7 +553,7 @@ export class Plane {
         }
       }
       if (hitC) {
-        const kmhV = Math.round(this.vel.length() * 3.6 * SPEED_DISPLAY);
+        const kmhV = Math.round(this.vel.length() * ANZEIGE);
         const tall = hitC.maxY - hitC.minY;
         const wide = hitC.obb ? 2 * Math.max(hitC.hl, hitC.hw) : Math.max(hitC.maxX - hitC.minX, hitC.maxZ - hitC.minZ);
         const tree = !hitC.cam && hitC.camPush && (hitC.solid === false || wide < 2);
@@ -561,7 +561,7 @@ export class Plane {
           : wide < 2.5 && tall > 6 ? 'gegen einen Mast' : tall > 3 ? 'in ein Gebäude' : 'gegen ein Hindernis';
         res = this.crash('obstacle', `${what[0].toUpperCase()}${what.slice(1)} geflogen (${kmhV} km/h)`);
       } else if (this.cableHit(prev, cur)) {
-        const kmhV = Math.round(this.vel.length() * 3.6 * SPEED_DISPLAY);
+        const kmhV = Math.round(this.vel.length() * ANZEIGE);
         res = this.crash('cable', `In ein Liftseil geflogen (${kmhV} km/h)`);
       }
     }
@@ -688,7 +688,7 @@ export class Plane {
     const strike = T.strikes.some(below);
     if (!wheelHit && !bellyHit && !strike) return null;
     const sink = -this.vel.y;
-    const kmhV = Math.round(this.vel.length() * 3.6 * SPEED_DISPLAY);
+    const kmhV = Math.round(this.vel.length() * ANZEIGE);
     // Gelände unter dem Flugzeug zu steil (Hang, Berg) oder viel zu schnell hinein: Absturz
     _e.setFromQuaternion(this.quat, 'YXZ');
     const heading = _e.y;
@@ -755,7 +755,7 @@ export class Plane {
     }
     for (const c of this.cols) c.solid = true;
     if (!push) return null;
-    if (worst > 9) return this.crash('obstacle', `Am Boden gegen ein Hindernis gerollt (${Math.round(worst * 3.6 * SPEED_DISPLAY)} km/h)`);
+    if (worst > 9) return this.crash('obstacle', `Am Boden gegen ein Hindernis gerollt (${Math.round(worst * ANZEIGE)} km/h)`);
     // herausschieben und anhalten
     const m = this.mainPoint(_p);
     this.placeOnGround(m.x + push.dx, m.z + push.dz);

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SPEED_DISPLAY } from './traffic.js';
+import { ANZEIGE, SPEED_DISPLAY } from './traffic.js';
 import { buildSnowmobile, buildGroomer } from './snowcraft.js';
 
 // Fahrbare Sonderfahrzeuge im Skigebiet: Schneemobile (Parkplatz an der Gondel-Talstation) und
@@ -99,7 +99,7 @@ class Ride {
   }
 
   get kmh() {
-    return Math.round(Math.hypot(this.speed, this.slip) * 3.6 * SPEED_DISPLAY);
+    return Math.round(Math.hypot(this.speed, this.slip) * ANZEIGE);
   }
 
   /** Abstand der Figur zum Fahrzeug (Rand), für den Einsteigen-Button. */

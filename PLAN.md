@@ -67,7 +67,6 @@ Entschieden: gemischte Farben, Stärke deutlich, nachts etwas öfter Regen. Die 
 
 | Paket | Vorschlag für den Platz | Rückfragen vorher |
 |---|---|---|
-| **Drei kleine Änderungen:** Schwimmen 25 % schneller, Turbopfeifen weg, Tacho zeigt die Hälfte | zusammen mit Paket 4 | Soll das „Pschhh“ beim Gaswegnehmen bleiben? Gilt die halbe Anzeige auch für Ski und Flugzeuge? |
 | **Autoradio:** mehrere Sender, eigener Sender mit eigenen Dateien, Zufall, Überspringen, Aus, merkt sich den Zustand | vor oder nach Paket 6 | Welche Musikrichtungen? Auch in Lkw, Booten und Flugzeugen? |
 | **Strand überarbeiten** | nach Paket 5 | Was stört am meisten: Sand, Liegen und Schirme, Strandbars, zu leer? |
 | **Bäume überarbeiten** | zusammen mit dem Strand (Palmen) | Realistischer oder weiter leicht stilisiert? Überall oder zuerst in der Stadt? |
@@ -85,7 +84,4 @@ Einzelheiten zu den Punkten 4 und 6 bis 11 stehen in der README unter „Geplant
 - **Paket 3:** Stadtwasser ist `city.waterMat`, Teich und Bach `waterMat` in `outskirts.js`; Tiefe kommt aus dem Höhenfeld. Schwimmhöhe und Boote müssen zu den Wellen passen
 - **Paket 5 (Ausgehstraße):** Schilder als Leuchtquellen beim Nachtlicht anmelden (`nachtlicht.lampe`), dann färben sie Boden, Wände und Personen und spiegeln sich auf nasser Straße
 - **Paket 9 (Autos):** `bpy` ist über pip verfügbar und erprobt (`werkzeug/licht/`, `werkzeug/figur/`)
-- **Tacho halbieren:** nicht `SPEED_DISPLAY` ändern, das steckt auch in der Fahrphysik (`traffic.js`, `tuning.js`, `rides.js`, `planes.js`). Nur die Ausgabe umrechnen, und zwar überall gleich: Tacho, Statistik und Rekorde, Höchstgeschwindigkeit im Autohaus und in der Werkstatt, Todesmeldungen, Flug- und Skianzeige, Texte im Menü (Schadensstufen, Launch Control)
-- **Turbopfeifen:** `oT`/`gT` in `audio.js` (`turbo()`); das Abblasen (`blowOff`) ist davon getrennt
-- **Schwimmen:** `SWIM_SPEED` und `SWIM_FAST` in `player.js`, Zugfrequenz der Animation mitziehen
 - **Radio, eigene Dateien:** auf dem Gerät speichern (IndexedDB), nichts hochladen; iOS kann solchen Speicher bei langer Nichtbenutzung leeren

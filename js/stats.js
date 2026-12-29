@@ -1,4 +1,4 @@
-import { SPEED_DISPLAY } from './traffic.js';
+import { SPEED_DISPLAY, TACHO } from './traffic.js';
 import { formatMoney } from './garage.js';
 import { placeAt } from './places.js';
 
@@ -7,7 +7,7 @@ import { placeAt } from './places.js';
 // Je Bild nur ein paar Vergleiche; gespeichert wird alle 20 s und beim Verlassen der Seite.
 
 const KEY = 'opencity.stats.v1';
-const DISP = 3.6 * SPEED_DISPLAY;
+const DISP = 3.6 * SPEED_DISPLAY; // innerer Tachowert: so sind die Rekorde gespeichert, angezeigt wird × TACHO (fmtV)
 const MODES = { foot: 'foot', drive: 'car', ski: 'ski', ride: 'ride', fly: 'fly', lift: 'lift' };
 
 const fresh = () => ({
@@ -37,7 +37,7 @@ function merge(into, from) {
 const num = (n, d = 0) => n.toLocaleString('de-DE', { maximumFractionDigits: d, minimumFractionDigits: 0 });
 export const fmtKm = (m) => (m < 1000 ? `${num(m)} m` : `${num(m / 1000, m < 1e5 ? 1 : 0)} km`);
 const fmtM = (m) => `${num(m, m < 100 ? 1 : 0)} m`;
-const fmtV = (v) => `${num(v)} km/h`;
+const fmtV = (v) => `${num(v * TACHO)} km/h`;
 const fmtN = (n) => num(n);
 const fmtT = (s) => (s < 3600 ? `${Math.floor(s / 60)} min` : `${Math.floor(s / 3600)} Std. ${Math.floor((s % 3600) / 60)} min`);
 
@@ -49,9 +49,9 @@ export const AWARDS = [
   ['drive1', '🚗', 'Erste Fahrt', '1 km mit dem Auto gefahren', (S) => S.dist.car, 1000, 500, fmtKm],
   ['drive50', '🛣️', 'Vielfahrer', '50 km mit dem Auto gefahren', (S) => S.dist.car, 50000, 5000, fmtKm],
   ['drive250', '🌍', 'Fernfahrer', '250 km mit dem Auto gefahren', (S) => S.dist.car, 250000, 25000, fmtKm],
-  ['v250', '💨', 'Rückenwind', '250 km/h im Auto erreicht', (S) => S.top.car, 250, 1000, fmtV],
-  ['v330', '🚀', 'Jenseits der 330', '330 km/h im Auto erreicht', (S) => S.top.car, 330, 5000, fmtV],
-  ['v400', '☄️', 'Vierhundert', '400 km/h im Auto erreicht', (S) => S.top.car, 400, 15000, fmtV],
+  ['v250', '💨', 'Rückenwind', '125 km/h im Auto erreicht', (S) => S.top.car, 250, 1000, fmtV],
+  ['v330', '🚀', 'Jenseits der 160', '165 km/h im Auto erreicht', (S) => S.top.car, 330, 5000, fmtV],
+  ['v400', '☄️', 'Zweihundert', '200 km/h im Auto erreicht', (S) => S.top.car, 400, 15000, fmtV],
   ['jump20', '🪂', 'Abgehoben', 'Mit dem Auto 20 m weit gesprungen', (S) => S.max.carJump, 20, 1000, fmtM],
   ['jump50', '🦅', 'Flugauto', 'Mit dem Auto 50 m weit gesprungen', (S) => S.max.carJump, 50, 5000, fmtM],
   ['jump100', '🎬', 'Stuntlegende', 'Mit dem Auto 100 m weit gesprungen', (S) => S.max.carJump, 100, 20000, fmtM],
@@ -63,7 +63,7 @@ export const AWARDS = [
   ['walk', '👟', 'Spaziergänger', '10 km zu Fuß gegangen', (S) => S.dist.foot, 10000, 3000, fmtKm],
   ['ski1', '⛷️', 'Erste Schwünge', '1 km auf Ski gefahren', (S) => S.dist.ski, 1000, 500, fmtKm],
   ['ski25', '🏔️', 'Pistenfuchs', '25 km auf Ski gefahren', (S) => S.dist.ski, 25000, 7500, fmtKm],
-  ['skiv', '🎿', 'Pfeilschnell', '130 km/h auf Ski erreicht', (S) => S.top.ski, 130, 3000, fmtV],
+  ['skiv', '🎿', 'Pfeilschnell', '65 km/h auf Ski erreicht', (S) => S.top.ski, 130, 3000, fmtV],
   ['skijump', '🐦', 'Vogelfrei', 'Auf Ski 30 m weit gesprungen', (S) => S.max.skiJump, 30, 3000, fmtM],
   ['park', '🏅', 'Parkstar', '3.000 Punkte in einer Funpark-Runde', (S) => S.x.round, 3000, 5000, fmtN],
   ['lifts', '🚠', 'Alles in Betrieb', 'Gondel, Sessellift und Schlepplift gefahren', (S) => S.lifts.length, 3, 1500, fmtN],
@@ -283,7 +283,7 @@ export class Stats {
     const c = this.mode === 'drive' ? this.carCtl.car : null;
     if (c && Math.abs(c.speed) * DISP > 150 && R.t < 45) return;
     this.rush = null;
-    if (R.t > 1.5) this.emit('speeding', { kmh: Math.round(R.v), at: this.place(R.x, R.z) });
+    if (R.t > 1.5) this.emit('speeding', { kmh: Math.round(R.v * TACHO), at: this.place(R.x, R.z) });
   }
 
   endDrift() {
@@ -341,7 +341,7 @@ export class Stats {
       this.emit('skiJump', { dist: d, air: ev.air, at, record, tricks: ev.tricks, quality: ev.quality });
     } else if (ev.type === 'crash') {
       this.count('falls');
-      this.emit('skiFall', { at: this.place(), v: Math.round((ev.v || 0) * DISP) });
+      this.emit('skiFall', { at: this.place(), v: Math.round((ev.v || 0) * DISP * TACHO) });
     }
   }
 

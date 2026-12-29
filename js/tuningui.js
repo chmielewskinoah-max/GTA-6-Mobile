@@ -1,3 +1,4 @@
+import { TACHO } from './traffic.js';
 import { formatMoney, colorName } from './garage.js';
 import {
   PERF_PARTS, FINISHES, RIMS, RIM_COLORS, SPOILERS, LOWERING, TINTS, NEON_COLORS,
@@ -274,9 +275,9 @@ export class TuningMenu {
       return `<div class="sh-stat"><span>${label}</span><b>${fmt(a, unit)}</b>${diff ? `<em class="${good ? 'up' : 'down'}">→ ${short}</em>` : ''}</div>`;
     };
     let html = `<div class="sh-stats">
-      ${row('0–100 km/h', cur.t100, next?.t100, 's', 'lower')}
-      ${row('0–200 km/h', cur.t200, next?.t200, 's', 'lower')}
-      ${row('Spitze', cur.vmax, next?.vmax, 'km/h')}
+      ${row('0–50 km/h', cur.t100, next?.t100, 's', 'lower')}
+      ${row('0–100 km/h', cur.t200, next?.t200, 's', 'lower')}
+      ${row('Spitze', cur.vmax * TACHO, next && next.vmax * TACHO, 'km/h')}
       ${row('Bremskraft', cur.brake, next?.brake, '%')}
       ${row('Grip', cur.grip, next?.grip, '%')}
     </div>`;

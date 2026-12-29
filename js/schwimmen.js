@@ -161,8 +161,8 @@ export class Schwimmen {
     const kr = this.crawl * this.crawl * (3 - 2 * this.crawl);
     const uB0 = this.uB;
     const uK0 = this.uK;
-    this.uB += (dt / 1.32) * mix(0.75, 1, mag);
-    this.uK += dt / 1.12;
+    this.uB += (dt / 1.17) * mix(0.75, 1, mag);
+    this.uK += dt / 1.0;
 
     const wT = 1 - lie;
     const wB = lie * (1 - kr);

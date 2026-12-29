@@ -5,7 +5,7 @@ import { Player } from './player.js';
 import { Controls } from './controls.js';
 import { ThirdPersonCamera } from './camera.js';
 import { NpcManager, MAX_NPCS } from './npcs.js';
-import { Traffic, MAX_TRAFFIC, SPEED_DISPLAY } from './traffic.js';
+import { Traffic, MAX_TRAFFIC, ANZEIGE } from './traffic.js';
 import { CarController } from './driving.js';
 import { Settings, SETTINGS } from './settings.js';
 import { DayNight, TIMES } from './daynight.js';
@@ -70,7 +70,7 @@ import { abbruch, breathe, fuelle, geladen, merke, schritt } from './ladebalken.
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.81.0 · Neues Wasser';
+const VERSION = '0.81.1 · Neues Wasser';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}${abbruch ? ` · Neustart nach Abbruch bei ${Math.round(abbruch.p * 100)} %` : ''}`;
 
@@ -290,7 +290,7 @@ skiing.onCrash = (ev) => {
   const spin = (Math.random() < 0.5 ? -1 : 1) * (2 + Math.min(4, sp * 0.3));
   if (ev.cause === 'wall') survival.throwPlayer(v.x * 0.25, 1.2, v.z * 0.25, spin, 1.0);
   else survival.throwPlayer(v.x * 0.75, Math.max(1, v.y * 0.3 + 1.6), v.z * 0.75, spin, 0.9);
-  if (ev.hurt > 0.5) survival.hurt(ev.hurt, 'fall', `Skisturz mit ${Math.round(ev.v * 3.6 * SPEED_DISPLAY)} km/h`);
+  if (ev.hurt > 0.5) survival.hurt(ev.hurt, 'fall', `Skisturz mit ${Math.round(ev.v * ANZEIGE)} km/h`);
   skiResume = { model, t: 2.0, yaw: Math.atan2(v.x, v.z) };
   document.body.classList.add('ski-down'); // (kein Joystick / Fuß-Hinweis für die zwei Sekunden)
 };

@@ -82,7 +82,7 @@ export const SETTINGS = [
   {
     id: 'damageLevel',
     label: 'Schaden',
-    hint: 'Wie viel Autos (und du darin) aushalten. Robust: steckt sehr viel weg. Mittel: etwa 6–7 schwere Unfälle; frontal mit über 170 km/h ist tödlich.',
+    hint: 'Wie viel Autos (und du darin) aushalten. Robust: steckt sehr viel weg. Mittel: etwa 6–7 schwere Unfälle; frontal mit über 85 km/h ist tödlich.',
     type: 'choice',
     options: [
       { value: 'robust', label: 'Robust' },

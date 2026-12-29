@@ -279,10 +279,7 @@ export class EngineAudio {
     this.lfo.connect(this.lfoD);
     for (const o of [this.oF, this.oG, this.oS, this.oB1, this.oB2, this.oAM]) this.lfoD.connect(o.detune);
 
-    // Turbo: Pfeifen mit dem Ladedruck, Abblasen beim Gaswegnehmen
-    this.oT = osc('sine', 2000);
-    this.gT = gain(0);
-    this.oT.connect(this.gT).connect(comp);
+    // Turbo: Abblasen beim Gaswegnehmen (das Pfeifen ist seit 0.81.1 weg)
     this.bovF = filter('bandpass', 2600, 0.8);
     this.gV = gain(0);
     noise().connect(this.bovF).connect(this.gV).connect(comp);
@@ -399,7 +396,6 @@ export class EngineAudio {
     this.lfoA.gain.setTargetAtTime(0, t, 0.02);
     this.lfoD.gain.setTargetAtTime(0, t, 0.02);
     this.gN.gain.setTargetAtTime(0, t, 0.09);
-    this.gT.gain.setTargetAtTime(0, t, 0.05);
   }
 
   /** Einmal pro Frame mit dem Zustand aus EngineSim. @param boost Ladedruck 0..1 */
@@ -440,12 +436,9 @@ export class EngineAudio {
     this.turbo(t, eng, boost);
   }
 
-  /** Turbo (Upgrade): pfeift mit dem Ladedruck, bläst beim Gaswegnehmen und beim Schalten ab. */
+  /** Turbo (Upgrade): bläst beim Gaswegnehmen und beim Schalten ab. */
   turbo(t, eng, boost) {
     const k = this.opts.turbo ? 0.45 + this.opts.turbo * 2 : 0; // Stufe 1..3 → 0,65 .. 1
-    const b = k ? boost : 0;
-    this.oT.frequency.setTargetAtTime(1250 + 3000 * b * (0.7 + 0.3 * eng.frac), t, 0.06);
-    this.gT.gain.setTargetAtTime(eng.gas > 0.3 ? 0.16 * k * b * b : 0, t, 0.05);
     if (k && eng.gas < 0.1 && this.lastGas > 0.5 && boost > 0.35) this.blowOff(t, k * boost, this.opts.turbo > 0.2);
     else if (k && eng.shifted > 0 && eng.gas > 0.5 && boost > 0.5) this.blowOff(t, k * boost * 0.4, false);
     this.lastGas = eng.gas;

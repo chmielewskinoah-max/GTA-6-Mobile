@@ -1223,6 +1223,11 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - Gemessen im Software-Zeichner (ms je Bild, alt → Einfach / Schön / Ultra): Strand 260–303 → 334 / 390 / 470; Hafen 302–347 → 330 / 350 / 440; Stadt 255 → 222 / 233 / 249. Die Werte schwanken um etwa 10 %.
 - `werkzeug/wasser/schaum.py` erzeugt `img/schaum.webp`.
 
+## 0.81.1: Schwimmen, Turbo, Tacho
+
+- `traffic.js`: `SPEED_DISPLAY` (1,5) ist der **innere** Tachowert und gehört zur Fahrphysik (`perf.vmax`, Launch Control, Gänge). Angezeigt wird immer mit `ANZEIGE` (m/s → km/h) oder innerer Wert × `TACHO` (0,5). Neue Anzeigen bitte genauso.
+- `stats.js` speichert Rekorde weiter im inneren Wert; erst `fmtV` halbiert. Alte Spielstände und Erfolge bleiben dadurch gültig.
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

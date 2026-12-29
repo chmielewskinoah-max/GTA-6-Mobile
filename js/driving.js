@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SPEED_DISPLAY, ACCEL_SCALE, BRAKE_GAIN } from './traffic.js';
+import { SPEED_DISPLAY, ANZEIGE, ACCEL_SCALE, BRAKE_GAIN } from './traffic.js';
 import { EngineSim } from './engine.js';
 import { Exhaust, RevDemo } from './exhaust.js';
 
@@ -759,7 +759,7 @@ export class CarController {
       }
     }
 
-    const kmh = Math.round(Math.hypot(c.speed, c.slip || 0) * 3.6 * SPEED_DISPLAY);
+    const kmh = Math.round(Math.hypot(c.speed, c.slip || 0) * ANZEIGE);
     if (kmh !== this.lastKmh) {
       this.lastKmh = kmh;
       this.speedo.firstChild.textContent = kmh;

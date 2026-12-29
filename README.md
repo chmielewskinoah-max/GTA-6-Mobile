@@ -59,7 +59,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 - Autos: parkende Wagen am Straßenrand und fließender Verkehr (Rechtsverkehr, Abbiegen an Kreuzungen, Bremsen vor Hindernissen); angerempelte Autos fahren nach ein paar Sekunden weiter
 - Sechs eigene Sportwagen (frei erfundene Marken, jedes Modell mit eigener Karosserie und eigenen Erkennungsmerkmalen): Valtora Fiamma (Mittelmotor, S-Kanal in der Haube, runde Doppel-Rückleuchten), Ardenza Saetta (V12-Keil, Y-Leuchten, großer Flügel), Vossberg Sprint RS (Heckmotor, ovale Scheinwerfer, Leuchtband, Schwanenhals-Flügel), Ashcombe Apex R (Track-Hypercar, Tropfen-Kanzel, Glas in den Türen, Carbon-Flügel), Lamarque Orage (Hypercar, Hufeisen-Grill, Mittelgrat auf der Haube, Chrom-C-Linie, zweifarbig, fester Heckflügel), Ardenza Vulcano (Sport-SUV, hohe Front mit Trapez-Grill und Y-Scheinwerfern, abfallendes Dach mit Spoiler, kantige Radlauf-Verkleidungen). Gewölbte Hauben, spiegelnde Scheiben. Leistung, Höchstgeschwindigkeit und Fahrverhalten orientieren sich an echten Fahrzeugklassen; der Modellname erscheint beim Einsteigen
 - Detailstufen: Autos in der Nähe der Kamera (bis ca. 45 m) werden mit vollem Modell (Innenraum, Felgen mit Bremssätteln, Lüftungsgitter, Schatten) gezeichnet, weiter entfernte vereinfacht, ab etwa 120 m als schlichte Hülle
-- Tacho: zeigt das 1,5-Fache der Geschwindigkeit in der Spielwelt (300 km/h auf dem Tacho = 200 km/h in der Stadt). Beschleunigungszeiten liegen bei etwa 70 % der echten Werte; Teilgas begrenzt die Geschwindigkeit
+- Tacho: zeigt seit 0.81.1 die Hälfte der früheren Zahl (150 statt 300 km/h) bei gleichem Tempo. Beschleunigungszeiten liegen bei etwa 70 % der echten Werte; Teilgas begrenzt die Geschwindigkeit
 - Figuren sind SkinnedMeshes: ein Draw-Call pro Figur
 - Kollision mit Gebäuden, Bäumen und Laternen; Kamera clippt nicht in Wände
 - Schatten, Nebel, Vollbild + Querformat (wo vom Browser unterstützt)
@@ -131,7 +131,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Zerstört?** Die **Versicherung** ersetzt das Auto gegen eine Gebühr (1,5 % vom Neupreis, mindestens $1.000; mit Vollkasko aus der Werkstatt kostenlos). Nach 30 Sekunden steht es repariert in der Garage. Man verliert es nie
   - **Gespeichert** im Browser (bleibt nach Neuladen/Neustart): Kontostand, gekaufte Autos mit Modell, Farbe, Kennzeichen, Schäden, Upgrades, Standort draußen und das aktive Fahrzeug
 - **Werkstatt (0.42.0, neu gestaltet in 0.52.0)** – drei Werkstätten mit Rolltor (Schraubenschlüssel auf Minimap und Karte), jede mit eigenem Stil und eigenem Mechaniker: **Mira Customs** in der Stadt (dunkle Tuning-Halle mit Lichtleisten), **Graham Aero & Auto Technik** am Flugplatz (große, helle Technikhalle), **Earl's Garage** an der Tankstelle (gemütliche alte Schrauberwerkstatt):
-  - **Reinfahren**: langsam (unter ca. 50 km/h auf dem Tacho) gerade aufs geschlossene Rolltor zufahren. Ab etwa 14 m fährt das Auto von selbst: die Kamera steht draußen, das Tor rollt hoch, das Auto rollt hinein, kurz wird das Bild schwarz – dann steht man in der Halle. Tippen beschleunigt die Fahrt
+  - **Reinfahren**: langsam (unter ca. 25 km/h auf dem Tacho) gerade aufs geschlossene Rolltor zufahren. Ab etwa 14 m fährt das Auto von selbst: die Kamera steht draußen, das Tor rollt hoch, das Auto rollt hinein, kurz wird das Bild schwarz – dann steht man in der Halle. Tippen beschleunigt die Fahrt
   - **Begrüßung**: der Mechaniker winkt und spricht Englisch (mit Untertitel), je nach Besuch anders: beim ersten Mal, bei einem beschädigten oder fast schrottreifen Auto, bei einem geklauten Auto, nachts. Lautstärke über „Umgebungsgeräusche“
   - **Umbau-Szene** bei Reparatur und Kauf: Hebebühne hoch, Schlagschrauber und Funken (oder Sprühnebel beim Lack), fertig – etwa 2,5 Sekunden, Tippen überspringt
   - **Rausfahren**: kurz schwarz, Kamera draußen, Tor auf, das Auto fährt vorwärts hinaus und biegt ab; man kann sofort übernehmen
@@ -203,6 +203,10 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Schwimmen, Turbo, Tacho (0.81.1)**:
+  - **Schwimmen etwa 25 % schneller**, Brust und Kraulen, die Züge sind passend flotter
+  - **Turbopfeifen entfernt**. Das kurze „Pschhh“ beim Gaswegnehmen bleibt
+  - **Tacho zeigt die Hälfte**: aus 100 km/h werden 50 km/h, alles fährt genauso schnell wie vorher. Gilt überall gleich (Autos, Schneemobil, Pistenraupe, Ski, Flugzeuge, Autohaus, Werkstatt, Statistik, Erfolge, Meldungen). Die Werkstatt zeigt jetzt 0–50 und 0–100 km/h. **Ältere Einträge hier nennen noch die alten, doppelt so hohen Zahlen**
 - **Neues Wasser (0.81.0)**:
   - **Meer** türkis und klar am Strand, tiefblau weiter draußen; **Hafen** dunkel und trüb; **Fluss** dunkelgrün
   - **Wellen je nach Wetter**: bei Sonne sanft, bei Wind und Regen höher und dunkler, bei Sturm rau. Schwimmer und Segelboote gehen mit
@@ -662,10 +666,7 @@ Noch nicht umgesetzt – kommt in den nächsten Updates:
 
 **Neue Wünsche vom 29.12.2026** (nur notiert, erst nach Startsignal umsetzen):
 
-18. **Drei kleine Änderungen** (Aufwand klein, Last keine):
-    - **a) Schwimmen etwa 25 % schneller**
-    - **b) Turbopfeifen entfernen** (klingt nach Staubsauger und nervt)
-    - **c) Geschwindigkeitsanzeige halbieren**: aus angezeigten 100 km/h werden 50 km/h, die Fahrzeuge fahren genauso schnell wie bisher
+18. ~~Drei kleine Änderungen (Schwimmen, Turbopfeifen, Tacho)~~: erledigt mit 0.81.1
 19. **Autoradio** (Aufwand mittel bis groß, Last kaum):
     - mehrere Sender zum Umschalten, Radio lässt sich ganz ausschalten
     - das Spiel merkt sich beim Fahren an oder aus und übernimmt es ins nächste Fahrzeug

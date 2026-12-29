@@ -40,6 +40,10 @@ const HW_BRAKE = 3.5;      // vorausschauendes Bremsen vor Kurven (m/s²)
 // Leistung und Fahrverhalten stehen pro Modell in cars.js (perf / handling).
 /** Tacho zeigt 1,5-mal die Geschwindigkeit in der Spielwelt (300 km/h Anzeige = 200 km/h in der Welt). */
 export const SPEED_DISPLAY = 1.5;
+/** Was Tacho, Menüs und Meldungen anzeigen: nur die Hälfte des inneren Tachowerts (0.81.1). Die Physik rechnet weiter mit SPEED_DISPLAY. */
+export const TACHO = 0.5;
+/** m/s in der Spielwelt → angezeigte km/h */
+export const ANZEIGE = 3.6 * SPEED_DISPLAY * TACHO;
 /** Beschleunigung: echte Zeiten × 0,7 auf dem Tacho (etwas kräftiger als in echt). */
 const TIME_SCALE = 0.7;
 export const ACCEL_SCALE = TIME_SCALE * SPEED_DISPLAY;

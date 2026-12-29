@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import * as Rag from './ragdoll.js';
-import { SPEED_DISPLAY } from './traffic.js';
+import { ANZEIGE } from './traffic.js';
 import { inTown } from './city/where.js';
 import { AIRFIELD } from './layout.js';
 import { segCylinder } from './combat.js';
@@ -18,7 +18,7 @@ const _v = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
 const _probe = new THREE.Vector3();
 const rnd = Math.random;
-const kmh = (v) => Math.round(Math.abs(v) * 3.6 * SPEED_DISPLAY);
+const kmh = (v) => Math.round(Math.abs(v) * ANZEIGE);
 
 export class Survival {
   constructor({ player, traffic, npcs, carCtl, world, fx, tpCam, settings, breakables }) {

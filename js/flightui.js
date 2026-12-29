@@ -6,7 +6,7 @@
 // Tastatur: W/S nicken, A/D rollen, Shift/R mehr Gas, Strg/Q weniger, Leertaste/B Bremse,
 // G Fahrwerk, C Kamera, E aussteigen.
 
-import { SPEED_DISPLAY } from './traffic.js';
+import { ANZEIGE } from './traffic.js';
 
 const $ = (id) => document.getElementById(id);
 const shape = (v, dz = 0.06) => (Math.abs(v) < dz ? 0 : Math.sign(v) * ((Math.abs(v) - dz) / (1 - dz)) ** 1.5);
@@ -137,7 +137,7 @@ export class FlightUI {
     const L = this.last;
     const T = plane.T;
     const V = plane.vel.length();
-    const kmh = Math.round(V * 3.6 * SPEED_DISPLAY);
+    const kmh = Math.round(V * ANZEIGE);
     const alt = Math.round(plane.pos.y);
     const agl = Math.max(0, Math.round(plane.agl()));
     const vs = plane.onGround ? 0 : plane.vel.y;
@@ -243,8 +243,8 @@ export class FlightUI {
       g.fillText(t, x, y);
     };
     // 1) Fahrtmesser (grüner Bogen ab Mindestgeschwindigkeit)
-    const vmaxK = T.vmax * 3.6 * SPEED_DISPLAY * 1.1;
-    const vsK = T.vs * 3.6 * SPEED_DISPLAY;
+    const vmaxK = T.vmax * ANZEIGE * 1.1;
+    const vsK = T.vs * ANZEIGE;
     const ang = (v) => -Math.PI * 0.8 + (Math.min(v, vmaxK) / vmaxK) * Math.PI * 1.6;
     let x = cx(0);
     dial(x);

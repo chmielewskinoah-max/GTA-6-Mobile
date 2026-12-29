@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { viewW, viewH } from './viewport.js';
 import { PRICES, REPAINT_COST, formatMoney, colorName } from './garage.js';
 import { PERF_PARTS } from './tuning.js';
+import { TACHO } from './traffic.js';
 
 // Fahrzeug-Menü (Taste V oder Auto-Knopf oben rechts):
 //   Mein Fahrzeug – Bild, Name, Zustand, Anfordern / Zurückrufen / Einparken / Versicherung / Lackieren
@@ -389,7 +390,7 @@ export class GarageMenu {
         return `<button class="gm-offer${own ? ' owned' : ''}" data-act="d-show" data-model="${esc(m)}">
           <img src="${this.thumb(m, own ? own.color : this.g.colorsFor(m)[0])}" alt="">
           <span class="gm-offer-txt"><small>${esc(t.brand)}</small><b>${esc(t.model)}</b>
-          <span class="gm-spec">${t.perf.vmax} km/h · ${ENGINE[t.engine] || ''}</span></span>
+          <span class="gm-spec">${Math.round(t.perf.vmax * TACHO)} km/h · ${ENGINE[t.engine] || ''}</span></span>
           <span class="gm-price">${own ? 'In deiner Garage' : formatMoney(PRICES[m])}</span>
         </button>`;
       }).join('');
@@ -447,7 +448,7 @@ export class GarageMenu {
         <div class="gm-brand">${esc(t.brand)}</div>
         <div class="gm-name">${esc(t.model)}</div>
         <div class="gm-rows">
-          <div class="gm-row"><span>Spitze</span><em>${t.perf.vmax} km/h</em></div>
+          <div class="gm-row"><span>Spitze</span><em>${Math.round(t.perf.vmax * TACHO)} km/h</em></div>
           <div class="gm-row"><span>Motor</span><em>${t.motor?.cyl ? `${t.motor.cyl} Zylinder · ` : ''}${ENGINE[t.engine] || ''}</em></div>
           <div class="gm-row"><span>Getriebe</span><em>${t.motor?.gears || 7} Gänge · ${(BOXES[t.motor?.box] || BOXES.dct).name}</em></div>
           <div class="gm-row"><span>Preis</span><em class="gm-price-big">${formatMoney(price)}</em></div>
