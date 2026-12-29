@@ -384,24 +384,30 @@ export class Festive {
 
     // ---- Innenstadt: Girlanden mit Sternen über den beiden Hauptstraßen
     const C = new Bulbs();
-    const grid = new Float32Array(16);
-    const roofAt = (x, z) => { world.coverGrid(x - 2, z - 2, 4, grid); return Math.max(...grid); };
+    const _a = new THREE.Vector3(); const _b = new THREE.Vector3(); const wandhaken = [];
     const city = world.city;
     let k = 0;
     for (const e of city.lanes.edges) {
       if (e.road || e.line.stub || e.closed || !(e.type === 'gasse' ? e.x1 < 160 && e.z0 > 100 : ['hauptallee', 'diagonale', 'borsen'].includes(e.line.id))) continue;
       for (let s = e.m0 + 14; s < e.len - e.m1 - 12; s += e.type === 'gasse' ? 26 : 34) {
         const p = city.lanes.at(e, s, 1, 0, {});
-        const ends = [];
-        for (const q of [-1, 1]) for (let o = e.hw + 1; o < e.hw + 9; o += 0.5) if (roofAt(p.x - p.tz * q * o, p.z + p.tx * q * o) > city.H(p.x, p.z) + 8) { ends.push(q * (o - 1.2)); break; }
-        if (ends.length < 2) continue;
         const y = city.H(p.x, p.z) + 7.4;
+        // quer über die Straße bis genau an die beiden Hauswände
+        const ends = [];
+        for (const q of [-1, 1]) { const t = world.raycast(_a.set(p.x, y, p.z), _b.set(-p.tz * q, 0, p.tx * q), e.hw + 10); if (t !== null && t > e.hw) ends.push(q * t); }
+        if (ends.length < 2) continue;
         const at = (o) => [p.x - p.tz * o, p.z + p.tx * o];
         const [a, b, c] = [at(ends[0]), at(0), at(ends[1])];
+        for (const [o, w] of [[ends[0], a], [ends[1], c]]) wandhaken.push([w[0], y, w[1], -p.tz * Math.sign(o), p.tx * Math.sign(o)]);
         C.chain([[a[0], y, a[1]], [b[0], y - 0.5, b[1]], [c[0], y, c[1]]], k % 2 ? [WARM, GOLD] : [COLD, WARM], { gap: 0.5, sag: 0.5, s: 0.6 });
         star(C, b[0], y - 1.5, b[1], -p.tz, p.tx, 0.8, k++ % 2 ? GOLD : COLD);
       }
     }
+
+    // Wandplatte und Öse, an der die Girlande hängt
+    const eisen = [];
+    for (const [x, hy, z, dx, dz] of wandhaken) eisen.push(box(0.26, 0.26, 0.1, '#2b2d30').rotateY(Math.atan2(dx, dz)).translate(x - dx * 0.03, hy, z - dz * 0.03), cyl(0.03, 0.03, 0.22, 6, '#2b2d30').rotateX(Math.PI / 2).rotateY(Math.atan2(dx, dz)).translate(x - dx * 0.12, hy, z - dz * 0.12));
+    this.haken = wandhaken;
 
     const props = new THREE.Mesh(mergeGeometries(geo.map((q) => (q.index ? q.toNonIndexed() : q))), mat);
     props.castShadow = true;
@@ -410,6 +416,12 @@ export class Festive {
     scene.add(props);
     D.meshes.push(props, ...V.build(bulbMat, wireMat, scene));
     D.city = C.p.length ? C.build(bulbMat, wireMat, scene) : [];
+    if (eisen.length) {
+      const m = new THREE.Mesh(mergeGeometries(eisen.map((q) => (q.index ? q.toNonIndexed() : q))), mat);
+      m.userData.outdoor = true;
+      scene.add(m);
+      D.city.push(m);
+    }
     this.solid = world.addStatic(D.cols);
     this.bulbs = V.n + (C.n || 0);
     this.center = { x: (sq.x0 + sq.x1) / 2, z: (sq.z0 + sq.z1) / 2 };
@@ -684,7 +696,7 @@ export class Festive {
     D.meshes[1].visible = d < 1300;
     D.meshes[2].visible = d < 260; // Kabel
     const dc = Math.hypot(c.x, c.z);
-    if (D.city.length) { D.city[0].visible = dc < 900; D.city[1].visible = dc < 330; }
+    if (D.city.length) { D.city[0].visible = dc < 900; D.city[1].visible = dc < 330; if (D.city[2]) D.city[2].visible = dc < 330; }
     const p = this.player.position;
     if (Math.hypot(p.x - this.center.x, p.z - this.center.z) < 75) this.stats?.day('xmas');
   }

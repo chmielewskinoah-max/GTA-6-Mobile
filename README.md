@@ -202,6 +202,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Oper und Lichterketten (0.80.3)**: Das Bühnenhaus der Oper ragt nicht mehr auf die Kreuzung, seine hinteren Ecken sind abgeschrägt und der Gehweg davor ist frei. Die Lichterketten in der Innenstadt hängen jetzt mit Wandhaken direkt an den Häusern
 - **Kleine Runde nach dem iPad-Test (0.80.1/0.80.2)**:
   - **Riesenrad**: Die Gondeltür und die Pforte am Podest sind jetzt **Schiebetüren**. Die Tür läuft außen um die Gondel herum, die Pforte auf einer Schiene am Geländer entlang – nichts schwingt mehr ins Geländer. Die grünen und goldenen Zierringe am Rad sind rund und geschlossen
   - **Laternen bei Regen und Nebel**: Der Schein streut weiter in den Dunst, ist direkt an der Lampe aber nicht mehr grell weiß. Bei klarer Nacht bleibt alles wie vorher

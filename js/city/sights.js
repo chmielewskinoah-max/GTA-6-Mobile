@@ -305,11 +305,12 @@ export function buildSights({ B, bag, house, style, ngon, colliders, H, out, ton
     const r = 19;
     plinth(ngon(c[0], c[1], 24.5, 40), y, HELL);
     // Bühnenhaus
-    const S = F.rect(0, -19, 27, 17);
+    // Bühnenhaus hinten mit schrägen Ecken: davor läuft die Kreuzung im Bogen vorbei, der Gehweg bleibt frei
+    const S = [[-8.3, -27.5], [8.3, -27.5], [13.5, -22.3], [13.5, -10.5], [-13.5, -10.5], [-13.5, -22.3]].map(([u, v]) => F.p(u, v));
     for (let t = y; t < y + 23; t += 6) walls(S, t, Math.min(t + 6, y + 23), { tint: rgb('#cfc3ab') });
     walls(S, low(S), y, { layer: G.stein[0], off: G.stein[1] });
     B.ledge(S, y + 22.2, 0.8, 0.5, HELL); B.cap(S, y + 23); B.parapet(S, y + 23, 0.7, HELL);
-    for (const e of [0, 1, 3]) for (const t of e === 0 ? [0.14, 0.32, 0.5, 0.68, 0.86] : [0.25, 0.75]) archWindow(S[e], S[(e + 1) % 4], t, 1.5, y + 2, y + 6, { lit: false });
+    for (const e of [0, 1, 2, 4, 5]) for (const t of e === 0 ? [0.125, 0.375, 0.625, 0.875] : e % 4 === 1 ? [0.5] : [0.25, 0.75]) archWindow(S[e], S[(e + 1) % 6], t, 1.5, y + 2, y + 6, { lit: false });
     solid(S, low(S), y + 23.7);
     // runder Saal mit Glasfoyer, Säulenkranz und Kuppel
     const drum = ngon(c[0], c[1], r, 36, F.rot);

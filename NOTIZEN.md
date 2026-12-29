@@ -1207,6 +1207,11 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - `nachtlicht.js`: im Dunst (`uDunst`) wird der helle Kern des Scheins mit `vK` gedämpft, die Lichtkegel sättigen (`l * 1.5 / (1 + 0.8 l)`). Bei klarer Nacht ist beides unverändert.
 - `messages.js`: Speicher jetzt `opencity.messages.v3`, ältere werden beim Start gelöscht. Seit 0.80.2 schreibt von allein niemand (Entscheidung nach dem iPad-Test), Ereignisse landen nur im Fernseher (`ZEILE`). Für Missionen, Level und Autoangebote: `messages.push(kontakt, text, { opts, re, go })`. Der Schalter „Handy-Nachrichten“ ist weg, bis es wieder welche gibt.
 
+## 0.80.3: Oper und Lichterketten
+
+- `city/sights.js`: Das Bühnenhaus der Oper ist ein Sechseck (hintere Ecken schräg). Die Ecke bei (84, -166) lag vorher auf der Kreuzung.
+- `festive.js`: Die Enden der Girlanden kommen aus `world.raycast` quer zur Straße (vorher ein grobes Dachraster mit 1,2 m Abzug). Wandhaken als eigenes Netz `D.city[2]`, Punkte in `festive.haken` (76 Stück).
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.
