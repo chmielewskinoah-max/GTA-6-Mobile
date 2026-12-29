@@ -1582,8 +1582,8 @@ function buildNeueStation(line, end, H) {
       barrier(F, X - 3.2, zB, X + 0.45, zB, 0);
       const kx = X - 8.2;
       const kz = zB + 0.5;
-      F.box(kx, 0, kz, 2.8, 2.6, 2.4, '#dfe2e4');
-      F.box(kx, 2.6, kz, 3.3, 0.18, 2.9, '#c3c8cc');
+      F.box(kx, 0, kz, 2.8, 2.6, 2.4, '#cdd1d4');
+      F.box(kx, 2.6, kz, 3.3, 0.18, 2.9, '#83898e');
       F.box(kx, 0.72, kz - 1.215, 2.8, 0.08, 0.03, '#b3222b');
       F.box(kx, 2.78, kz, 3.1, 0.14, 2.7, '#f2f5f8');
       F.win(kx, 1.1, kz - 1.21, 1.9, 1.1, 0.06);

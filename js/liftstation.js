@@ -14,7 +14,9 @@ import { paint, cyl } from './geom.js';
 // −x Abfahrtsseite (Einstieg), +x Ankunftsseite (Ausstieg).
 
 const FURN = { cam: false };
-const PLATTE = '#dfe2e4'; // weiße Verkleidung
+const PLATTE = '#cdd1d4'; // helle Verkleidung
+const GRAU = '#83898e'; // abgesetzte Flächen: Kanten, Bauch, Fensterband
+const HELLGRAU = '#a9afb3'; // Pfeiler, Stützen, Geländer
 const DUNKEL = '#5d6266';
 const RIPPE = '#c3c8cc';
 const ROT = '#b3222b';
@@ -123,20 +125,22 @@ function haube(F, T, zf, k = 1) {
   for (const w of weg) for (const [o, y] of Q) pos.push(...P(w, o, y));
   const idx = [];
   const idxG = [];
+  const idxU = []; // Bauch unter der roten Linie
   for (let i = 0; i < nW - 1; i++) {
     for (let j = 0; j < nQ - 1; j++) {
       const a = i * nQ + j;
       const b = a + nQ;
       const vorn = i === 0 || i === nW - 2; // vorderstes Feld ohne Fenster
-      (j === BAND && !vorn && i % 4 !== 3 ? idxG : idx).push(a, a + 1, b, b, a + 1, b + 1);
+      (j < 2 ? idxU : j === BAND && !vorn && i % 4 !== 3 ? idxG : idx).push(a, a + 1, b, b, a + 1, b + 1);
     }
   }
   const voll = new THREE.BufferGeometry();
   voll.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  voll.setIndex([...idx, ...idxG]);
+  voll.setIndex([...idx, ...idxG, ...idxU]);
   voll.computeVertexNormals();
   const teil = (ix) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', voll.attributes.position.clone()); g.setAttribute('normal', voll.attributes.normal.clone()); g.setIndex(ix); return g; };
   F.geo(paint(teil(idx), PLATTE));
+  F.geo(paint(teil(idxU), GRAU));
   F.geo(paint(teil(idxG), '#20252a'), true);
   // Fugen zwischen den Platten und Rahmen ums Fensterband
   const fug = [];
@@ -215,7 +219,7 @@ function haube(F, T, zf, k = 1) {
     F.rod(s * (g2 + 0.34), CH - 0.2, zf - 0.4, s * (g2 + 0.52), CH - 0.02, zf + 1.1, 0.1, STAHL);
     F.rod(s * (g2 - 0.5), CH - 0.2, zf - 0.4, s * (g2 - 0.62), CH - 0.02, zf + 1.1, 0.1, STAHL);
   }
-  F.geo(quads(st, PLATTE));
+  F.geo(quads(st, HELLGRAU));
   // Visier: die Verkleidung läuft vorn schräg über die Öffnungen hinaus (oben weit, unten kaum)
   const vis = [];
   const kante = [];
@@ -235,7 +239,7 @@ function haube(F, T, zf, k = 1) {
     }
   }
   F.geo(quads(vis, PLATTE));
-  F.geo(quads(kante, RIPPE));
+  F.geo(quads(kante, GRAU));
   // rote Linie unter dem Fensterband
   const rot = [];
   for (let i = 0; i < nW - 1; i++) rot.push([P(weg[i], 1.37, 0.24, 0.02), P(weg[i], 1.37, 0.34, 0.02), P(weg[i + 1], 1.37, 0.34, 0.02), P(weg[i + 1], 1.37, 0.24, 0.02)]);
@@ -293,25 +297,25 @@ function buehne(F, T, zf, za) {
   F.box(0, y, (za + zb) / 2, 2 * b, 0.08, zb - za, '#9ba1a6', true);
   for (let z = za + 0.6; z < zb; z += 0.6) F.box(0, y + 0.075, z, 2 * b - 0.1, 0.02, 0.05, '#6f757a', true);
   for (const s of [-1, 1]) {
-    F.box(s * b, y - 0.1, (za + zb) / 2, 0.1, 0.24, zb - za, PLATTE);
-    for (const h of [0.55, 1.05]) F.rod(s * b, y + h, za, s * b, y + h, zb, 0.05, PLATTE);
+    F.box(s * b, y - 0.1, (za + zb) / 2, 0.1, 0.24, zb - za, HELLGRAU);
+    for (const h of [0.55, 1.05]) F.rod(s * b, y + h, za, s * b, y + h, zb, 0.05, HELLGRAU);
     const n = Math.round((zb - za) / 1.5);
     for (let k = 0; k <= n; k++) {
       const z = za + ((zb - za) * k) / n;
-      F.box(s * b, y, z, 0.05, 1.08, 0.05, PLATTE);
-      F.rod(s * b, y, z, s * (b - 0.35), y - 0.75, z, 0.08, PLATTE);
+      F.box(s * b, y, z, 0.05, 1.08, 0.05, HELLGRAU);
+      F.rod(s * b, y, z, s * (b - 0.35), y - 0.75, z, 0.08, HELLGRAU);
     }
     // Fachwerk: vom Kopf der Haube schräg nach außen unter die Bühne
-    const f = (x0, y0, z0, x1, y1, z1, t = 0.11) => F.rod(s * x0, y0, z0, s * x1, y1, z1, t, PLATTE);
+    const f = (x0, y0, z0, x1, y1, z1, t = 0.11) => F.rod(s * x0, y0, z0, s * x1, y1, z1, t, HELLGRAU);
     const yu = T.cableH - 0.55;
     f(0.55, yu, zf + 0.1, 1.0, y, zb, 0.16);
     f(0.55, yu, zf + 0.1, b, y, zf + 0.4, 0.13);
     f(1.0, y, zb, b, y - 0.05, zf + 0.4);
     f(0.72, yu + 1.05, zf + 0.72, b - 0.5, y - 0.6, zf + 0.34);
   }
-  F.rod(-0.6, T.cableH - 0.5, zf + 0.12, 0.6, T.cableH - 0.5, zf + 0.12, 0.13, PLATTE);
-  F.rod(-0.8, T.cableH + 0.9, zf + 0.98, 0.8, T.cableH + 0.9, zf + 0.98, 0.1, PLATTE);
-  for (const h of [0.08, 0.55, 1.05]) for (const z of [za, zb]) F.rod(-b, y + h, z, b, y + h, z, 0.05, PLATTE);
+  F.rod(-0.6, T.cableH - 0.5, zf + 0.12, 0.6, T.cableH - 0.5, zf + 0.12, 0.13, HELLGRAU);
+  F.rod(-0.8, T.cableH + 0.9, zf + 0.98, 0.8, T.cableH + 0.9, zf + 0.98, 0.1, HELLGRAU);
+  for (const h of [0.08, 0.55, 1.05]) for (const z of [za, zb]) F.rod(-b, y + h, z, b, y + h, z, 0.05, HELLGRAU);
   // Schaltschrank, Lüfter, Windmesser, Warnleuchte
   F.box(-b + 0.6, y + 0.08, za + 1.2, 0.7, 0.95, 1.1, '#b9bec2');
   F.box(-b + 0.96, y + 0.3, za + 1.2, 0.02, 0.5, 0.8, DUNKEL);
@@ -326,7 +330,7 @@ function buehne(F, T, zf, za) {
  * zs = Teilung in z, vorn(j) = z der Vorderkante am Punkt j (schräger Abschluss, letztes Feld).
  * loch(j, za, zb, s) = Feld weglassen; fenster(j, k, za, zb, s) = vier Ecken [t, u] der Scheibe im Feld.
  */
-function huelle(F, { prof, zs, vorn, loch = () => false, fenster = () => null, rippe = 1.9 }) {
+function huelle(F, { prof, zs, vorn, loch = () => false, fenster = () => null, rippe = 1.9, farben = [], band = null }) {
   const n = zs.length;
   const m = prof.length;
   const zAt = (j, k) => (k < n ? zs[k] : vorn(j));
@@ -343,7 +347,8 @@ function huelle(F, { prof, zs, vorn, loch = () => false, fenster = () => null, r
     return [d[0] / L, d[1] / L];
   };
   const nI = prof.map((_, j) => innen(j));
-  const weiss = [];
+  const lagen = {};
+  const in_ = (hex) => (lagen[hex] ||= []);
   const fug = [];
   const rip = [];
   const haut = []; // Innenseite (nachts beleuchtet)
@@ -362,16 +367,21 @@ function huelle(F, { prof, zs, vorn, loch = () => false, fenster = () => null, r
         const L = loch(j, za, zb, s); // true = ganz offen, Zahl = offen bis u
         if (L === true) continue;
         const c = L ? null : fenster(j, k, za, zb, s);
+        const farbe = farben[j] || PLATTE;
+        const bd = !L && band && band.j === j ? band : null;
+        const feld = (u0, u1, hex, off) => {
+          in_(hex).push([pt(k, 0, u0), pt(k, 1, u0), pt(k, 1, u1), pt(k, 0, u1)]);
+          haut.push([pt(k, 0, u0, off), pt(k, 1, u0, off), pt(k, 1, u1, off), pt(k, 0, u1, off)]);
+        };
+        if (bd) { feld(0, bd.u0, farbe, 0.12); feld(bd.u1, 1, farbe, 0.12); if (!c) feld(bd.u0, bd.u1, bd.hex, 0.12); }
         if (c) {
           const R = [[0, 0], [1, 0], [1, 1], [0, 1]];
-          for (let e = 0; e < 4; e++) { const g = (e + 1) % 4; weiss.push([pt(k, ...R[e]), pt(k, ...R[g]), pt(k, ...c[g]), pt(k, ...c[e])]); haut.push([pt(k, ...R[e], 0.12), pt(k, ...R[g], 0.12), pt(k, ...c[g], 0.12), pt(k, ...c[e], 0.12)]); }
+          if (bd) { R[0][1] = R[1][1] = bd.u0; R[2][1] = R[3][1] = bd.u1; }
+          const hex = bd ? bd.hex : farbe;
+          for (let e = 0; e < 4; e++) { const g = (e + 1) % 4; in_(hex).push([pt(k, ...R[e]), pt(k, ...R[g]), pt(k, ...c[g]), pt(k, ...c[e])]); haut.push([pt(k, ...R[e], 0.12), pt(k, ...R[g], 0.12), pt(k, ...c[g], 0.12), pt(k, ...c[e], 0.12)]); }
           scheiben.push(c.map((q) => pt(k, ...q, 0.03)));
           for (let e = 0; e < 4; e++) { const g = (e + 1) % 4; F.rod(...pt(k, ...c[e]), ...pt(k, ...c[g]), 0.1, RAHMEN); }
-        } else {
-          const off = k === n - 1 && !L ? 0.1 : 0.12;
-          weiss.push([pt(k, 0, L || 0), pt(k, 1, L || 0), pt(k, 1, 1), pt(k, 0, 1)]);
-          haut.push([pt(k, 0, L || 0, off), pt(k, 1, L || 0, off), pt(k, 1, 1, off), pt(k, 0, 1, off)]);
-        }
+        } else if (!bd) feld(L || 0, 1, farbe, k === n - 1 && !L ? 0.1 : 0.12);
         // Fugen: quer zwischen den Feldern und eine Längsfuge in der Mitte hoher Flächen
         const du = 0.02;
         const dt = 0.02 / Math.max(0.3, Math.abs(zb - za));
@@ -391,13 +401,13 @@ function huelle(F, { prof, zs, vorn, loch = () => false, fenster = () => null, r
       // breiter Rahmen an der Vorderkante, innen eine Lichtlinie
       const R0 = 0.62;
       const A = (jj, off, z) => [s * (prof[jj][0] + nI[jj][0] * off), prof[jj][1] + nI[jj][1] * off, vorn(jj) + z];
-      weiss.push([A(j, 0, 0), A(j + 1, 0, 0), A(j + 1, R0, 0.1), A(j, R0, 0.1)]);
-      weiss.push([A(j, R0, 0.1), A(j + 1, R0, 0.1), A(j + 1, R0, -0.7), A(j, R0, -0.7)]);
-      weiss.push([A(j, R0, -0.7), A(j + 1, R0, -0.7), A(j + 1, 0, -0.75), A(j, 0, -0.75)]);
+      in_(GRAU).push([A(j, 0, 0), A(j + 1, 0, 0), A(j + 1, R0, 0.1), A(j, R0, 0.1)]);
+      in_(GRAU).push([A(j, R0, 0.1), A(j + 1, R0, 0.1), A(j + 1, R0, -0.7), A(j, R0, -0.7)]);
+      in_(GRAU).push([A(j, R0, -0.7), A(j + 1, R0, -0.7), A(j + 1, 0, -0.75), A(j, 0, -0.75)]);
       fug.push([A(j, R0 - 0.1, 0.09), A(j + 1, R0 - 0.1, 0.09), A(j + 1, R0 - 0.04, 0.105), A(j, R0 - 0.04, 0.105)]);
     }
   }
-  F.aussen(quads(weiss, PLATTE));
+  for (const [hex, l] of Object.entries(lagen)) F.aussen(quads(l, hex));
   F.aussen(quads(fug, '#8f959a'));
   F.geo(quads(haut, PLATTE));
   F.geo(quads(rip, RIPPE));
@@ -411,7 +421,7 @@ function pfeiler(F, T, y0) {
   const L = T.station;
   const z1 = g2 + 1.35;
   const bx = Math.min(1.7, T.gauge * 0.3);
-  F.box(0, y0 - 1.5, z1, bx, CH - 1.5 - y0 + 1.5, 1.35, PLATTE);
+  F.box(0, y0 - 1.5, z1, bx, CH - 1.5 - y0 + 1.5, 1.35, HELLGRAU);
   F.box(0, y0 - 1.5, z1, bx + 0.12, 1.85, 1.47, BETON);
   for (const s of [-1, 1]) F.box((s * bx) / 4, y0 + 0.35, z1 - 0.68, 0.03, CH - 1.9 - y0, 0.02, '#8f959a');
   F.box(0, y0 + 0.95, z1 - 0.7, 0.62, 1.0, 0.05, '#b9bec2'); // Schaltkasten
@@ -420,7 +430,7 @@ function pfeiler(F, T, y0) {
   F.box(bx / 2 + 0.07, y0 + 0.1, z1 + 0.35, 0.12, CH - 1.7 - y0, 0.22, STAHL, true); // Kabelkanal
   F.col(0, z1, bx / 2, 0.68, y0 - 1, CH);
   const z2 = L - 2.4;
-  loft(F, [[y0 - 1, z2, 0.62, 0.6, 0.4], [y0 + 0.5, z2, 0.56, 0.52, 0.36], [CH - 2.0, z2, 0.34, 0.3, 0.26], [CH - 0.78, z2, 0.72, 0.42, 0.42]], PLATTE);
+  loft(F, [[y0 - 1, z2, 0.62, 0.6, 0.4], [y0 + 0.5, z2, 0.56, 0.52, 0.36], [CH - 2.0, z2, 0.34, 0.3, 0.26], [CH - 0.78, z2, 0.72, 0.42, 0.42]], HELLGRAU);
   F.box(0, CH - 0.95, z2, 1.5, 0.22, 0.7, RAHMEN, true);
   F.box(0, y0 - 0.2, z2, 1.1, 0.32, 1.1, BETON);
   F.col(0, z2, 0.4, 0.4, y0 - 1, CH);
@@ -437,7 +447,7 @@ function haeuschen(F, x, z, w, d, y0, tuer) {
   const P = (h0, h1, zz, hex) => quads([[[xr, y + h0, zz], [xs(h0), y + h0, zz], [xs(h1), y + h1, zz], [xr, y + h1, zz]]], hex);
   for (const q of [-1, 1]) {
     const zz = z + (q * d) / 2;
-    F.geo(P(0, 0.95, zz, PLATTE));
+    F.geo(P(0, 0.95, zz, GRAU));
     F.geo(P(2.05, 2.5, zz, PLATTE));
     F.win(x - t * 0.02, y + 0.95, zz - q * 0.05, w - 0.1, 1.1, 0.04);
     for (const o of [-0.5, 0, 0.5]) F.box(x + o * (w - 0.1), y + 0.9, zz, 0.1, 1.2, 0.08, PLATTE);
@@ -450,7 +460,7 @@ function haeuschen(F, x, z, w, d, y0, tuer) {
   F.box(xr - t * 0.1, y + 1.0, z - d * 0.15 + 0.34, 0.05, 0.04, 0.14, '#c9ced3', true);
   F.box(xr - t * 0.5, y0 - 0.1, z - d * 0.15, 0.8, 0.22, 1.2, BETON);
   F.box(xs(0.75) + t * 0.03, y + 0.7, z, 0.03, 0.08, d, ROT);
-  F.box(x + t * 0.18, y + 2.5, z, w + 1.0, 0.18, d + 0.7, PLATTE);
+  F.box(x + t * 0.18, y + 2.5, z, w + 1.0, 0.18, d + 0.7, GRAU);
   F.box(x + t * 0.18, y + 2.46, z, w + 0.9, 0.05, d + 0.6, RIPPE);
   F.box(x + t * 0.18, y + 2.68, z, w + 0.8, 0.14, d + 0.5, '#fbfcfd');
   // Ofenrohr, Antenne, Lautsprecher, Scheinwerfer
@@ -595,6 +605,8 @@ export function gondelStation({ F, line, end, H, T, rot, drop, barrier, bench, b
   const TUER = (3.95 - yW) / (6.5 - yW);
   huelle(F, {
     prof, zs, vorn,
+    farben: D ? [GRAU, null, GRAU] : [null, GRAU],
+    band: { j: w, u0: (1.2 - yW) / (6.5 - yW), u1: (3.25 - yW) / (6.5 - yW), hex: GRAU },
     loch: (k, za, zb, s) => {
       const t = s < 0 ? ein : aus;
       return k === w && t && za >= t[0] - 0.05 && zb <= t[1] + 0.05 ? TUER : false;
@@ -639,22 +651,22 @@ export function gondelStation({ F, line, end, H, T, rot, drop, barrier, bench, b
   const mz = (zM + back) / 2;
   const lz = zM - back;
   const B0 = hw + 0.55;
-  F.box(0, E - 0.3, mz, 2 * B0, 0.3, lz, '#c6c4be');
+  F.box(0, E - 0.3, mz, 2 * B0, 0.3, lz, '#a3a29e');
   F.col(0, mz, B0, lz / 2, -D - 1, E, FURN);
-  for (let z = back + 2; z < zM; z += 2.4) F.box(0, E - 0.002, z, 2 * B0, 0.008, 0.025, '#a19f99'); // Plattenfugen
+  for (let z = back + 2; z < zM; z += 2.4) F.box(0, E - 0.002, z, 2 * B0, 0.008, 0.025, '#83827e'); // Plattenfugen
   for (const s of [-1, 1]) F.box(s * (hw + 0.42), E, mz, 0.26, 0.34, lz, DUNKEL); // Sockelleiste
-  F.box(0, E - 0.95, zM + 0.1, 2 * B0 + 0.2, 0.95, 0.3, PLATTE);
+  F.box(0, E - 0.95, zM + 0.1, 2 * B0 + 0.2, 0.95, 0.3, GRAU);
   F.box(0, E - 0.62, zM + 0.26, 2 * B0 + 0.2, 0.12, 0.02, ROT);
   if (D) {
     // Untergeschoss: zurückgesetzt, weiße Platten, darüber ein Streifen Fenster; davor schräge V-Stützen
     F.box(0, -1.7, mz, 11.4, 0.2, lz - 0.6, RIPPE);
-    F.box(0, -D - 1, mz - 0.9, 10.4, D - 0.6, lz - 3.4, '#cfd2d4');
+    F.box(0, -D - 1, mz - 0.9, 10.4, D - 0.6, lz - 3.4, HELLGRAU);
     F.box(0, -D - 1, mz - 0.9, 10.6, 1.5, lz - 3.2, BETON);
     for (const s of [-1, 1]) {
       F.win(s * 5.2, -D + 1.15, mz - 0.9, 0.06, 0.95, lz - 7);
       for (let z = back + 3.4; z < zM - 4; z += 2.2) F.box(s * 5.23, -D + 1.1, z, 0.1, 1.05, 0.12, PLATTE);
       for (let z = back + 3; z < zM - 1; z += 7.4) {
-        for (const o of [-1.7, 1.7]) F.rod(s * 6.3, -D - 0.6, z, s * 7.5, -0.75, z + o, 0.34, PLATTE);
+        for (const o of [-1.7, 1.7]) F.rod(s * 6.3, -D - 0.6, z, s * 7.5, -0.75, z + o, 0.34, GRAU);
         F.geo(cyl(0.5, 0.62, 0.6, 12, BETON).translate(s * 6.3, -D - 0.35, z));
         F.col(s * 6.45, z, 0.45, 0.45, -D - 1, -0.6);
       }
@@ -674,7 +686,7 @@ export function gondelStation({ F, line, end, H, T, rot, drop, barrier, bench, b
   }
   // weiße Nadel vor der Einfahrt, trägt die Wartungsbühne
   const zN = zM + 2.7;
-  loft(F, [[-D - 4, zN + 0.5, 1.0, 1.1, 0.7], [-D + 0.4, zN + 0.35, 0.92, 1.0, 0.66], [1.5, zN + 0.1, 0.6, 0.66, 0.46], [CH + 1.6, zN - 0.3, 0.42, 0.44, 0.34], [CH + 5.0, zN - 0.75, 0.1, 0.1, 0.08]], PLATTE, true);
+  loft(F, [[-D - 4, zN + 0.5, 1.0, 1.1, 0.7], [-D + 0.4, zN + 0.35, 0.92, 1.0, 0.66], [1.5, zN + 0.1, 0.6, 0.66, 0.46], [CH + 1.6, zN - 0.3, 0.42, 0.44, 0.34], [CH + 5.0, zN - 0.75, 0.1, 0.1, 0.08]], HELLGRAU, true);
   F.box(0, -D - 1, zN + 0.4, 2.7, 1.25, 2.5, BETON);
   F.rod(0, CH + 2.2, zN - 0.4, 0, CH + 2.2, L + 1.9, 0.3, PLATTE);
   F.box(0, CH + 2.05, zN - 0.4, 2.2, 0.24, 0.3, PLATTE);
@@ -691,8 +703,8 @@ export function gondelStation({ F, line, end, H, T, rot, drop, barrier, bench, b
     const [a, b] = tor;
     F.col(x, (a + b) / 2, 0.25, (b - a) / 2, 3.95, 8.0);
     // weißes Portal, steht nach außen vor
-    for (const z of [a - 0.02, b + 0.02]) F.box(s * (hw + 0.72), -0.4, z, 1.35, 4.6, 0.26, PLATTE);
-    F.box(s * (hw + 0.72), 3.95, (a + b) / 2, 1.35, 0.3, b - a + 0.3, PLATTE);
+    for (const z of [a - 0.02, b + 0.02]) F.box(s * (hw + 0.72), -0.4, z, 1.35, 4.6, 0.26, GRAU);
+    F.box(s * (hw + 0.72), 3.95, (a + b) / 2, 1.35, 0.3, b - a + 0.3, GRAU);
     F.box(s * (hw + 1.41), 3.98, (a + b) / 2, 0.03, 0.1, b - a, ROT);
     leuchte(F, s * (hw + 0.6), 3.88, (a + b) / 2, 0.16, 0.05, b - a - 0.5);
   }
@@ -756,7 +768,7 @@ export function gondelStation({ F, line, end, H, T, rot, drop, barrier, bench, b
 
   // ---------- Eingangshalle ----------
   const B = -D + 0.12; // Fußboden unten
-  F.box(0, -D - 1, (zE + back) / 2, T.width, 1.12, back - zE, '#c4c1ba');
+  F.box(0, -D - 1, (zE + back) / 2, T.width, 1.12, back - zE, '#9a9995');
   F.col(0, (zE + back) / 2, hw, (back - zE) / 2, -D - 2, B, FURN);
   F.box(0, B, zE + 1.7, 4.6, 0.012, 2.6, '#4a4f55'); // Schmutzfangmatte
   // Stirn des Bahnsteigs: Holzwand mit Kasse
@@ -803,7 +815,7 @@ export function gondelStation({ F, line, end, H, T, rot, drop, barrier, bench, b
   const pE = [[hw - 0.45, -D - 0.5], [hw + 1.0, -D + 2.5], [hw + 1.0, 3.5], [hw + 0.05, 4.55], [0, 5.35]];
   const hoehe = (z) => B + (E - B) * Math.min(1, Math.max(0, (z - z0) / LT));
   huelle(F, {
-    prof: pE, zs: [back + 0.05, -11.4, -14.2, -17, -20, zE], vorn: (k) => zE - [0.4, 1.9, 3.0, 3.2, 4.2][k], rippe: 1.45,
+    prof: pE, zs: [back + 0.05, -11.4, -14.2, -17, -20, zE], vorn: (k) => zE - [0.4, 1.9, 3.0, 3.2, 4.2][k], rippe: 1.45, farben: [GRAU, null, GRAU],
     fenster: (k, i, za, zb) => {
       if (k !== 1 || i > 2) return null; // Fensterband läuft schräg mit der Treppe hinauf
       const u = (z, h) => (hoehe(z) + h + D - 2.5) / (1.0 + D);
@@ -819,7 +831,7 @@ export function gondelStation({ F, line, end, H, T, rot, drop, barrier, bench, b
   front(-4.4, -2.6, B, yT, zE);
   front(2.6, 4.4, B, yT, zE);
   F.box(0, yT, zE, 8.8, 0.3, 0.24, PLATTE);
-  F.box(0, yT + 0.3, zE, 8.8, 2.1, 0.14, PLATTE);
+  F.box(0, yT + 0.3, zE, 8.8, 2.1, 0.14, GRAU);
   front(-4.4, 4.4, yT + 2.4, 4.0, zE);
   for (const x of [-4.4, -2.2, 0, 2.2, 4.4]) F.box(x, yT + 2.4, zE, 0.12, 4.0 - yT - 2.4, 0.16, RAHMEN);
   for (const x of [-4.4, -2.6, 2.6, 4.4]) F.box(x, B - 0.1, zE, 0.2, yT - B + 0.1, 0.24, PLATTE);
@@ -846,7 +858,7 @@ export function gondelStation({ F, line, end, H, T, rot, drop, barrier, bench, b
   }
   for (let z = zE + 3; z < back - 1; z += 4) for (const s of [-1, 1]) { leuchte(F, s * 3.4, dE(3.4) - 0.34, z, 0.2, 0.06, 2.4); F.glow(s * 3.4, dE(3.4) - 0.4, z); }
   // Vordach und Name über dem Portal
-  F.box(0, yT + 0.1, zE - 1.1, 6.4, 0.2, 2.3, PLATTE);
+  F.box(0, yT + 0.1, zE - 1.1, 6.4, 0.2, 2.3, GRAU);
   F.box(0, yT + 0.08, zE - 2.26, 6.4, 0.06, 0.03, ROT);
   F.box(0, yT + 0.3, zE - 1.1, 6.2, 0.1, 2.1, '#fbfcfd');
   for (const s of [-1, 1]) { F.rod(s * 2.9, yT + 0.2, zE - 2.0, s * 2.9, yT + 1.9, zE - 0.05, 0.05, STAHL); leuchte(F, s * 1.6, yT + 0.05, zE - 1.1, 0.9, 0.05, 0.16); F.glow(s * 1.8, yT, zE - 1.2); }
@@ -909,18 +921,18 @@ export function gondelStation({ F, line, end, H, T, rot, drop, barrier, bench, b
     const h = 1.05;
     const y0 = -D - 0.3;
     const y1 = 4.6;
-    for (const ax of [-1, 1]) for (const az of [-1, 1]) F.box(x + ax * h, y0, z + az * h, 0.13, y1 - y0, 0.13, PLATTE);
+    for (const ax of [-1, 1]) for (const az of [-1, 1]) F.box(x + ax * h, y0, z + az * h, 0.13, y1 - y0, 0.13, HELLGRAU);
     const lv = [E, 2.4, y1];
-    for (const y of lv) for (const q of [-1, 1]) { F.box(x, y - 0.1, z + q * h, 2 * h, 0.12, 0.1, PLATTE); F.box(x + q * h, y - 0.1, z, 0.1, 0.12, 2 * h, PLATTE); }
-    F.box(x, y1, z, 2 * h + 0.3, 0.16, 2 * h + 0.3, PLATTE);
+    for (const y of lv) for (const q of [-1, 1]) { F.box(x, y - 0.1, z + q * h, 2 * h, 0.12, 0.1, HELLGRAU); F.box(x + q * h, y - 0.1, z, 0.1, 0.12, 2 * h, HELLGRAU); }
+    F.box(x, y1, z, 2 * h + 0.3, 0.16, 2 * h + 0.3, HELLGRAU);
     for (const q of [-1, 1]) {
       F.glas(quads([[[x - h, y0, z + q * h], [x + h, y0, z + q * h], [x + h, y1, z + q * h], [x - h, y1, z + q * h]], [[x + q * h, y0, z - h], [x + q * h, y0, z + h], [x + q * h, y1, z + h], [x + q * h, y1, z - h]]], '#ffffff'));
-      for (let k = 0; k < 2; k++) F.rod(x - h, lv[k], z + q * h, x + h, lv[k + 1], z + q * h, 0.06, PLATTE);
-      F.rod(x + q * h, E, z - h, x + q * h, 2.4, z + h, 0.06, PLATTE);
-      for (const y of [-D + 0.1, -2]) F.box(x, y, z + q * h, 2 * h, 0.1, 0.09, PLATTE);
-      F.rod(x - h, -2, z + q * h, x + h, -D + 0.1, z + q * h, 0.06, PLATTE);
-      F.rod(x - h, E - 0.2, z + q * h, x + h, -2, z + q * h, 0.06, PLATTE);
-      F.rod(x + q * h, -2, z - h, x + q * h, -D + 0.1, z + h, 0.06, PLATTE);
+      for (let k = 0; k < 2; k++) F.rod(x - h, lv[k], z + q * h, x + h, lv[k + 1], z + q * h, 0.06, HELLGRAU);
+      F.rod(x + q * h, E, z - h, x + q * h, 2.4, z + h, 0.06, HELLGRAU);
+      for (const y of [-D + 0.1, -2]) F.box(x, y, z + q * h, 2 * h, 0.1, 0.09, HELLGRAU);
+      F.rod(x - h, -2, z + q * h, x + h, -D + 0.1, z + q * h, 0.06, HELLGRAU);
+      F.rod(x - h, E - 0.2, z + q * h, x + h, -2, z + q * h, 0.06, HELLGRAU);
+      F.rod(x + q * h, -2, z - h, x + q * h, -D + 0.1, z + h, 0.06, HELLGRAU);
     }
     F.box(x, E + 0.02, z, 1.7, 0.08, 1.7, DUNKEL); // Kabine
     F.box(x, E + 2.2, z, 1.7, 0.12, 1.7, '#b9bec2');

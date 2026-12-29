@@ -1282,7 +1282,7 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 
 ## In Arbeit: Neue Liftstationen (nur mit `?lift=neu`)
 
-- `js/liftstation.js` baut die neuen Stationen, weiß verkleidet nach dem Referenzbild des Nutzers (weniger Glas, vorne gefaltete Form). `haube()` = Verkleidung der Umlenkung mit Visier, `buehne()` = Wartungsbühne mit Fachwerk, `huelle()` = gefaltete Hallenhülle aus Platten (Querschnitt `prof`, Teilung `zs`, schräge Vorderkante `vorn`, Öffnungen `loch`, Fenster `fenster`), `loft()` = Nadel und Stützen.
+- `js/liftstation.js` baut die neuen Stationen, hell verkleidet mit grauen Kanten, Bauch und Fensterband nach dem Referenzbild des Nutzers (weniger Glas, vorne gefaltete Form; reines Weiß war „bisschen zu weiß“). `haube()` = Verkleidung der Umlenkung mit Visier, `buehne()` = Wartungsbühne mit Fachwerk, `huelle()` = gefaltete Hallenhülle aus Platten (Querschnitt `prof`, Teilung `zs`, schräge Vorderkante `vorn`, Öffnungen `loch`, Fenster `fenster`), `loft()` = Nadel und Stützen.
 - Sessellift ohne Bahnsteig. Gondel im Tal mit Bahnsteig im Obergeschoss, Treppe und stehender Rolltreppe; Aufzugstürme sind nur Deko.
 - Licht: `stationMats().innen` bleibt nachts hell (Halle), `aussen` geht mit `setStationNacht()` herunter.
 - Schalter `NEU` in `js/lifts.js` (Adresse mit `?lift=neu`). Ohne Schalter bleibt alles wie in 0.85.0. Nach dem Go des Nutzers: Schalter und alten Stationsbau (`buildDetachStation`) entfernen.
