@@ -16,7 +16,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const X = V(1, 0, 0);
 const MUND0 = V(0, 0.67, 0.15);                        // ohne Figur (Ersatzfigur)
 const POL = { L: V(0.6, -0.75, -0.2).normalize(), R: V(-0.6, -0.75, -0.2).normalize() };
-const _m = new THREE.Matrix4(); const _x = V(0, 0, 0); const _q = new THREE.Quaternion(); const _q2 = new THREE.Quaternion(); const _v = V(0, 0, 0); const _w = V(0, 0, 0); const _mund = V(0, 0, 0); const _p = V(0, 0, 0); const _s = V(0, 0, 0);
+const _m = new THREE.Matrix4(); const _x = V(0, 0, 0); const _q = new THREE.Quaternion(); const _q2 = new THREE.Quaternion(); const _v = V(0, 0, 0); const _w = V(0, 0, 0); const _mund = V(0, 0, 0); const _p = V(0, 0, 0); const _s = V(0, 0, 0); const _h = V(0, 0, 0); const _hq = new THREE.Quaternion();
 /** Lage der Hand: a = kleiner Finger → Zeigefinger, f = Handgelenk → Knöchel */
 export const handLage = (a, f, out = new THREE.Quaternion()) => { a = a.clone().normalize(); f = f.clone().addScaledVector(a, -f.dot(a)).normalize(); return out.setFromRotationMatrix(_m.makeBasis(a, f, _x.crossVectors(a, f))); };
 const FAUST = { R: handLage(V(0, 1, 0.05), V(0.5, 0, 0.87)), L: handLage(V(0, 1, 0.05), V(-0.5, 0, 0.87)) };       // um etwas Senkrechtes
@@ -25,7 +25,7 @@ const FLACH = { R: handLage(V(0.35, 0.05, 1), V(1, 0.3, -0.3)), L: handLage(V(-0
 
 export class Essen {
   constructor({ player, scene, warm }) {
-    this.player = player; this.A = null; this.sound = null; this.guns = null;
+    this.player = player; this.A = null; this.sound = null; this.guns = null; this.versatz = V(0, 0, 0);
     this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, side: THREE.DoubleSide });
     this.mat.onBeforeCompile = (sh) => { sh.uniforms.uRoom = roomFill; sh.fragmentShader = `uniform float uRoom;\n${sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * uRoom * vec3(1.0, 0.94, 0.84);')}`; };
     this.mat.customProgramCacheKey = () => 'speise'; warm?.(this.mat);
@@ -35,22 +35,24 @@ export class Essen {
 
   get active() { return !!this.A; }
 
+  get speisen() { return SPEISEN; }
+
   /** Beim Zugreifen steht man */
-  get fest() { return !!this.A && (this.A.t < 0 || this.A.t < NEHMEN * 0.9) && !this.A.frei; }
+  get fest() { return !!this.A && (this.A.t < 0 || (this.A.t < NEHMEN * 0.9 && !this.A.frei)); }
 
   geo(name, k, fn) { const key = `${name}:${k}`; let g = this.geos.get(key); if (!g) this.geos.set(key, (g = fn(k))); return g; }
 
   /**
    * art aus SPEISEN. zu: Punkt der Theke {x, z} (dorthin dreht sich die Figur); von: Stelle in der Welt, an der es steht;
-   * gegriffen: schon in der Hand (Kühlschrank); satt(): nach dem ersten Bissen; fertig(): alles aufgegessen oder abgebrochen
+   * szene: { dauer, update(t, dt) } führt die Hände vorher selbst (Kühlschrank, Kaffeemaschine), danach liegt es in der Hand; satt(): nach dem ersten Bissen; fertig(): alles aufgegessen oder abgebrochen
    */
-  start(art, { zu = null, von = null, gegriffen = false, satt = null, fertig = null } = {}) {
+  start(art, { zu = null, von = null, szene = null, satt = null, fertig = null } = {}) {
     if (this.A) return false;
     const S = SPEISEN[art]; if (!S) return false; const P = this.player; const g = this.guns?.arsenal;
-    this.A = { art, S, t: gegriffen ? ZUGRIFF : 0, n: -1, satt, fertig, von, frei: gegriffen, blick: zu ? Math.atan2(zu.x - P.position.x, zu.z - P.position.z) : null, waffe: g?.current?.id || null, w: 0 };
+    this.A = { art, S, t: szene ? -szene.dauer : 0, n: -1, satt, fertig, von, szene, alt: {}, frei: !!szene, blick: zu ? Math.atan2(zu.x - P.position.x, zu.z - P.position.z) : null, waffe: g?.current?.id || null, w: 0 };
     if (this.A.waffe) g.select(null);
     this.ding.geometry = this.geo(art, 0, S.stufe); if (S.besteck) this.zwei.geometry = this.geo(art, 'b', S.besteck); if (S.bissen) this.happen.geometry = this.geo(art, 'h', S.bissen);
-    if (gegriffen) this.griffe(art); return true;
+    return true;
   }
 
   griffe() { this.sound?.('nehmen'); }
@@ -62,7 +64,20 @@ export class Essen {
     return out.distanceTo(MUND0) > 0.3 ? out.copy(MUND0) : out;
   }
 
+  /** Haltung für die Szenen: wo das Ding vor der Brust ist (D), welche Hand es hält und wo sie daran liegt */
+  halt(art) {
+    const S = SPEISEN[art]; const f = S.form;
+    if (f === 'eine') return { s: 'R', D: V(-0.05, 0.36, 0.36), an: V(0, -0.022, 0.05), q: FLACH.R, faust: 0.2 };
+    if (f === 'biss') return { s: 'R', D: V(-0.01, 0.37, 0.31), an: V(-S.breit, 0, S.hinten || 0.012), q: SEITE.R, faust: 0.5 };
+    if (f === 'gabel' || f === 'greif') return { s: 'L', D: V(0.07, 0.38, 0.31), an: V(0, 0, 0), q: FAUST.L, faust: 0.6 };
+    return { s: 'R', D: V(-0.13, 0.35, 0.32), an: V(0, 0, 0), q: FAUST.R, faust: 0.72 };
+  }
+
   hand(s, p, q, w, faust) {
+    const A = this.A; const alt = A?.alt[s];
+    if (A && A.t < 0) { (A.alt[s] ||= { p: V(0, 0, 0), q: new THREE.Quaternion(), w: 0 }).p.copy(p); A.alt[s].q.copy(q); A.alt[s].w = w; } else if (alt && A.naht < 0.4) { // von der Szene weich übernehmen
+      const n = 1 - ss(A.naht / 0.4); this.versatz.copy(p); p = _h.lerpVectors(p, alt.p, n); q = _hq.copy(q).slerp(alt.q, n); w += (alt.w - w) * n; if (s === A.haelt) this.ding.position.add(p).sub(this.versatz);
+    }
     const arm = this.player.rig[`arm${s}`]; const G = arm.grip || (arm.grip = { p: V(0, 0, 0), q: new THREE.Quaternion(), pole: null, w: 0 });
     G.p.copy(p); G.q.copy(q); G.pole = POL[s]; G.w = w; G.faust = faust;
     if (!this.player.fig) { arm.shoulder.rotation.x += (-1.1 - arm.shoulder.rotation.x) * w; arm.elbow.rotation.x += (-1.3 - arm.elbow.rotation.x) * w; }
@@ -72,7 +87,12 @@ export class Essen {
   update(dt, zuFuss = true) {
     const A = this.A; if (!A) return; const P = this.player; const { S } = A;
     if (!zuFuss || P.swimming || P.ladder || P.hoch) return this.abbruch();
-    A.t += dt; const { t } = A; const { rig } = P;
+    const vorher = A.t; A.t += dt; const { rig } = P;
+    if (A.szene) {
+      if (A.t < 0) { rig.upper.updateWorldMatrix(true, false); A.szene.update(A.t + A.szene.dauer, dt); return undefined; }
+      if (vorher < 0) { A.t = ZUGRIFF; A.naht = 0; A.haelt = this.halt(A.art).s; A.hat = true; } else A.naht += dt;
+    }
+    const { t } = A;
     if (A.blick !== null && t < NEHMEN * 0.9) { // zur Theke drehen
       const d = A.blick - P.heading; P.heading += Math.atan2(Math.sin(d), Math.cos(d)) * (1 - Math.exp(-9 * dt)); P.object.rotation.y = P.heading;
     }

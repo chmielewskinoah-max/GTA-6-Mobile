@@ -205,11 +205,13 @@ export class CarController {
     liftTap(this.liftSpeedBtn, () => this.liftSpeed());
     liftTap(document.getElementById('btn-lskip'), () => this.fahrt.skip());
     liftTap(document.getElementById('btn-lcam'), () => this.fahrt.ansicht?.());
+    liftTap(document.getElementById('btn-lplus'), () => this.fahrt.plus?.());
     window.addEventListener('keydown', (e) => {
       if (this.state !== 'lift' || e.repeat) return;
       if (e.code === 'KeyT') this.liftSpeed();
       if (e.code === 'KeyN') this.fahrt.skip();
       if (e.code === 'KeyC') this.fahrt.ansicht?.();
+      if (e.code === 'KeyF') this.fahrt.plus?.();
     });
     this.label = '';
     this.tmp = { x: 0, z: 0 };
@@ -396,7 +398,7 @@ export class CarController {
       this.boarding.update(dt, pressed && !this.boarding.fader.active);
     } else if (this.state === 'lift') {
       // kein Aussteigen während der Fahrt
-      this.setButton(this.fahrt.aktion || '');
+      this.setButton(this.fahrt.aktion || '', this.fahrt !== this.lifts);
       if (this.fahrt.update(dt, this.player, pressed)) this.exitLift();
       else this.updateLiftUi();
     } else if (this.state === 'action') {
@@ -1101,6 +1103,12 @@ export class CarController {
     this.mitfahren(this.fernrohr, 'rad', ...this.fernrohr.titel);
   }
 
+  /** Hinsetzen in der Wohnung: Sofa, Sessel, Klavierhocker (wohnen.js) */
+  enterSitz(wohnen, k) {
+    wohnen.start(k, this.player);
+    this.mitfahren(wohnen, 'foot', ...wohnen.titel);
+  }
+
   mitfahren(fahrt, kamera, titel, zeile) {
     this.fahrt = fahrt;
     this.state = 'lift';
@@ -1151,7 +1159,7 @@ export class CarController {
     this.action = null;
     this.tpCam.setMode('foot');
     this.controls.setLookAll(false);
-    document.body.classList.remove('in-lift', 'lift-ctl', 'in-rad', 'in-fernrohr', 'in-kran');
+    document.body.classList.remove('in-lift', 'lift-ctl', 'in-rad', 'in-fernrohr', 'in-kran', 'in-sitz', 'in-klavier');
     this.liftCtl = false; this.liftMul = 1;
     this.liftFade.style.opacity = '0';
     this.liftMulEl.textContent = '1×';

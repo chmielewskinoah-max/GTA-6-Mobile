@@ -72,7 +72,7 @@ import { abbruch, breathe, fuelle, geladen, merke, schritt } from './ladebalken.
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.83.2 · Drehkran: Leiter mit Klappe';
+const VERSION = '0.84.0 · Essen, Trinken und Wohnung';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}${abbruch ? ` · Neustart nach Abbruch bei ${Math.round(abbruch.p * 100)} %` : ''}`;
 
@@ -382,7 +382,7 @@ carCtl.onInteract = (id, it) => {
 // Eigene Wohnung im Hochhaus (Schwarzblende, eigener Raum über der Karte) und Outfits
 const fader = new Fader();
 const outfits = new Outfits(player);
-const apartment = new Apartment({ renderer, scene, camera, world, player, tpCam, dayNight, traffic, survival, fader });
+const apartment = new Apartment({ renderer, scene, camera, world, player, tpCam, dayNight, traffic, survival, fader, haltung: carCtl.lifts });
 const ambience = new Ambience({ audio: engineAudio, world, traffic, dayNight, player, camera, carCtl });
 radFahrt.hint = (t) => survival.flash(t, 3.2);
 drehkran.player = player; radFahrt.sound = drehkran.sound = essen.sound = (name) => ambience.event(name);
@@ -403,6 +403,12 @@ breakables.onKlang = (art, x, y, z, v) => ambience.laut(art, x, y, z, 120, v);
 player.onGriff = (K) => { if (K.zaun) ambience.laut('rasseln', K.x, K.y, K.z, 40, 0.5); };
 settings.watch('ambience', (v) => ambience.setVolume(v / 100));
 apartment.onSound = (name) => ambience.event(name);
+apartment.essen = essen;
+if (apartment.teleskop) fernrohr.plaetze.push(apartment.teleskop); // Teleskop am Fenster
+fernrohr.onEnde = (F) => { if (F.auge) apartment.zurueck(); };
+apartment.onTon = (m, v) => ambience.klavier(m, v);
+apartment.onSitz = (k) => carCtl.enterSitz(apartment.wohnen, k);
+apartment.onScope = () => carCtl.enterFernrohr(fernrohr.plaetze.length - 1);
 // Wind, Vögel, Fahnen, Kaminrauch, Atemwolken
 const nature = new Nature({ scene, world, fx, player, npcs, traffic, carCtl, dayNight, camera, renderer });
 nature.onFlutter = (x, z) => ambience.flutter(x, z);
@@ -991,7 +997,7 @@ function frame(now) {
   stegLeben.update(dt);
   ambience.update(dt);
   player.face(dt, carCtl.state);
-  const scopeFov = apartment.scopeCamera() || fernrohr.sichtfeld;
+  const scopeFov = fernrohr.sichtfeld;
   if (scopeFov) player.object.visible = false;
   // Waffe: Zielen, Feuern, Haltung (nach der Kamera: geschossen wird dorthin, wo sie hinschaut)
   guns.update(dt, input);

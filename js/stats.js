@@ -91,6 +91,7 @@ export class Stats {
   constructor({ world, player, carCtl, garage, skiing, skiScore, explore, weather, dayNight, survival }) {
     Object.assign(this, { world, player, carCtl, garage, skiing, skiScore, explore, weather, dayNight, survival });
     this.data = this.load();
+    if (this.data.max.height > 590 && this.data.max.height < 640) this.data.max.height = 0; // bis 0.83.2 zählte die Wohnung mit
     const self = this;
     // Werte aus anderen Speichern (werden nur beim Prüfen/Anzeigen gelesen)
     Object.defineProperty(this.data, 'x', {
@@ -210,7 +211,7 @@ export class Stats {
     if (this.checkT < 0) {
       this.checkT = 2.5;
       // Höhe: Gipfel zählen nur mit festem Boden (nicht im Flugzeug und nicht in der Wohnung)
-      if (C.state !== 'fly' && C.state !== 'lift' && p.y < 700 && !C.car?.shopPos && p.y > D.max.height) this.best('max', 'height', p.y);
+      if (C.state !== 'fly' && C.state !== 'lift' && p.y < 590 && !C.car?.shopPos && p.y > D.max.height) this.best('max', 'height', p.y);
       if (this.spot) { D.where[this.spot.key] = this.place(this.spot.x, this.spot.z).name; this.spot = null; }
       if (this.garage.money > D.max.money) D.max.money = this.garage.money;
       this.check();

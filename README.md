@@ -203,6 +203,14 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Essen, Trinken und Wohnung (0.84.0)**:
+  - **Essen und Trinken mit Animation** überall, wo es etwas gibt (Diner, Cafés, Hütten, Buden, Fischmarkt, Wohnung): zur Theke drehen, zugreifen, Bissen für Bissen essen oder in Schlucken trinken. 14 Speisen und Getränke zum Anfassen, die dabei kleiner oder leerer werden. Nach dem Zugreifen kann man weiterlaufen
+  - **Kühlschrank** mit zwei Türen, Licht und Inhalt: aufmachen, etwas herausnehmen, zumachen. **Kaffeemaschine**: Knopf drücken, Kaffee läuft in die Tasse, trinken
+  - **Hinsetzen** auf Sofa und Sessel, mit eigenen Augen oder von außen, Fernseher vom Platz aus schalten
+  - **Klavier** zum Spielen: auf den Hocker setzen, Tasten antippen (auch mehrere zugleich, mit ‹ › höher und tiefer) oder ein eigenes Stück spielen lassen. Hände und Tasten bewegen sich mit
+  - **Teleskop** zeigt die echte Stadt statt eines Bildes: stufenlos zoomen, ruhigeres Umsehen, gestochen scharf
+  - **Aussicht** aus den Fenstern so fein wie der Bildschirm
+  - Behoben: Der Erfolg „Gipfelstürmer“ kam schon in der Wohnung
 - **Drehkran: Leiter mit Klappe (0.83.2)**:
   - Die Leiter steht jetzt auf einer Seite des runden Lochs, davor ist mehr Platz zum Hochsteigen
   - Hinter der Leiter liegt eine feste Trittfläche mit zwei niedrigen Bügeln (40 cm) zum Festhalten
@@ -517,7 +525,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Umgebungsgeräusche** (eigener Regler in den Einstellungen): Stadtrauschen mit Berufsverkehr, ferne Hupen und Sirenen, vorbeifahrende Autos, Vögel am Morgen, Grillen und Eule in der Nacht, Wind am Berg, Windräder und Lifte, Mittags- und Abendläuten der Kapelle, Musik im Diner und in den Hütten, Durchsage-Gong im Terminal, Kaminknistern, Klavier, Kaffeemaschine und Dusche in der Wohnung, Schritte je nach Untergrund (Pflaster, Wiese, Schnee, Zimmer). Drinnen klingt alles von draußen dumpf.
 - **Eigene Wohnung und leichtere Innenräume (0.44.0)** – erster Teil des Updates „Mehr Leben“:
   - **Skyline Residenz**: Penthouse mitten in der Stadt (auf der Karte mit violettem Hochhaus-Symbol). Vor dem Eingang „Wohnung: nach oben“ tippen – kurze Blende, dann steht man oben. Wohnzimmer mit Sofaecke, Kamin und Fernseher, Flügel, Teleskop, Esstisch, Küche mit Insel, Schreibtisch, Bücherregal, Autovitrine, Schlafzimmer und Bad
-  - **Zum Benutzen**: Schlafen (Zeit vergeht, Leben voll), Kleiderschrank mit 6 Outfits (bleibt gespeichert), Fernseher mit 5 Kanälen, Lichtschalter, Espresso, Kühlschrank, Dusche, Klavier und Teleskop mit Zoom über die Stadt
+  - **Zum Benutzen**: Schlafen (Zeit vergeht, Leben voll), Kleiderschrank mit 6 Outfits (bleibt gespeichert), Fernseher mit 5 Kanälen, Lichtschalter, Espresso, Kühlschrank, Dusche, Sofa und Sessel, spielbares Klavier und Teleskop mit Zoom über die Stadt (seit 0.84.0 alles mit Animation)
   - **Fensterblick** ist ein Bild der echten Stadt aus dieser Höhe, passend zu Uhrzeit und Himmel; Lampen, Kamin und Fernseher beleuchten den Raum
   - **Innenräume in Stufen**: Einrichtung wird erst beim Annähern geladen (auf mehrere Bilder verteilt) und beim Weggehen wieder freigegeben. Drinnen wird nur gezeichnet, was man durch Fenster und Türen wirklich sieht
   - **Leistung**: Bäume, Palmen, Laternen und Straßenmöbel werden nur noch gezeichnet, wenn sie im Bild sind, in der Ferne vereinfacht. Zusammen mit den Innenräumen im Schnitt rund 40 % weniger Dreiecke pro Bild (draußen 27–38 %, drinnen 30–62 %)
@@ -666,10 +674,7 @@ Noch nicht umgesetzt – kommt in den nächsten Updates:
 
 *Kleines Paket (Aufwand klein bis mittel, Last kaum):*
 
-5. **Essen und Trinken mit Animation**: überall, wo man etwas isst oder trinkt. Dazu eine kleine Geste beim Öffnen des Kühlschranks im Apartment und beim Nehmen an Bar oder Theke
-6. **Klavier im Apartment**: hinsetzen und die Tasten in einer kleinen Animation spielen (bisher nur der Ton)
-7. **Teleskop im Apartment**: rein- und rauszoomen, weniger empfindlich, schärfer. Zoom und ruhigeres Umsehen gibt es an den Fernrohren der Seebrücke schon (`js/fernrohr.js`), das Apartment hat noch ein festes Sichtfeld (`scopeCamera()` in `js/apartment.js`)
-8. **Aussicht aus dem Apartment** schärfer, wirkt verpixelt
+5. bis 8. ~~Essen und Trinken, Klavier, Teleskop, Aussicht~~: erledigt mit 0.84.0
 9. **Lifte**: Seilhalterungen an den Stützen der Seilneigung anpassen (stehen alle waagerecht); Gondeln fahren kurz vor der Bergstation ein Stück durch den Berg; Gondeln schaukeln beim Anfahren und Abbremsen nach. Schaukeln im Schneesturm: Nutzer unsicher, erst dezent zeigen
 10. **Weniger Pistenraupen und Schneemobile** im Skigebiet (Anzahl)
 
@@ -719,6 +724,7 @@ Autos (Punkt 4) und Passanten (Punkt 12) wurden dabei noch einmal gewünscht.
 | Schneemobil / Pistenraupe (Einstellung „Joystick + Tasten“): Joystick links lenkt, rechts GAS und BREMSE (Bremse im Stand = rückwärts). „Nur Joystick“: zur Seite lenken, nach vorne Gas, nach hinten Bremse/rückwärts | A/D lenken, W/S Gas/Bremse, E aussteigen |
 | Lift: im Einstieg „Einsteigen“ antippen; während der Fahrt überall wischen zum Umsehen, zwei Finger zoomen, TEMPO (1× / 2× / 4× / 8×) und ÜBERSPRINGEN unten rechts, Aussteigen automatisch | E einsteigen, Maus ziehen, Mausrad zoomen, T Tempo, N überspringen |
 | Riesenrad: oben an der Pforte „Einsteigen“ antippen; ANSICHT (außen / aus der Gondel), TEMPO (1× / 2× / 4×), ÜBERSPRINGEN; unten „Aussteigen“ oder sitzen bleiben | E ein- und aussteigen, C Ansicht, T Tempo, N überspringen |
+| Sofa, Sessel, Klavier in der Wohnung: „Hinsetzen“ bzw. „Klavier spielen“, ANSICHT, FERNSEHER bzw. STÜCK, „Aufstehen“ | E hinsetzen und aufstehen, C Ansicht, F Fernseher bzw. Stück, 1–0 Klaviertasten |
 | Fernrohr auf der Seebrücke: „Durchschauen“ antippen, wischen zum Umsehen, zwei Finger zum Zoomen, „Fertig“ | E durchschauen und aufhören, Maus umsehen, Mausrad Zoom |
 | Alter Drehkran: „Tür öffnen“ / „Tür schließen“, im Fahrerstuhl „Hinsetzen“, wischen zum Umsehen, Ansicht wechseln, „Aufstehen“ | E, Maus umsehen, C Ansicht |
 | Flugzeug: Joystick links nicken/rollen (am Boden: Bugrad lenken), rechts Gas-Schieber, BREMSE halten, FAHRWERK, KAMERA; wischen zum Umsehen | W/S nicken, A/D rollen, Shift/R mehr Gas, Strg/Q weniger Gas, Leertaste/B Bremse, G Fahrwerk, C Kamera, E ein-/aussteigen |
@@ -878,6 +884,10 @@ js/ortsleben.js     Belebte Orte, gemeinsamer Teil: Plätze mit Uhrzeiten, Posen
 js/hafenleben.js    Leben am Hafen: Arbeitsplätze, Boote, Lichter, Geräuschquellen
 js/stegleben.js     Leben auf der Seebrücke: Buden, Café, Riesenrad, Angler, Spaziergänger, Drehorgel; Ausweichen vor Autos
 js/fahrgaeste.js    Fahrgäste in den Gondeln (feste Haltungen, je Haltung ein Zeichenaufruf)
+js/essen.js         Etwas nehmen, essen und trinken: Ablauf und Handhaltung
+js/speisen.js       Die Speisen und Getränke als Modelle, Bissen für Bissen
+js/wohnen.js        Wohnung: Kühlschrank, Kaffeemaschine, Sofa, Sessel, Klavier
+js/lied.js          Eigenes Klavierstück
 js/drehkran.js      Türen und Fahrerstuhl des alten Drehkrans
 js/fernrohr.js      Durch die Fernrohre schauen: Blick, Zoom, runder Ausschnitt
 js/moewen.js, stapler.js  Möwen an Hafen und Seebrücke (sitzen, picken, auffliegen); fahrender Gabelstapler mit Paletten

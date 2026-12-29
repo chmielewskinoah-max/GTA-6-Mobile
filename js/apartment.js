@@ -5,6 +5,7 @@ import { createInteriorKit } from './interiors.js';
 import { signTexture } from './textures.js';
 import { drawChannel, CHANNELS } from './tv.js';
 import { HOME_AT } from './city/streets.js';
+import { Kueche, Wohnen, SITZORTE } from './wohnen.js';
 
 // Eigene Wohnung im Hochhaus: draußen nur das Portal, der Raum selbst entsteht erst beim ersten
 // Betreten (hinter der Schwarzblende) hoch über der Stadt. Drinnen wird die Außenwelt gar nicht
@@ -98,7 +99,7 @@ export function buildEntrance({ put: putRaw, propMat, lightMat, colliders, rende
 const FACES = [
   { id: 'tW', d: [-1, 0, 0], up: [0, 1, 0], q: 1 },
   { id: 'tN', d: [0, 0, -1], up: [0, 1, 0], q: 1 },
-  { id: 'tD', d: [0, -1, 0], up: [0, 0, -1], q: 1 },
+  { id: 'tD', d: [0, -1, 0], up: [0, 0, -1], q: 0.6 },
   { id: 'tS', d: [0, 0, 1], up: [0, 1, 0], q: 0.5 },
   { id: 'tE', d: [1, 0, 0], up: [0, 1, 0], q: 0.5 },
   { id: 'tU', d: [0, 1, 0], up: [0, 0, 1], q: 0.25 },
@@ -142,25 +143,40 @@ class CityView {
     this.hour = null;
   }
 
-  /** Seite k aufnehmen: Stadt in die Ecke der Leinwand zeichnen und in die Textur kopieren. */
-  shoot(k, { renderer, scene, camera, traffic, world, dayNight, hide }, eye) {
-    const f = FACES[k];
-    const cv = renderer.domElement;
-    const s = Math.max(64, Math.floor(Math.min(1024, cv.width, cv.height) * f.q));
+  /**
+   * Kantenlänge der Seite: so fein wie der Bildschirm (Sichtfeld 62°, bei 91° der Aufnahme das 1,7-Fache der Höhe),
+   * auf schwachen Geräten durch deren kleinere Leinwand von selbst weniger
+   */
+  kante(f, cv, max) { return Math.max(64, Math.round(Math.min(2560, max, cv.height * 1.7) * f.q)); }
+
+  /** Welche Stücke hat eine Seite? Größer als die Leinwand kann nicht auf einmal gezeichnet werden. */
+  plan(renderer) {
+    const cv = renderer.domElement; const L = [];
+    FACES.forEach((f, k) => { const s = this.kante(f, cv, renderer.capabilities.maxTextureSize); const nx = Math.ceil(s / cv.width); const ny = Math.ceil(s / cv.height); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) L.push({ k, s, x: Math.floor((i * s) / nx), y: Math.floor((j * s) / ny), x1: Math.floor(((i + 1) * s) / nx), y1: Math.floor(((j + 1) * s) / ny), letzte: i === nx - 1 && j === ny - 1 }); });
+    return L;
+  }
+
+  /** Ein Stück aufnehmen: Stadt in die Ecke der Leinwand zeichnen und in die Textur kopieren. */
+  shoot(T, { renderer, scene, camera, traffic, world, dayNight, hide }, eye) {
+    const f = FACES[T.k]; const { s } = T; const w = T.x1 - T.x; const h = T.y1 - T.y;
     let t = this.tex[f.id];
-    if (!t || t.image.width !== s) {
-      t?.dispose();
-      t = this.tex[f.id] = new THREE.FramebufferTexture(s, s);
-      t.minFilter = t.magFilter = THREE.LinearFilter;
-      t.generateMipmaps = false;
-      this.mat.uniforms[f.id].value = t;
+    if (!t || t.image.width !== s) { // neue Größe: erst zeigen, wenn alle Stücke da sind
+      t = this.neu?.image.width === s && this.neu.name === f.id ? this.neu : null;
+      if (!t) {
+        this.neu?.dispose();
+        t = this.neu = new THREE.FramebufferTexture(s, s);
+        t.name = f.id;
+        t.minFilter = t.magFilter = THREE.LinearFilter;
+        t.generateMipmaps = false;
+        renderer.initTexture(t);
+      }
     }
     const cam = this.cam;
     cam.far = camera.far;
     cam.position.copy(eye);
     cam.up.set(...f.up);
     cam.lookAt(eye.x + f.d[0], eye.y + f.d[1], eye.z + f.d[2]);
-    cam.updateProjectionMatrix();
+    cam.setViewOffset(s, s, T.x, s - T.y1, w, h); // (Ausschnitt zählt von oben, die Textur von unten)
     cam.updateMatrixWorld();
     const was = hide.filter((o) => o.visible);
     for (const o of was) o.visible = false;
@@ -171,14 +187,19 @@ class CityView {
     dayNight.follow(eye);
     world.instPools.force = true;
     traffic.cull(cam, world.preRender(cam));
-    renderer.setViewport(0, 0, s / pr, s / pr);
+    renderer.setViewport(0, 0, w / pr, h / pr);
     renderer.render(scene, cam);
-    renderer.copyFramebufferToTexture(t);
+    const gl = renderer.getContext();
+    renderer.state.activeTexture(gl.TEXTURE0);
+    renderer.state.bindTexture(gl.TEXTURE_2D, renderer.properties.get(t).__webglTexture);
+    gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, T.x, T.y, 0, 0, w, h);
+    renderer.state.unbindTexture();
     renderer.setViewport(vp);
     renderer.shadowMap.autoUpdate = sh;
     world.postRender();
     world.instPools.force = true;
     for (const o of was) o.visible = true;
+    if (T.letzte && t === this.neu) { this.tex[f.id]?.dispose(); this.tex[f.id] = t; this.neu = null; this.mat.uniforms[f.id].value = t; }
   }
 }
 
@@ -494,8 +515,7 @@ function furnish(F, K, ex) {
     const c = Math.cos(a); const s = Math.sin(a);
     const at = (lx, lz) => [px + lx * c + lz * s, pz - lx * s + lz * c];
     let q = at(0, 0.14); rb(q[0], 0.66, q[1], 1.5, 0.1, 0.3, '#0e0f12', { ry: a, r: 0.02, mat: M.gloss });
-    q = at(0, 0.16); F.box(q[0], 0.765, q[1], 1.3, 0.012, 0.17, '#f4f1e8', { ry: a, mat: M.gloss });
-    for (let i = 0; i < 25; i++) if (i % 7 !== 2 && i % 7 !== 6) { q = at(-0.62 + i * 0.0515, 0.13); F.box(q[0], 0.775, q[1], 0.022, 0.014, 0.1, '#0c0d10', { ry: a }); }
+    q = at(0, 0.232); F.box(q[0], 0.755, q[1], 1.5, 0.018, 0.012, '#0e0f12', { ry: a, mat: M.gloss }); // Tasten: wohnen.js
     q = at(0, 0.0); F.box(q[0], 0.95, q[1], 0.7, 0.24, 0.015, '#15161a', { ry: a, mat: M.gloss });
     q = at(0, 0.015); F.box(q[0], 0.97, q[1], 0.42, 0.21, 0.01, '#f6f2e6', { ry: a });
     for (const [lx, lz] of [[-0.66, -0.05], [0.66, -0.05], [-0.4, -1.55]]) { q = at(lx, lz); cyl(q[0], 0, q[1], 0.05, 0.035, 0.67, 10, '#0e0f12', M.gloss); }
@@ -548,16 +568,21 @@ function furnish(F, K, ex) {
     F.box(-4.7, 0.915, zc, 0.7, 0.012, 0.42, '#aeb4b9', { mat: M.steel }); F.box(-4.7, 0.917, zc, 0.6, 0.013, 0.34, '#6f767c', { mat: M.steel });
     cyl(-4.7, 0.92, zc + 0.24, 0.016, 0.016, 0.3, 8, '#c3c8cc', M.steel); F.box(-4.7, 1.2, zc + 0.14, 0.025, 0.025, 0.22, '#c3c8cc', { mat: M.steel });
     // Kaffeemaschine, Toaster, Messerblock, Gewürze, Kräuter
-    rb(-3.7, 0.92, zc + 0.05, 0.3, 0.38, 0.36, '#2a2c30', { r: 0.03, mat: M.gloss }); F.box(-3.7, 0.93, zc - 0.13, 0.22, 0.02, 0.14, '#aeb4b9', { mat: M.steel }); F.box(-3.7, 1.14, zc - 0.13, 0.1, 0.06, 0.06, '#aeb4b9', { mat: M.steel }); cyl(-3.7, 0.95, zc - 0.13, 0.035, 0.028, 0.07, 12, '#f2efe8', M.gloss); F.box(-3.62, 1.25, zc - 0.135, 0.05, 0.02, 0.01, '#9be28a', { mat: M.glow });
+    rb(-3.7, 0.92, zc + 0.05, 0.3, 0.38, 0.36, '#2a2c30', { r: 0.03, mat: M.gloss }); F.box(-3.7, 0.93, zc - 0.13, 0.22, 0.02, 0.14, '#aeb4b9', { mat: M.steel }); F.box(-3.7, 1.14, zc - 0.13, 0.1, 0.06, 0.06, '#aeb4b9', { mat: M.steel }); F.box(-3.62, 1.25, zc - 0.135, 0.05, 0.02, 0.01, '#9be28a', { mat: M.glow });
     rb(-8.3, 0.92, zc + 0.05, 0.3, 0.19, 0.18, '#b5452f', { r: 0.05, mat: M.gloss });
     F.box(-7.6, 0.92, zc + 0.1, 0.1, 0.22, 0.14, WOOD); for (let i = 0; i < 3; i++) F.box(-7.63 + i * 0.03, 1.14, zc + 0.08, 0.018, 0.08, 0.025, '#15171a');
     for (let i = 0; i < 6; i++) cyl(-5.65 + i * 0.09, 0.92, zc + 0.2, 0.03, 0.03, 0.1, 10, ['#a8452c', '#c98b3a', '#6b7a3a', '#d8c08a', '#5c3a2a', '#8f3a2a'][i], M.gloss);
     cyl(-8.75, 0.92, 5.3, 0.08, 0.06, 0.13, 12, '#c77b54'); for (let i = 0; i < 7; i++) ball(-8.75 + Math.cos(i) * 0.05, 1.1 + (i % 3) * 0.03, 5.3 + Math.sin(i) * 0.05, 0.045, '#5f8f45', M.int, 1);
     // Kühlschrank
-    rb(-2.45, 0.02, 5.56, 0.86, 2.05, 0.7, '#b9bfc4', { r: 0.02, mat: M.steel, col: true });
-    F.box(-2.45, 0.02, 5.205, 0.006, 2.0, 0.01, '#5d6469'); for (const s of [-1, 1]) F.box(-2.45 + s * 0.06, 0.85, 5.18, 0.02, 0.6, 0.03, '#e3e7ea', { mat: M.steel });
-    F.box(-2.66, 1.25, 5.203, 0.2, 0.28, 0.01, '#14171b', { mat: M.gloss }); F.box(-2.66, 1.44, 5.197, 0.12, 0.03, 0.004, '#7fe0ff', { mat: M.glow });
-    F.box(-2.2, 1.35, 5.203, 0.1, 0.13, 0.008, '#e8c24a'); F.box(-2.27, 1.5, 5.203, 0.09, 0.09, 0.008, '#e7a1a8'); F.box(-2.14, 1.52, 5.203, 0.08, 0.11, 0.008, '#a9d0e8');
+    for (const s of [-1, 1]) { F.box(-2.45 + s * 0.42, 0.02, 5.59, 0.02, 2.05, 0.65, '#b9bfc4', { mat: M.steel }); F.box(-2.45 + s * 0.405, 0.05, 5.58, 0.01, 1.98, 0.62, '#eef1f2', { mat: M.gloss }); }
+    F.box(-2.45, 0.02, 5.59, 0.86, 0.05, 0.65, '#b9bfc4', { mat: M.steel }); F.box(-2.45, 2.02, 5.59, 0.86, 0.05, 0.65, '#b9bfc4', { mat: M.steel }); F.box(-2.45, 0.05, 5.89, 0.82, 1.98, 0.02, '#eef1f2', { mat: M.gloss }); F.col(-2.45, 5.56, 0.43, 0.35, 0.02, 2.07, FURN);
+    for (const y of [0.42, 0.8, 1.18, 1.56]) F.box(-2.45, y - 0.012, 5.6, 0.8, 0.012, 0.52, '#cfe0e6', { mat: M.gloss });
+    // Inhalt: Gemüse unten, Dosen, Käse, Reste, Obst
+    for (const s of [-1, 1]) F.box(-2.45 + s * 0.2, 0.09, 5.6, 0.37, 0.24, 0.46, '#dbe7ea', { mat: M.gloss }); for (let i = 0; i < 5; i++) ball(-2.75 + i * 0.075, 0.35, 5.45 + (i % 2) * 0.1, 0.05, ['#7cab42', '#d2452f', '#e0a13a', '#7cab42', '#8f3a5a'][i], M.gloss, 1);
+    for (let i = 0; i < 4; i++) cyl(-2.76 + i * 0.075, 0.42, 5.5, 0.032, 0.032, 0.12, 12, ['#c23a26', '#2f5d62', '#c23a26', '#e8c23a'][i], M.steel); rb(-2.28, 0.42, 5.55, 0.26, 0.12, 0.2, '#e9e4d6', { r: 0.02, mat: M.gloss });
+    rb(-2.7, 0.8, 5.56, 0.2, 0.09, 0.16, '#f2c545', { r: 0.02, mat: M.gloss }); cyl(-2.42, 0.8, 5.6, 0.1, 0.08, 0.11, 18, '#a9d0e8', M.gloss); rb(-2.18, 0.8, 5.55, 0.18, 0.16, 0.14, '#d8a25a', { r: 0.02 });
+    cyl(-2.72, 1.18, 5.68, 0.05, 0.05, 0.2, 14, '#e9e4d6', M.gloss); rb(-2.24, 1.18, 5.6, 0.24, 0.1, 0.2, '#6b7a3a', { r: 0.03, mat: M.gloss }); cyl(-2.24, 1.28, 5.6, 0.07, 0.06, 0.07, 14, '#f1eee4', M.gloss);
+    rb(-2.68, 1.56, 5.6, 0.26, 0.14, 0.2, '#f3f0e8', { r: 0.02, mat: M.gloss }); for (let i = 0; i < 3; i++) cyl(-2.4 + i * 0.09, 1.56, 5.58, 0.033, 0.033, 0.11, 12, ['#8f3a2a', '#e8c23a', '#3f7a4a'][i], M.gloss);
     F.box(-2.45, 2.07, 5.7, 0.9, 0.22, 0.4, '#6e4f38');
     // Insel mit Hockern
     F.box(-5.6, 0.0, 3.45, 3.0, 0.86, 0.85, '#6e4f38'); F.box(-5.6, 0.86, 3.4, 3.3, 0.05, 1.12, STONE, { mat: M.gloss });
@@ -682,7 +707,7 @@ function furnish(F, K, ex) {
   F.interact(-2.45, 4.7, 0, 0.8, 'Kühlschrank', 'home:fridge');
   F.interact(1.9, 2.4, 0, 1.2, 'Licht', 'home:light');
   F.interact(-7.7, -3.7, 0, 1.0, 'Durchs Teleskop schauen', 'home:scope');
-  F.interact(-6.6, -5.6, 0, 1.0, 'Klavier spielen', 'home:piano');
+  SITZORTE.forEach((s, i) => F.interact(s.x, s.z, 0, s.art === 'klavier' ? 1.0 : 0.75, s.art === 'klavier' ? 'Klavier spielen' : 'Hinsetzen', `home:sitz:${i}`));
   F.interact(6.0, 0.5, 0, 0.9, 'Duschen', 'home:shower');
 }
 
@@ -725,8 +750,6 @@ export class Apartment {
     this.tvOn = false;
     this.channel = 0;
     this.tvT = 0;
-    this.scope = false;
-    this.steam = 0;
     this.view = new CityView();
     this.fire = new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 } }, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: FIRE_FRAG });
     // die beiden eigenen Shader schon beim Laden übersetzen – alles andere hat der Raum mit den anderen gemeinsam
@@ -768,6 +791,16 @@ export class Apartment {
       inner: F.items.map((it) => ({ mat: it.mat, geo: it.geo, shadow: !flat.has(it.mat) })),
     });
     F.items = [];
+    // Bewegliches: Kühlschranktüren, Tasse, Klaviertasten (gleiche Materialien wie der Raum)
+    const ort = new THREE.Vector3(HOME.x, Y0, HOME.z);
+    this.gruppe = new THREE.Group();
+    this.gruppe.position.copy(ort);
+    this.gruppe.userData.roomKeep = true;
+    this.scene.add(this.gruppe);
+    this.kueche = new Kueche({ M: K.M, gruppe: this.gruppe, essen: this.essen, player: this.player, ort });
+    this.wohnen = new Wohnen({ M: K.M, gruppe: this.gruppe, haltung: this.haltung, tpCam: this.tpCam, ort });
+    this.wohnen.ton = (m, v) => this.onTon?.(m, v);
+    this.wohnen.onPlus = () => this.action('home:tv');
     this.solid = world.addStatic(colliders);
     world.interiors.zones.push(...K.zones);
     world.interiors.interactions.push(...K.interactions);
@@ -809,7 +842,7 @@ export class Apartment {
 
   /** Alles, was beim Aufnehmen des Fensterblicks nicht im Bild sein darf. */
   get ctx() {
-    return { ...this, hide: [this.player.object, ...(this.room?.innerMeshes || [])] };
+    return { ...this, hide: [this.player.object, this.gruppe, ...(this.room?.innerMeshes || [])] };
   }
 
   /** Fensterblick komplett neu (beim Betreten, hinter der Blende). */
@@ -818,7 +851,7 @@ export class Apartment {
     const eye = this.at.eye;
     this.world.update(0, eye);
     this.traffic.updateLod(eye);
-    FACES.forEach((_, k) => this.view.shoot(k, c, eye));
+    for (const T of this.view.plan(this.renderer)) this.view.shoot(T, c, eye);
     this.view.hour = this.dayNight.hour;
     this.view.next = -1;
   }
@@ -829,6 +862,7 @@ export class Apartment {
       this.build();
       this.hang();
       this.inside = true;
+      this.gruppe.visible = true;
       this.solid(true);
       this.lightOn = true;
       this.lightAuto = true;
@@ -858,7 +892,8 @@ export class Apartment {
 
   leave() {
     this.inside = false;
-    this.scope = false;
+    this.gruppe.visible = false;
+    this.essen.abbruch();
     this.solid?.(false);
     this.world.instPools.force = true;
   }
@@ -928,8 +963,8 @@ export class Apartment {
     const heal = (msg) => { S.hp = 100; S.sinceHurt = 999; S.flash(msg); };
     if (id === 'home:enter') this.enter();
     else if (id === 'home:exit') this.exit();
-    else if (id === 'home:coffee') { heal('Doppelter Espresso – Leben voll'); this.onSound?.('coffee'); }
-    else if (id === 'home:fridge') heal(['Kalte Pizza von gestern – Leben voll', 'Orangensaft – Leben voll', 'Sandwich – Leben voll', 'Joghurt mit Beeren – Leben voll'][(Math.random() * 4) | 0]);
+    else if (id === 'home:coffee') this.kueche.kaffee((t) => heal(`${t} – Leben voll`));
+    else if (id === 'home:fridge') this.kueche.kuehlschrank((t) => heal(`${t} – Leben voll`));
     else if (id === 'home:light') {
       this.lightOn = !this.lightOn;
       this.lightAuto = false;
@@ -941,8 +976,8 @@ export class Apartment {
       this.onSound?.('click');
     } else if (id === 'home:sleep') this.sleep();
     else if (id === 'home:outfit') this.onOutfit?.();
-    else if (id === 'home:piano') this.onSound?.('piano');
-    else if (id === 'home:scope') this.toggleScope();
+    else if (id.startsWith('home:sitz:')) this.onSitz?.(+id.slice(10));
+    else if (id === 'home:scope') this.onScope?.();
     else if (id === 'home:shower') { this.onSound?.('shower'); this.fader.run(() => heal('Frisch geduscht – Leben voll'), { hold: 0.9, text: '' }); }
   }
 
@@ -963,26 +998,11 @@ export class Apartment {
     }, { hold: 1.5, text: `${dur} ${dur === 1 ? 'Stunde' : 'Stunden'} später …`, done: () => this.survival.flash(to === 7.5 ? 'Guten Morgen – ausgeschlafen, Leben voll' : 'Ausgeruht – Leben voll') });
   }
 
-  toggleScope() {
-    this.scope = !this.scope;
-    this.survival.flash(this.scope ? 'Umsehen mit Wischen – nochmal tippen zum Beenden' : '', this.scope ? 2.5 : 0.1);
-    if (this.scope) this.scopeYaw = this.tpCam.yaw = Math.PI / 2;
-  }
+  /** Teleskop am Westfenster: ein Platz für js/fernrohr.js */
+  get teleskop() { return this.at ? { x: HOME.x - 8.2, y: Y0, z: HOME.z - 3.6, w: Math.PI, meer: false, auge: this.at.eye } : null; }
 
-  /** Kamera am Teleskop (nach tpCam.update aufrufen): nah am Glas, starker Zoom. */
-  scopeCamera() {
-    if (!this.scope) return 0;
-    if (Math.hypot(this.player.velocity.x, this.player.velocity.z) > 1 || !this.inside) { this.scope = false; return 0; }
-    const T = this.tpCam;
-    // nur zum Westfenster hinaus
-    T.yaw = THREE.MathUtils.clamp(T.yaw, Math.PI / 2 - 1.1, Math.PI / 2 + 1.1);
-    T.pitch = THREE.MathUtils.clamp(T.pitch, -0.3, 0.6);
-    const cp = Math.cos(T.pitch);
-    const c = this.camera;
-    c.position.set(HOME.x + X0 + 0.16, Y0 + 1.55, HOME.z - 3.6);
-    c.lookAt(c.position.x - Math.sin(T.yaw) * cp, c.position.y - Math.sin(T.pitch), c.position.z - Math.cos(T.yaw) * cp);
-    return 18; // Sichtfeld in Grad
-  }
+  /** Vom Teleskop zurück: der Raum ist sofort wieder da */
+  zurueck() { if (this.inside) this.world.rooms.update(0, this.player.position, true); }
 
   update(dt) {
     if (!this.inside) return;
@@ -1005,11 +1025,11 @@ export class Apartment {
     // Fensterblick mit der Tageszeit mitziehen: alle ~20 Spielminuten, je Bild eine Seite
     const V = this.view;
     const d = Math.abs(((this.dayNight.hour - V.hour + 36) % 24) - 12);
-    if (V.next < 0 && d > 0.33) { V.next = 0; V.wait = 0; }
-    if (V.next >= 0 && ++V.wait % 2 === 0) {
+    if (V.next < 0 && d > 0.33) { V.next = 0; V.wait = 0; V.liste = V.plan(this.renderer); }
+    if (V.next >= 0 && ++V.wait % 3 === 0) {
       if (V.next === 0) { V.hour = this.dayNight.hour; this.traffic.updateLod(this.at.eye); }
-      V.shoot(V.next, this.ctx, this.at.eye);
-      if (++V.next >= FACES.length) V.next = -1;
+      V.shoot(V.liste[V.next], this.ctx, this.at.eye);
+      if (++V.next >= V.liste.length) V.next = -1;
     }
   }
 }

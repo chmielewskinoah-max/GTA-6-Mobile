@@ -61,7 +61,7 @@ Entschieden: gemischte Farben, Stärke deutlich, nachts etwas öfter Regen. Die 
 
 | Nr. | Paket | Rückfragen vorher |
 |---|---|---|
-| 4 | **Kleines Paket:** Essen und Trinken mit Animation, Klavier, Teleskop, schärfere Aussicht, Lifte, weniger Pistenraupen | Wie viele Pistenraupen und Schneemobile sollen bleiben? Schaukeln der Gondeln im Schneesturm: ja oder nein? |
+| 4 | **Kleines Paket:** ~~Essen und Trinken mit Animation, Klavier, Teleskop, schärfere Aussicht~~ (fertig, 0.84.0); offen: Lifte, weniger Pistenraupen | Wie viele Pistenraupen und Schneemobile sollen bleiben? Schaukeln der Gondeln im Schneesturm: ja oder nein? |
 | 5 | **Ausgehstraße:** eine eigene Gasse mit Bars, Kino, Imbissen und Clubs. Viele verschiedene, hochwertige Leuchtschilder (kein Schild wie das andere), Auslagen, Vordächer, Kabel und Lüfter, Leute in Schlangen, Spiegelungen bei Regen | Wo soll sie liegen: Innenstadt, Altstadt oder nahe Strand? Wie breit: enge Gasse nur für Fußgänger oder mit Autos? Welche Läden sind dir wichtig? |
 | 6 | **Fahren:** Lkw, kleine Boote, Jetskis (Frachtschiff bleibt liegen) | Steuerung wie beim Auto oder mit Joystick? Wo stehen die Jetskis: Strand, Seebrücke oder beides? Kaufen oder einfach nehmen? |
 | 7 | **Missionen, Grundgerüst und Einstieg „Der erste Tag“** | Stimmung locker oder ernst? Durchgehende Geschichte oder einzelne Aufträge? Nur Text oder auch Stimmen? Namen der Figuren? Handy-Nachrichten dazu (schon entschieden: Aufträge und Missionen, Level geschafft, seltene Autoangebote; sonst nichts). |

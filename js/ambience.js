@@ -444,6 +444,9 @@ export class Ambience {
   }
 
   /** Laute direkt beim Spieler (Wohnung, Menüs). */
+  /** Ton auf dem Flügel (MIDI-Nummer, Stärke) */
+  klavier(m, v) { if (this.ready()) SHOTS.key(this.G, this.G.inside, this.G.ctx.currentTime + 0.005, v, NOTE(m)); }
+
   event(name) {
     if (!this.ready()) return;
     const G = this.G;
@@ -455,7 +458,12 @@ export class Ambience {
       SHOTS.noise(G, to, t, { f: 420, v: 0.16, len: 1.1, a: 0.05, buf: 'pink', q: 1.2 });
       SHOTS.tone(G, to, t, { f: 118, v: 0.05, len: 1.0, type: 'sawtooth', a: 0.05 });
       SHOTS.noise(G, to, t + 1.4, { f: 2300, f2: 1500, v: 0.06, len: 1.7, a: 0.3 });
-    } else if (name === 'nehmen') { SHOTS.noise(G, to, t, { f: 1500, v: 0.05, len: 0.05, q: 1.2 }); SHOTS.noise(G, to, t + 0.05, { f: 520, v: 0.07, len: 0.05, q: 1.2 }); }
+    } else if (name === 'espresso') {
+      SHOTS.tone(G, to, t, { f: 132, v: 0.045, len: 0.55, type: 'sawtooth', a: 0.04 }); SHOTS.noise(G, to, t, { f: 480, v: 0.13, len: 0.6, a: 0.04, buf: 'pink', q: 1.2 });
+      SHOTS.tone(G, to, t + 0.68, { f: 74, v: 0.05, len: 1.35, type: 'sawtooth', a: 0.08, r: 0.1 }); SHOTS.noise(G, to, t + 0.75, { f: 2300, f2: 1500, v: 0.05, len: 1.3, a: 0.2 });
+    } else if (name === 'kuehlAuf') { SHOTS.noise(G, to, t, { f: 900, f2: 300, v: 0.16, len: 0.12, a: 0.01, buf: 'pink' }); for (let i = 0; i < 3; i++) SHOTS.tone(G, to, t + 0.35 + i * 0.09, { f: 2100 + i * 340, v: 0.008, len: 0.05, r: 0.08 }); SHOTS.tone(G, to, t + 0.3, { f: 100, v: 0.012, len: 1.9, a: 0.3, r: 0.4 }); }
+    else if (name === 'kuehlZu') { SHOTS.noise(G, to, t, { f: 210, v: 0.32, len: 0.1, type: 'lowpass', buf: 'brown' }); SHOTS.noise(G, to, t + 0.02, { f: 700, v: 0.08, len: 0.07, buf: 'pink' }); }
+    else if (name === 'nehmen') { SHOTS.noise(G, to, t, { f: 1500, v: 0.05, len: 0.05, q: 1.2 }); SHOTS.noise(G, to, t + 0.05, { f: 520, v: 0.07, len: 0.05, q: 1.2 }); }
     else if (name === 'biss') { for (let i = 0; i < 4; i++) SHOTS.noise(G, to, t + i * 0.028 + rnd(0, 0.01), { f: rnd(1400, 2600), v: 0.055 * (1 - i * 0.17), len: 0.03, q: 1.4 }); for (let i = 0; i < 3; i++) SHOTS.noise(G, to, t + 0.55 + i * 0.36, { f: rnd(520, 760), v: 0.02, len: 0.09, a: 0.02, q: 1.1 }); }
     else if (name === 'schleck') SHOTS.noise(G, to, t, { f: 900, f2: 1500, v: 0.025, len: 0.18, a: 0.04, q: 1.6 });
     else if (name === 'schluck') { SHOTS.noise(G, to, t - 0.01, { f: 1900, f2: 1100, v: 0.02, len: 0.22, a: 0.05, q: 1.2 }); for (const d of [0.3, 0.5]) SHOTS.tone(G, to, t + d, { f: 190, f2: 118, v: 0.035, len: 0.08, a: 0.01, r: 0.05 }); }

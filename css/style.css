@@ -1992,6 +1992,28 @@ body.in-rad .lift-cam { display: flex; }
 body.in-lift.in-kran #lift-ui { display: block; }
 body.in-kran .lift-speed, body.in-kran .lift-skip { display: none; }
 body.in-kran .lift-cam { display: flex; right: calc(24px * var(--ui) + env(safe-area-inset-right)); }
+/* Wohnung: Sofa, Sessel, Klavier */
+.lift-plus { display: none; }
+body.in-lift.in-sitz #lift-ui { display: block; }
+body.in-sitz .lift-speed, body.in-sitz .lift-skip { display: none; }
+body.in-sitz .lift-cam { display: flex; right: calc(24px * var(--ui) + env(safe-area-inset-right)); }
+body.in-sitz .lift-plus { display: flex; right: calc(120px * var(--ui) + env(safe-area-inset-right)); width: calc(104px * var(--ui)); }
+#klaviatur { display: none; }
+body.in-lift.in-klavier #klaviatur {
+  --kh: min(30vh, 210px);
+  position: fixed; z-index: 6; bottom: calc(8px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
+  width: min(calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)), 1040px); height: var(--kh);
+  display: flex; gap: 6px; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+#klaviatur .okt { flex: 0 0 34px; border: 1px solid rgba(255,255,255,.35); border-radius: 10px; background: rgba(20,24,32,.6); color: #fff; font: 700 26px system-ui, -apple-system, sans-serif; padding: 0; touch-action: none; }
+#klaviatur .tasten { position: relative; flex: 1; display: flex; gap: 2px; padding: 5px; border-radius: 10px; background: #121317; touch-action: none; }
+#klaviatur i { flex: 1; border-radius: 0 0 6px 6px; background: linear-gradient(#e9e5da, #fffdf7 70%); box-shadow: inset 0 -5px 0 #cfc9ba; }
+#klaviatur i.s { position: absolute; top: 5px; width: 4.1%; height: 58%; margin-left: -2.05%; background: linear-gradient(#17181c, #34363c); box-shadow: inset 0 -5px 0 #0b0c0e; border-radius: 0 0 4px 4px; }
+#klaviatur i.an { background: #ffd98a; box-shadow: none; }
+#klaviatur i.s.an { background: #c98b3a; }
+body.in-klavier .lift-btn, body.in-klavier #btn-action { bottom: calc(min(30vh, 210px) + 20px + env(safe-area-inset-bottom)) !important; }
+body.in-klavier #btn-action { right: calc(238px * var(--ui) + env(safe-area-inset-right)) !important; }
+body.in-klavier #minimap { opacity: 0; pointer-events: none; }
 /* Riesenrad: steht es unten, bleibt neben „Aussteigen“ nur die Ansicht */
 body.dying #lift-ui { display: none; }
 

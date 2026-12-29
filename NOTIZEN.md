@@ -1261,6 +1261,16 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - Die Klappe bewegt `Drehkran.tick`: offen, solange die Figur im oberen Teil dieser Leiter ist. `Aufstieg.move` wartet, bis sie offen ist. Ihr Hindernis bleibt immer fest, weil Klettern Hindernisse übergeht.
 - `luke` und `L.gegen` aus 0.83.1 gibt es nicht mehr.
 
+## 0.84.0: Essen, Trinken und Wohnung
+
+- **`essen.js`** (`Essen`, im Spiel `essen`): `start(art, { zu, satt, fertig, szene })`. `update` läuft nach `guns.update`, weil beide `arm.grip` setzen. Ablauf: Zugreifen (`NEHMEN`, man steht), dann je Bissen `RUHE`, `HIN`, `DORT`, `WEG`. `satt` kommt nach dem ersten Bissen (Leben voll, Meldung). Alles, was nicht „zu Fuß“ ist, bricht ab. Eine Waffe wird vorher weggesteckt und danach wieder genommen.
+- **Neue Speise**: in `speisen.js` eintragen (`form` bestimmt die Handhaltung, `hoch`/`vor` = Abstand vom Griff zu der Stelle, die an den Mund kommt). Bissen schneidet `lage()` aus dem Umriss. Aktionspunkte brauchen `zu` (Punkt hinter der Theke), sonst dreht sich die Figur nicht hin.
+- **Szenen**: Mit `szene: { dauer, update(t) }` führt der Aufrufer die Hände vorher selbst (`essen.hand`, `essen.halt(art)` = Zielhaltung). Den Übergang glättet `naht`. So arbeiten Kühlschrank und Kaffeemaschine (`Kueche` in `wohnen.js`).
+- **`wohnen.js`**: `Wohnen` hat die `fahrt`-Schnittstelle wie Drehkran und Fernrohr. Plätze in `SITZE` (Raumkoordinaten, `rot` = Blickrichtung, `steh` = Platz nach dem Aufstehen). Bewegliche Teile hängen in `apartment.gruppe` und müssen in `ctx.hide` stehen, sonst sind sie im Fensterblick.
+- **Klavier**: 88 Tasten in einem Netz, `finger()` senkt nur die Ecken gedrückter Tasten. `richte()` rückt eine Hand nur so weit, bis sie die Taste erreicht. Neues Stück: `lied.js` (Grundton, Begleitmuster, Melodie je Takt).
+- **Fensterblick** (`CityView`): Kantenlänge = 1,7 × Leinwandhöhe (höchstens 2560), in Stücken mit `setViewOffset` gezeichnet und mit `copyTexSubImage2D` kopiert. Drei Bilder Abstand je Stück beim Erneuern.
+- **Teleskop**: ist ein weiterer Platz in `fernrohr.plaetze` mit `auge` = Aufnahmepunkt vor dem Hochhaus. Die Kamera steht dort wirklich draußen, der Raum ist solange ausgeblendet (`zurueck()` holt ihn sofort wieder).
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.
