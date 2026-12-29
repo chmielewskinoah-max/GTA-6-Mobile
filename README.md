@@ -649,7 +649,7 @@ Noch nicht umgesetzt – kommt in den nächsten Updates:
 
 11. **Fliegen überarbeiten** (Aufwand mittel, Last keine): am Boden und in der Luft wendiger, mehr Leistung, schneller, Lenkung weicher (heute kippt es zwischen Kurve und Rolle), Landung deutlich gutmütiger. Vor dem neuen Flughafen machen, weil das Tempo die Länge der Landebahn bestimmt
 12. **Passanten (NPCs) neu** (Aufwand groß, Last mittel): etwa 10 verschiedene Modelle auf Basis der neuen Figur. Nah detailliert, ab etwa 15 m einfach (das Umschalten gibt es seit 0.76.0). Volle Detailstufe für alle wäre zu teuer
-13. **Wasser neu** (Aufwand groß, Last je nach Stufe): 2 bis 3 einstellbare Stufen, z. B. Einfach / Schön (Wellen, Glanz, Himmel gespiegelt) / Ultra (echte Spiegelung der Umgebung). Auch die einfache Stufe soll schöner werden als heute. Schwimmen, Boote und Kaikanten müssen zu den Wellen passen
+13. ~~Wasser neu~~: erledigt mit 0.81.0
 14. **Flughafen verlegen** (Aufwand sehr groß, Last mittel, nur in der Nähe): näher an die Stadt, von der Stadt aus gesehen nach links (rechts liegt das Villenviertel), deutlich größer und detailreicher, Gelungenes übernehmen. Dazu ein kleiner Privatflugplatz am Skigebiet für Privatjets und Propellermaschinen
 15. **Kahle Fläche und Häuser zwischen Stadt und Skigebiet** aufwerten, zusammen mit Punkt 14 planen
 
@@ -659,6 +659,22 @@ Noch nicht umgesetzt – kommt in den nächsten Updates:
     - **c) Mission im Hafen**: nutzt dieselben Stellplätze mit festem Ablauf („Container von Platz A auf Lkw B“)
 
 17. **Ausgehstraße** (Wunsch vom 29.12.2026): eine eigene Gasse mit vielen verschiedenen, hochwertigen Leuchtschildern, Bars, Imbissen und Leuten davor, gebaut auf der neuen Nachtbeleuchtung
+
+**Neue Wünsche vom 29.12.2026** (nur notiert, erst nach Startsignal umsetzen):
+
+18. **Drei kleine Änderungen** (Aufwand klein, Last keine):
+    - **a) Schwimmen etwa 25 % schneller**
+    - **b) Turbopfeifen entfernen** (klingt nach Staubsauger und nervt)
+    - **c) Geschwindigkeitsanzeige halbieren**: aus angezeigten 100 km/h werden 50 km/h, die Fahrzeuge fahren genauso schnell wie bisher
+19. **Autoradio** (Aufwand mittel bis groß, Last kaum):
+    - mehrere Sender zum Umschalten, Radio lässt sich ganz ausschalten
+    - das Spiel merkt sich beim Fahren an oder aus und übernimmt es ins nächste Fahrzeug
+    - **eigener Sender**: eigene Musikdateien im Einstellungsmenü hinzufügen, zufällige Reihenfolge, Lieder überspringen
+    - Wunsch „Songs aus Nonstop Pop FM“: Die Lieder sind urheberrechtlich geschützt und können nicht mit dem Spiel ausgeliefert werden. Ersatz: ein eigener Pop-Sender mit erfundenem Namen und freier Musik; eigene Dateien laufen über den eigenen Sender
+20. **Strand überarbeiten** (Umfang noch offen; das Wasser ist seit 0.81.0 neu)
+21. **Bäume überarbeiten** (Umfang noch offen)
+
+Autos (Punkt 4) und Passanten (Punkt 12) wurden dabei noch einmal gewünscht.
 
 *Schon früher vorgemerkt:* Lkw im Verkehr; Handy-Browser mit Auto- und Apartmentseite.
 
