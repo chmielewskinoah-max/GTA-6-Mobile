@@ -87,7 +87,8 @@ export function buildRadbau({ kit, T, S, box, hit, birne, rnd, farben }) {
     const g = { color: WEISS }; const i = 0.08;
     S.rail([[west[0] + i, P, Z - M], [west[0] + i, P, Z - V + i], [W0 - i, P, Z - V + i], [W0 - i, P, Z - 0.78]], g); S.rail([[west[0] + i, P, Z + M], [west[0] + i, P, Z + V - i], [W0 - i, P, Z + V - i], [W0 - i, P, Z + 0.78]], g);
     S.rail([[O0 + i, P, Z - V + i], [ost[1] - i, P, Z - V + i], [ost[1] - i, P, Z + V - i], [O0 + i, P, Z + V - i], [O0 + i, P, Z - V + i]], g);
-    hit(W0 - 0.1, W0, -0.8, 0.8, P, P + 1.1); // Pforte: durch geht es nur mit der Gondel
+    hit(W0 - 0.26, W0, -0.8, 0.8, P, P + 1.1); // Pforte: durch geht es nur mit der Gondel
+    box('glatt', W0 - 0.21, 0.83, 0.05, 3.4, P, P + 0.014, FARBE.zink); // Laufschiene der Schiebepforte
     for (const v of [-0.86, 0.86]) { box('glatt', W0 - i, v, 0.14, 0.14, P, P + 1.2, GRUEN); T.drum('glatt', W0 - i, Z + v, [[0.04, P + 1.2], [0.1, P + 1.29], [0.07, P + 1.38], [0, P + 1.41]], 8, GOLD, NAH); }
     live.pools.push([X - 4, Z, 9, P]);
   }

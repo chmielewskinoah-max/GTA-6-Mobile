@@ -164,11 +164,11 @@ void main() {
   gl_FragColor = vec4(vC * x * x * smoothstep(0.0, 0.3, y) * smoothstep(1.0, 0.45, y), 0.0);
 }`;
 
-// Lichtschein: Fläche zur Kamera, im Dunst größer und kräftiger
+// Lichtschein: Fläche zur Kamera. Im Dunst streut er weiter, leuchtet an der Lampe selbst aber schwächer (sonst wird dort alles weiß)
 const SCHEIN_V = `
 attribute vec4 a; attribute vec4 c; // Ort, Durchmesser | Farbe, an
 uniform float uPx, uStark, uDunst;
-varying vec2 vU; varying vec3 vC;
+varying vec2 vU; varying vec3 vC; varying float vK;
 #include <fog_pars_vertex>
 void main() {
   vec4 mvPosition = viewMatrix * vec4(a.xyz, 1.0);
@@ -177,7 +177,8 @@ void main() {
   float px = g * uPx / d;
   float klein = min(1.0, px / 4.0);
   vU = position.xy;
-  vC = c.rgb * (c.w * uStark * (1.25 + 0.5 * uDunst) * pow(klein, 1.3) * smoothstep(0.5, 6.0, d) * (1.0 + 1.8 * smoothstep(30.0, 7.0, px))); // ferne Lampen als Lichterkette
+  vK = 1.0 - 0.58 * uDunst * smoothstep(20.0, 110.0, px); // heller Kern: aus der Ferne bleibt er
+  vC = c.rgb * (c.w * uStark * (1.25 + 0.12 * uDunst) * pow(klein, 1.3) * smoothstep(0.5, 6.0, d) * (1.0 + 1.8 * smoothstep(30.0, 7.0, px))); // ferne Lampen als Lichterkette
   mvPosition.xyz *= 1.0 - min(0.45, 0.5 * d) / d;
   mvPosition.xy += position.xy * (0.5 * g / klein);
   gl_Position = projectionMatrix * mvPosition;
@@ -185,13 +186,13 @@ void main() {
   if (c.w < 0.004 || -mvPosition.z < 0.12) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 const SCHEIN_F = `
-varying vec2 vU; varying vec3 vC;
+varying vec2 vU; varying vec3 vC; varying float vK;
 #include <fog_pars_fragment>
 void main() {
   float r = length(vU);
   if (r >= 1.0) discard;
   float f = 1.0 - r;
-  f = f * f * (0.16 + 0.3 * f * f) + exp(-r * r * 60.0) * 0.6;
+  f = f * f * (0.16 + 0.3 * f * f * vK) + exp(-r * r * 60.0) * 0.6 * vK;
   gl_FragColor = vec4(vC * f, 1.0);
   #include <fog_fragment>
 }`;
@@ -229,7 +230,8 @@ ${KACHEL}
 #include <fog_pars_fragment>
 void main() {
   float l = texture2D(uB, kachel(floor(vT + 0.5), vU)).r;
-  gl_FragColor = vec4(vC * l * l * 1.5, 1.0);
+  l *= l;
+  gl_FragColor = vec4(vC * (l * 1.5 / (1.0 + 0.8 * l)), 1.0); // dicht an der Lampe gedämpft
   #include <fog_fragment>
 }`;
 

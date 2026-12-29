@@ -1201,6 +1201,12 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - **`werkzeug/licht/licht.py`** rechnet die Muster mit Blender (`pip install bpy`), etwa eine halbe Minute.
 - Gemessen im Software-Zeichner (Stadt, Nacht, Regen): Aus 242 ms, Schön 288 ms, Ultra 328 ms je Bild; Prozessor 0,03 bis 0,15 ms; +8 Zeichenaufrufe. Tagbilder um 13 Uhr sind unverändert.
 
+## 0.80.1: Riesenradtür, Laternen im Dunst, Nachrichten
+
+- `riesenrad.js`: `tuer()` liegt jetzt um die Gondelachse (nicht mehr um ein Scharnier) und dreht um `SCHIEB` (rad) an der Außenwand entlang; Laufschiene am Kübel. Die Nummernschilder liegen auf der anderen Seite. Pforte = Schiebetor (`PFORTE` m), Schiene am Boden in `radbau.js`. Zierringe über `reif(…, cy, cz)`, also ohne Lücken.
+- `nachtlicht.js`: im Dunst (`uDunst`) wird der helle Kern des Scheins mit `vK` gedämpft, die Lichtkegel sättigen (`l * 1.5 / (1 + 0.8 l)`). Bei klarer Nacht ist beides unverändert.
+- `messages.js`: Speicher jetzt `opencity.messages.v2`, `v1` wird beim ersten Start gelöscht. Von allein schreibt nur noch `watchWeather()` (Unwetter) und der Sprungrekord. Für Missionen: `messages.push(kontakt, text, { opts, re, go })`.
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

@@ -69,7 +69,7 @@ export const SETTINGS = [
   {
     id: 'phoneNotes',
     label: 'Handy-Nachrichten',
-    hint: 'Bekannte, Nachrichtensender und Wetterdienst schreiben dir und reagieren auf das, was du tust. Erfolge werden immer gemeldet.',
+    hint: 'Wenige Nachrichten: Unwetterwarnungen und neue Sprungrekorde. Erfolge werden immer gemeldet.',
     type: 'toggle',
     default: true,
   },

@@ -60,9 +60,9 @@ class Netz {
     for (let j = 0; j < seg; j++) { const p = N(j); const q = N(j + 1); this.quad(at(a, p, r), at(a, q, r), at(b, q, r1), at(b, p, r1), [p, q, q, p]); }
   }
 
-  /** Ring um die Radachse bei x, Halbmesser R, Rohrdicke r */
-  reif(x, R, r, segs, seg = 5) {
-    const P = (i, j) => { const a = (i / segs) * TAU; const b = (j / seg) * TAU; const cb = Math.cos(b); const sb = Math.sin(b); const c = Math.cos(a); const s = Math.sin(a); return [[x + sb * r, c * (R + cb * r), s * (R + cb * r)], [sb, c * cb, s * cb]]; };
+  /** Ring quer zur Radachse bei x, Halbmesser R, Rohrdicke r; cy, cz = Mitte */
+  reif(x, R, r, segs, seg = 5, cy = 0, cz = 0) {
+    const P = (i, j) => { const a = (i / segs) * TAU; const b = (j / seg) * TAU; const cb = Math.cos(b); const sb = Math.sin(b); const c = Math.cos(a); const s = Math.sin(a); return [[x + sb * r, cy + c * (R + cb * r), cz + s * (R + cb * r)], [sb, c * cb, s * cb]]; };
     for (let i = 0; i < segs; i++) for (let j = 0; j < seg; j++) { const [a, na] = P(i, j); const [b, nb] = P(i, j + 1); const [c, nc] = P(i + 1, j + 1); const [d, nd] = P(i + 1, j); this.quad(a, d, c, b, [na, nd, nc, nb]); }
   }
 
@@ -121,7 +121,7 @@ function radFein() {
       const a = (i / (N * 2)) * TAU; const b = ((i + 1) / (N * 2)) * TAU; const m = (a + b) / 2;
       g.farbe(F.weiss); g.rohr(P(x, RI, a), P(x, R, a), 0.055, 4); g.farbe(F.grau); g.rohr(P(x, RI, a), P(x, R, b), 0.03, 4); g.rohr(P(x, R, a), P(x, RI, b), 0.03, 4);
       // Zierring in jedem Feld
-      g.farbe(i % 2 ? F.gold : F.gruen); for (let k = 0; k < 10; k++) { const q = (w) => { const c = P(x + s * 0.03, (R + RI) / 2, m); const rr = 0.42; return [c[0], c[1] + Math.cos(w) * rr, c[2] + Math.sin(w) * rr]; }; g.rohr(q((k / 10) * TAU), q(((k + 1) / 10) * TAU), 0.032, 3); }
+      g.farbe(i % 2 ? F.gold : F.gruen); { const c = P(x, (R + RI) / 2, m); g.reif(x, 0.42, 0.036, 20, 4, c[1], c[2]); }
     }
     for (let i = 0; i < N; i++) {
       const a = (i / N) * TAU;
@@ -159,6 +159,8 @@ function radFern() {
 
 const VON = Math.PI + Math.asin(RAD.TUER / 1.2); // Tür zur Stadtseite (−x)
 const BIS = Math.PI * 3 - Math.asin(RAD.TUER / 1.2);
+const SCHIEB = (VON - (BIS - TAU)) + 0.12;  // so weit läuft die Schiebetür um den Kübel (rad)
+const PFORTE = 1.66;                        // Schiebepforte an der Podestkante: Breite und Weg (m)
 
 /** Gondel: Ursprung = Achse, an der sie hängt */
 function gondelFein() {
@@ -179,6 +181,8 @@ function gondelFein() {
   g.farbe(F.holz); g.drehteil([[1.12, rand - 0.05], [1.3, rand - 0.05]].reverse(), 20, O); g.drehteil([[1.3, rand - 0.05], [1.3, rand], [1.12, rand]], 20, O); g.drehteil([[1.12, rand - 0.05], [1.12, rand]], 20, { ...O, innen: true });
   // Rahmen der Türöffnung
   for (const [w, k] of [[VON, 1], [BIS, -1]]) { const c = Math.cos(w); const s = Math.sin(w); const n = [s * k, 0, -c * k]; g.farbe(F.gold); const p = (r, y) => [c * r, y, s * r]; const q = [p(1.12, B), p(1.25, B), p(1.27, rand), p(1.12, rand)]; if (k < 0) g.quad(...q, [n, n, n, n]); else g.quad(q[1], q[0], q[3], q[2], [n, n, n, n]); }
+  // Laufschiene der Schiebetür: liegt außen am Kübel
+  g.farbe(F.gold); { const q = { a0: BIS - TAU - SCHIEB - 0.04, a1: VON + 0.07 }; g.drehteil([[1.13, B - 0.035], [1.262, B - 0.03], [1.262, B + 0.005], [1.16, B + 0.012]], 26, q); }
   // Boden: Holzdielen
   { const c = ['#8f6a45', '#9c7650']; for (let i = 0; i < 10; i++) { const z0 = -1.13 + i * 0.226; const z1 = z0 + 0.222; const w = (z) => Math.sqrt(Math.max(0, 1.13 * 1.13 - z * z)); g.farbe(c[i % 2]); const n = [0, 1, 0]; g.quad([-w(z0), B, z0], [-w(z1), B, z1], [w(z1), B, z1], [w(z0), B, z0], [n, n, n, n]); } g.farbe(F.gold); g.drehteil([[1.2, B + 0.006], [1.1, B + 0.008]], 24); }
   // Rundbank mit Polster und Lehne
@@ -199,15 +203,15 @@ function gondelFern() {
 }
 const S0 = () => RAD.SITZ - 0.05;
 
-/** Tür: Ursprung = Scharnier (Drehachse senkrecht), geschlossen; schwingt nach außen */
+/** Schiebetür: Ursprung = Gondelachse, geschlossen; läuft außen um den Kübel herum und braucht so keinen Platz auf dem Podest */
 function tuer() {
-  const g = new Netz(); const B = RAD.BODEN; const rand = RAD.SITZ + 0.42; const O = { a0: BIS - TAU, a1: VON }; const x = -Math.cos(VON) * 1.24; const z = -Math.sin(VON) * 1.24;
-  const M = { x, z };
-  const o = { ...O, ...M }; const y0 = B + 0.03;
-  g.farbe('#ffffff', 1); g.drehteil([[1.175, y0], [1.245, B + 0.4], [1.245, rand - 0.2]], 6, o); g.farbe(F.creme); g.drehteil([[1.258, rand - 0.2], [1.258, rand - 0.05]], 6, o); g.farbe(F.gold); g.drehteil([[1.245, rand - 0.215], [1.268, rand - 0.2]], 6, o);
-  g.farbe(F.creme); g.drehteil([[1.15, y0], [1.2, rand - 0.05]], 6, { ...o, innen: true }); g.farbe(F.holz); g.drehteil([[1.3, rand - 0.05], [1.3, rand], [1.15, rand]], 6, o); g.drehteil([[1.15, rand - 0.05], [1.15, rand]], 6, { ...o, innen: true });
-  g.farbe('#ffffff', 1); g.drehteil([[1.15, y0], [1.175, y0]].reverse(), 6, o);
-  g.farbe(F.gold); g.kasten(x - 1.28, rand - 0.3, z + 0.36, 0.05, 0.05, 0.16);
+  const g = new Netz(); const B = RAD.BODEN; const rand = RAD.SITZ + 0.42; const n = 8; const o = { a0: BIS - TAU - 0.05, a1: VON + 0.05 }; const y0 = B + 0.01; const y1 = rand - 0.055;
+  g.farbe('#ffffff', 1); g.drehteil([[1.228, y0], [1.298, B + 0.4], [1.298, rand - 0.2]], n, o); g.farbe(F.creme); g.drehteil([[1.3, rand - 0.2], [1.3, y1 - 0.04]], n, o); g.farbe(F.gold); g.drehteil([[1.298, rand - 0.216], [1.31, rand - 0.2]], n, o);
+  g.farbe(F.creme); g.drehteil([[1.203, y0], [1.273, B + 0.4], [1.273, y1 - 0.04]], n, { ...o, innen: true });
+  g.farbe(F.holz); g.drehteil([[1.268, y1 - 0.04], [1.335, y1 - 0.04]].reverse(), n, o); g.drehteil([[1.335, y1 - 0.04], [1.335, y1], [1.268, y1]], n, o); g.drehteil([[1.268, y1 - 0.04], [1.268, y1]], n, { ...o, innen: true });
+  g.farbe(F.gold); g.drehteil([[1.203, y0], [1.228, y0]].reverse(), n, o);
+  for (const [w, k] of [[o.a0, -1], [o.a1, 1]]) { const c = Math.cos(w); const s = Math.sin(w); const m = [-s * k, 0, c * k]; const p = (r, y) => [c * r, y, s * r]; for (const q of [[p(1.203, y0), p(1.228, y0), p(1.298, B + 0.4), p(1.273, B + 0.4)], [p(1.273, B + 0.4), p(1.298, B + 0.4), p(1.3, y1), p(1.273, y1)]]) if (k < 0) g.quad(...q, [m, m, m, m]); else g.quad(q[1], q[0], q[3], q[2], [m, m, m, m]); }
+  { const w = VON - 0.16; const p = (r, y) => [Math.cos(w) * r, y, Math.sin(w) * r]; for (const y of [rand - 0.52, rand - 0.28]) g.rohr(p(1.29, y), p(1.335, y), 0.014, 5); g.rohr(p(1.335, rand - 0.55), p(1.335, rand - 0.25), 0.016, 6); } // Griff
   return g.fertig(true);
 }
 
@@ -251,9 +255,10 @@ export class Riesenrad {
     // Antrieb: zwei Reifen, die gegen den Kranz drücken
     { const g = new Netz(); g.farbe(F.dunkel); g.drehteil([[0.3, -0.13], [0.4, -0.1], [0.42, 0], [0.4, 0.1], [0.3, 0.13]], 18); g.farbe(F.rot); g.drehteil([[0.05, -0.09], [0.31, -0.09]].reverse(), 12); g.drehteil([[0.31, 0.09], [0.05, 0.09]], 12); g.farbe(F.creme); for (let k = 0; k < 3; k++) { const a = (k / 3) * TAU; g.kasten(Math.cos(a) * 0.19, 0, Math.sin(a) * 0.19, 0.08, 0.22, 0.08); } g.farbe(F.eisen); g.rohr([0, -0.3, 0], [0, 0.16, 0], 0.05, 6);
       this.reifen = new THREE.InstancedMesh(g.fertig(), mat, 2); this.reifen.frustumCulled = false; this.reifen.receiveShadow = true; scene.add(this.reifen); this.reifenW = 0; }
-    // Pforte an der Podestkante, geht mit der Gondeltür auf
-    { const g = new Netz(); g.farbe(F.weiss); for (const h of [0.12, 0.98]) g.kasten(0, h, -0.72, 0.05, 0.06, 1.44); for (let k = 0; k < 8; k++) g.kasten(0, 0.55, -0.06 - k * 0.189, 0.03, 0.84, 0.03); g.farbe(F.gold); g.kasten(0, 1.03, -0.72, 0.09, 0.04, 1.46);
-      this.pforte = new THREE.Mesh(g.fertig(), mat); this.pforte.castShadow = this.pforte.receiveShadow = true; this.pforte.position.set(x - 1.48, y - R0 + RAD.BODEN - 0.05, z + 0.74); scene.add(this.pforte); }
+    // Schiebepforte an der Podestkante: läuft mit der Gondeltür auf Rollen am Geländer entlang (Schiene: radbau.js)
+    { const g = new Netz(); const b = PFORTE; g.farbe(F.weiss); for (const h of [0.13, 0.98]) g.kasten(0, h, 0, 0.05, 0.06, b); for (let k = 0; k < 10; k++) g.kasten(0, 0.55, -b / 2 + 0.02 + (k * (b - 0.04)) / 9, 0.03, 0.84, 0.03); g.farbe(F.gold); g.kasten(0, 1.03, 0, 0.08, 0.04, b + 0.02);
+      g.farbe(F.dunkel); for (const s of [-1, 1]) { g.kasten(0, 0.085, s * (b / 2 - 0.2), 0.03, 0.05, 0.1); g.rohr([-0.02, 0.05, s * (b / 2 - 0.2)], [0.02, 0.05, s * (b / 2 - 0.2)], 0.038, 10); }
+      this.pforte = new THREE.Mesh(g.fertig(), mat); this.pforte.castShadow = this.pforte.receiveShadow = true; this.pforte.position.set(x - 1.66, y - R0 + RAD.BODEN - 0.05, z); scene.add(this.pforte); }
     this.stelle(0, true);
   }
 
@@ -333,7 +338,7 @@ export class Riesenrad {
     // Gondeln schwingen nach, wenn das Rad bremst oder anfährt
     const acc = dt > 0 ? THREE.MathUtils.clamp((this.v - v0) / dt, -0.2, 0.2) * RAD.R : 0;
     this.schwungV += (-this.schwung * 4.6 - this.schwungV * 0.7 + acc * 0.28) * dt; this.schwung = THREE.MathUtils.clamp(this.schwung + this.schwungV * dt, -0.12, 0.12);
-    this.tuerauf += THREE.MathUtils.clamp(this.tuerziel - this.tuerauf, -dt * 1.9, dt * 1.9);
+    this.tuerauf += THREE.MathUtils.clamp(this.tuerziel - this.tuerauf, -dt * 1.15, dt * 1.15);
   }
 
   /** Lage der Gondel i: Achse (y, z in der Welt) und Neigung um die Radachse */
@@ -347,13 +352,13 @@ export class Riesenrad {
     for (let i = 0; i < N; i++) { const a = i * TEIL + this.turn; const o = this.pose[i]; o.y = this.y + Math.cos(a) * R; o.z = this.z + Math.sin(a) * R; o.tilt = Math.sin(t * 1.15 + i * 1.9) * 0.012 + this.schwung * Math.cos(a) * (0.8 + 0.2 * Math.sin(i * 2.7)); }
     if (!alles) return;
     this.gruppe.quaternion.setFromAxisAngle(_x, this.turn);
-    const fein = this.fein.visible; const hx = Math.cos(VON) * 1.24; const hz = Math.sin(VON) * 1.24;
+    const fein = this.fein.visible;
     for (let i = 0; i < N; i++) {
       const o = this.pose[i]; _m.compose(_p.set(this.x, o.y, o.z), _q.setFromAxisAngle(_x, o.tilt), _s);
       if (!fein) { this.weit.setMatrixAt(i, _m); continue; }
       this.gondeln.setMatrixAt(i, _m); this.schilder.setMatrixAt(i, _m);
       const auf = i === this.gast ? this.tuerauf : 0; const k = auf * auf * (3 - 2 * auf);
-      _m2.compose(_p.set(hx, 0, hz), _q2.setFromAxisAngle(_y, k * -1.5), _s); this.tueren.setMatrixAt(i, _m2.premultiply(_m));
+      _m2.makeRotationY(k * SCHIEB); this.tueren.setMatrixAt(i, _m2.premultiply(_m));
     }
     if (fein) {
       this.gondeln.instanceMatrix.needsUpdate = this.schilder.instanceMatrix.needsUpdate = this.tueren.instanceMatrix.needsUpdate = true;
@@ -374,7 +379,7 @@ export class Riesenrad {
   update(dt, cam, nacht) {
     this.vor(dt); this.schon = false;
     const d = Math.hypot(cam.x - this.x, cam.z - this.z); const da = d < 1900; const nah = d < NAH;
-    this.pforte.rotation.y = this.tuerauf * 1.5;
+    { const k = this.tuerauf; this.pforte.position.z = this.z + k * k * (3 - 2 * k) * PFORTE; }
     this.gruppe.visible = da; this.pforte.visible = this.fein.visible = this.glas.visible = this.gondeln.visible = this.tueren.visible = this.schilder.visible = this.reifen.visible = da && nah; this.fern.visible = da && !nah; this.weit.visible = da && !nah;
     this.stelle(this.t, da);
     this.schein.update(this.t, Math.min(1, nacht * 1.2), da);

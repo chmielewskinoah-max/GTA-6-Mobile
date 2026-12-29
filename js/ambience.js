@@ -469,7 +469,7 @@ export class Ambience {
       SHOTS.tone(G, to, t, { f, f2, v: 0.028, len: 1.35, type: 'sawtooth', a: 0.12, r: 0.25 });
       SHOTS.noise(G, to, t, { f: 900, f2: name === 'stairDown' ? 600 : 1200, v: 0.07, len: 1.4, a: 0.12, q: 1.4, buf: 'pink' });
     } else if (name === 'stairStop') { SHOTS.noise(G, to, t, { f: 260, v: 0.3, len: 0.09, type: 'lowpass', buf: 'brown' }); SHOTS.noise(G, to, t, { f: 1700, v: 0.07, len: 0.03, q: 2 }); }
-    else if (name === 'radTuer') { SHOTS.noise(G, to, t, { f: 2300, v: 0.1, len: 0.025, q: 2 }); SHOTS.tone(G, to, t + 0.05, { f: 620, f2: 760, v: 0.02, len: 0.34, type: 'triangle', a: 0.08, r: 0.1 }); SHOTS.noise(G, to, t + 0.5, { f: 900, v: 0.13, len: 0.05, q: 1.5 }); }
+    else if (name === 'radTuer') { SHOTS.noise(G, to, t, { f: 2300, v: 0.1, len: 0.025, q: 2 }); SHOTS.noise(G, to, t + 0.04, { f: 380, f2: 520, v: 0.09, len: 0.78, q: 0.9, a: 0.12, buf: 'pink' }); SHOTS.noise(G, to, t + 0.84, { f: 900, v: 0.13, len: 0.05, q: 1.5 }); }
     else if (name === 'tread') { SHOTS.noise(G, to, t, { f: rnd(480, 620), v: L.STEP * 0.9, len: 0.06, q: 1.4 }); SHOTS.tone(G, to, t, { f: rnd(150, 180), f2: 95, v: L.STEP * 0.5, len: 0.08 }); }
     // ---- Werkstatt (halls.js)
     else if (name === 'wrench' || name === 'wrenchFar') { // Schlagschrauber: Rattern mit Druckluft

@@ -285,7 +285,7 @@ export class Phone {
 
   v_msgs() {
     const T = this.messages.threads();
-    if (!T.length) return '<div class="ph-empty">Noch keine Nachrichten. Fahr ein bisschen herum – irgendwer schreibt immer.</div>';
+    if (!T.length) return '<div class="ph-empty">Keine Nachrichten. Es meldet sich nur jemand, wenn es wirklich etwas gibt.</div>';
     return `<div class="ph-list">${T.map((t) => {
       const C = CONTACTS[t.from];
       return `<button data-do="thread" data-v="${t.from}" class="${t.unread ? 'un' : ''}"><em style="background:${C.color}">${C.icon}</em><span><b>${esc(C.name)}</b><i>${t.last.mine ? 'Du: ' : ''}${esc(t.last.text)}</i></span><small>${t.last.at}${t.unread ? `<u>${t.unread}</u>` : ''}</small></button>`;
