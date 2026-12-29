@@ -1249,11 +1249,17 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 ## 0.83.1: Drehkran – Auflage, Luke, Körper im Fahrerstuhl
 
 - **Aufbau von unten nach oben** (`city/altkran.js`): Stützen → Kopfrahmen (Träger unter `DREH - RK`) → quadratische Grundplatte (`KR`) → fester Drehkranz mit Rohr (`RL` = 0,68 m) → drehbarer Boden mit Loch (`RH` = 0,6 m). `DREH` ist von 20,3 auf 20,9 m gestiegen, damit unter dem Rahmen 2,3 m frei bleiben.
-- **Leiter mit `luke`** (Halbmesser des Lochs): steht in der Achse, endet bündig, hat keine Bügel und ist von beiden Seiten zu benutzen (`L.gegen` = gleiche Leiter von der anderen Seite, `seite()` in `leitern.js` wählt). `klettern.js` stützt die Hände dann flach auf den Boden und macht einen großen Schritt über das Loch. Beim Drehen des Krans muss sich nichts mehr anpassen.
-- Über dem Loch steht ein unsichtbares Hindernis (`frei: true`), damit niemand hineinläuft. Klettern umgeht Hindernisse.
+- Leiter und Luke: siehe 0.83.2.
 - **Eigener Körper aus der Ich-Sicht**: `Figur.ohneKopf(an, brust)` blendet Kopf, Augen, Haare und Bart aus, mit `brust` = false auch Brust, Schultern und Oberarme (`ohneBrust` tauscht nur die Liste der Dreiecke, die Knochen stehen in `BRUST`). Eine `fahrt` mit `koerper` = true zeigt den Rest und bekommt ein um 10° weiteres Sichtfeld (bisher nur der Fahrerstuhl; Riesenrad und Fernrohr nicht). Fotomodus und Charakter-App schalten alles wieder ein.
 - **Auge im Stuhl** (`Drehkran.kamera`): Geradeaus sitzt man angelehnt (`LEHNE`), nur so sind Hände, Unterarme und Knie im Bild, auch auf dem iPad mit 4:3. Dann fehlt die Brust, und die Nahebene liegt bei 0,36 m. Beim Blick nach unten, zur Seite und nach hinten wandert das Auge um den Hals nach vorn (`HALS`, `VOR`), sonst schaut man in den eigenen Kragen.
 - Hände am Hebel: `Drehkran.haende()` über `arm.grip`, Griffpunkte in `KABINE.hebel`.
+
+## 0.83.2: Drehkran – feste Scheibe mit Leiter und Klappe
+
+- In der Drehachse steht eine **feste** Scheibe (`RL` = 0,76 m) im Loch des drehbaren Bodens (`RP` = 0,82 m). Leiter `LX` = 0,3 m neben der Achse, Scharnier der Klappe bei `KX` = −0,56 m. Alles davon wird mit `x + …` gebaut, nicht mit `p()`, und bleibt beim Drehen stehen.
+- `addLadder` kennt jetzt `griff` (Höhe der Bügel, sonst `GRIFF`), `hin` (wie weit sie zurückreichen) und `klappe: { t }`. An niedrigen Bügeln beugt sich die Figur weiter vor und lässt früher los (`tief` in `klettern.js`).
+- Die Klappe bewegt `Drehkran.tick`: offen, solange die Figur im oberen Teil dieser Leiter ist. `Aufstieg.move` wartet, bis sie offen ist. Ihr Hindernis bleibt immer fest, weil Klettern Hindernisse übergeht.
+- `luke` und `L.gegen` aus 0.83.1 gibt es nicht mehr.
 
 ## Bekannte Probleme
 

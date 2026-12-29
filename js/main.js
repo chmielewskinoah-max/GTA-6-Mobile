@@ -71,7 +71,7 @@ import { abbruch, breathe, fuelle, geladen, merke, schritt } from './ladebalken.
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.83.1 · Drehkran-Luke und Fahrerstuhl';
+const VERSION = '0.83.2 · Drehkran: Leiter mit Klappe';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}${abbruch ? ` · Neustart nach Abbruch bei ${Math.round(abbruch.p * 100)} %` : ''}`;
 
@@ -380,7 +380,7 @@ const outfits = new Outfits(player);
 const apartment = new Apartment({ renderer, scene, camera, world, player, tpCam, dayNight, traffic, survival, fader });
 const ambience = new Ambience({ audio: engineAudio, world, traffic, dayNight, player, camera, carCtl });
 radFahrt.hint = (t) => survival.flash(t, 3.2);
-radFahrt.sound = drehkran.sound = (name) => ambience.event(name);
+drehkran.player = player; radFahrt.sound = drehkran.sound = (name) => ambience.event(name);
 const boarding = new Boarding({ carCtl, player, world, planes, tpCam, camera, fader, sound: (name) => ambience.event(name) });
 carCtl.boarding = boarding;
 breakables.onKlang = (art, x, y, z, v) => ambience.laut(art, x, y, z, 120, v);

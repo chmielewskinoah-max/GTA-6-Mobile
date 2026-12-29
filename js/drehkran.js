@@ -39,6 +39,9 @@ export class Drehkran {
       tuer(0, H.u1 - 0.03, H.tuer[1], H.tuer[1] - H.tuer[0], 2.86, plan.teile.haus),       // schlägt nach vorn an die Hauswand
       tuer(1, K.u0 + 0.04, K.tuer[1], K.tuer[1] - K.tuer[0], -1.62, plan.teile.kabine),    // schlägt nach hinten ans Geländer
     ];
+    // Bodenklappe über der Leiter: geht von selbst auf, solange jemand im oberen Teil klettert
+    this.klappe = new THREE.Group(); this.klappe.position.set(...plan.angel); this.leiter = plan.leiter; this.player = null; scene.add(this.klappe);
+    for (const [t, geo] of Object.entries(plan.teile.klappe)) { const m = new THREE.Mesh(geo, stoffe[t]); m.castShadow = t === 'hH'; m.receiveShadow = true; m.userData.outdoor = true; this.klappe.add(m); }
     this.stand = this.p(K.stuhl[0] - 0.68, K.stuhl[1] - 0.05, 0); // hier steht man vor dem Hinsetzen
     this.stuhlAuf = { x: this.stand.x, y: this.stand.y, z: this.stand.z, r: 0.75, label: 'Hinsetzen', id: 'kran:stuhl' }; world.interiors.interactions.push(this.stuhlAuf);
     this.mitte = this.p(0, 0, 0);
@@ -66,6 +69,9 @@ export class Drehkran {
   /** jeden Frame (auch ohne jemanden am Stuhl) */
   tick(dt, cam) {
     const nah = Math.abs(cam.x - this.mitte.x) < FERN && Math.abs(cam.z - this.mitte.z) < FERN;
+    const A = this.player?.ladder; const Q = this.leiter.klappe; this.klappe.visible = nah;
+    const ziel = A?.L === this.leiter && A.u > -10.5 && !(A.top && A.go) ? 1 : 0;
+    if (Q.t !== ziel) { if (Q.t === 0 || Q.t === 1) this.sound?.(ziel ? 'stahltuerAuf' : 'stahltuerZu'); Q.t = ziel ? Math.min(1, Q.t + dt / 0.6) : Math.max(0, Q.t - dt / 0.8); this.klappe.rotation.z = 1.72 * ss(Q.t); }
     for (const T of this.tueren) {
       T.g.visible = nah;
       if (T.t === T.ziel) continue;

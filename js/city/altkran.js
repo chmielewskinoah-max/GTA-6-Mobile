@@ -6,7 +6,7 @@ import { FARBE } from './hafenteile.js';
 
 // Alter Drehkran auf dem Mittelpier, Wahrzeichen des Hafens: genietetes Portal, durch das Autos fahren können,
 // Gitterturm mit umlaufender Treppe, Galerie zum Umschauen, darüber ein Kopfrahmen auf allen vier Stützen, der den
-// Drehkranz trägt. Eine Leiter genau in der Drehachse führt durch den Kranz hinauf und endet bündig im Boden. Darüber der drehbare Aufbau mit Maschinenhaus und Kabine (kranaufbau.js) und langem Gitterausleger.
+// Drehkranz trägt. Durch den Kranz führt eine Leiter hinauf; sie steht samt runder Bodenscheibe und Klappe fest in der Drehachse, der Boden ringsum dreht sich später darum. Darüber der drehbare Aufbau mit Maschinenhaus und Kabine (kranaufbau.js) und langem Gitterausleger.
 // Alles außer dem Aufbau steht achsparallel zur Karte und bliebe beim Drehen stehen.
 
 const PORTAL = 6.4;      // Höhe des Portals (Unterkante der Bühne)
@@ -99,7 +99,7 @@ export function buildOldCrane(kit, T, S, Y, { x, z, dir, lang = 29, steil = 0.7 
   for (const s of [-1, 1]) { box(x, z + s * TB, 2 * TB + 0.36, 0.36, DREH - RK - 0.42, DREH - RK, G); box(x + s * TB, z, 0.36, 2 * TB - 0.36, DREH - RK - 0.42, DREH - RK, G); box(x, z + s * 0.92, 2 * TB - 0.36, 0.2, DREH - RK - 0.2, DREH - RK, D); }
   for (const s of [-1, 1]) for (const t of [-1, 1]) { const px = x + s * TB; const pz = z + t * TB; box(px, pz, 0.42, 0.42, DREH - RK - 0.47, DREH - RK - 0.42, D); // Kopfplatte und zwei Kopfbänder je Stütze
     stab([px, DREH - 2.35, pz], [px - s * 0.95, DREH - RK - 0.4, pz], 0.075, G); stab([px, DREH - 2.35, pz], [px, DREH - RK - 0.4, pz - t * 0.95], 0.075, G); }
-  const RL = 0.68; const RH = 0.6; // Rohr im festen Kranz, Luke im drehbaren Boden: beide rund um die Drehachse
+  const RL = 0.76; const RP = 0.82; // festes Rohr mit Bodenscheibe, Loch im drehbaren Boden: beide rund um die Drehachse
   const bogen = (r, von, bis, n) => Array.from({ length: n + 1 }, (_, i) => { const a = von + ((bis - von) * i) / n; return [x + Math.cos(a) * r, z + Math.sin(a) * r]; });
   { const V = (q, h) => [q[0], Y + h, q[1]]; const rand = (a) => { const cs = Math.cos(a); const sn = Math.sin(a); const m = KR / Math.max(Math.abs(cs), Math.abs(sn)); return [x + cs * m, z + sn * m]; }; const ring = bogen(RL, 0, Math.PI * 2, 24); const uv = (q) => [q[0] - x, q[1] - z];
     for (let i = 0; i < 24; i++) { const a = rand((i / 24) * Math.PI * 2); const b = rand(((i + 1) / 24) * Math.PI * 2); const K = [ring[i], a, b, ring[i + 1]]; const U = K.flatMap(uv); T.face('stahl', ...K.map((q) => V(q, DREH - RK)), D, { uv: U }); T.face('stahl', V(K[3], DREH - 0.74), V(K[2], DREH - 0.74), V(K[1], DREH - 0.74), V(K[0], DREH - 0.74), D, { uv: [...uv(K[3]), ...uv(K[2]), ...uv(K[1]), ...uv(K[0])] }); }
@@ -110,13 +110,21 @@ export function buildOldCrane(kit, T, S, Y, { x, z, dir, lang = 29, steil = 0.7 
   const halb = (r0, r1, h0, h1, e = {}) => { for (const o of [0, Math.PI]) colliders.push(polyCollider([...bogen(r1, o - Math.PI / 2, o + Math.PI / 2, 10), ...bogen(r0, o + Math.PI / 2, o - Math.PI / 2, 8)], Y + h0, Y + h1, { cam: false, ...e })); };
   halb(RL, TB + 0.45, DREH - RK, DREH - 0.16);
 
-  // ---------------------------------------------------------- Aufstieg: eine Leiter genau in der Drehachse, fest am Turm. Sie endet bündig im Boden des Aufbaus;
-  // dort ist nur ein rundes Loch, ringsum freie Fläche. So passt sie in jeder Stellung des Krans, und man steigt nach beiden Seiten aus.
-  T.drum('stahl', x, z, [[RL, Y + DREH - 0.3], [RL, Y + DREH - 1.15]], 28, tone(CREME, 0.9)); T.drum('stahl', x, z, [[RL, Y + DREH - 1.15], [RL + 0.06, Y + DREH - 1.15], [RL + 0.06, Y + DREH - 1.0]], 28, D);
-  addLadder(x, z, -1, 0, yg, Y + DREH, { tief: 0.16, frei: true, luke: RH, farbe: '#e3ab1c' });
-  for (const s of [-1, 1]) { for (const h of [DREH - 0.45, DREH - 1.05]) stab([x, h, z + s * 0.25], [x, h, z + s * (RL - 0.01)], 0.02, FARBE.gelb, nah); box(x, z + s * 0.245, 0.16, 0.1, GAL, GAL + 0.02, FARBE.gelb, nah); }
-  hit(x, z, 0.06, 0.5, GAL, GAL + 2.6);
-  colliders.push(polyCollider(bogen(RH - 0.16, 0, Math.PI * 2, 12).slice(0, 12), Y + DREH - 0.05, Y + DREH + 2.3, { cam: false, frei: true })); // in die offene Luke läuft niemand hinein
+  // ---------------------------------------------------------- Aufstieg, alles fest am Turm: Rohr, Leiter auf der einen Seite des Lochs (davor Platz zum Steigen),
+  // dahinter eine Trittfläche mit zwei Bügeln, auf der Einstiegsseite eine Klappe (beweglich: drehkran.js)
+  const LX = 0.3; const KX = -0.56; const RI = RL - 0.05; // Leiter und Scharnier der Klappe, von der Achse aus; Rand der Scheibe innen
+  T.drum('stahl', x, z, [[RL, Y + DREH - 0.05], [RL, Y + DREH - 1.15]], 28, tone(CREME, 0.9)); T.drum('stahl', x, z, [[RL, Y + DREH - 1.15], [RL + 0.05, Y + DREH - 1.15], [RL + 0.05, Y + DREH - 1.0]], 28, D);
+  T.drum('stahl', x, z, [[RL + 0.03, Y + DREH - 0.35], [RL + 0.03, Y + DREH + 0.004], [RI, Y + DREH + 0.004], [RI, Y + DREH - 0.07]], 32, FARBE.gelb);
+  const leiter = addLadder(x + LX, z, -1, 0, yg, Y + DREH, { tief: 0.16, frei: true, griff: 0.4, hin: 0.33, farbe: '#e3ab1c', klappe: { t: 0 } });
+  for (const s of [-1, 1]) { for (const h of [DREH - 0.45, DREH - 1.05]) stab([x + LX, h, z + s * 0.25], [x + LX, h, z + s * 0.69], 0.02, FARBE.gelb, nah); box(x + LX, z + s * 0.245, 0.16, 0.1, GAL, GAL + 0.02, FARBE.gelb, nah); }
+  hit(x + LX, z, 0.06, 0.5, GAL, GAL + 2.6);
+  /** Scheibe zwischen zwei Sehnen (a0 … a1 von der Achse aus): Streifen [x0, halbe Breite, x1, halbe Breite] */
+  const streifen = (a0, a1, r, n = 10) => Array.from({ length: n }, (_, i) => { const w = (q) => Math.sqrt(Math.max(0, r * r - q * q)); const q0 = a0 + ((a1 - a0) * i) / n; const q1 = a0 + ((a1 - a0) * (i + 1)) / n; return [q0, w(q0), q1, w(q1)]; });
+  const flach = (name, V, [q0, w0, q1, w1], o, u, col, col2) => { const K = [[q0, -w0], [q1, -w1], [q1, w1], [q0, w0]]; T.face(name, ...[3, 2, 1, 0].map((i) => V(K[i], o)), col, { uv: [3, 2, 1, 0].flatMap((i) => K[i]) }); T.face(name, ...K.map((k) => V(k, u)), col2, { uv: K.flat() }); };
+  { const V = (q, h) => [x + q[0], Y + DREH + h, z + q[1]]; const gelb = tone(FARBE.gelb, 1.15);
+    for (const [a0, a1] of [[LX + 0.035, RI], [-RI, KX - 0.012]]) for (const s of streifen(a0, a1, RI)) flach('rost', V, s, 0.002, -0.05, gelb, tone(gelb, 0.6));
+    for (const q of [LX + 0.05, KX - 0.03]) box(x + q, z, 0.03, 2 * Math.sqrt(RI * RI - q * q), DREH - 0.07, DREH + 0.003, FARBE.gelb); }
+  colliders.push(polyCollider(bogen(RP, 0, Math.PI * 2, 16).slice(0, 16), Y + DREH - 0.1, Y + DREH, { cam: false })); // Scheibe und Klappe tragen (die Klappe ist nur offen, solange jemand auf der Leiter ist)
   for (const a of [0.9, 0.9 + Math.PI]) { const cs = Math.cos(a); const sn = Math.sin(a); B.box(x + cs * (RL - 0.045), z + sn * (RL - 0.045), -sn, cs, 0.16, 0.05, Y + DREH - 0.75, Y + DREH - 0.62, [1, 0.88, 0.62], 'hG', true); T.block('stahl', x + cs * (RL - 0.025), z + sn * (RL - 0.025), -sn, cs, 0.22, 0.05, Y + DREH - 0.78, Y + DREH - 0.59, D, nah); }
 
   // ---------------------------------------------------------- drehbarer Aufbau, um dir gedreht; hängt nur an p() – der Turm darunter steht fest
@@ -124,7 +132,7 @@ export function buildOldCrane(kit, T, S, Y, { x, z, dir, lang = 29, steil = 0.7 
   const gb = (name, u, v, l, w, h0, h1, col, e = {}) => { const q = p(u, v, 0); T.block(name, q[0], q[2], c, s1, l, w, Y + h0, Y + h1, col, { bottom: true, ...e }); };
   const gh = (u, v, l, w, h0, h1, e = {}) => colliders.push(polyCollider([p(u - l / 2, v - w / 2, 0), p(u + l / 2, v - w / 2, 0), p(u + l / 2, v + w / 2, 0), p(u - l / 2, v + w / 2, 0)].map((q) => [q[0], q[2]]), Y + h0, Y + h1, { cam: false, ...e }));
   // Plattform: Gitterrost mit rundem Loch in der Mitte, Rand und Geländer
-  const U0 = -7.25; const U1 = 3.2; const VB = 2.5; const RP = RH; const M1 = DREH + 3.1; const mu = (U0 + U1) / 2; const lu = U1 - U0;
+  const U0 = -7.25; const U1 = 3.2; const VB = 2.5; const M1 = DREH + 3.1; const mu = (U0 + U1) / 2; const lu = U1 - U0;
   { const fl = (K) => { const o = K.map(([u, v]) => p(u, v, DREH)); const e = (h, q) => [q[0], Y + h, q[2]]; T.face('rost', o[3], o[2], o[1], o[0], FARBE.zink, { uv: [3, 2, 1, 0].flatMap((i) => [K[i][0], K[i][1]]) }); T.face('rost', ...o.map((q) => e(DREH - 0.1, q)), tone(FARBE.zink, 0.6), { uv: K.flat() }); };
     const q = 1.3; for (const [a, b, d, e] of [[U0, -VB, -q, VB], [q, -VB, U1, VB], [-q, -VB, q, -q], [-q, q, q, VB]]) fl([[a, b], [d, b], [d, e], [a, e]]);
     const K = (a) => { const cs = Math.cos(a); const sn = Math.sin(a); const m = q / Math.max(Math.abs(cs), Math.abs(sn)); return [[cs * RP, sn * RP], [cs * m, sn * m]]; }; for (let i = 0; i < 24; i++) { const [a, a2] = K((i / 24) * Math.PI * 2); const [b, b2] = K(((i + 1) / 24) * Math.PI * 2); fl([a, a2, b2, b]); }
@@ -138,6 +146,13 @@ export function buildOldCrane(kit, T, S, Y, { x, z, dir, lang = 29, steil = 0.7 
   gb('beton', -6.35, 0, 1.5, 4.2, DREH - 1.75, DREH - 0.3, FARBE.beton); gb('stahl', -6.35, 0, 1.56, 4.26, DREH - 1.15, DREH - 1.0, D, nah); gh(-6.35, 0, 1.5, 4.2, DREH - 1.75, DREH - 0.3);
   T.decal('altkran', p(-7.12, 0, DREH - 0.68), [-s1, 0, c], [0, 1, 0], 2.9, 0.62);
   buildAufbau({ kit, T, p, gb, gh, c, s: s1, D0: DREH, G });
+  { const V = (q, h) => [q[0] - KX, h, q[1]]; const col = rgb('#ff6a1c'); const r = RI - 0.012; // Klappe um ihr Scharnier: +x zur Leiter
+    Object.assign(live.drehkran, { leiter, angel: [x + KX, Y + DREH - 0.012, z] }); live.drehkran.teile.klappe = B.lose(() => {
+      for (const s of streifen(KX, LX - 0.035, r, 12)) { flach('stahl', V, s, 0.018, -0.012, col, tone(col, 0.7)); const [q0, w0, q1, w1] = s; for (const t of [-1, 1]) { const E = [V([q0, t * w0], -0.012), V([q1, t * w1], -0.012), V([q1, t * w1], 0.018), V([q0, t * w0], 0.018)]; if (t < 0) E.reverse(); T.face('stahl', ...E, col, { uv: [0, 0, 0.1, 0, 0.1, 0.03, 0, 0.03] }); } }
+      const e = LX - 0.035 - KX; const b = Math.sqrt(r * r - (LX - 0.035) ** 2); T.block('stahl', e - 0.012, 0, 1, 0, 0.022, 2 * b - 0.02, -0.03, 0.018, col, { bottom: true });
+      for (const t of [-0.3, 0.3]) T.block('stahl', e / 2, t, 1, 0, e - 0.12, 0.04, -0.045, -0.012, tone(col, 0.8), { bottom: true, ...nah }); // Rippen
+      for (const h of [0.018, -0.012]) { const o = h > 0 ? 0.03 : -0.05; T.pipe('stahl', [e - 0.1, h, -0.07], [e - 0.1, h + o, -0.07], 0.009, 6, FARBE.eisen, nah); T.pipe('stahl', [e - 0.1, h, 0.07], [e - 0.1, h + o, 0.07], 0.009, 6, FARBE.eisen, nah); T.pipe('stahl', [e - 0.1, h + o, -0.075], [e - 0.1, h + o, 0.075], 0.009, 6, FARBE.eisen, nah); }
+      T.pipe('stahl', [0, 0.012, -0.36], [0, 0.012, 0.36], 0.016, 8, FARBE.eisen, { ends: true, ...nah }); }); }
   // Bock (A-Rahmen) über dem Maschinenhaus, trägt die Ausleger-Seile
   const KOPF = [-2.4, DREH + 9.6];
   for (const v of [-1, 1]) { T.balken('stahl', p(2.6, v * 0.9, DREH), p(KOPF[0], v * 0.45, KOPF[1]), 0.22, 0.26, G); gh(2.5, v * 0.9, 0.5, 0.26, DREH, DREH + 1.2); T.balken('stahl', p(-5.95, v * 1.45, M1 + 0.1), p(KOPF[0], v * 0.45, KOPF[1]), 0.18, 0.22, G); }
