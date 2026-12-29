@@ -172,7 +172,7 @@ export class Player {
     if (this.climb) return this.updateClimb(dt);
     if (this.ladder) return this.updateLadder(dt, mx, mz, sprint, jump, world);
     if (this.hoch) return this.updateHoch(dt, world);
-    const wet = world.waterDepthAt ? world.waterDepthAt(this.position.x, this.position.z, this.position.y + 0.4) : 0;
+    const wet = world.waterDepthAt ? world.waterDepthAt(this.position.x, this.position.z, this.position.y + 0.4 - (this.swimming ? this.welle : 0)) : 0;
     if (wet > SWIM_DEPTH) {
       const wl = world.waterLevelAt(this.position.x, this.position.z);
       if (this.swimming || this.position.y < wl - 0.9) return this.updateSwim(dt, mx, mz, mag, sprint, jump, world, wl);
@@ -315,6 +315,11 @@ export class Player {
 
   updateSwim(dt, mx, mz, mag, sprint, jump, world, wl) {
     const p = this.position;
+    // mit den Wellen auf und ab (wasser.js)
+    const we = world.waveAt ? world.waveAt(p.x, p.z) : 0;
+    if (this.swimming) p.y += we - this.welle;
+    this.welle = we;
+    const oben = wl + we;
     if (!this.swimming) {
       this.swimming = true;
       this.standCar = null;
@@ -322,7 +327,8 @@ export class Player {
       this.swimLie = 0;
       this.swim?.start();
       this.wetT = 0;
-      this.onSplash?.(p.x, wl, p.z, Math.min(1.6, 0.5 - this.velocity.y * 0.08));
+      this.glideT = 0;
+      this.onSplash?.(p.x, oben, p.z, Math.min(1.6, 0.5 - this.velocity.y * 0.08));
     }
     if (this.reachFor) return this.reachFor.K ? this.swimToKante(dt, wl) : this.swimToLadder(dt, wl);
     if (world.ladders && (mag > 0.3 || jump)) {
@@ -355,7 +361,7 @@ export class Player {
     this.swimLie = damp(this.swimLie, mag > 0.1 ? 1 : 0, 4, dt);
     // Körperhöhe: aufrecht bis zu den Schultern im Wasser, gestreckt knapp unter der Oberfläche
     const lie = this.swimLie;
-    const want = wl - 1.5 + 1.22 * lie + (this.swim ? 0 : Math.sin(this.swimT * 2.2) * 0.05);
+    const want = oben - 1.5 + 1.22 * lie + (this.swim ? 0 : Math.sin(this.swimT * 2.2) * 0.05);
     this.velocity.y = damp(this.velocity.y, (want - p.y) * 4, 6, dt);
     p.y += this.velocity.y * dt;
     // Kai, Ufer, Steg: davor bleiben. Auf niedrige Kanten zieht man sich hinauf, an hohen Mauern braucht es
@@ -387,13 +393,15 @@ export class Player {
     this.onGround = true;
     this.raised = false;
     this.object.rotation.set(0, this.heading, 0);
-    this.waterY = wl;
+    this.waterY = oben;
+    this.glideT -= dt;
+    if (this.glideT <= 0) { this.glideT = 0.12; this.onGlide?.(p.x, p.z, Math.hypot(this.velocity.x, this.velocity.z)); }
     if (this.swim) {
       const turn = Math.atan2(Math.sin(this.heading - h0), Math.cos(this.heading - h0)) / Math.max(dt, 1e-3);
       // kurz nach dem Eintauchen darf der Körper mit untergehen, danach liegt er genau an der Oberfläche
       this.wetT += dt;
       const q = Math.min(1, Math.max(0, (this.wetT - 0.4) / 0.8));
-      this.swim.update(dt, mag, sprint, turn, (1.5 - 1.22 * lie) * (1 - q) + (wl - p.y) * q);
+      this.swim.update(dt, mag, sprint, turn, (1.5 - 1.22 * lie) * (1 - q) + (oben - p.y) * q);
     } else this.poseSwim(dt, lie, mag > 0.1 ? 1 : 0.45);
   }
 

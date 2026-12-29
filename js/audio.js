@@ -206,7 +206,7 @@ export class EngineAudio {
     stop.attack.value = 0.001;
     stop.release.value = 0.09;
     const out = gain(0.82); // (der Verdichter hebt von sich aus an)
-    this.master.connect(hp).connect(stop).connect(out).connect(ctx.destination);
+    this.master.connect(hp).connect(stop).connect(out).connect(this.dumpf = filter('lowpass', 20000, 0.5)).connect(ctx.destination);
     // Verdichter: macht den Motor dichter und lauter
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -17;

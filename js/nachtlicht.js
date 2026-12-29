@@ -23,7 +23,7 @@ const FELD = { modern: 0, alt: 1, laden: 2, auto: 3, kegel: 4, schein: 5, autoke
 
 // ---------------------------------------------------------------- Zusatz in allen beleuchteten Materialien
 
-const U = {
+export const U = {
   uNL: { value: null },
   uNLn: { value: new THREE.Vector4(0, 0, 1 / NAH, 0) },  // nahe Karte: Mitte, 1 / Länge, Stärke
   uNLf: { value: new THREE.Vector4(0, 0, 1 / FERN, 0) }, // ferne Karte: Mitte, 1 / Länge, Stärke der Streifen

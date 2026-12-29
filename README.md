@@ -15,6 +15,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 - **Drahtzäune, Tore und Schranken zum Umfahren** (seit 0.64.0): am Hafen und am Flugplatz. Jedes Zaunfeld reißt einzeln ab und fliegt scheppernd davon, das Auto wird etwas langsamer. Ist man eine Weile weit genug weg, steht alles wieder
 - **Villenhügel** (überarbeitet in 0.78.0): gepflasterte Einfahrten mit Randsteinen, die genau am Gehweg anschließen, an Abhängen mit Mauer und Brüstung
 - **Flussbrücken** (überarbeitet in 0.78.0): Mauern und Geländer enden an gemauerten Pfeilern, die Ufergeländer schließen lückenlos an
+- **Neues Wasser** (seit 0.81.0): Meer, Hafen und Fluss mit Wellen je nach Wetter, Brandung, klarem Türkis am Strand, dunklem Hafenwasser und Blick unter Wasser
 - **Nachtstimmung** (seit 0.80.0): dunkelblauer Himmel und warme Lichter. Laternen, Scheinwerfer, Rücklichter, Ampeln, Schaufenster und Hauseingänge beleuchten Straße, Häuser, Autos und Personen wirklich; dazu Lichtschein, Lichtkegel bei Regen und Nebel und Spiegelstreifen auf nasser Straße. Schalter: Grafik → Details → „Nachtlicht“ (Aus / Schön / Ultra)
 - **Verdecktes wird weggelassen** (seit 0.79.0): Was ganz hinter Häusern, Hallen oder Containern steckt, wird nicht gezeichnet. Das Bild bleibt gleich, die Grafikkarte hat in der Stadt weniger als die Hälfte zu tun. Schalter: Grafik → Details → „Verdecktes weglassen“
 - **Menü mit Reitern** (seit 0.77.0): Start, Spiel, Grafik, Steuerung, Ton & Anzeige; Grafikstufen stellen alles auf einmal um
@@ -202,6 +203,13 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Neues Wasser (0.81.0)**:
+  - **Meer** türkis und klar am Strand, tiefblau weiter draußen; **Hafen** dunkel und trüb; **Fluss** dunkelgrün
+  - **Wellen je nach Wetter**: bei Sonne sanft, bei Wind und Regen höher und dunkler, bei Sturm rau. Schwimmer und Segelboote gehen mit
+  - **Brandung**, nasser Sand mit Schaumresten, tanzendes Lichtmuster am Grund
+  - **Ringe und Schaum** beim Schwimmen und Platschen, **Kielwasser** hinter fahrenden Booten
+  - **Unter Wasser schauen**: beim Schwimmen die Kamera ganz nach unten ziehen. Blaugrünes Wasser mit Lichtstrahlen, gedämpfter Ton
+  - Neue Einstellung **Grafik → Details → „Wasser“**: Einfach / Schön / Ultra (mit echtem Spiegelbild)
 - **Oper und Lichterketten (0.80.3)**: Das Bühnenhaus der Oper ragt nicht mehr auf die Kreuzung, seine hinteren Ecken sind abgeschrägt und der Gehweg davor ist frei. Die Lichterketten in der Innenstadt hängen jetzt mit Wandhaken direkt an den Häusern
 - **Kleine Runde nach dem iPad-Test (0.80.1/0.80.2)**:
   - **Riesenrad**: Die Gondeltür und die Pforte am Podest sind jetzt **Schiebetüren**. Die Tür läuft außen um die Gondel herum, die Pforte auf einer Schiene am Geländer entlang – nichts schwingt mehr ins Geländer. Die grünen und goldenen Zierringe am Rad sind rund und geschlossen
@@ -866,6 +874,8 @@ js/explore.js       Erkundung: welche 25-m-Zellen schon gesehen wurden, Speicher
 js/fps.js           FPS-Anzeige (Bilder pro Sekunde, auf Wunsch mit Bildzeit und Prozessorzeit)
 js/ladebalken.js    Ladebildschirm: Balken, Atempausen beim Bauen, Merker für abgebrochene Starts
 js/sparsam.js       Schneller zeichnen bei gleichem Bild: Figuren, Schattenkarte, gemeinsame Eckpunkte (wichtig für iPad und iPhone)
+js/wasser.js        Wasser: Farbe, Wellen, Brandung, Ringe, Kielwasser, Spiegelbild, Blick unter Wasser
+js/wellen.js        Rechnet beim Laden Wellen und Lichtmuster (im Hintergrund: js/wellenwerker.js)
 js/nachtlicht.js    Nachtlicht: Lichtkarte für alle Materialien, Spiegelstreifen auf nasser Straße, Lichtschein und Lichtkegel
 js/sicht.js         Verdecktes weglassen: blendet vor jedem Bild aus, was man nicht sieht, und danach wieder ein
 js/horizont.js      Häuser, Hallen und Container als Sichtblocker: 2048 Strahlen rund um die Kamera

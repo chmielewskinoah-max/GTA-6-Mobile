@@ -381,7 +381,7 @@ export class Weather {
       if (d.lengthSq() < 200 * 200) this.camV.lerp(d, Math.min(1, dt * 6)); else this.camV.set(0, 0, 0);
     }
     this.lastCam.copy(cam);
-    f.visible = fall > 0.02 && !home;
+    f.visible = fall > 0.02 && !home && !this.world.wasser?.unter;
     if (!f.visible) return;
     const S = this.snow;
     const U = this.u;

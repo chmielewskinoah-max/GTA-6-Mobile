@@ -70,7 +70,7 @@ import { abbruch, breathe, fuelle, geladen, merke, schritt } from './ladebalken.
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.80.3 · Nachtstimmung';
+const VERSION = '0.81.0 · Neues Wasser';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}${abbruch ? ` · Neustart nach Abbruch bei ${Math.round(abbruch.p * 100)} %` : ''}`;
 
@@ -243,6 +243,7 @@ settings.watch('shadows', (v) => gfx.setShadows(v));
 settings.watch('detail', (v) => gfx.setDetail(v));
 settings.watch('effects', (v) => gfx.setEffects(v));
 settings.watch('nachtlicht', (v) => gfx.setNachtlicht(v));
+settings.watch('wasser', (v) => world.wasser.setStufe(v));
 settings.watch('groundCover', (v) => gfx.setGroundCover(v));
 settings.watch('verdeckt', (v) => { world.sicht.an = v === 'on'; world.instPools.force = true; });
 settings.watch('frameCap', (v) => gfx.setFrameCap(v === '30' ? 30 : v === '60' ? 60 : 0));
@@ -406,6 +407,7 @@ const hafenLeben = new HafenLeben({ scene, renderer, world, npcs, player, camera
 const stegLeben = new StegLeben({ scene, renderer, world, npcs, player, camera, dayNight, dots, ambience, fx, carCtl, traffic, rad: world.liveSpots.sights.radTeile().rad });
 // Wetter: ein Teilchenfeld für Regen und Schnee, dazu Himmel, Dunst, nasse Straßen, Blitze
 const weather = new Weather({ scene, world, camera, dayNight, player, nature, ambience, traffic, npcs, carCtl, fx });
+world.wasser.himmel = dayNight.sky; world.wasser.quelle = () => ({ wind: weather.now.wind, tag: dayNight, ort: player.position });
 {
   let first = true;
   settings.watch('weather', (v) => { weather.setMode(v, first); first = false; });
@@ -474,8 +476,9 @@ apartment.news = () => messages.news();
   const v = world.ski?.view;
   if (v) SPOTS.viewpoint = { x: v.cx, z: v.cz, name: 'Aussichtspunkt' };
 }
-player.onSplash = carCtl.onSplash = (x, y, z, k) => fx.splash(x, y, z, k);
-player.onStroke = (x, y, z, k, vx, vz) => fx.stroke(x, y, z, k, vx, vz);
+player.onSplash = carCtl.onSplash = (x, y, z, k) => { fx.splash(x, y, z, k); world.wasser.stoss(x, z, 0.5 + 0.5 * k, 0.12 + 0.08 * k, Math.min(1, 0.6 + k * 0.3)); };
+player.onStroke = (x, y, z, k, vx, vz) => { fx.stroke(x, y, z, k, vx, vz); world.wasser.stoss(x, z, 0.4, 0.05 + 0.05 * k, 0.45 + 0.3 * k); };
+player.onGlide = (x, z, v) => world.wasser.stoss(x, z, 0.5, 0.006 + 0.012 * v, 0.1 * v);
 carCtl.onDrown = () => survival.flash('🌊 Dein Auto ist abgesoffen – ab ans Ufer oder zur nächsten Leiter!', 4);
 traffic.damage.onExplode = (c) => {
   const p = player.position;
@@ -951,6 +954,7 @@ function frame(now) {
   } else {
     tpCam.frei = false;
     // auf der Leiter schwenkt die Kamera hinter die Figur
+    tpCam.schwimmt = player.swimming && !player.reachFor;
     if (player.ladder) tpCam.update(dt, survival.focus(), player.heading, 0, 0.7);
     else tpCam.update(dt, survival.focus());
     boarding.updateCamera(dt); // Ein-/Aussteigen am Jet

@@ -198,7 +198,10 @@ export class SightsLive {
         if (b.drift) { const a = (t * (1.1 / (b.drift + 4))) + i * 2.1; x += Math.cos(a) * b.drift; z += Math.sin(a) * b.drift; rot = -a - Math.PI / 2; } // fährt langsam im Kreis
         b.nx = x; b.nz = z; // Ziel für die Fernrohre
         _e.set(Math.sin(t * 0.9 + i * 1.7) * f.bob * 0.6, rot, Math.sin(t * 0.7 + i) * f.bob * 0.35, 'YXZ');
-        f.im.setMatrixAt(i, _m.compose(_p.set(x, SEA + Math.sin(t * 1.1 + i * 2.3) * f.bob, z), _q.setFromEuler(_e), _s.setScalar(1)));
+        // draußen auf See: mit den Wellen heben und neigen; fahrende Boote ziehen Kielwasser
+        let hub = 0;
+        if (this.wasser && x > 556 && d < 320) { const w = this.wasser; hub = w.welle(x, z) * 0.85; const a = w.welle(x + 2.2, z); const c = w.welle(x, z + 2.2); _e.z = Math.atan2(a - hub, 3) * Math.cos(rot) - Math.atan2(c - hub, 3) * Math.sin(rot) + _e.z; _e.x += Math.atan2(c - hub, 3) * Math.cos(rot) * -0.6; if (b.drift && f.bob > 0.1 && Math.hypot(cam.x - x, cam.z - z) < 170) { const a2 = (t * (1.1 / (b.drift + 4))) + i * 2.1; const v = (1.1 * b.drift) / (b.drift + 4); w.boot(x, z, -Math.sin(a2) * v, Math.cos(a2) * v); } }
+        f.im.setMatrixAt(i, _m.compose(_p.set(x, SEA + hub + Math.sin(t * 1.1 + i * 2.3) * f.bob, z), _q.setFromEuler(_e), _s.setScalar(1)));
       });
       f.im.instanceMatrix.needsUpdate = true;
     }

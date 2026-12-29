@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { imNebel, alsBoden, RAND } from './nebellicht.js';
 import { Nachtlicht, LICHT } from './nachtlicht.js';
+import { Wasser, strand } from './wasser.js';
 import { Sicht } from './sicht.js';
 import { Portionen } from './portionen.js';
 import { wetSurface } from './wet.js';
@@ -390,6 +391,7 @@ export async function buildWorld(scene, renderer, weiter = async () => {}) {
         diffuseColor *= mix( texture2D( map, vMapUv ), tFar, 0.3 + 0.55 * smoothstep( 30.0, 220.0, length( vViewPosition ) ) );`);
     };
     terrainMat.customProgramCacheKey = () => 'terrain2';
+    strand(terrainMat);
     const terrain = new Terrain(scene, terrainMat, {
       heightFn,
       colorFn,
@@ -505,7 +507,10 @@ export async function buildWorld(scene, renderer, weiter = async () => {}) {
   palmSpots.push(...street.palms);
   lampSpots.push(...street.lamps);
   // Uhren, Brunnen, Riesenrad, Boote
+  const wasser = new Wasser({ renderer, scene, hoehe: (x, z) => outer.terrain.heightFn(x, z), flach: outer.city.waterGeo });
+  wasser.sicht = sicht; wasser.pegel = waterLevelAt; wasser.innen = () => rooms.inside?.detached || rooms.sealed; wasser.boden = outer.terrain.mat ?? outer.terrain.material;
   const sightsLive = new SightsLive({ scene, renderer, live: outer.city.houses.live, nightLights });
+  sightsLive.wasser = wasser;
 
   await weiter(0.9);
   // zusammengeführte Gebäude-Meshes
@@ -1432,7 +1437,7 @@ export async function buildWorld(scene, renderer, weiter = async () => {}) {
   function update(dt, cam) {
     outer.update(dt, cam);
     sightsLive.update(dt, cam, nightLights.hour ?? 12, nightLights.night ?? 0);
-    if (city) city.waterMat.userData.time.value = (city.waterMat.userData.time.value + dt) % 3600;
+    if (wasser?.quelle) wasser.update(dt, wasser.quelle());
     rooms.update(dt, cam, dt === 0);
     terrain.update(cam, viewDist + BODEN_VOR, 2);
     groundCover.update(dt, cam);
@@ -1471,6 +1476,7 @@ export async function buildWorld(scene, renderer, weiter = async () => {}) {
     groundHeightAt,
     waterDepthAt,
     waterLevelAt,
+    waveAt: (x, z) => (wasser ? wasser.welle(x, z) : 0),
     snowAt,
     /** Präparierte Piste: 1 = mitten drauf, 0 = daneben (Skifahren). */
     pisteAt: (x, z) => (x < -1780 ? pisteMask(x, z) : 0),
@@ -1509,6 +1515,7 @@ export async function buildWorld(scene, renderer, weiter = async () => {}) {
     instPools,
     /** direkt vor bzw. nach dem Zeichnen aufrufen; gibt den engen Sichtkegel zurück (Blick aus einem Raum) oder null */
     preRender(cam) {
+      wasser?.vor(cam);
       sightsLive.boote.bild(cam); // vor rooms: das blendet drinnen wieder aus
       nachtlicht.zeigen();
       const narrow = rooms.preRender(cam);
@@ -1520,8 +1527,9 @@ export async function buildWorld(scene, renderer, weiter = async () => {}) {
       return narrow;
     },
     cityGuard: outer.city.guard, // Fassadenbilder nach einem Grafik-Neustart (city/facade.js)
-    postRender() { sicht.nach(); rooms.postRender(); nachtlicht.nach(); },
+    postRender() { wasser?.nach(); sicht.nach(); rooms.postRender(); nachtlicht.nach(); },
     nachtlicht,
+    get wasser() { return wasser; },
     sicht,
     setViewDistance,
     setDetail,

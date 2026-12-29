@@ -27,10 +27,10 @@ export const GROUND_COVER = { off: 0, near: 55, far: 95 };
 
 // Voreinstellungen (Kantenglättung und Bildrate bleiben, wie sie sind)
 export const PRESETS = {
-  low: { renderScale: 60, shadows: 'off', detail: 'low', effects: 'low', groundCover: 'off', nachtlicht: 'off', viewDistance: 300, trafficDensity: 20, npcDensity: 20 },
-  mid: { renderScale: 80, shadows: 'low', detail: 'mid', effects: 'low', groundCover: 'off', nachtlicht: 'on', viewDistance: 450, trafficDensity: 35, npcDensity: 35 },
-  high: { renderScale: 100, shadows: 'high', detail: 'high', effects: 'high', groundCover: 'off', nachtlicht: 'on', viewDistance: 600, trafficDensity: 50, npcDensity: 50 },
-  ultra: { renderScale: 100, shadows: 'ultra', detail: 'ultra', effects: 'high', groundCover: 'far', nachtlicht: 'ultra', viewDistance: 1000, trafficDensity: 50, npcDensity: 50 },
+  low: { renderScale: 60, shadows: 'off', detail: 'low', effects: 'low', groundCover: 'off', nachtlicht: 'off', wasser: 'low', viewDistance: 300, trafficDensity: 20, npcDensity: 20 },
+  mid: { renderScale: 80, shadows: 'low', detail: 'mid', effects: 'low', groundCover: 'off', nachtlicht: 'on', wasser: 'on', viewDistance: 450, trafficDensity: 35, npcDensity: 35 },
+  high: { renderScale: 100, shadows: 'high', detail: 'high', effects: 'high', groundCover: 'off', nachtlicht: 'on', wasser: 'on', viewDistance: 600, trafficDensity: 50, npcDensity: 50 },
+  ultra: { renderScale: 100, shadows: 'ultra', detail: 'ultra', effects: 'high', groundCover: 'far', nachtlicht: 'ultra', wasser: 'ultra', viewDistance: 1000, trafficDensity: 50, npcDensity: 50 },
 };
 
 // iPads mit der Anzeige „Mehr Fläche“ melden mehr Bildpunkte, als das Display hat (3180 statt 2752 beim 13-Zoll-iPad),

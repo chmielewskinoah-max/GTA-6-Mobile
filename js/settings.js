@@ -237,6 +237,19 @@ export const SETTINGS = [
     perf: { impact: 2, load: 'GPU', text: 'Kostet nur bei Dämmerung und Nacht etwas. Gemessen in der Stadt bei Nacht und Regen gegenüber „Aus“: „Schön“ ≈ +20 % Grafikzeit, „Ultra“ ≈ +35 % (feinere Schatten im Laternenlicht). Prozessor unter 0,1 ms je Bild.' },
   },
   {
+    id: 'wasser',
+    label: 'Wasser',
+    hint: 'Meer, Hafen und Fluss. Einfach: ruhige Wellen und klare Farbe. Schön: Wellengang je nach Wetter, Brandung, Lichtmuster am Grund, Ringe und Kielwasser. Ultra: dazu das echte Spiegelbild der Umgebung und feinere Wellen.',
+    type: 'choice',
+    options: [
+      { value: 'low', label: 'Einfach' },
+      { value: 'on', label: 'Schön' },
+      { value: 'ultra', label: 'Ultra' },
+    ],
+    default: 'on',
+    perf: { impact: 2, load: 'GPU', text: 'Kostet nur, wenn Wasser im Bild ist (in der Stadt fast nichts). Gemessen am Strand und im Hafen: „Schön“ ≈ +15 bis 25 % Grafikzeit gegenüber „Einfach“, „Ultra“ ≈ +30 bis 50 %. Das Spiegelbild wird nur jedes zweite Bild erneuert.' },
+  },
+  {
     id: 'verdeckt',
     label: 'Verdecktes weglassen',
     hint: 'Was ganz hinter Häusern steckt, wird nicht gezeichnet. Am Bild ändert sich dadurch nichts. Zum Vergleichen ausschalten und auf den FPS-Zähler schauen.',
@@ -406,6 +419,7 @@ export class Settings {
       }
       // neu in 0.80: passend zur gewählten Voreinstellung beginnen (erkennbar am Detailgrad)
       if (saved.nachtlicht === undefined) this.values.nachtlicht = { low: 'off', ultra: 'ultra' }[saved.detail] || 'on';
+      if (saved.wasser === undefined) this.values.wasser = { low: 'low', ultra: 'ultra' }[saved.detail] || 'on';
       // „Zufällig“ gibt es nicht mehr: an seine Stelle ist der Spawnpunkt getreten
       if (this.values.respawn === 'random') this.values.respawn = 'spawn';
     } catch {

@@ -563,7 +563,8 @@ export class Ambience {
     set(G.sea.gain, L.SEA * this.nass * (0.75 + 0.5 * this.gust + W.storm), 0.9);
     // Hafen: 1 auf den Kais, 0 ab gut 150 m
     const hafen = home ? 0 : clamp(1.25 - Math.hypot(Math.max(560 - c.x, 0, c.x - 712), Math.max(300 - c.z, 0, c.z - 506)) / 120) * clamp(1 - (c.y - 40) / 90);
-    set(G.muffle.frequency, room ? 620 : 19000, 0.12);
+    const nass = this.world.wasser?.unter; set(G.muffle.frequency, nass ? 340 : room ? 620 : 19000, 0.12);
+    if (this.audio.dumpf) set(this.audio.dumpf.frequency, nass ? 420 : 20000, 0.1);
     set(G.outdoor.gain, room ? (home ? 0.4 : 0.55) : 1, 0.12);
 
     // ---- Quellen in der Nähe

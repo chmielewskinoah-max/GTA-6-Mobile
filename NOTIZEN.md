@@ -1212,6 +1212,17 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - `city/sights.js`: Das Bühnenhaus der Oper ist ein Sechseck (hintere Ecken schräg). Die Ecke bei (84, -166) lag vorher auf der Kreuzung.
 - `festive.js`: Die Enden der Girlanden kommen aus `world.raycast` quer zur Straße (vorher ein grobes Dachraster mit 1,2 m Abzug). Wandhaken als eigenes Netz `D.city[2]`, Punkte in `festive.haken` (76 Stück).
 
+## 0.81.0: Neues Wasser
+
+- `wellen.js` rechnet beim Laden (Hintergrundprozess `wellenwerker.js`) einen Wellenstapel und das Lichtmuster. `Kacheln` in `wasser.js` macht daraus je Bild 2 bis 4 kleine Texturen; das Wasser liest nur diese.
+- Farbe entsteht in allen Materialien (`opaque_fragment`): Was unter dem Pegel liegt, verliert Rot und Grün auf dem Weg zum Auge. Karte `uWK` (4 m): Bodenhöhe, Seegang, Hafen, Fluss.
+- `wasser.welle(x, z)` (auch `world.waveAt`) ist dieselbe Formel in JS, ≈ 2 µs. **Wer den Shader ändert, muss sie mitändern.** Auf „Einfach“ immer 0.
+- `wasser.stoss(x, z, r, kraft, schaum)` = Ringe; `wasser.boot(x, z, vx, vz)` je Bild = Kielwasser (die vier nächsten). Für fahrbare Boote und Jetskis gedacht.
+- `vor(cam)` prüft mit Kästen und Verdeckung, ob Wasser im Bild ist; sonst wird nichts gerechnet. Spiegelbild (Ultra) nur jedes zweite Bild und nur mit ausgewählten Gegenständen (`Spiegel.auswahl`).
+- Unter Wasser: `wasser.unter`; Himmel und Dunst werden in `nach()` zurückgestellt. Die Kamera springt über die Oberfläche hinweg (`camera.js`, `taucht`), sie steht nie genau darin.
+- Gemessen im Software-Zeichner (ms je Bild, alt → Einfach / Schön / Ultra): Strand 260–303 → 334 / 390 / 470; Hafen 302–347 → 330 / 350 / 440; Stadt 255 → 222 / 233 / 249. Die Werte schwanken um etwa 10 %.
+- `werkzeug/wasser/schaum.py` erzeugt `img/schaum.webp`.
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

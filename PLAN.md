@@ -39,7 +39,7 @@ Entschieden: gemischte Farben, Stärke deutlich, nachts etwas öfter Regen. Die 
 | Eine Ausgehstraße mit vielen Leuchtschildern (erfundene Namen)? | ja, eine einzige Straße |
 | Soll es nachts öfter regnen? | etwas öfter |
 
-### 3. Neues Wasser (Version 0.81, wenn morgen noch Kontingent da ist)
+### 3. Neues Wasser (Version 0.81) – fertig, wartet auf deinen Test
 
 - Strand: helles Türkis im Flachen, kräftiges Blau weiter draußen, Glitzern, kleine Wellen, Schaum am Ufer
 - Hafen: dunkles Grün-Grau, fast undurchsichtig, bei Nacht und Regen düsterer, mit weichem Übergang zum Strand (schon entschieden)

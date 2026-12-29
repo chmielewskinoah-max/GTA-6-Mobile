@@ -74,7 +74,7 @@ export class ThirdPersonCamera {
     if (dx || dy) this.idle = 0;
     this.yaw -= dx;
     // unter der Grenze (nach dem Zielen) darf es nur zurück nach oben gehen
-    this.pitch = THREE.MathUtils.clamp(this.pitch + dy, Math.min(this.pitchMin, this.pitch), PITCH_MAX);
+    this.pitch = THREE.MathUtils.clamp(this.pitch + dy, Math.min(this.pitchMin - (this.schwimmt ? 0.4 : 0), this.pitch), PITCH_MAX);
   }
 
   /** Vorwärts- und Rechtsvektor der Kamera auf der Bodenebene. */
@@ -109,7 +109,8 @@ export class ThirdPersonCamera {
     }
 
     // nach dem Zielen weich zurück in den normalen Bereich
-    if (this.pitch < this.pitchMin) this.pitch += (this.pitchMin - this.pitch) * (1 - Math.exp(-dt * 5));
+    const pMin = this.pitchMin - (this.schwimmt ? 0.4 : 0); // beim Schwimmen darf die Kamera abtauchen
+    if (this.pitch < pMin) this.pitch += (pMin - this.pitch) * (1 - Math.exp(-dt * 5));
 
     const desiredX = focus.x;
     let desiredY = focus.y + this.mode.height + 0.12 * this.aim; // beim Zielen etwas höher: Waffe über der Schulter sichtbar
@@ -172,7 +173,12 @@ export class ThirdPersonCamera {
     this.world.pushCamera(cam.position, CAM_RADIUS);
     let minY = this.world.groundHeightAt(cam.position.x, cam.position.z, cam.position.y) + 0.25;
     const wl = this.world.waterLevelAt?.(cam.position.x, cam.position.z) ?? null;
-    if (wl !== null && minY < wl + 0.3) minY = wl + 0.3; // nicht unter Wasser
+    if (wl !== null && minY < wl + 0.3) {
+      // Wasser: darüber bleiben. Wer schwimmt und die Kamera weit genug senkt, schaut unter die Oberfläche (nie genau dazwischen)
+      const o = wl + (this.world.waveAt?.(cam.position.x, cam.position.z) || 0);
+      this.taucht = !!this.schwimmt && minY < o - 0.6 && cam.position.y < o + (this.taucht ? 0.1 : -0.1);
+      if (this.taucht) cam.position.y = Math.max(minY, Math.min(cam.position.y, o - 0.4)); else minY = Math.max(minY, o + 0.3);
+    } else this.taucht = false;
     if (cam.position.y < minY) cam.position.y = minY;
     // nicht durch Brückenunterseiten und Zimmerdecken nach oben
     let ceil = Infinity;
