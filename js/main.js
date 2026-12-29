@@ -57,6 +57,7 @@ import { Scenes } from './scenes.js';
 import { HafenLeben } from './hafenleben.js';
 import { StegLeben } from './stegleben.js';
 import { Fernrohr } from './fernrohr.js';
+import { Drehkran } from './drehkran.js';
 import { Apartment } from './apartment.js';
 import { Outfits, loadLook } from './outfits.js';
 import { Stats } from './stats.js';
@@ -70,7 +71,7 @@ import { abbruch, breathe, fuelle, geladen, merke, schritt } from './ladebalken.
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.81.1 · Neues Wasser';
+const VERSION = '0.82.0 · Alter Drehkran';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}${abbruch ? ` · Neustart nach Abbruch bei ${Math.round(abbruch.p * 100)} %` : ''}`;
 
@@ -168,6 +169,8 @@ const radFahrt = new RadFahrt({ ...world.liveSpots.sights.radTeile(), haltung: l
 carCtl.rad = radFahrt;
 const fernrohr = new Fernrohr({ plaetze: world.liveSpots.steg.fernrohre, tpCam, boote: world.liveSpots.sights.live.boats.filter((b) => b.kind === 'segel') }); // Fernrohre auf der Seebrücke
 carCtl.fernrohr = fernrohr;
+const drehkran = new Drehkran({ scene, world, ...world.liveSpots.drehkran, haltung: liftRider, tpCam }); // Türen und Fahrerstuhl am alten Drehkran
+carCtl.drehkran = drehkran;
 // Skifahren: eigene Physik (skiing.js), Steuerung mit LINKS/RECHTS-Buttons und Gesten (skicontrols.js)
 const skiControls = new SkiControls({ controls, holdSteer: SKI.HOLD_STEER });
 const skiing = new Skiing({ world, player, tpCam, traffic, input: skiControls });
@@ -351,6 +354,8 @@ const SNACKS = {
 };
 carCtl.onInteract = (id) => {
   if (id.startsWith('fernrohr:')) return carCtl.enterFernrohr(+id.slice(9));
+  if (id.startsWith('kran:tuer:')) return drehkran.schalte(id);
+  if (id === 'kran:stuhl') return carCtl.enterKran();
   if (id === 'coffee' || id === 'home:coffee') stats.count('coffee');
   if (SNACKS[id] || id === 'home:coffee' || id === 'home:fridge') player.happy(5); // schmeckt
   else if (id === 'home:sleep') stats.count('sleeps');
@@ -375,7 +380,7 @@ const outfits = new Outfits(player);
 const apartment = new Apartment({ renderer, scene, camera, world, player, tpCam, dayNight, traffic, survival, fader });
 const ambience = new Ambience({ audio: engineAudio, world, traffic, dayNight, player, camera, carCtl });
 radFahrt.hint = (t) => survival.flash(t, 3.2);
-radFahrt.sound = (name) => ambience.event(name);
+radFahrt.sound = drehkran.sound = (name) => ambience.event(name);
 const boarding = new Boarding({ carCtl, player, world, planes, tpCam, camera, fader, sound: (name) => ambience.event(name) });
 carCtl.boarding = boarding;
 breakables.onKlang = (art, x, y, z, v) => ambience.laut(art, x, y, z, 120, v);
@@ -899,7 +904,7 @@ function frame(now) {
 
   // in Gebäuden rückt die Kamera näher heran (zu Fuß enger als im Auto)
   const roomDist = world.interiorAt(player.position.x, player.position.z, player.position.y);
-  tpCam.indoor = roomDist ? (carCtl.driving ? roomDist + 2.5 : roomDist) : 0;
+  tpCam.indoor = roomDist && !drehkran.weit ? (carCtl.driving ? roomDist + 2.5 : roomDist) : 0;
   // Raumlicht für Figuren (sonst wären sie nachts in hellen Räumen fast schwarz)
   const roomT = apartment.inside ? apartment.roomLight : halls.active ? halls.roomLight : roomDist ? 0.1 + (dayNight.night ?? 0) * 0.4 : 0;
   roomLightV += (roomT - roomLightV) * Math.min(1, dt * 3);
@@ -974,6 +979,7 @@ function frame(now) {
   airTraffic.update(dt);
   scenes.update(dt);
   hafenLeben.update(dt);
+  drehkran.tick(dt, camera.position);
   stegLeben.update(dt);
   ambience.update(dt);
   player.face(dt, carCtl.state);
@@ -1096,4 +1102,4 @@ overlay.classList.add('ready');
 overlay.addEventListener('pointerdown', startGame, { once: true });
 
 // für Debugging / Tests
-window.__game = { hafenLeben, stegLeben, fernrohr, drawScene, studio, player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, boarding, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, halls, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls, skiFx, skiScore, updateSkiResume, skiLocker, skiMenu, strapOn, inSkiArea, fader, apartment, outfits, ambience, nature, dots, daily, airTraffic, scenes, weather, stats, messages, phone, photo, festive, preparePoints };
+window.__game = { drehkran, hafenLeben, stegLeben, fernrohr, drawScene, studio, player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, boarding, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, halls, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls, skiFx, skiScore, updateSkiResume, skiLocker, skiMenu, strapOn, inSkiArea, fader, apartment, outfits, ambience, nature, dots, daily, airTraffic, scenes, weather, stats, messages, phone, photo, festive, preparePoints };

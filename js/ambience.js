@@ -470,7 +470,10 @@ export class Ambience {
       SHOTS.noise(G, to, t, { f: 900, f2: name === 'stairDown' ? 600 : 1200, v: 0.07, len: 1.4, a: 0.12, q: 1.4, buf: 'pink' });
     } else if (name === 'stairStop') { SHOTS.noise(G, to, t, { f: 260, v: 0.3, len: 0.09, type: 'lowpass', buf: 'brown' }); SHOTS.noise(G, to, t, { f: 1700, v: 0.07, len: 0.03, q: 2 }); }
     else if (name === 'radTuer') { SHOTS.noise(G, to, t, { f: 2300, v: 0.1, len: 0.025, q: 2 }); SHOTS.noise(G, to, t + 0.04, { f: 380, f2: 520, v: 0.09, len: 0.78, q: 0.9, a: 0.12, buf: 'pink' }); SHOTS.noise(G, to, t + 0.84, { f: 900, v: 0.13, len: 0.05, q: 1.5 }); }
-    else if (name === 'tread') { SHOTS.noise(G, to, t, { f: rnd(480, 620), v: L.STEP * 0.9, len: 0.06, q: 1.4 }); SHOTS.tone(G, to, t, { f: rnd(150, 180), f2: 95, v: L.STEP * 0.5, len: 0.08 }); }
+    else if (name === 'stahltuerAuf' || name === 'stahltuerZu') { // Drehkran: Klinke, quietschende Bänder, am Ende das Blech
+      SHOTS.noise(G, to, t, { f: 1900, v: 0.14, len: 0.03, q: 2 }); SHOTS.tone(G, to, t + 0.1, { f: name === 'stahltuerAuf' ? 420 : 560, f2: name === 'stahltuerAuf' ? 610 : 380, v: 0.018, len: 0.6, r: 0.2, type: 'sawtooth' });
+      SHOTS.noise(G, to, t + 0.06, { f: 700, f2: 420, v: 0.05, len: 0.8, q: 1.2, a: 0.1, buf: 'pink' }); const e = t + 0.88; SHOTS.noise(G, to, e, { f: 240, v: name === 'stahltuerZu' ? 0.34 : 0.16, len: 0.16, type: 'lowpass', buf: 'brown' }); SHOTS.noise(G, to, e, { f: 1250, v: 0.09, len: 0.06, q: 1.6 });
+    } else if (name === 'tread') { SHOTS.noise(G, to, t, { f: rnd(480, 620), v: L.STEP * 0.9, len: 0.06, q: 1.4 }); SHOTS.tone(G, to, t, { f: rnd(150, 180), f2: 95, v: L.STEP * 0.5, len: 0.08 }); }
     // ---- Werkstatt (halls.js)
     else if (name === 'wrench' || name === 'wrenchFar') { // Schlagschrauber: Rattern mit Druckluft
       const v = name === 'wrench' ? 1 : 0.12;

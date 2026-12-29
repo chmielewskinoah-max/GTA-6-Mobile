@@ -12,8 +12,10 @@ export const SPROSSE = 0.3;
 export const OBEN = 2;              // hier ist man oben ausgestiegen
 export const ABSTAND = 0.4;         // Körper vor den Sprossen
 export const BREIT = 0.23;          // halbe Breite der Leiter
-export const GRIFF = 0.95;          // so hoch ragen die Handläufe über die Oberkante
-const STEHT = 0.64;                 // so weit hinter der Kante steht man oben
+export const GRIFF = 0.65;          // so hoch ragen die Handläufe über die Oberkante
+/** so weit reichen die Handläufe hinter die Sprossen (tief = Abstand der Sprossen zur Mauer) */
+export const buegel = (tief) => Math.max(0.4, tief + 0.12);
+const STEHT = 0.89;                 // so weit hinter den Sprossen steht man oben (hinter dem Bügel)
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const mix = (a, b, t) => a + (b - a) * t;
@@ -87,7 +89,7 @@ export class Klettern {
 
     // ---- Füße
     const spot = (r, o) => { // Fläche für Sprosse r (über 0: Boden hinter der Kante)
-      if (r <= 0) { o.y = r * SPROSSE + 0.012; o.z = -ballen + 0.012; } else { o.y = 0; o.z = r === 1 ? 0.27 : STEHT - 0.02 + (r > 2 ? 0.04 : -0.06); }
+      if (r <= 0) { o.y = r * SPROSSE + 0.012; o.z = -ballen + 0.012; } else { o.y = 0; o.z = r === 1 ? 0.3 : STEHT - 0.02 + (r > 2 ? 0.04 : -0.06); }
       return o;
     };
     const p0 = {}; const p1 = {};
@@ -125,7 +127,7 @@ export class Klettern {
     rig.hips.rotation.set(0, 0, 0);
     const r = e >= 1 ? 1 : 1 - Math.exp(-12 * dt);
     const set = (o, x, y, z) => o.rotation.set(mix(o.rotation.x, x, r), mix(o.rotation.y, y, r), mix(o.rotation.z, z, r));
-    set(rig.upper, mix(0.1, 0.16 * Math.sin(Math.PI * out), out), mix(-0.13 * tw, 0, out), mix(0.04 * tw, 0, out));
+    set(rig.upper, mix(0.1, 0.12, out) + 0.42 * Math.sin(Math.PI * clamp((u + 1.7) / 2.9, 0, 1)), mix(-0.13 * tw, 0, out), mix(0.04 * tw, 0, out));
     // Blick nach oben, beim Runterklettern über die Schulter nach unten
     set(rig.head, mix(-0.16 - 0.24 * Math.max(0, this.dir) + 0.62 * Math.max(0, -this.dir), 0, out), mix(0.1 * tw + 0.42 * Math.max(0, -this.dir), 0, out), 0);
 
@@ -165,7 +167,7 @@ export class Klettern {
       const x = sg * mix(0.155, BREIT, rail);
       // beim Aussteigen gleiten die Hände an den Handläufen herunter und lassen los
       y = mix(y, GRIFF - 0.12, soft(out * 1.4));
-      z += 0.02 * rail;
+      z = mix(z, clamp(root.z + 0.1, 0.02, 0.34), rail);   // … und wandern auf dem Bügel mit nach hinten
       _t.set(x, y - root.y, z - root.z).sub(rig.hips.position).applyQuaternion(_q2).sub(rig.upper.position);
       // Hand: über der Sprosse (Handfläche zur Mauer) bzw. seitlich am Handlauf
       _a.set(-sg * (1 - rail), rail, 0).normalize();
@@ -174,11 +176,12 @@ export class Klettern {
       _q.setFromRotationMatrix(_m.makeBasis(_a, _f, _x.crossVectors(_a, _f))).premultiply(_q2);
       if (F.w > 0.01 && e < 1) { G.p.lerpVectors(F.p, _t, e); G.q.slerpQuaternions(F.q, _q, e); } else { G.p.copy(_t); G.q.copy(_q); }
       G.pole.set(sg * mix(0.42, 0.5, rail), -0.95, -0.3).normalize();
-      const los = 1 - soft((u - 0.1) / 1.0);    // oben loslassen
+      const los = 1 - soft((u + 0.1) / 0.8);    // oben loslassen
       G.w = Math.max(F.w * (1 - e), e) * los;
       G.faust = (t > 0.12 && t < 0.86 ? 0.35 : 1) * los;
-      arm.shoulder.rotation.set(mix(-1.9, 0.03, out), 0, sg * 0.1);
-      arm.elbow.rotation.set(mix(-1.1, -0.24, out), 0, 0);
+      const h2 = soft((u + 1.2) / 1.2);         // losgelassen hängen sie schon neben dem Körper
+      arm.shoulder.rotation.set(mix(-1.9, 0.1, h2), 0, sg * 0.12);
+      arm.elbow.rotation.set(mix(-1.1, -0.35, h2), 0, 0);
     }
   }
 }

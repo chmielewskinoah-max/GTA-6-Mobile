@@ -1988,6 +1988,10 @@ body.in-lift.lift-ctl .lift-btn { animation: lift-in .35s ease-out; }
 .lift-skip { right: calc(120px * var(--ui) + env(safe-area-inset-right)); width: calc(118px * var(--ui)); }
 .lift-cam { right: calc(254px * var(--ui) + env(safe-area-inset-right)); width: calc(84px * var(--ui)); display: none; }
 body.in-rad .lift-cam { display: flex; }
+/* Fahrerstuhl im Drehkran: nur die Ansicht */
+body.in-lift.in-kran #lift-ui { display: block; }
+body.in-kran .lift-speed, body.in-kran .lift-skip { display: none; }
+body.in-kran .lift-cam { display: flex; right: calc(24px * var(--ui) + env(safe-area-inset-right)); }
 /* Riesenrad: steht es unten, bleibt neben „Aussteigen“ nur die Ansicht */
 body.dying #lift-ui { display: none; }
 

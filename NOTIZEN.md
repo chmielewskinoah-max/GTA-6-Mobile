@@ -1228,6 +1228,15 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - `traffic.js`: `SPEED_DISPLAY` (1,5) ist der **innere** Tachowert und gehört zur Fahrphysik (`perf.vmax`, Launch Control, Gänge). Angezeigt wird immer mit `ANZEIGE` (m/s → km/h) oder innerer Wert × `TACHO` (0,5). Neue Anzeigen bitte genauso.
 - `stats.js` speichert Rekorde weiter im inneren Wert; erst `fmtV` halbiert. Alte Spielstände und Erfolge bleiben dadurch gültig.
 
+## 0.82.0: Alter Drehkran, Leiterbügel, Gras
+
+- `city/altkran.js` baut alles, was stehen bleibt: Portal, Turm (Treppe in fünf Läufen innen an den Wänden), Galerie, Drehkranz mit offenem Rohr (`RL` = 0,86 m) und die Mittelleiter. Der drehbare Teil benutzt nur `p(u, v, h)` (u = zum Ausleger, v = quer) und `dir`.
+- `city/kranaufbau.js` baut Maschinenhaus und Kabine (Maße in `HAUS` und `KABINE`). Es liefert `live.drehkran` mit Lage, Maßen und den losen Türblättern.
+- `drehkran.js` bewegt Türen und Stuhl. Der Stuhl hat die `fahrt`-Schnittstelle wie Riesenrad und Fernrohr; `weit` = Ansicht von außen, dann gilt der enge Kameraabstand der Kabine nicht.
+- **Für die Mission:** Motor, Stromerzeuger und Schaltschrank stehen still, die Anzeigen auf 0, der Hauptschalter auf „AUS“. Zum Drehen müssen `buildAufbau`, Plattform und Ausleger mit `B.lose` als eigene Gruppe gebaut werden, dazu kommen die Hindernisse: `gh` legt sie heute fest für `dir` = 1,2 an. Luke, Leiter und Geländer der Luke bleiben stehen; bis 1,5 m um die Achse ist in jeder Stellung Platz.
+- Leiterbügel: `buegel(tief)` in `klettern.js` ist die gemeinsame Tiefe für Aussehen und Handbewegung, `GRIFF` die Höhe. Der Kasten zwischen den Bügeln trägt `frei: true`: hält auf, trägt aber niemanden.
+- Gras und Büsche (Ultra) prüfen jetzt `stegAt` und `supportAt`, wachsen also durch keinen festen Boden.
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

@@ -29,7 +29,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Weite Asphaltflächen** (seit 0.65.0) mit Fahrspuren, Pfeilen, Parkplätzen, Lkw-Warteplätzen und Sperrflächen; Betonplatten nur noch an der Kaikante und auf den Piers
   - **Weiche Übergänge** (seit 0.65.0): Grünstreifen mit Bäumen zur Hafenstraße, breite Zufahrt vom Südring zum Terminal, im Süden ausgefranster Asphalt, Schotter, Dünen mit Gras, große Steine am Wasser und ein Strandweg, den man auch mit dem Auto fahren kann
   - **Zufahrt von der Strandpromenade** (seit 0.68.0): neues Stück Kai an der Nordwestecke mit breiter Straße, Mittelstreifen, Haltelinie, Grünstreifen, Schild „Möwenkai“, Besucherparkplätzen, Bänken und Fahrrädern
-  - **Alter Drehkran** (seit 0.66.0) auf dem Mittelpier, das Wahrzeichen des Hafens: unter seinem Portal fahren die Autos hindurch, über Treppen im Gitterturm geht es zur Galerie in 17 m Höhe und über eine Leiter bis zum Maschinenhaus. Daneben Stückgut: Kisten, Rohre, Stahlrollen, Holz, Fässer
+  - **Alter Drehkran** (seit 0.66.0) auf dem Mittelpier, das Wahrzeichen des Hafens: unter seinem Portal fahren die Autos hindurch, über Treppen im Gitterturm geht es zur Galerie in 17 m Höhe und über eine Leiter in der Drehachse zum Aufbau. **Fahrerkabine und Maschinenhaus sind begehbar** (seit 0.82.0), mit Türen zum Öffnen und einem Stuhl zum Hinsetzen. Daneben Stückgut: Kisten, Rohre, Stahlrollen, Holz, Fässer
   - **Tanklager** (seit 0.66.0) an der Einfahrt: sechs Tanks hinter einem Schutzwall, Wendeltreppe bis aufs Dach mit Steg zum Nachbartank, Pumpen, dazu eine Rohrbrücke quer durch den Containerhafen bis zu den Verladearmen an der Kante; ein Tanklaster wartet auf seinem Platz
   - **Offene Lagerhalle** (seit 0.66.0): zu Fuß und mit dem Auto durch beide Tore; Hochregale voller Paletten, Laderampe mit Auffahrt, Stapler, Büro und ein Lkw-Auflieger, in den man hineingehen kann. Nachts ist sie hell beleuchtet
   - **Zwei Containerkräne zum Hinaufgehen** (seit 0.60.0): neun Treppenläufe am Bein, Laufsteg auf 27 m Höhe bis zur Spitze über dem Wasser, Fahrerkabine mit Glasboden über dem Schiff
@@ -203,6 +203,14 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Alter Drehkran und Leitern (0.82.0)**:
+  - **Neuer Weg nach oben**: Die Treppe läuft jetzt außen im Gitterturm herum, die Mitte ist frei. Von der Galerie führt eine Leiter genau durch die Drehachse und eine runde Luke hinauf. Sie steht auch dann richtig, wenn sich der Kran später dreht. Die alte Leiter an der Seite ist weg, alle Geländer sind geschlossen
+  - **Fahrerkabine zum Hineingehen** (2,6 × 2,2 m) mit großen Scheiben, Stuhl, Steuerhebeln, Anzeigen, Funkgerät und Kleinkram. „Hinsetzen“ antippen, umsehen, Ansicht wechseln, aufstehen
+  - **Maschinenhaus zum Hineingehen**, innen so groß wie außen und ohne Laden: Motor, Getriebe und Seiltrommel, kleiner Stromerzeuger, Schaltschrank, Werkbank mit Schraubendrehern und Steckschlüsseln, rostige Zahnräder
+  - **Türen zum Öffnen und Schließen**, mit Geräusch
+  - Bedienen, Reparieren und Drehen kommen erst mit der Mission
+  - **Bügel an allen Leitern** nur noch etwa halb so tief und rund 65 cm hoch. Man kann nicht mehr darin stehen, hinunter geht es mit der Taste „Leiter“
+  - **Gras** wächst nicht mehr durch den Holzboden am Eingang der Seebrücke und auch sonst durch keinen festen Boden
 - **Schwimmen, Turbo, Tacho (0.81.1)**:
   - **Schwimmen etwa 25 % schneller**, Brust und Kraulen, die Züge sind passend flotter
   - **Turbopfeifen entfernt**. Das kurze „Pschhh“ beim Gaswegnehmen bleibt
@@ -696,6 +704,7 @@ Autos (Punkt 4) und Passanten (Punkt 12) wurden dabei noch einmal gewünscht.
 | Lift: im Einstieg „Einsteigen“ antippen; während der Fahrt überall wischen zum Umsehen, zwei Finger zoomen, TEMPO (1× / 2× / 4× / 8×) und ÜBERSPRINGEN unten rechts, Aussteigen automatisch | E einsteigen, Maus ziehen, Mausrad zoomen, T Tempo, N überspringen |
 | Riesenrad: oben an der Pforte „Einsteigen“ antippen; ANSICHT (außen / aus der Gondel), TEMPO (1× / 2× / 4×), ÜBERSPRINGEN; unten „Aussteigen“ oder sitzen bleiben | E ein- und aussteigen, C Ansicht, T Tempo, N überspringen |
 | Fernrohr auf der Seebrücke: „Durchschauen“ antippen, wischen zum Umsehen, zwei Finger zum Zoomen, „Fertig“ | E durchschauen und aufhören, Maus umsehen, Mausrad Zoom |
+| Alter Drehkran: „Tür öffnen“ / „Tür schließen“, im Fahrerstuhl „Hinsetzen“, wischen zum Umsehen, Ansicht wechseln, „Aufstehen“ | E, Maus umsehen, C Ansicht |
 | Flugzeug: Joystick links nicken/rollen (am Boden: Bugrad lenken), rechts Gas-Schieber, BREMSE halten, FAHRWERK, KAMERA; wischen zum Umsehen | W/S nicken, A/D rollen, Shift/R mehr Gas, Strg/Q weniger Gas, Leertaste/B Bremse, G Fahrwerk, C Kamera, E ein-/aussteigen |
 | Auto-Knopf oben rechts: eigene Fahrzeuge, Händler | V |
 | Handy-Knopf oben rechts: Nachrichten, Statistik, Erfolge, Fotos | H (Esc zurück) |
@@ -755,7 +764,8 @@ js/city/harbor.js   Hafen: Kaimauer und Hallen; ruft Boden, Ufer, Kräne, Termin
 js/city/hafenplan.js  Lageplan: Bodenbelag, Schiffsplatz, Verschiebung des Containerpiers, Tor
 js/city/hafenboden.js  Fahrspuren, Pfeile, Parkplätze, Kranschienen, Rinnen, Flicken
 js/city/suedufer.js  Ränder zum Land: Asphaltkante, Steine, Dünengras, Lattenzaun, Strandgut, Grünstreifen
-js/city/altkran.js  Alter Drehkran auf dem Mittelpier: Portal, Turm mit Treppe, Galerie, drehbarer Aufbau, Ausleger
+js/city/altkran.js  Alter Drehkran auf dem Mittelpier: Portal, Turm mit Treppe, Galerie, Mittelleiter, Drehkranz, Ausleger
+js/city/kranaufbau.js  Maschinenhaus und Fahrerkabine des Drehkrans, innen und außen
 js/city/tanklager.js  Tanks, Schutzwall, Wendeltreppe, Pumpen, Rohrbrücke, Verladearme, Tanklaster
 js/city/lagerhalle.js  Offene Lagerhalle: Wände, Dach, Regale, Laderampe, Auflieger, Büro
 js/city/stueckgut.js  Paletten, Kisten, Fässer, Holz, Rohre, Stahlrollen
@@ -852,6 +862,7 @@ js/ortsleben.js     Belebte Orte, gemeinsamer Teil: Plätze mit Uhrzeiten, Posen
 js/hafenleben.js    Leben am Hafen: Arbeitsplätze, Boote, Lichter, Geräuschquellen
 js/stegleben.js     Leben auf der Seebrücke: Buden, Café, Riesenrad, Angler, Spaziergänger, Drehorgel; Ausweichen vor Autos
 js/fahrgaeste.js    Fahrgäste in den Gondeln (feste Haltungen, je Haltung ein Zeichenaufruf)
+js/drehkran.js      Türen und Fahrerstuhl des alten Drehkrans
 js/fernrohr.js      Durch die Fernrohre schauen: Blick, Zoom, runder Ausschnitt
 js/moewen.js, stapler.js  Möwen an Hafen und Seebrücke (sitzen, picken, auffliegen); fahrender Gabelstapler mit Paletten
 js/stops.js         Bushaltestellen

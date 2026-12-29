@@ -1087,6 +1087,13 @@ export class CarController {
     this.mitfahren(this.rad, 'rad', ...this.rad.titel);
   }
 
+  /** Auf den Fahrerstuhl des alten Drehkrans (drehkran.js) */
+  enterKran() {
+    this.drehkran.start(this.player);
+    document.body.classList.add('in-kran');
+    this.mitfahren(this.drehkran, 'rad', ...this.drehkran.titel);
+  }
+
   /** An ein Fernrohr (fernrohr.js) */
   enterFernrohr(k) {
     this.fernrohr.start(k, this.player);
@@ -1144,7 +1151,7 @@ export class CarController {
     this.action = null;
     this.tpCam.setMode('foot');
     this.controls.setLookAll(false);
-    document.body.classList.remove('in-lift', 'lift-ctl', 'in-rad', 'in-fernrohr');
+    document.body.classList.remove('in-lift', 'lift-ctl', 'in-rad', 'in-fernrohr', 'in-kran');
     this.liftCtl = false; this.liftMul = 1;
     this.liftFade.style.opacity = '0';
     this.liftMulEl.textContent = '1×';

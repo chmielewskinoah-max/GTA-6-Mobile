@@ -172,7 +172,7 @@ export function hafenKit({ B, V, tone, rnd, pick, colliders }) {
 
 /** Name → [u0, v0, u1, v1] im gemeinsamen Bogen */
 export const SCHILD = {};
-const BOGEN = [2048, 1760];
+const BOGEN = [2048, 1888];
 
 const LIST = [];
 const add = (name, w, h, draw) => LIST.push({ name, w, h, draw });
@@ -217,6 +217,21 @@ for (const c of 'ABCDE') add(`z${c}`, 60, 92, (g, w, h, R) => { text(g, c, w / 2
 // Mittelpier, Lagerhalle und Tanklager
 add('altkran', 260, 56, (g, w, h, R) => { text(g, 'TRAGLAST 12 t', w / 2, h / 2 + 3, 46, '#f1ead6', w - 10); worn(g, w, h, R, 0.8); });
 add('kran3', 260, 56, (g, w, h, R) => { text(g, 'MÖWENKAI  3', w / 2, h / 2 + 3, 48, '#f1ead6', w - 8); worn(g, w, h, R, 0.9); });
+// Alter Drehkran: runde Anzeigen, Hauptschalter, Hochspannung, Schaltplan, Lasttabelle
+[['V', 'V', 0, 500, 0.02], ['A', 'A', 0, 80, 0.02], ['T', 't', 0, 14, 0.02], ['M', 'm', 6, 30, 0.42]].forEach(([k, einheit, von, bis, zeig]) => add(`skala${k}`, 112, 112, (g) => {
+  g.translate(56, 56); g.fillStyle = '#efe9d6'; g.beginPath(); g.arc(0, 0, 55, 0, 7); g.fill(); const w = (t) => Math.PI * (0.75 + 1.5 * t); g.strokeStyle = '#22262a'; g.fillStyle = '#22262a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 12px ${FONT}`;
+  for (let i = 0; i <= 20; i++) { const a = w(i / 20); const l = i % 5 ? 5 : 10; g.lineWidth = i % 5 ? 1.4 : 2.6; g.beginPath(); g.moveTo(Math.cos(a) * 48, Math.sin(a) * 48); g.lineTo(Math.cos(a) * (48 - l), Math.sin(a) * (48 - l)); g.stroke(); if (i % 5 === 0) g.fillText(String(Math.round(von + ((bis - von) * i) / 20)), Math.cos(a) * 28, Math.sin(a) * 28); }
+  g.strokeStyle = '#c2381f'; g.lineWidth = 4; g.beginPath(); g.arc(0, 0, 50, w(0.85), w(1)); g.stroke(); g.font = `700 15px ${FONT}`; g.fillText(einheit, 0, 34); const a = w(zeig); g.strokeStyle = '#c2381f'; g.lineWidth = 3; g.beginPath(); g.moveTo(-Math.cos(a) * 9, -Math.sin(a) * 9); g.lineTo(Math.cos(a) * 41, Math.sin(a) * 41); g.stroke(); g.beginPath(); g.arc(0, 0, 6, 0, 7); g.fill();
+}));
+add('kranaus', 150, 80, (g, w, h) => { plate(g, w, h, '#ece8dc', '#26292b'); text(g, 'HAUPTSCHALTER', w / 2, 24, 16, '#26292b', w - 16); text(g, 'AUS · EIN', w / 2, 53, 25, '#b23a26', w - 16); });
+add('strom', 110, 110, (g) => { g.fillStyle = '#1b1b1b'; g.beginPath(); g.moveTo(55, 6); g.lineTo(108, 100); g.lineTo(2, 100); g.fill(); g.fillStyle = '#f2c31c'; g.beginPath(); g.moveTo(55, 20); g.lineTo(96, 93); g.lineTo(14, 93); g.fill(); g.fillStyle = '#1b1b1b'; g.beginPath(); g.moveTo(60, 36); g.lineTo(42, 67); g.lineTo(54, 66); g.lineTo(48, 88); g.lineTo(69, 58); g.lineTo(57, 59); g.fill(); });
+add('kranplan', 240, 160, (g, w, h) => {
+  g.fillStyle = '#e9e2cc'; g.fillRect(0, 0, w, h); g.strokeStyle = '#33383b'; g.lineWidth = 2; g.strokeRect(6, 6, w - 12, h - 12); text(g, 'SCHALTPLAN KRAN 3', w / 2, 20, 14, '#33383b', w - 30); const b = (x, y, t) => { g.strokeRect(x, y, 46, 24); text(g, t, x + 23, y + 13, 11, '#33383b', 42); };
+  g.lineWidth = 1.6; b(18, 44, 'NETZ'); b(18, 100, 'GEN.'); b(96, 72, 'SCHALT.'); b(174, 44, 'HUB'); b(174, 100, 'DREH'); g.beginPath(); for (const y of [56, 112]) { g.moveTo(64, y); g.lineTo(80, y); g.lineTo(80, 84); g.lineTo(96, 84); g.moveTo(142, 84); g.lineTo(158, 84); g.lineTo(158, y); g.lineTo(174, y); } g.stroke(); g.strokeStyle = '#b23a26'; g.beginPath(); g.arc(80, 84, 5, 0, 7); g.moveTo(163, 84); g.arc(158, 84, 5, 0, 7); g.stroke(); text(g, 'Erst Generator, dann Hauptschalter!', w / 2, 143, 11, '#b23a26', w - 30, 700);
+});
+add('lasttafel', 240, 160, (g, w, h) => {
+  plate(g, w, h, '#ece8dc', '#26292b'); text(g, 'LASTTABELLE', w / 2, 24, 19, '#26292b', w - 24); g.strokeStyle = '#8d8a80'; g.lineWidth = 1.2; [['Ausladung', 'Last'], ['10 m', '12,0 t'], ['16 m', '8,5 t'], ['22 m', '5,5 t'], ['28 m', '3,5 t']].forEach(([a, b], i) => { const y = 47 + i * 23; const c = i ? '#26292b' : '#b23a26'; text(g, a, w * 0.3, y, 15, c, 100, 700); text(g, b, w * 0.72, y, 15, c, 90, 700); g.beginPath(); g.moveTo(18, y + 11); g.lineTo(w - 18, y + 11); g.stroke(); });
+});
 add('kiste', 116, 86, (g, w, h, R) => { g.strokeStyle = '#29231d'; g.lineWidth = 5; g.lineCap = 'round'; for (const x of [22, 46]) { g.beginPath(); g.moveTo(x, 60); g.lineTo(x, 16); g.moveTo(x - 9, 27); g.lineTo(x, 15); g.lineTo(x + 9, 27); g.stroke(); } g.beginPath(); g.moveTo(8, 72); g.lineTo(60, 72); g.stroke(); g.beginPath(); g.moveTo(74, 16); g.lineTo(104, 16); g.quadraticCurveTo(104, 40, 89, 44); g.quadraticCurveTo(74, 40, 74, 16); g.moveTo(89, 44); g.lineTo(89, 68); g.moveTo(76, 70); g.lineTo(102, 70); g.stroke(); worn(g, w, h, R, 0.9); });
 add('lager2', 420, 78, (g, w, h, R) => { text(g, 'LAGERHALLE 2', w / 2, h / 2 + 4, 76, '#fff', w - 8); worn(g, w, h, R, 0.5); });
 add('tanklager', 330, 100, (g, w, h) => { plate(g, w, h, '#1f4a78', '#f3f0e4'); text(g, 'TANKLAGER', w / 2, 38, 44, '#f3f0e4', w - 36); text(g, 'Zutritt nur mit Helm', w / 2, 74, 22, '#f2c31c', w - 40); });

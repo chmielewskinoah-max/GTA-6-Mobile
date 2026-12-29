@@ -72,5 +72,5 @@ export function buildCoast(kit) {
   // Segelboote draußen
   for (let i = 0; i < 9; i++) live.boats.push({ kind: 'segel', x: 800 + (i % 3) * 95 + rnd(-30, 30), z: -420 + i * 105 + rnd(-30, 30), rot: rnd(0, 6), drift: 40 + rnd(0, 40) });
   for (const b of live.boats) if (b.kind === 'segel' && Math.hypot(b.x - 780, b.z - PIER.z) < b.drift + 70) b.x = 780 + b.drift + 90; // Abstand zur Seebrücke
-  buildLadders(B);
+  buildLadders(B, colliders);
 }

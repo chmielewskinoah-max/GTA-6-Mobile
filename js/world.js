@@ -750,6 +750,7 @@ export async function buildWorld(scene, renderer, weiter = async () => {}) {
   liveSpots.sights = sightsLive;
   liveSpots.steg = { stuehle: outer.city.houses.live.stuehle || [], fernrohre: outer.city.houses.live.fernrohre || [], moewen: outer.city.houses.live.stegSitz || [] }; // Seebrücke (stegleben.js)
   liveSpots.maschinen = outer.city.houses.live.maschinen || []; // stehende Lastwagen und Stapler am Hafen
+  liveSpots.drehkran = { plan: outer.city.houses.live.drehkran, stoffe: outer.city.houses.live.stoffe }; // Türen und Fahrerstuhl (drehkran.js)
   liveSpots.heber = { ...outer.city.houses.live.heber, stoffe: outer.city.houses.live.stoffe }; // Containerheber (heber.js)
   nightLights.beaconLights = new Beacons(scene, nightLights.beacons);
   nightLights.lampHeads = headMat;
@@ -1024,7 +1025,7 @@ export async function buildWorld(scene, renderer, weiter = async () => {}) {
     let best = -Infinity;
     for (const c of nearby(x, z)) {
       const roof = c.roof !== undefined;
-      if (!roof && (c.solid === false || c.maxY > yMax || c.maxY <= best)) continue;
+      if (!roof && (c.solid === false || c.frei || c.maxY > yMax || c.maxY <= best)) continue; // frei: darauf steht man nicht
       if (x < c.minX - r || x > c.maxX + r || z < c.minZ - r || z > c.maxZ + r) continue;
       if (c.poly) { if (!overPoly(c, x, z, r)) continue; } else if (c.obb) {
         const dx = x - c.cx;
@@ -1076,7 +1077,7 @@ export async function buildWorld(scene, renderer, weiter = async () => {}) {
     };
     let hoch = Infinity; // Unterkante von etwas, das höher ist als erreichbar
     for (const c of nearby(x, z)) {
-      if (c.solid === false || c.soft || c.maxY <= o.y || !in_(c)) continue;
+      if (c.solid === false || c.soft || c.frei || c.maxY <= o.y || !in_(c)) continue;
       if (c.maxY > yMax) { if (c.minY < hoch) hoch = c.minY; continue; }
       if (c.roof !== undefined) { hoch = Math.min(hoch, c.minY); continue; }
       o.y = c.maxY;
@@ -1400,6 +1401,7 @@ export async function buildWorld(scene, renderer, weiter = async () => {}) {
     sample(x, z, S) {
       S.kind = null;
       if (nearCity(x, z, 2)) return; // Stadt: Rasen und Beete kommen aus js/city/
+      if (stegAt(x, z - 0.9) !== null || stegAt(x, z + 0.9) !== null || stegAt(x, z) !== null) return; // Seebrücke: nichts wächst durch die Bohlen
       // nicht auf Straßen, Bankette, Grundstücke, Felder, Flugplatz, Wasser, Pisten
       const n = net.nearest(x, z, 5);
       if (n && n.edge < n.road.def.shoulder + 0.4) return;
@@ -1413,6 +1415,7 @@ export async function buildWorld(scene, renderer, weiter = async () => {}) {
       const h = terrain.heightAt(x, z);
       const wl = waterLevelAt(x, z);
       if (wl !== null && h < wl + 0.9) return;
+      if (supportAt(x, z, h + 1.6, 0.1) > h + 0.03) return; // befestigte Fläche über dem Gelände
       const ny = terrain.slopeAt(x, z);
       outer.colorFn(x, z, h, ny, gcc);
       S.color.setRGB(gcc.r, gcc.g, gcc.b).multiplyScalar(0.86);

@@ -39,6 +39,13 @@ Entschieden: gemischte Farben, Stärke deutlich, nachts etwas öfter Regen. Die 
 | Eine Ausgehstraße mit vielen Leuchtschildern (erfundene Namen)? | ja, eine einzige Straße |
 | Soll es nachts öfter regnen? | etwas öfter |
 
+### Zwischenpaket: Leitern und alter Drehkran (Version 0.82) – fertig, wartet auf deinen Test
+
+- Bügel an allen Leitern kürzer und niedriger, kein Gras mehr im Steg
+- Drehkran mit Leiter in der Mitte, begehbarer Kabine und begehbarem Maschinenhaus
+- **Kommt mit der Mission:** Stromerzeuger und Motor reparieren, Kran bedienen und drehen, Lkw beladen
+- **Noch offen, sobald du Zeit hast:** zwei bis drei Punkte am Wasser; Werkstatt innen und außen gleich groß
+
 ### 3. Neues Wasser (Version 0.81) – fertig, wartet auf deinen Test
 
 - Strand: helles Türkis im Flachen, kräftiges Blau weiter draußen, Glitzern, kleine Wellen, Schaum am Ufer
