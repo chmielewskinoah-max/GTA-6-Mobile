@@ -84,13 +84,13 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
     - **Bergstationen**: Ausstiegsplattform mit Rampe, Wegweiser mit den Schildern der Pisten, die dort beginnen. Oben an der Gondelbahn steht das kleine **„Panorama-Stüberl“** mit Aussichtsterrasse, Bänken und Fernrohr
     - **Stützen** mit Rollenbatterien, über die das Seil sichtbar läuft, Querträger, Wartungssteg und Leiter
     - **Kuppelbare Gondel- und Sesselbahn**: In den Stationen lösen sich Kabinen und Sessel vom Seil und werden über eine Reihe sichtbar drehender Reifen geführt. Sie bremsen weich ab (Gondel auf ca. 0,3 m/s, Sessel auf ca. 1 m/s), fahren langsam durch Ein- und Ausstieg und beschleunigen danach wieder auf 5 m/s, bevor sie ans Seil kuppeln. Die Gondeltüren öffnen sich in der Station und schließen vor dem Beschleunigen, die Sicherheitsbügel der Sessel gehen vor der Station auf und danach wieder zu
-    - **Schlepplift**: Bügel hängen an Federrollen, das Seil wird beim Einsteigen ausgezogen und schnellt oben nach dem Loslassen zurück. Unten Einstiegsgasse mit Gummimatte und Liftwärter-Häuschen, oben Schild „Ausstieg“, dazwischen eine Schleppspur im Schnee
+    - **Schlepplift**: Bügel hängen an gebogenen Armen mit Seiltrommel, das Seil wird beim Einsteigen schräg nach hinten ausgezogen und schnellt oben nach dem Loslassen zurück. Unten schräge Stütze mit Umlenkrad und Antriebskasten, Einstiegsgasse mit Gummimatte und Wärterhäuschen, oben Schild „Ausstieg“, dazwischen eine Schleppspur im Schnee
     - Auf Sessel- und Schlepplift fahren bereits Skifahrer mit (bunte Jacken)
   - **Mitfahren (0.28.0)**:
     - Zu Fuß durch die Schlange und das **Drehkreuz** (der Arm schwenkt beim Durchgehen auf) zur gelben Linie am Einstieg gehen. Sobald eine Kabine, ein Sessel oder ein Bügel in der Zone ist, erscheint **„Einsteigen“**
     - **Gondel**: Die Figur steigt durch die offene Tür ein und sitzt in der Kabine (eigene Kabine mit durchsichtigen Scheiben). **Bergfahrt** vom Dorf oder **Talfahrt** von der Bergstation – die Gondel ist der einzige Lift, mit dem man auch hinunterfährt
     - **Sessel**: Die Figur setzt sich auf den Sessel, der Bügel schließt nach der Station und öffnet vor der Bergstation. Nur bergauf
-    - **Schlepplift**: Die Figur steht hinter dem Bügel, hält sich an der Stange fest und gleitet über den Schnee. Oben lässt sie los und gleitet aus der Spur, der Bügel schnellt zurück. Nur bergauf
+    - **Schlepplift**: Die Figur lehnt sich an den Bügel, hält sich mit der linken Hand am Stiel fest und gleitet über den Schnee. Oben lässt sie los und gleitet aus der Spur, der Bügel schnellt zurück. Nur bergauf
     - **Ski an den Füßen (seit 0.43.0)**: Auf Sessel und Schlepplift trägt die Figur die eigenen gekauften Ski (vorher rote Platzhalter); ohne gekaufte Ski fährt sie in Schuhen mit. Wer mit angeschnallten Ski einsteigt, fährt oben direkt auf Ski weiter. In die Gondel geht es ohne Ski (sie werden abgeschnallt)
     - Während der Fahrt: **Wischen zum Umsehen** (seit 0.41.0 auf dem ganzen Bildschirm), **zwei Finger zoomen** (PC: Mausrad), Laufen und Aussteigen gehen nicht. Ausgestiegen wird **automatisch** – auf der Ausstiegsseite der Station vor dem Ausgang
     - **Tempo und Überspringen (0.38.0)**: Kurz nach der Abfahrt erscheinen unten rechts zwei Knöpfe. **TEMPO** schaltet 1× → 2× → 4× → 8× → 1× (8× seit 0.40.0; der ganze Lift läuft schneller, alle Kabinen hängen am selben Seil), **ÜBERSPRINGEN** blendet ab und wieder auf, kurz vor der Ankunft – man steigt dann ganz normal aus. Nach dem Aussteigen läuft der Lift wieder normal
@@ -203,6 +203,12 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Neuer Schlepplift (0.87.0)**:
+  - **Talstation**: eine schräge graue Stütze mit Leiter trägt Umlenkrad, Antriebskasten mit Kabeln, zwei Rollenbatterien und einen Wartungsrahmen. Dazu neues Wärterhäuschen, Schilderbogen, Absperrung, Notaus und Bank
+  - **Bergstation und Stützen** im gleichen Stil
+  - **Bügel**: gebogener Arm, runde Seiltrommel, orangeroter Stiel, geschwungenes schwarzes Querholz. Leer hängt er senkrecht, beim Ziehen läuft das Seil schräg nach hinten
+  - **Mitfahren**: die Figur lehnt sich an den Bügel, greift mit der linken Hand den Stiel, Füße und Ski liegen flach am Hang
+  - **Leute am Lift**: runde Formen statt Klötze, mit Helm, Stöcken und Ski
 - **Neue Liftstationen (0.86.0)**:
   - Der Gondellift hat im Tal und auf dem Berg eine große Halle in Hellgrau und Dunkelgrau, vorne mit gefalteter Form.
   - Im Tal liegt der Bahnsteig oben: hinauf geht es über eine gerade Treppe oder eine Rolltreppe (sie steht noch still). Oben auf dem Berg geht man ebenerdig auf die Piste.
@@ -827,6 +833,7 @@ js/roads.js         Landstraßen, Highway und Panoramastraße: Kurven, Höhenpro
 js/outskirts.js     Vorstadt, Tankstelle, Diner, Bauernhof, Felder, Flugplatz, Windräder, Wälder
 js/lifts.js         Lifte: Seilführung, Stützen, Tal-/Bergstationen (Warteschlange, Drehkreuze, Kasse, Schilder), Kuppel-Fahrprofil, fahrende Kabinen/Sessel/Bügel, Reifenförderer, Türen und Bügel
 js/liftstation.js   Bau der Gondel- und Sesselstationen: Haube, Umlenkung, gefaltete Halle, Eingangshalle mit Treppe und Rolltreppe, Wärterhäuschen, Nachtlicht
+js/schlepplift.js   Schlepplift: Tal- und Bergstation, Stützen, Umlenkrad, Bügel mit Seiltrommel, Leute am Bügel
 js/ski.js           Skigebiet: Planung der Lifte und Pisten, Pistenmarkierung, Skidorf (Häuser an der Dorfstraße, Gärten, Dorfplatz, Kapelle, Läden, Fußwege, Schneewälle), Almhütte, Gipfelrestaurant, Funpark, Aussichtspunkt, Abstellplätze der Pistenraupen und Schneemobile
 js/interiors.js     Begehbare Gebäude: Bausatz (Wände mit Türen/Fenstern, Decken, Treppen, Raum-Zonen, Aktionspunkte) und Diner, Terminal, Werkstatt/Autohaus, Tower, Hangars
 js/rooms.js         Innenräume in Stufen: beim Annähern aufbauen, drinnen verdeckte Außenwelt weglassen, abgeschlossene Räume (Wohnung)

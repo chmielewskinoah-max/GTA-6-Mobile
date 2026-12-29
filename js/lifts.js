@@ -5,7 +5,7 @@ import { ALPS } from './layout.js';
 import { WIND } from './nature.js';
 import { LICHT } from './nachtlicht.js';
 import { sesselStation, gondelStation, scheibeGeo, glasMat, stationMats, setStationNacht } from './liftstation.js';
-import { BUEGEL, buegelGeo, radGeo, schleppStation, skiPersonGeos, stuetzeGeo, trommelGeo } from './schlepplift.js';
+import { BUEGEL, buegelGeo, buegelLage, radGeo, schleppStation, skiPersonGeos, stuetzeGeo, trommelGeo } from './schlepplift.js';
 
 // Lifte im Skigebiet: Gondelbahn und Sesselbahn sind kuppelbar wie echte Anlagen – in beiden
 // Stationen lösen sich die Klemmen vom Seil, die Kabinen/Sessel laufen über eine Reihe sichtbar
@@ -53,10 +53,6 @@ export const LIFT_TYPES = {
     board: 3.5, release: 8,
   },
 };
-
-/** Neuer Schlepplift (schlepplift.js) – bis zur Freigabe nur mit ?schlepp=neu in der Adresse. */
-export const SCHLEPP_NEU = /[?&]schlepp=neu/.test(globalThis.location?.search || '');
-if (SCHLEPP_NEU) Object.assign(LIFT_TYPES.tbar, { zug: BUEGEL.zug, vor: BUEGEL.vor });
 
 const ARC = 28; // Stützpunkte des Halbkreises um ein Umlenkrad
 const DROP = 0.7; // so weit taucht das Seil in der Station unter die abgekuppelten Klemmen
@@ -245,28 +241,9 @@ function chairBarGeo() {
   return mergeGeometries(p);
 }
 
-/** Schlepplift: Klemme mit Seilrolle (Federkasten), Ursprung am Seil. */
-function tbarReelGeo() {
-  return mergeGeometries([
-    box(0.3, 0.07, 0.24, '#3a3f45').translate(-0.08, -0.01, 0),
-    box(0.14, 0.24, 0.34, '#3a3f45').translate(-0.22, -0.24, 0),
-    rod(-0.22, -0.2, 0, -0.32, -0.45, 0, 0.08, 0.08, '#3a3f45'),
-    box(0.3, 0.5, 0.38, '#e0a020').translate(-0.32, -0.95, 0),
-    paint(new THREE.CylinderGeometry(0.16, 0.16, 0.32, 12).rotateZ(Math.PI / 2).translate(-0.32, -0.72, 0), '#c98a12'),
-  ]);
-}
 /** Seil von 0 bis −1 (wird in der Länge skaliert). */
 function tbarRopeGeo() {
   return paint(new THREE.BoxGeometry(0.03, 1, 0.03).translate(0, -0.5, 0), '#2b2e33');
-}
-/** T-Bügel, Ursprung oben am Stiel. */
-function tbarBarGeo() {
-  return mergeGeometries([
-    box(0.06, 0.5, 0.06, '#5f656c').translate(0, -0.5, 0),
-    box(1.1, 0.07, 0.08, '#e0a020').translate(0, -0.56, 0),
-    box(0.3, 0.09, 0.1, '#2d3136').translate(-0.38, -0.57, 0),
-    box(0.3, 0.09, 0.1, '#2d3136').translate(0.38, -0.57, 0),
-  ]);
 }
 
 /** Sitzende Skifahrer-Puppe; Ursprung auf der Sitzfläche, Blick +z. Jacke und Helm weiß (wird pro Instanz eingefärbt). */
@@ -283,24 +260,6 @@ function seatedSkierGeo() {
     p.push(box(0.15, 0.13, 0.3, '#1f2125').translate(sx, -0.54, 0.43));
     p.push(box(0.09, 0.03, 1.65, '#3c4048').translate(sx, -0.58, 0.55));
     p.push(box(0.1, 0.36, 0.1, '#ffffff').translate(0, -0.36, 0).rotateX(-0.9).translate(sx * 2.2, 0.42, -0.08));
-  }
-  return mergeGeometries(p);
-}
-
-/** Stehende Skifahrer-Puppe am Schleppbügel; Ursprung auf dem Boden zwischen den Skiern, Blick +z. */
-function standingSkierGeo() {
-  const PANTS = '#30333a';
-  const p = [
-    box(0.38, 0.56, 0.26, '#ffffff').rotateX(0.12).translate(0, 0.98, -0.12),
-    box(0.25, 0.25, 0.27, '#f2f2f2').translate(0, 1.58, -0.06),
-    box(0.2, 0.07, 0.05, '#15171a').translate(0, 1.7, 0.08),
-  ];
-  for (const sx of [-0.12, 0.12]) {
-    p.push(box(0.09, 0.03, 1.65, '#3c4048').translate(sx, 0, 0.1));
-    p.push(box(0.15, 0.14, 0.3, '#1f2125').translate(sx, 0.03, 0.02));
-    p.push(box(0.13, 0.5, 0.13, PANTS).rotateX(0.22).translate(sx, 0.16, 0.0));
-    p.push(box(0.15, 0.46, 0.15, PANTS).rotateX(-0.28).translate(sx, 0.6, 0.1));
-    p.push(box(0.1, 0.44, 0.1, '#ffffff').translate(0, -0.44, 0).rotateX(-0.6).translate(sx * 2, 1.44, -0.08));
   }
   return mergeGeometries(p);
 }
@@ -324,16 +283,15 @@ function tireGeo() {
 function towerGeo(key, T, H, wT = 0, wB = 0) {
   const g2 = T.gauge / 2;
   const big = key === 'gondola';
-  const chair = key === 'chair';
-  const r0 = big ? 0.75 : chair ? 0.45 : 0.28;
-  const armH = big ? 0.55 : chair ? 0.42 : 0.32;
-  const rs = big ? 0.2 : chair ? 0.16 : 0.12;
-  const nS = big ? 8 : chair ? 6 : 4;
+  const r0 = big ? 0.75 : 0.45;
+  const armH = big ? 0.55 : 0.42;
+  const rs = big ? 0.2 : 0.16;
+  const nS = big ? 8 : 6;
   const pitch = rs * 2 + 0.1;
   const trainL = nS * pitch;
   const sheaveY = H - rs - 0.03; // Seil liegt oben auf den Rollen
   const beamY = sheaveY - rs - 0.16;
-  const armY = beamY - (big ? 0.9 : chair ? 0.7 : 0.5);
+  const armY = beamY - (big ? 0.9 : 0.7);
   const parts = [
     box(r0 * 3, 2, r0 * 3, '#a9a49b').translate(0, -1.8, 0),
     cyl(r0 * 0.6, r0, armY, 10, '#8d939a'),
@@ -358,23 +316,9 @@ function towerGeo(key, T, H, wT = 0, wB = 0) {
     }
     parts.push(paint(new THREE.CylinderGeometry(0.13, 0.13, 0.32, 10).rotateZ(Math.PI / 2).translate(x, beamY + 0.08, 0), '#c9a227')); // Gelenk
   }
-  if (key !== 'tbar') {
-    parts.push(box(T.gauge - 0.6, 0.08, 0.9, '#c9a227').translate(0, armY - 0.45, big ? 0.85 : 0.65));
-    parts.push(box(T.gauge - 0.6, 0.5, 0.04, '#c9a227').translate(0, armY - 0.37, big ? 1.3 : 1.1));
-    parts.push(box(0.4, armY - 1.5, 0.05, '#6c737a').translate(0, 0.8, r0 + 0.06));
-  }
-  return mergeGeometries(parts);
-}
-
-/** Umlenkrad (waagrecht), Radius R. */
-function bullwheelGeo(R) {
-  const parts = [
-    paint(new THREE.TorusGeometry(R, 0.14, 6, 40).rotateX(Math.PI / 2), '#2b2e33'),
-    paint(new THREE.CylinderGeometry(0.5, 0.5, 0.5, 12).translate(0, 0.1, 0), '#5f656c'),
-  ];
-  for (let k = 0; k < 8; k++) {
-    parts.push(paint(new THREE.BoxGeometry(R, 0.12, 0.16), k % 2 ? '#c9a227' : '#8d939a').translate(R / 2, 0, 0).rotateY((k * Math.PI) / 4));
-  }
+  parts.push(box(T.gauge - 0.6, 0.08, 0.9, '#c9a227').translate(0, armY - 0.45, big ? 0.85 : 0.65));
+  parts.push(box(T.gauge - 0.6, 0.5, 0.04, '#c9a227').translate(0, armY - 0.37, big ? 1.3 : 1.1));
+  parts.push(box(0.4, armY - 1.5, 0.05, '#6c737a').translate(0, 0.8, r0 + 0.06));
   return mergeGeometries(parts);
 }
 
@@ -417,6 +361,7 @@ const _q2 = new THREE.Quaternion();
 const _q3 = new THREE.Quaternion();
 const _p = new THREE.Vector3();
 const _s = new THREE.Vector3();
+const _bl = {};
 const _bX = new THREE.Vector3();
 const _bY = new THREE.Vector3();
 const _bZ = new THREE.Vector3();
@@ -843,7 +788,7 @@ export function buildLiftSystem(ski, H) {
   const cableTubes = [];
   const geo = {
     gondola: gondolaBodyGeo(), door: gondolaDoorGeo(), chair: chairBodyGeo(LIFT_TYPES.chair.hang), bar: chairBarGeo(),
-    gripG: gripGeo(1), gripC: gripGeo(0.85), reel: SCHLEPP_NEU ? trommelGeo() : tbarReelGeo(), rope: tbarRopeGeo(), tbar: SCHLEPP_NEU ? buegelGeo() : tbarBarGeo(), seated: seatedSkierGeo(), standing: SCHLEPP_NEU ? null : standingSkierGeo(), tire: tireGeo(),
+    gripG: gripGeo(1), gripC: gripGeo(0.85), reel: trommelGeo(), rope: tbarRopeGeo(), tbar: buegelGeo(), seated: seatedSkierGeo(), tire: tireGeo(),
   };
   const mat = H.propMatInst;
   const inst = (g, n, shadow = false) => {
@@ -866,10 +811,10 @@ export function buildLiftSystem(ski, H) {
       const x = ax + ux * t.s;
       const z = az + uz * t.s;
       const Ht = t.h - t.ground;
-      const neu = SCHLEPP_NEU && !T.detach;
-      const g = neu ? stuetzeGeo(T, Ht, t.wT, t.wB) : towerGeo(lift.key, T, Ht, t.wT, t.wB);
+      const schlepp = !T.detach;
+      const g = schlepp ? stuetzeGeo(T, Ht, t.wT, t.wB) : towerGeo(lift.key, T, Ht, t.wT, t.wB);
       g.rotateY(rot).translate(x, t.ground, z);
-      H.put(x, z, neu ? 'liftMetallA' : 'metal', neu ? stationMats().aussen.metall : H.metalMat, g);
+      H.put(x, z, schlepp ? 'liftMetallA' : 'metal', schlepp ? stationMats().aussen.metall : H.metalMat, g);
       const r = lift.key === 'gondola' ? 0.9 : 0.6;
       H.colliders.push({ minX: x - r, maxX: x + r, minZ: z - r, maxZ: z + r, minY: t.ground - 1, maxY: t.h, cam: true, camPush: false });
     }
@@ -889,7 +834,7 @@ export function buildLiftSystem(ski, H) {
 
     // Umlenkräder (drehen sich mit dem Seil)
     for (const [x, z, y] of [[lift.ax, lift.az, lift.hA], [lift.bx, lift.bz, lift.hB]]) {
-      const m = new THREE.Mesh(T.detach ? scheibeGeo(L.g2) : SCHLEPP_NEU ? radGeo(L.g2) : bullwheelGeo(L.g2), T.detach ? stationMats().innen.metall : SCHLEPP_NEU ? stationMats().aussen.metall : H.metalMat);
+      const m = new THREE.Mesh(T.detach ? scheibeGeo(L.g2) : radGeo(L.g2), T.detach ? stationMats().innen.metall : stationMats().aussen.metall);
       m.position.set(x, y - (T.detach ? DROP : 0) + 0.02, z);
       H.scene.add(m);
       L.wheels.push(m);
@@ -911,13 +856,11 @@ export function buildLiftSystem(ski, H) {
       M.body = inst(geo.reel, n, true);
       M.rope = inst(geo.rope, n);
       M.bar = inst(geo.tbar, n);
-      if (SCHLEPP_NEU) {
-        const P = skiPersonGeos();
-        M.dummy = inst(P.jacke, n * 2);
-        M.rest = inst(P.rest, n * 2);
-        M.rest.instanceMatrix = M.dummy.instanceMatrix; // gleiche Lage, nur ohne Jackenfarbe
-        M.ski = inst(P.ski, n * 2);
-      } else M.dummy = inst(geo.standing, n * 2);
+      const P = skiPersonGeos();
+      M.dummy = inst(P.jacke, n * 2);
+      M.rest = inst(P.rest, n * 2);
+      M.rest.instanceMatrix = M.dummy.instanceMatrix; // gleiche Lage, nur ohne Jackenfarbe
+      M.ski = inst(P.ski, n * 2);
     }
     if (M.dummy) {
       for (let k = 0; k < M.dummy.count; k++) M.dummy.setColorAt(k, jackets[(k * 7 + lift.key.length) % jackets.length]);
@@ -1122,81 +1065,35 @@ export function buildLiftSystem(ski, H) {
           }
         }
         const ex = L.ext[i];
-        if (SCHLEPP_NEU) {
-          // Auslass der Trommel (O), Querholz (A): eingezogen senkrecht darunter, gezogen schräg hinten am Boden
-          const B = BUEGEL;
-          const ox = o.x - B.aus * ch;
-          const oy = o.y - B.auslass;
-          const oz = o.z + B.aus * sh;
-          const hx = ox - sh * B.zug;
-          const hz = oz - ch * B.zug;
-          const y0 = oy - B.stiel - 0.02;
-          const ax = ox + (hx - ox) * Math.max(0, ex);
-          const az = oz + (hz - oz) * Math.max(0, ex);
-          const ay = y0 + (ex > 0.02 ? (H.heightFn(hx, hz) + B.hoehe - y0) * ex : 0);
-          const dir = _bY.set(ox - ax, oy - ay, oz - az);
-          const lang = dir.length();
-          dir.divideScalar(lang);
-          _bX.set(ch, 0, -sh);
-          _bZ.crossVectors(_bX, dir).normalize();
-          _m.makeBasis(_bX, dir, _bZ).setPosition(ax, ay, az);
-          M.bar.setMatrixAt(i, _m);
-          _p.set(ox, oy + 0.02, oz);
-          M.rope.setMatrixAt(i, _m.compose(_p, _q2.setFromUnitVectors(_up, dir), _s.set(0.5, Math.max(0.03, lang - B.stiel + 0.04), 0.5)));
-          for (let k = 0; k < 2; k++) {
-            const show = pl ? k === 1 && nr > 0 : k < nr;
-            if (show && ex > 0.6) {
-              const side = k === 0 ? -0.3 : 0.3;
-              const fx = ax + side * ch + sh * B.vor;
-              const fz = az - side * sh + ch * B.vor;
-              const fy = H.heightFn(fx, fz);
-              const hang = Math.atan2(H.heightFn(fx + sh * 0.7, fz + ch * 0.7) - H.heightFn(fx - sh * 0.7, fz - ch * 0.7), 1.4);
-              _p.set(fx, fy + 0.11, fz);
-              M.dummy.setMatrixAt(i * 2 + k, _m.compose(_p, _q3.copy(_q).multiply(_q2.setFromAxisAngle(_ax, -hang * 0.35)), _one));
-              M.ski.setMatrixAt(i * 2 + k, _m.compose(_p, _q3.copy(_q).multiply(_q2.setFromAxisAngle(_ax, -hang)), _one));
-              dummies++;
-            } else {
-              M.dummy.setMatrixAt(i * 2 + k, _m.compose(_zero, _q, _zero));
-              M.ski.setMatrixAt(i * 2 + k, _m);
-            }
-          }
-          continue;
-        }
-        // oberer Seilpunkt (unter der Rolle), eingezogen 1 m tiefer; ausgezogen hinter der Klemme am Boden
-        const topY = o.y - 1.1;
-        const rx0 = o.x - 0.32 * ch;
-        const rz0 = o.z + 0.32 * sh;
-        const bx = rx0 - sh * 1.3;
-        const bz = rz0 - ch * 1.3;
-        const gy = ex > 0.02 ? H.heightFn(bx, bz) : 0;
-        const pX = rx0 + (bx - rx0) * Math.max(0, ex);
-        const pZ = rz0 + (bz - rz0) * Math.max(0, ex);
-        const pY = topY - 1.0 + (gy + 1.32 - (topY - 1.0)) * ex;
-        const dx = pX - rx0;
-        const dy = pY - topY;
-        const dz = pZ - rz0;
-        const len = Math.hypot(dx, dy, dz);
-        _p.set(rx0, topY, rz0);
-        // Seil: lokale −y zeigt zur Spitze
-        _q2.setFromUnitVectors(new THREE.Vector3(0, -1, 0), new THREE.Vector3(dx / len, dy / len, dz / len));
-        _s.set(1, len, 1);
-        M.rope.setMatrixAt(i, _m.compose(_p, _q2, _s));
-        _p.set(pX, pY, pZ);
-        M.bar.setMatrixAt(i, _m.compose(_p, _q, _one));
+        const B = buegelLage(o, ex, H.heightFn, _bl);
+        const dir = _bY.set(B.dx, B.dy, B.dz);
+        _bX.set(ch, 0, -sh);
+        _bZ.crossVectors(_bX, dir).normalize();
+        M.bar.setMatrixAt(i, _m.makeBasis(_bX, dir, _bZ).setPosition(B.ax, B.ay, B.az));
+        _p.set(B.ox, B.oy + 0.02, B.oz);
+        M.rope.setMatrixAt(i, _m.compose(_p, _q2.setFromUnitVectors(_up, dir), _s.set(0.5, Math.max(0.03, B.lang - BUEGEL.stiel + 0.04), 0.5)));
         for (let k = 0; k < 2; k++) {
           const show = pl ? k === 1 && nr > 0 : k < nr;
           if (show && ex > 0.6) {
             const side = k === 0 ? -0.3 : 0.3;
-            const fx = pX + side * ch - sh * 0.15;
-            const fz = pZ - side * sh - ch * 0.15;
-            _p.set(fx, H.heightFn(fx, fz) + 0.07, fz); // Ski nicht im Schnee versenken
-            M.dummy.setMatrixAt(i * 2 + k, _m.compose(_p, _q, _one));
+            const fx = B.ax + side * ch + sh * BUEGEL.vor;
+            const fz = B.az - side * sh + ch * BUEGEL.vor;
+            const fy = H.heightFn(fx, fz);
+            const hang = Math.atan2(H.heightFn(fx + sh * 0.7, fz + ch * 0.7) - H.heightFn(fx - sh * 0.7, fz - ch * 0.7), 1.4);
+            _p.set(fx, fy + 0.11, fz);
+            M.dummy.setMatrixAt(dummies, _m.compose(_p, _q3.copy(_q).multiply(_q2.setFromAxisAngle(_ax, -hang * 0.35)), _one));
+            M.dummy.setColorAt(dummies, jackets[(i * 2 + k) * 7 % jackets.length]);
+            M.ski.setMatrixAt(dummies, _m.compose(_p, _q3.copy(_q).multiply(_q2.setFromAxisAngle(_ax, -hang)), _one));
             dummies++;
-          } else M.dummy.setMatrixAt(i * 2 + k, _m.compose(_zero, _q, _zero));
+          }
         }
       }
     }
     for (const m of Object.values(M)) if (m !== M.tire) m.instanceMatrix.needsUpdate = true;
+    if (M.ski) { // nur so viele zeichnen, wie gerade am Bügel stehen
+      M.dummy.count = M.rest.count = M.ski.count = dummies;
+      M.dummy.instanceColor.needsUpdate = true;
+    }
     L.dummies = dummies;
   }
 
@@ -1506,59 +1403,9 @@ function buildTbarStation(line, end, H) {
   const z0 = top ? lift.bz : lift.az;
   const y = top ? lift.yB : lift.yA;
   const rot = Math.atan2(lift.ux, lift.uz) + (top ? Math.PI : 0);
-  const F = frame(H, x0, z0, y, rot, SCHLEPP_NEU ? stationMats().aussen : null);
+  const F = frame(H, x0, z0, y, rot, stationMats().aussen);
   const g2 = T.gauge / 2;
-  const CH = T.cableH;
-  const atlas = H.atlas;
-  if (SCHLEPP_NEU) schleppStation({ F, line, end, T, H, barrier, bench });
-  else {
-  // Portal mit Umlenkrad
-  for (const sx of [-1, 1]) {
-    F.box(sx * (g2 + 1.1), 0, -0.2, 0.35, CH + 0.6, 0.35, '#8d939a', true);
-    F.col(sx * (g2 + 1.1), -0.2, 0.2, 0.2, -1, CH + 0.6);
-  }
-  F.box(0, CH + 0.5, -0.2, T.gauge + 2.6, 0.45, 0.6, '#8d939a', true);
-  F.box(0, CH + 0.05, 0, 0.5, 0.6, 0.5, '#2d3136', true);
-  // Bügel-Ablage: Schiene, an der die eingezogenen Bügel vorbeistreifen
-  F.box(0, CH - 2.3, -g2 - 0.4, T.gauge + 0.6, 0.08, 0.08, '#6c737a', true);
-  if (!top) {
-    // Talstation: Liftwart-Häuschen (rechts = Bergauf-Seite), Einstiegsspur mit Geländer
-    const hx = -(g2 + 4.2);
-    F.box(hx, 0, 1.5, 3.2, 2.6, 3.4, '#8a5a33');
-    F.box(hx, 2.6, 1.5, 3.9, 0.3, 4.1, '#f2f5f8');
-    F.col(hx, 1.5, 1.6, 1.7, -1, 2.9);
-    F.win(hx + 1.62, 1.1, 1.5, 0.06, 0.9, 1.4);
-    F.win(hx, 1.1, 3.22, 1.4, 0.9, 0.06);
-    F.box(hx - 1.62, 0, 1.0, 0.06, 2.0, 0.9, '#5b3a22');
-    F.glow(hx + 1.7, 2.4, 1.5, [1, 0.9, 0.7]);
-    F.sign(T.label, 0, CH + 1.5, -0.2, Math.PI, 3.2, 0.8, true);
-    // Einstiegsbereich: gerade Spur zwischen zwei Geländern bis zum Einstiegspunkt
-    const bz = T.board;
-    for (const sx of [-1, 1]) {
-      const xr = -g2 + sx * 1.25;
-      F.rod(xr, 1.0, -4, xr, 1.0, bz - 0.4, 0.06, '#e0b020');
-      for (const zz of [-4, (bz - 4.4) / 2, bz - 0.4]) {
-        F.box(xr, 0, zz, 0.08, 1.05, 0.08, '#6c737a', true);
-      }
-      F.colSeg(xr, -4, xr, bz - 0.4, 0.06, -0.5, 1.1, FURN);
-    }
-    F.box(-g2, 0.01, bz, 1.6, 0.03, 1.2, '#2b2e33'); // Gummimatte am Einstiegspunkt
-    F.box(-g2, 0.04, bz - 0.55, 1.6, 0.02, 0.12, '#f0c020');
-    F.box(-g2 - 1.9, 0, bz - 1, 0.12, 2.95, 0.12, '#5b3a22');
-    F.col(-g2 - 1.9, bz - 1, 0.1, 0.1, -1, 2.95);
-    F.plate(atlas.slots.entry, -g2 - 1.9, 2.8, bz - 1, Math.PI, 1.8, 0.45, 0.16, '#5b3a22');
-    bench(F, hx, -2.4, Math.PI);
-    F.lamp(-g2 - 2.6, -4.6, 3.8);
-  } else {
-    // Bergstation: Ausstiegsstelle vor dem Rad (rechts der Spur ist die Ausfahrt)
-    const rz = T.release;
-    F.box(g2 + 1.9, 0, rz, 0.12, 3.05, 0.12, '#5b3a22');
-    F.col(g2 + 1.9, rz, 0.1, 0.1, -1, 3.05);
-    F.plate(atlas.slots.exitTop, g2 + 1.9, 2.85, rz, 0, 2.0, 0.5, 0.16, '#5b3a22');
-    F.box(g2, 0.02, rz, 2.0, 0.03, 0.14, '#f0c020');
-    F.lamp(g2 + 3.2, rz + 3, 3.6);
-  }
-  }
+  schleppStation({ F, line, end, T, H, barrier, bench });
   F.flush();
 
   // Schleppspur (festgetretener Schnee) entlang der Bergauf-Seite, oben nach rechts hinaus

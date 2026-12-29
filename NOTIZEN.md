@@ -1292,12 +1292,16 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - `T.deck` = Höhe des Bahnsteigs im Tal; `lift.yA` ist dann der Bahnsteig, `lift.gA` der Schnee. Drehkreuze mit `quer` werden in z-Richtung durchquert.
 - Später: Rolltreppe soll sich bewegen.
 
-## In Arbeit: neuer Schlepplift (nur Vorschau)
+## 0.87.0: Neuer Schlepplift
 
-- `js/schlepplift.js`, sichtbar nur mit `?schlepp=neu` in der Adresse (`SCHLEPP_NEU` in `js/lifts.js`); das normale Spiel ist unverändert.
-- Schräge Mittelstütze mit Ausleger, Umlenkrad, Antriebskasten, Rollenbatterien; Bügel mit gebogenem Arm, Seiltrommel, geschwungenem Querholz; Leute am Bügel mit runderen Formen.
-- `BUEGEL` enthält die Maße; `T.zug`/`T.vor` nutzt auch `js/liftride.js` (`tbarPlus`), damit der Spieler an der richtigen Stelle hinter der Klemme steht.
-- Nach der Freigabe: Schalter und alte Teile (`tbarReelGeo`, `tbarBarGeo`, `standingSkierGeo`, `bullwheelGeo`, alte `buildTbarStation`) entfernen, Version erhöhen.
+- `js/schlepplift.js`: `schleppStation` (Tal mit Antrieb, Berg mit Spannzylinder), `stuetzeGeo`, `radGeo`, `trommelGeo`, `buegelGeo`, `skiPersonGeos` (Jacke eingefärbt, Rest, Ski kippen mit dem Hang).
+- `BUEGEL` enthält alle Maße. `buegelLage(o, ex, boden, out)` rechnet Seilauslass, Querholz und Richtung aus – `js/lifts.js` zeichnet damit, `js/liftride.js` legt damit die Hand an den Stiel (`greife`).
+- `TBAR_BACK`/`TBAR_LEAD` (`js/liftride.js`): Abstand der Figur hinter der Klemme und ab wann ein Bügel als „da“ zählt.
+- Es werden nur so viele Leute gezeichnet, wie gerade am Bügel stehen (`count`), etwa 250.000 Dreiecke im Bild an der Talstation (Gondel: 515.000).
+- Oben keine Poller neben der Stütze: Dort beginnt die Piste „Übungshang“.
+- Alte Teile (`tbarReelGeo`, `tbarBarGeo`, `standingSkierGeo`, `bullwheelGeo`) und der Vorschau-Schalter sind entfernt.
+- Geprüft: Bügel stoßen an beiden Stationen nirgends an, Mitfahren mit und ohne Ski, Nacht. Auf dem iPad noch nicht gemessen.
+- Die sitzenden Leute auf der Sesselbahn haben noch die alte eckige Form (`seatedSkierGeo`).
 
 ## Bekannte Probleme
 

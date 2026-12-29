@@ -22,7 +22,33 @@ const BETON = '#a7a39b';
 /** Maße des Bügels: Trommel neben dem Seil (aus), Seilauslass darunter, Stiellänge, Weg hinter der Klemme. */
 export const BUEGEL = { aus: 0.3, auslass: 1.52, stiel: 1.2, zug: 2.6, hoehe: 0.82, vor: 0.2 };
 
-const rohr = (pts, r, hex, n = 14, seg = 7) => paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), n, r, seg), hex);
+/**
+ * Lage des Bügels zur Klemme o (x, y, z, Fahrtrichtung h): Seilauslass o*, Mitte des Querholzes a*, Richtung vom
+ * Querholz zum Auslass d*, Abstand lang. ex = 0 eingezogen (hängt senkrecht) … 1 gezogen (schräg hinten, am Boden).
+ */
+export function buegelLage(o, ex, boden, out) {
+  const B = BUEGEL;
+  const ch = Math.cos(o.h);
+  const sh = Math.sin(o.h);
+  const k = Math.max(0, ex);
+  out.ox = o.x - B.aus * ch;
+  out.oy = o.y - B.auslass;
+  out.oz = o.z + B.aus * sh;
+  out.ax = out.ox - sh * B.zug * k;
+  out.az = out.oz - ch * B.zug * k;
+  const y0 = out.oy - B.stiel - 0.02;
+  out.ay = y0 + (ex > 0.02 ? (boden(out.ox - sh * B.zug, out.oz - ch * B.zug) + B.hoehe - y0) * ex : 0);
+  const dx = out.ox - out.ax;
+  const dy = out.oy - out.ay;
+  const dz = out.oz - out.az;
+  out.lang = Math.hypot(dx, dy, dz);
+  out.dx = dx / out.lang;
+  out.dy = dy / out.lang;
+  out.dz = dz / out.lang;
+  return out;
+}
+
+const rohr = (pts, r, hex, n = 10, seg = 6) => paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), n, r, seg), hex);
 const walze = (r, w, hex, seg = 16) => paint(new THREE.CylinderGeometry(r, r, w, seg).rotateZ(Math.PI / 2), hex);
 
 /** Klemme, gebogener Arm und Seiltrommel. Ursprung am Seil, Arm nach −x. */
@@ -96,7 +122,7 @@ export function stuetzeGeo(T, H, wT, wB) {
   const p = [
     paint(new THREE.BoxGeometry(1.0, 2, 1.0).translate(0, -0.8, 0), BETON),
     paint(new THREE.CylinderGeometry(0.36, 0.36, 0.05, 16).translate(0, 0.225, 0), GRAU),
-    cyl(0.17, 0.25, armY - 0.2, 14, HELL).translate(0, 0.2, 0),
+    cyl(0.17, 0.25, armY - 0.24, 14, HELL).translate(0, 0.2, 0),
     cyl(0.23, 0.23, 0.12, 14, GRAU).translate(0, armY - 0.12, 0),
     paint(new THREE.BoxGeometry(0.9, 0.34, 0.4).translate(0, armY + 0.12, 0), STAHL),
   ];
@@ -232,7 +258,7 @@ export function schleppStation({ F, line, end, T, H, barrier, bench }) {
   }
 
   // ---------- Umgebung ----------
-  for (const x of [-0.95, 0.95]) { metall(cyl(0.07, 0.07, 0.85, 10, SCHWARZ).translate(x, 0, 1.2)); metall(cyl(0.072, 0.072, 0.1, 10, '#e0b020').translate(x, 0.62, 1.2)); F.col(x, 1.2, 0.09, 0.09, -1, 0.85, FURN); }
+  if (!top) for (const x of [-0.95, 0.95]) { metall(cyl(0.07, 0.07, 0.85, 10, SCHWARZ).translate(x, 0, 1.2)); metall(cyl(0.072, 0.072, 0.1, 10, '#e0b020').translate(x, 0.62, 1.2)); F.col(x, 1.2, 0.09, 0.09, -1, 0.85, FURN); }
   if (!top) {
     const bz = T.board;
     const hx = -(g2 + 4.4);
@@ -269,13 +295,13 @@ export function skiPersonGeos() {
   const HOSE = '#4a4f58';
   const v = (a) => new THREE.Vector3(...a);
   /** Glied zwischen zwei Punkten, vorn und hinten verschieden dick. */
-  const glied = (a, b, ra, rb, hex, seg = 9) => {
+  const glied = (a, b, ra, rb, hex, seg = 7) => {
     const d = v(b).sub(v(a));
-    const g = new THREE.CylinderGeometry(rb, ra, d.length(), seg);
+    const g = new THREE.CylinderGeometry(rb, ra, d.length(), seg, 1, true); // Enden stecken in den Nachbarteilen
     g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()));
     return paint(g.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), hex);
   };
-  const kugel = (c, r, hex, sx = 1, sy = 1, sz = 1, n = 10) => paint(new THREE.SphereGeometry(r, n, Math.round(n * 0.7)).scale(sx, sy, sz).translate(...c), hex);
+  const kugel = (c, r, hex, sx = 1, sy = 1, sz = 1, n = 8) => paint(new THREE.SphereGeometry(r, n, Math.round(n * 0.7)).scale(sx, sy, sz).translate(...c), hex);
   const jacke = [];
   const ski = [];
   jacke.push(paint(new THREE.LatheGeometry([[0.0, 0], [0.165, 0], [0.185, 0.07], [0.175, 0.26], [0.195, 0.42], [0.165, 0.55], [0.08, 0.63], [0, 0.64]].map(([x, y]) => new THREE.Vector2(x, y)), 14).scale(1.06, 1, 0.74).rotateX(0.13).translate(0, 0.9, -0.09), '#ffffff'));

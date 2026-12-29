@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { LIFT_RATE, LIFT_TYPES } from './lifts.js';
 import { handQ } from './gunplay.js';
+import { BUEGEL, buegelLage } from './schlepplift.js';
 
 // Hände auf den Oberschenkeln: Lage (siehe handQ) und wohin die Ellbogen zeigen
+const STIEL = { q: handQ([0, 0.83, 0.55], [-0.35, 0, 1]), pol: new THREE.Vector3(0.75, -1, -0.2).normalize(), hoch: 0.86 }; // linke Hand am Bügelstiel (m über dem Querholz)
 const LAP = {
   l: handQ([-1, 0, 0.25], [-0.2, -0.12, 1]), r: handQ([1, 0, 0.25], [0.2, -0.12, 1]),
   pl: new THREE.Vector3(0.8, -0.2, -0.6).normalize(), pr: new THREE.Vector3(-0.8, -0.2, -0.6).normalize(),
@@ -20,6 +22,7 @@ const LAP = {
 const SEAT_DROP = 0.85; // Sitzfläche → Fußpunkt der Figur (Hüfte 0,95 darüber, Oberschenkel ~0,1 dick)
 const BOARD_T = 0.8; // Sekunden für das Einsteigen
 const SKI_LIFT = 0.08; // Schlepplift: Figur steht auf den Ski (gezeichneter Hang liegt etwas über der Bodenhöhe)
+const SKI_TIEF = 0.045; // so weit sitzen die Ski dabei unter der Schuhsohle
 const EXIT_T = 0.9; // Sekunden für das Aussteigen (Schlepplift: Ausgleiten 1,4 s)
 export const LIFT_SPEEDS = [1, 2, 4, 8]; // Tempo-Stufen
 const CTL_AFTER = 2.2; // Knöpfe erscheinen so viele Sekunden nach dem Einsteigen (Fahrt läuft schon)
@@ -37,14 +40,18 @@ const _q = new THREE.Quaternion();
 const _eu = new THREE.Euler(0, 0, 0, 'YXZ');
 const _v = new THREE.Vector3();
 const _o = { x: 0, y: 0, z: 0, h: 0, neig: 0, roll: 0 };
+const _bl = {};
+const _hq = new THREE.Quaternion();
 const _l = { x: 0, z: 0 };
 const _w = { x: 0, z: 0 };
 const _s = { side: 0, z: 0 };
 const _c = { x: 0, y: 0, z: 0 };
 const sstep = (t) => t * t * (3 - 2 * t);
 
-/** Schlepplift: so viel weiter als beim alten Bügel steht man hinter der Klemme (schräg gezogenes Seil). */
-const tbarPlus = (T) => (T.zug ? T.zug - T.vor - 1.45 : 0);
+/** Schlepplift: so weit hinter der Klemme steht man (das Seil zieht schräg nach vorn oben). */
+const TBAR_BACK = BUEGEL.zug - BUEGEL.vor;
+/** Beim Einsteigen zählt der Bügel als „da“, wenn die Klemme so weit vor einem ist. */
+const TBAR_LEAD = TBAR_BACK - 1.45;
 
 export class LiftRider {
   constructor({ world, scene }) {
@@ -179,7 +186,7 @@ export class LiftRider {
       const back = T.spacing + 0.5;
       let best = null;
       for (let i = 0; i < L.n; i++) {
-        const e = L.e[i] - tbarPlus(T);
+        const e = L.e[i] - TBAR_LEAD;
         if (e < loc.z - back || e > loc.z + 0.35) continue;
         const d = Math.abs(e - loc.z);
         if (!best || d < best.d) best = { L, i, seat: 0, end, d };
@@ -228,7 +235,7 @@ export class LiftRider {
     if (key === 'tbar') {
       // Bügel noch nicht da: in der Spur stehen bleiben, bis er kommt (Phase „wait“)
       const loc = L.toLocal(c.end, player.position.x, player.position.z, {});
-      if (L.e[c.i] - tbarPlus(L.T) < loc.z - 0.9) Object.assign(this.ride, { phase: 'wait', waitZ: loc.z, wpos: player.position.clone() });
+      if (L.e[c.i] - TBAR_LEAD < loc.z - 0.9) Object.assign(this.ride, { phase: 'wait', waitZ: loc.z, wpos: player.position.clone() });
     }
     L.mul = 1;
     L.player = { i: c.i, seat: c.seat, cabin: null };
@@ -277,13 +284,13 @@ export class LiftRider {
     const tgt = { x: 0, y: 0, z: 0 };
     if (R.key === 'tbar') {
       // hinter dem Bügel, Ski auf dem Boden
-      const rx0 = o.x - 0.32 * ch;
-      const rz0 = o.z + 0.32 * sh;
+      const rx0 = o.x - BUEGEL.aus * ch;
+      const rz0 = o.z + BUEGEL.aus * sh;
       const side = -0.3;
-      const back = 1.45 + tbarPlus(L.T);
+      const back = TBAR_BACK;
       tgt.x = rx0 - sh * back + side * ch;
       tgt.z = rz0 - ch * back - side * sh;
-      tgt.y = this.world.groundHeightAt(tgt.x, tgt.z, o.y - 4) + SKI_LIFT;
+      tgt.y = this.world.groundHeightAt(tgt.x, tgt.z, o.y - 4) + SKI_LIFT + (this.skisOn ? SKI_TIEF : 0);
     } else {
       const a = this.anchor(R.key, R.seat);
       toW(a.x, a.y - SEAT_DROP, a.z, tgt);
@@ -294,7 +301,7 @@ export class LiftRider {
       player.position.copy(R.wpos);
       player.heading = lerpAngle(player.heading, o.h, Math.min(1, dt * 5));
       this.pose(player, 'tbar', dt, 0.2);
-      if (o.e - tbarPlus(L.T) >= R.waitZ - 0.7 || R.t > 8) {
+      if (o.e - TBAR_LEAD >= R.waitZ - 0.7 || R.t > 8) {
         const ch0 = Math.cos(o.h);
         const sh0 = Math.sin(o.h);
         const dx = player.position.x - o.x;
@@ -326,12 +333,14 @@ export class LiftRider {
       player.position.set(x, y, z);
       player.heading = lerpAngle(R.h0, o.h, k);
       this.pose(player, R.key, dt, k);
+      if (R.key === 'tbar') this.greife(player, o, sstep(Math.max(0, k * 2 - 1)));
       neig = k;
       if (R.t >= BOARD_T) R.phase = 'ride';
     } else if (R.phase === 'ride') {
       player.position.set(tgt.x, tgt.y, tgt.z);
       player.heading = o.h;
       this.pose(player, R.key, dt, 1);
+      if (R.key === 'tbar') this.greife(player, o, 1);
       neig = 1;
       if (this.arrived(o)) this.startExit(player, o);
     } else if (R.phase === 'exit') {
@@ -344,10 +353,11 @@ export class LiftRider {
       const x = u * u * a.x + 2 * u * k * b.x + k * k * c.x;
       const z = u * u * a.z + 2 * u * k * b.z + k * k * c.z;
       let y = a.y + (c.y - a.y) * k;
-      if (R.key === 'tbar') y = this.world.groundHeightAt(x, z, y + 1) + SKI_LIFT * (1 - k);
+      if (R.key === 'tbar') y = this.world.groundHeightAt(x, z, y + 1) + (SKI_LIFT + (this.skisOn ? SKI_TIEF : 0)) * (1 - k);
       player.position.set(x, y, z);
       player.heading = lerpAngle(R.exH0, R.exH, k);
       this.pose(player, R.key, dt, R.key === 'tbar' ? 1 - k * 0.6 : 1 - k);
+      if (R.key === 'tbar') this.greife(player, o, sstep(Math.max(0, 1 - R.t / 0.35)));
       if (R.t >= dur) {
         this.finish(player);
         player.object.rotation.set(0, player.heading, 0);
@@ -499,6 +509,33 @@ export class LiftRider {
     rig.hips.position.y = 0.95;
   }
 
+  /** Schlepplift: linke Hand greift den Stiel des Bügels, Füße und Ski liegen flach am Hang. */
+  greife(player, o, w) {
+    const rig = player.rig;
+    const L = this.ride.L;
+    const boden = (x, z) => this.world.groundHeightAt(x, z, o.y - 4);
+    const B = buegelLage(o, L.ext[this.ride.i], boden, _bl);
+    const arm = rig.armL;
+    const G = arm.grip || (arm.grip = { p: new THREE.Vector3(), q: new THREE.Quaternion(), pole: null, w: 0 });
+    const c = Math.cos(player.heading);
+    const s = Math.sin(player.heading);
+    const dx = B.ax + B.dx * STIEL.hoch - player.position.x;
+    const dz = B.az + B.dz * STIEL.hoch - player.position.z;
+    G.p.set(dx * c - dz * s, B.ay + B.dy * STIEL.hoch - player.position.y, dx * s + dz * c);
+    // Koordinaten des Oberkörpers
+    G.p.sub(rig.hips.position).applyQuaternion(_hq.copy(rig.upper.quaternion).invert()).sub(rig.upper.position);
+    G.q.copy(STIEL.q);
+    G.pole = STIEL.pol;
+    G.faust = null;
+    G.w = w;
+    const sh = Math.sin(o.h);
+    const ch = Math.cos(o.h);
+    const p = player.position;
+    const hang = Math.atan2(boden(p.x + sh * 0.7, p.z + ch * 0.7) - boden(p.x - sh * 0.7, p.z - ch * 0.7), 1.4);
+    for (const leg of [rig.legL, rig.legR]) leg.knee.rotation.x = Math.max(0.05, -leg.thigh.rotation.x - hang * w);
+    if (this.skisOn) for (const { g, leg } of this.gear.skis) g.rotation.x = -(leg.thigh.rotation.x + leg.knee.rotation.x) - hang * w;
+  }
+
   /** Sofort heraus (Tod, Neustart): Figur bleibt, wo sie ist. */
   abort(player) {
     if (!this.ride) return;
@@ -522,11 +559,11 @@ export class LiftRider {
       lerp(rig.upper.rotation, 'z', 0);
       for (const leg of [rig.legL, rig.legR]) {
         lerp(leg.thigh.rotation, 'x', mix(0, -0.32));
-        lerp(leg.knee.rotation, 'x', mix(0.05, 0.5));
+        lerp(leg.knee.rotation, 'x', mix(0.05, 0.4));
       }
-      lerp(rig.armL.shoulder.rotation, 'x', mix(0, -1.9));
-      lerp(rig.armL.shoulder.rotation, 'z', mix(0, -0.35));
-      lerp(rig.armL.elbow.rotation, 'x', mix(0, -0.7));
+      lerp(rig.armL.shoulder.rotation, 'x', mix(0, -0.6));
+      lerp(rig.armL.shoulder.rotation, 'z', mix(0, 0.1));
+      lerp(rig.armL.elbow.rotation, 'x', mix(0, -1.1));
       lerp(rig.armR.shoulder.rotation, 'x', mix(0, -0.25));
       lerp(rig.armR.shoulder.rotation, 'z', mix(0, -0.12));
       lerp(rig.armR.elbow.rotation, 'x', mix(0, -0.35));
@@ -571,8 +608,10 @@ export class LiftRider {
       G.build(this.skiModel);
       G.show(true);
       for (const { g } of G.poles) g.visible = false;
+      for (const { g } of G.skis) g.position.y = -SKI_TIEF; // ganz unter die Schuhsohle
       this.skisOn = true;
     } else if (this.skisOn) {
+      for (const { g } of G.skis) g.position.y = 0;
       G.show(false);
       this.skisOn = false;
     }
