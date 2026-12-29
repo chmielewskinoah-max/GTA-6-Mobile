@@ -12,7 +12,7 @@ const TABS = [
   { id: 'gfx', label: 'Grafik', groups: [
     ['Alles auf einmal', ['gfxPreset']],
     ['Bild', ['renderScale', 'frameCap', 'autoScale', 'antialias']],
-    ['Details', ['shadows', 'detail', 'groundCover', 'effects', 'viewDistance', 'verdeckt']],
+    ['Details', ['shadows', 'detail', 'groundCover', 'effects', 'viewDistance', 'nachtlicht', 'verdeckt']],
     ['Betrieb in der Stadt', ['trafficDensity', 'npcDensity']],
   ] },
   { id: 'controls', label: 'Steuerung', groups: [

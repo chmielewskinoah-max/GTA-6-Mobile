@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LICHT } from './nachtlicht.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ALPS } from './layout.js';
 import { baseHeight } from './terrain.js';
@@ -483,6 +484,7 @@ export function buildSki(scene, renderer, ctx) {
     const y = heightFn(x, z);
     put(x, z, 'metal', metalMat, mergeGeometries([cyl(0.07, 0.1, h, 6, '#2e3236'), box(0.5, 0.12, 0.5, '#2e3236').translate(0, h, 0), box(0.36, 0.3, 0.36, '#fff1cf').translate(0, h - 0.3, 0)]).translate(x, y, z));
     glows.push({ x, y: y + h - 0.15, z, c: [1, 0.86, 0.6] });
+    nightLights.licht.lampe({ x, y, z, rot: Math.PI / 4, art: 'alt', r: 12, farbe: LICHT.alt, koepfe: [[x, y + h - 0.15, z, 2.8]], fuss: [x, y, z], kegel: ['schein', 3, 3, h - 0.3] });
     colliders.push({ minX: x - 0.12, maxX: x + 0.12, minZ: z - 0.12, maxZ: z + 0.12, minY: y - 1, maxY: y + h, cam: false, camPush: true });
   };
 
@@ -676,6 +678,8 @@ export function buildSki(scene, renderer, ctx) {
     if (b.shopFront) {
       const [sx, sz] = lw(b, 0, b.d / 2 + 0.12);
       signAt(atlas.slots[b.shopFront], sx, b.y + 3.2, sz, b.rot, 3.6, 0.9, false);
+      const [vx, vz] = lw(b, 0, b.d / 2 + 5.9);
+      nightLights.licht.lampe({ x: vx, y: b.y, z: vz, rot: b.rot, art: 'laden', r: b.w / 2, rl: 6, farbe: LICHT.laden, k: 0.8 });
       shopProps(b);
     }
     if (b.pension) {
@@ -939,6 +943,7 @@ export function buildSki(scene, renderer, ctx) {
     obb(ax, az, ux, uz, 2.9, 1.4, b.y - 1, b.y + 6.6);
     const [lx, lz] = lw(b, 0, TZ + T / 2 + 0.5);
     glows.push({ x: lx, y: b.y + 3.2, z: lz, c: [1, 0.86, 0.6] });
+    nightLights.licht.lampe({ x: lx, y: b.y, z: lz, r: 7, farbe: LICHT.alt, k: 0.8 });
     ski.chapelDoor = { x: lx, z: lz };
   }
 
@@ -1046,6 +1051,7 @@ export function buildSki(scene, renderer, ctx) {
         glows.push({ x: bx, y: y + h + 0.06, z: bz, c: cols[k % 3] });
       }
       glows.push({ x, y: y + 8.15, z, c: [1, 0.85, 0.35] });
+      nightLights.licht.lampe({ x, y: y + 1.5, z, r: 11, farbe: [1, 0.76, 0.5], k: 0.9 });
       put(x, z, 'skiWin', winMat, mergeGeometries(bulbs));
       obb(x, z, 1, 0, 1.3, 1.3, y - 0.5, y + 7);
     }

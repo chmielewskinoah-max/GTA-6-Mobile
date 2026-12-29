@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import './nachtlicht.js'; // zuerst: ergänzt alle Materialien um das Licht der Lichtkarte
 import { buildWorld } from './world.js';
 import { Player } from './player.js';
 import { Controls } from './controls.js';
@@ -69,7 +70,7 @@ import { abbruch, breathe, fuelle, geladen, merke, schritt } from './ladebalken.
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.79.0 · Nur was man sieht';
+const VERSION = '0.80.0 · Nachtstimmung';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}${abbruch ? ` · Neustart nach Abbruch bei ${Math.round(abbruch.p * 100)} %` : ''}`;
 
@@ -241,6 +242,7 @@ settings.watch('autoScale', (v) => gfx.setAuto(v !== false));
 settings.watch('shadows', (v) => gfx.setShadows(v));
 settings.watch('detail', (v) => gfx.setDetail(v));
 settings.watch('effects', (v) => gfx.setEffects(v));
+settings.watch('nachtlicht', (v) => gfx.setNachtlicht(v));
 settings.watch('groundCover', (v) => gfx.setGroundCover(v));
 settings.watch('verdeckt', (v) => { world.sicht.an = v === 'on'; world.instPools.force = true; });
 settings.watch('frameCap', (v) => gfx.setFrameCap(v === '30' ? 30 : v === '60' ? 60 : 0));
@@ -828,6 +830,7 @@ function plowBanks() {
 
 /** Bild zeichnen: in Räumen nur, was man auch sieht (rooms.js), Autos nur im Bild. */
 function drawScene() {
+  world.nachtlicht.wetter(weather);
   const narrow = world.preRender(camera);
   apartment.beforeDraw(camera);
   halls.beforeDraw(camera);

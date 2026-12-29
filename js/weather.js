@@ -262,6 +262,8 @@ export class Weather {
     return n.cloud > 0.6 ? 'cloud' : '';
   }
 
+  get nachts() { const h = this.dayNight.hour; return h > 20.4 || h < 5.6; }
+
   get local() { return this.mix > 0.5 ? this.ski : this.city; }
 
   step(r, dt) {
@@ -270,8 +272,8 @@ export class Weather {
       if (r.t <= 0) {
         const opt = Object.entries(KINDS[r.kind].next);
         const h = this.dayNight.hour;
-        // Nebel vor allem nachts und früh am Morgen; im Gebirge schneit es öfter
-        const w = opt.map(([k, v]) => (k === 'fog' ? v * (h < 8.5 || h > 21 ? 3 : 0.4) : r.id === 'ski' && (k === 'rain' || k === 'drizzle' || k === 'cloudy') ? v * 1.4 : v));
+        // Nebel vor allem nachts und früh am Morgen; nachts regnet es öfter, im Gebirge schneit es öfter
+        const w = opt.map(([k, v]) => (k === 'fog' ? v * (h < 8.5 || h > 21 ? 3 : 0.4) : k === 'rain' || k === 'drizzle' || k === 'cloudy' ? v * (r.id === 'ski' ? 1.4 : this.nachts ? 1.7 : 1) : v));
         let x = Math.random() * w.reduce((a, b) => a + b, 0);
         let i = 0;
         while (i < w.length - 1 && (x -= w[i]) > 0) i++;
@@ -315,9 +317,9 @@ export class Weather {
     const rain = n.fall * (1 - this.snow);
     const snow = n.fall * this.snow;
 
-    // ---- Straßen: werden in gut 20 s nass und trocknen in rund zwei Minuten
+    // ---- Straßen: werden in gut 20 s nass und trocknen in rund zwei Minuten (nachts in fünf)
     const wetWant = rain > 0.05 ? Math.min(1, 0.45 + rain) : 0;
-    this.wet += clamp(wetWant - this.wet, -dt / 110, (dt / 22) * (this.fast > 0 ? 4 : 1));
+    this.wet += clamp(wetWant - this.wet, -dt / (this.nachts ? 300 : 110), (dt / 22) * (this.fast > 0 ? 4 : 1));
     if (this.mode === 'off' && this.fast > 0) this.wet = Math.max(0, this.wet - dt / 8);
     WET.wet.value = this.wet * (1 - this.snow);
     WET.rain.value = rain;

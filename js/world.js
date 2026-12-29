@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { imNebel, alsBoden, RAND } from './nebellicht.js';
+import { Nachtlicht, LICHT } from './nachtlicht.js';
 import { Sicht } from './sicht.js';
 import { Portionen } from './portionen.js';
 import { wetSurface } from './wet.js';
@@ -187,7 +188,8 @@ export async function buildWorld(scene, renderer, weiter = async () => {}) {
   const dashMat = new THREE.MeshStandardMaterial({ color: 0xe8b93a, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }); // gelbe Bodenmarkierung
   // ---------- Materialien ----------
   const cityWindows = new CityWindows(renderer); // beleuchtete Fenster im Shader (windows.js)
-  const nightLights = { windows: [], city: cityWindows, beacons: [] };
+  const nachtlicht = new Nachtlicht(renderer, scene); // Laternenlicht, Lichtschein, nasse Straßen (nachtlicht.js)
+  const nightLights = { windows: [], city: cityWindows, beacons: [], licht: nachtlicht };
   const propMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
 
   // ---------- Werkstatt (offene Halle, Einfahrt zur Straße) ----------
@@ -612,6 +614,13 @@ export async function buildWorld(scene, renderer, weiter = async () => {}) {
   const gussMat = new THREE.MeshStandardMaterial({ color: 0x2b5a53, roughness: 0.5, metalness: 0.35 });
   const lampH = outer.city.H;
   let poolN = 0;
+  /** Laterne beim Nachtlicht anmelden: q = Punkt am Boden unter der Leuchte */
+  const lampe = (kind, x, y, z, rot, q) => {
+    const c = Math.cos(rot); const s = Math.sin(rot);
+    if (kind === 0) return nachtlicht.lampe({ x: q.x, y: q.y, z: q.z, rot, art: 'modern', r: 18, k: 1.25, farbe: LICHT.modern, koepfe: [[q.x, y + 5.74, q.z, 4.4]], fuss: [q.x, y, q.z], kegel: ['kegel', 4.5, 4.5, 4.5] });
+    if (kind === 1) return nachtlicht.lampe({ x, y, z, rot, art: 'alt', farbe: LICHT.alt, k: 1.1, koepfe: [[x, y + 3.9, z, 3.8]], fuss: [x, y, z], kegel: ['schein', 3, 3, 3.9] });
+    return nachtlicht.lampe({ x, y, z, rot, art: 'alt', farbe: LICHT.steg, k: 1.1, koepfe: [[x, y + 4.08, z, 3.2], [x - 0.56 * c, y + 3.65, z + 0.56 * s, 1.8], [x + 0.56 * c, y + 3.65, z - 0.56 * s, 1.8]], fuss: [x, y, z], kegel: ['schein', 3, 3, 3.9] });
+  };
   const thin = (r0, r1, h, y) => new THREE.CylinderGeometry(r0, r1, h, 4, 1, true).translate(0, y, 0);
   const lampFar = [mergeGeometries([thin(0.05, 0.09, 5.9, 2.95), new THREE.BoxGeometry(0.3, 0.12, 1.55).translate(0, 5.85, 0.8)]), mergeGeometries([thin(0.05, 0.1, 3.6, 1.8), thin(0.04, 0.24, 0.22, 4.2)]), mergeGeometries([thin(0.06, 0.12, 4.0, 2.0), new THREE.BoxGeometry(1.1, 0.05, 0.05).translate(0, 3.5, 0)])];
   for (const [kind, geo, headGeo2, height, out] of [[0, lampGeo, new THREE.BoxGeometry(0.26, 0.04, 0.5).translate(0, 5.78, 1.3), 6, 1.3], [1, lantern.pole, lantern.head, 4.3, 0], [2, kugeln.pole, kugeln.head, 4.4, 0]]) {
@@ -641,12 +650,14 @@ export async function buildWorld(scene, renderer, weiter = async () => {}) {
       dummy.rotation.set(0, 0, 0);
       brk.add({
         type: 'lamp', x, z, y, rot, hl: 0.15, hw: 0.15, h: height, thr: 8, mass: 140, metal: true,
-        refs: [[poles, i], [pools, poolN]], piece, col,
+        refs: [[poles, i], [pools, poolN], [nachtlicht.schalter, lampe(kind, x, y, z, rot, dummy.position)]], piece, col,
       }, colliders);
       poolN++;
     });
   }
   for (const [x, z, d, y] of bigPools) {
+    if (d > 40) nachtlicht.lampe({ x, z, y: y + 6, art: 'mast', r: 30, farbe: LICHT.mast, k: 1.3 });
+    else nachtlicht.lampe({ x, z, y, r: d * 0.62, farbe: LICHT.steg, k: 0.75 });
     dummy.position.set(x, y + 0.03, z);
     dummy.scale.set(d / 11, 1, d / 11);
     dummy.updateMatrix();
@@ -688,7 +699,7 @@ export async function buildWorld(scene, renderer, weiter = async () => {}) {
     }
   }
   bauZaeune(brk, colliders, outer.city.houses.live.zaeune);
-  const signals = new TrafficSignals(brk, colliders, { junctions: street.signals });
+  const signals = new TrafficSignals(brk, colliders, { junctions: street.signals, licht: nachtlicht });
   for (const lift of outer.plan.ski.lifts) {
     lift.towers.forEach((t, i) => { if (i % 2 === 0) nightLights.beacons.push({ x: lift.ax + lift.ux * t.s, y: t.h + 0.6, z: lift.az + lift.uz * t.s, p: 0.5, s: 1.7 }); });
   }
@@ -738,6 +749,15 @@ export async function buildWorld(scene, renderer, weiter = async () => {}) {
   nightLights.beaconLights = new Beacons(scene, nightLights.beacons);
   nightLights.lampHeads = headMat;
   nightLights.pools = pools;
+  for (const s of outer.city.houses.shops) { // Schaufenster: Licht fällt auf den Gehweg
+    const [nx, nz] = s.n;
+    nachtlicht.lampe({ x: s.door[0] + nx * 5.9, z: s.door[1] + nz * 5.9, y: s.y + CURB, rot: Math.atan2(nx, nz), art: 'laden', r: Math.max(4.5, s.w), rl: 6, farbe: LICHT.laden, k: 0.8 });
+  }
+  outer.city.houses.doors.forEach(([x, z, y], i) => { // Hauseingänge: bei gut der Hälfte brennt Licht
+    const h = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
+    if (h < 0.55 && i >= 0) nachtlicht.lampe({ x, z, y: (y ?? outer.city.H(x, z)) + CURB, r: 4 + h * 2, farbe: h < 0.4 ? LICHT.laden : LICHT.alt, k: 0.3 + h * 0.4 });
+  });
+  nachtlicht.fertig();
 
   /** Festgefahrener Schnee: hell, mit vier dunkleren Fahrspuren (u quer über die Fahrbahn). */
   function drawPackedSnow(g, w, h, rand) {
@@ -1490,14 +1510,18 @@ export async function buildWorld(scene, renderer, weiter = async () => {}) {
     /** direkt vor bzw. nach dem Zeichnen aufrufen; gibt den engen Sichtkegel zurück (Blick aus einem Raum) oder null */
     preRender(cam) {
       sightsLive.boote.bild(cam); // vor rooms: das blendet drinnen wieder aus
+      nachtlicht.zeigen();
       const narrow = rooms.preRender(cam);
-      if (rooms.inside?.detached) { sicht.nach(); return null; }
+      if (rooms.inside?.detached) { sicht.nach(); nachtlicht.nach(); return null; }
       sicht.vor(cam);
       instPools.cull(cam, narrow, rooms.sealed, sicht.horizont.aktiv ? sicht : null);
+      if (rooms.sealed) nachtlicht.nach();
+      else nachtlicht.vor(cam, sicht);
       return narrow;
     },
     cityGuard: outer.city.guard, // Fassadenbilder nach einem Grafik-Neustart (city/facade.js)
-    postRender() { sicht.nach(); rooms.postRender(); },
+    postRender() { sicht.nach(); rooms.postRender(); nachtlicht.nach(); },
+    nachtlicht,
     sicht,
     setViewDistance,
     setDetail,

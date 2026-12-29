@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LICHT } from './nachtlicht.js';
 import { imNebel } from './nebellicht.js';
 import { planVillas } from './city/villas.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -448,6 +449,8 @@ export function buildOutskirts(scene, renderer, ctx) {
     put(cx, cz, 'props', propMat, place(box(26, 0.9, 13, '#f2f2f0'), cx, y + 5.2, cz, rot));
     put(cx, cz, 'props', propMat, place(box(26.1, 0.35, 13.1, '#c8302c'), cx, y + 5.75, cz, rot));
     const under = sign(' ', { bg: '#f6f4ea', glow: '#fff6dc', w: 64, h: 64 });
+    nightLights.licht.lampe({ x: cx, y, z: cz, rot, r: 21, rl: 13, farbe: LICHT.mast, k: 1.7 }); // helles Licht unter dem Dach
+    nightLights.licht.lampe({ x: P(0, -0.4)[0], y, z: P(0, -0.4)[1], rot: rot + Math.PI, art: 'laden', r: 7, rl: 6, farbe: LICHT.laden, k: 0.9 });
     put(cx, cz, 'canopyLight', under, place(paint(new THREE.PlaneGeometry(24, 11).rotateX(Math.PI / 2), '#ffffff'), cx, y + 5.18, cz, rot));
     for (const lx of [-9, 9]) {
       for (const lz of [-6, 0]) {
@@ -561,6 +564,7 @@ export function buildOutskirts(scene, renderer, ctx) {
     put(bx, bz, 'signDiner', sign('DINER', { bg: '#1b1b22', fg: '#ff5a6e', glow: '#ff4f7a', border: '#7fe8ff' }), place(new THREE.BoxGeometry(9, 2.2, 0.3).translate(0, 5.9, 0), bx, y, bz, rot));
     put(bx, bz, 'props', propMat, place(box(0.3, 1.2, 0.24, '#555').translate(-3, 4.5, 0), bx, y, bz, rot));
     put(bx, bz, 'props', propMat, place(box(0.3, 1.2, 0.24, '#555').translate(3, 4.5, 0), bx, y, bz, rot));
+    for (const [lx, lz, r, f, k] of [[0, -5, 8, [1, 0.3, 0.42], 0.5], [0, -13, 13, LICHT.alt, 0.9]]) { const [x, z] = P(lx, lz); nightLights.licht.lampe({ x, y, z, r, farbe: f, k }); } // Leuchtschrift und Parkplatz
     // Parkplätze zwischen Straße und Diner
     for (let k = -4; k <= 4; k++) {
       const [px, pz] = P(k * 3.2 - 1.6, -10.5);
@@ -751,6 +755,8 @@ export function buildOutskirts(scene, renderer, ctx) {
     // Begehbar: Terminal (Café, Flugschule), Werkstatt + Autohaus, Tower mit Flugleitung, vier Hangars
     buildAirfieldBuildings(K, A, { propMat, metalMat, concrete: mats.concrete, lot: mats.lot, sign, parking, boards: shopBoards(renderer, nightLights), paint: shopPaint(K, nightLights) });
     put(-989, 10, 'signAir', sign('FLUGPLATZ', { bg: '#20456b', glow: '#bfe4ff', font: 'bold 64px sans-serif' }), new THREE.PlaneGeometry(12, 2.2).rotateY(Math.PI / 2).translate(-989 + 8.1, y + 5.6, 10));
+    for (const z of [-12, 8, 28]) nightLights.licht.lampe({ x: -974, y, z, r: 13, farbe: LICHT.laden, k: 0.75 }); // vor den Fenstern des Terminals
+    for (const z of [-20, 14, 48]) nightLights.licht.lampe({ x: ap.x1 - 9, y, z, r: 17, farbe: LICHT.mast, k: 0.8 }); // Vorfeld
     // Parkplatz am Ende der Westallee
     put(-964, 7, 'lot', mats.lot, flatQuad(-964, 7, 0, 1, 25, 13, y + 0.03, 8));
     for (let k = -4; k <= 4; k++) {

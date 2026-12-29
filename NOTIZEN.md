@@ -1189,6 +1189,18 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - Bewegte Dinge: vor der Prüfung wird ihre Lage neu berechnet (`updateWorldMatrix`), sonst fehlt eine neu auftauchende Person ein Bild lang.
 - Geprüft: über 600 zufällige Blicke (Stadt, Hafen, Umland, von oben, Skigebiet, Flughafen, Nacht mit Regen) und alle 15 Innenräume mit und ohne Filter. Übrig bleiben einzelne Funkelpunkte, die vorher durch Fugen in den Wänden schienen und jetzt fehlen.
 
+## 0.80.0: Nachtstimmung
+
+- **`js/nachtlicht.js`** muss in `main.js` als Erstes geladen werden: Es ersetzt `Material.prototype.onBeforeCompile` durch einen Zugriff, der jedem Material die Werte `uNL…` mitgibt, und hängt den Shaderteil an `lights_pars_begin` / `lights_fragment_end` an. Eigene `onBeforeCompile` funktionieren wie bisher, `mat.onBeforeCompile = …` genügt.
+- **Lichtkarte**: Textur mit halber Genauigkeit (1024², Ultra 1536²), in `vor()` neu gezeichnet. Unten links nah (224 m, 70 m vor der Kamera), unten rechts fern (1536 m), obere Hälfte Spiegelstreifen (Winkel × Abstand r/(r+6)). Alpha = Helligkeit × Bodenhöhe; daraus rechnet der Shader die Höhe über dem beleuchteten Boden (oberhalb von etwa 8 m und unter Brücken dunkel).
+- Neue feste Lampe: `nachtlicht.lampe({ x, y, z, rot, art, r, rl, farbe, k, koepfe, fuss, kegel })` beim Bauen, vor `fertig()` (in `world.js`); in `ski.js` und `outskirts.js` über `nightLights.licht`. Arten: modern, alt, laden (Wand an der Unterkante), auto, mast, weich. Für zerbrechliche Lampen `[nachtlicht.schalter, nummer]` in die `refs`.
+- Bewegte Lichter: Funktion in `nachtlicht.quellen`, je Bild `boden()`, `schein()`, `strahl()`, `streif()` (Verkehr: `Traffic.leuchten`, Ampeln: `TrafficSignals.leuchten`).
+- Die Stärke steht außerhalb von `drawScene` auf 0 (`nach()`), damit Vorschaubilder und Handyfotos kein Straßenlicht bekommen; ebenso in abgeschlossenen Räumen.
+- `NASS` (in `wetSurface`) schaltet die Spiegelstreifen ein. Dort außerdem: helle Flächen nehmen nachts weniger Himmelslicht an, dunkler Asphalt mehr Lampenlicht.
+- Bei „Aus“ kommen die alten hellen Flecken (`pools`, `beams`) und der echte Scheinwerfer (`headSpot`) zurück und die Nacht wird insgesamt heller. Mit Lichtkarte entfällt der `headSpot`, das spart Grafikzeit bei allen Materialien.
+- **`werkzeug/licht/licht.py`** rechnet die Muster mit Blender (`pip install bpy`), etwa eine halbe Minute.
+- Gemessen im Software-Zeichner (Stadt, Nacht, Regen): Aus 242 ms, Schön 288 ms, Ultra 328 ms je Bild; Prozessor 0,03 bis 0,15 ms; +8 Zeichenaufrufe. Tagbilder um 13 Uhr sind unverändert.
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

@@ -15,6 +15,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 - **Drahtzäune, Tore und Schranken zum Umfahren** (seit 0.64.0): am Hafen und am Flugplatz. Jedes Zaunfeld reißt einzeln ab und fliegt scheppernd davon, das Auto wird etwas langsamer. Ist man eine Weile weit genug weg, steht alles wieder
 - **Villenhügel** (überarbeitet in 0.78.0): gepflasterte Einfahrten mit Randsteinen, die genau am Gehweg anschließen, an Abhängen mit Mauer und Brüstung
 - **Flussbrücken** (überarbeitet in 0.78.0): Mauern und Geländer enden an gemauerten Pfeilern, die Ufergeländer schließen lückenlos an
+- **Nachtstimmung** (seit 0.80.0): dunkelblauer Himmel und warme Lichter. Laternen, Scheinwerfer, Rücklichter, Ampeln, Schaufenster und Hauseingänge beleuchten Straße, Häuser, Autos und Personen wirklich; dazu Lichtschein, Lichtkegel bei Regen und Nebel und Spiegelstreifen auf nasser Straße. Schalter: Grafik → Details → „Nachtlicht“ (Aus / Schön / Ultra)
 - **Verdecktes wird weggelassen** (seit 0.79.0): Was ganz hinter Häusern, Hallen oder Containern steckt, wird nicht gezeichnet. Das Bild bleibt gleich, die Grafikkarte hat in der Stadt weniger als die Hälfte zu tun. Schalter: Grafik → Details → „Verdecktes weglassen“
 - **Menü mit Reitern** (seit 0.77.0): Start, Spiel, Grafik, Steuerung, Ton & Anzeige; Grafikstufen stellen alles auf einmal um
 - **Seebrücke** (0.73.0–0.76.0 komplett neu gebaut): 190 m langer Holzsteg im Stil alter Seebäder mit Eingangsbogen, Laternen und Lichterketten, Treppen zum Strand und Angelsteg. Autos dürfen hinauf
@@ -201,6 +202,15 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Nachtstimmung (0.80.0)** – die Nacht ist komplett neu beleuchtet:
+  - **Farben**: Die Nacht war überall gleichmäßig lila. Jetzt ist der Himmel dunkelblau, die Schatten sind kühl, und Laternen und Fenster leuchten warm und golden
+  - **Echtes Licht**: Rund 1000 Laternen, dazu Schaufenster, Hauseingänge, Hafenmasten, Tankstelle, Diner, Flugplatz und das Skidorf mit seiner Tanne werfen Licht auf Gehwege, Hauswände, Bäume, Autos und Personen. Auch der Verkehr leuchtet jetzt: Scheinwerfer hellen die Straße auf, Rücklichter färben den Boden rot, beim Bremsen kräftiger. Wird eine Laterne umgefahren, geht ihr Licht aus
+  - **Lichtmuster aus Blender**: Schatten des Laternenmasts, Streben der alten Laternen, Fensterkreuze der Läden und die Lichtkegel sind einmal genau berechnet und liegen als kleines Bild (11 KB) im Spiel
+  - **Lichtschein** um Laternen, Ampeln, Scheinwerfer und Rücklichter; **Lichtkegel** unter Laternen und vor Autos bei Regen, Schneefall und Nebel
+  - **Nasse Straßen**: Laternen, Ampeln und Autos spiegeln sich als lange, leicht zitternde Streifen auf dem Asphalt, in Pfützen klarer
+  - **Zebrastreifen und Gehwege** leuchten nachts nicht mehr von selbst
+  - **Wetter**: Nachts regnet es etwas öfter, und die Straßen bleiben danach länger nass (rund fünf statt zwei Minuten)
+  - Neue Einstellung **Grafik → Details → „Nachtlicht“**: Aus / Schön / Ultra. Am Tag kostet sie nichts
 - **Nur was man sieht (0.79.0)** – weniger Arbeit für die Grafikkarte bei gleichem Bild:
   - Was **ganz hinter Häusern, Hallen, Tanks oder Containern** liegt, wird nicht mehr gezeichnet: Gebäude, Bäume, Laternen, Autos und Möbel dahinter. Kommt etwas hinter einer Ecke hervor, ist es im selben Bild da
   - Die großen **Kacheln von Stadt und Hafen** sind in 1930 kleine Portionen geteilt. Ist nur eine Ecke im Bild, wird auch nur diese gezeichnet
@@ -635,6 +645,8 @@ Noch nicht umgesetzt – kommt in den nächsten Updates:
     - **b) Container und Paletten bewegen** (Aufwand groß, Last kaum): Gabelstapler, Containerheber und Containerbrücke. Vorschlag: allgemein bedienbar, aber mit **festen Stellplätzen** statt freiem Abstellen. Etwa 15 bis 20 Container sind beweglich (der Rest bleibt Kulisse). Abgesetzt wird nur auf markierten Plätzen, auf einem Stapel, auf einem Lkw oder an Deck, der Container rastet dort ein. Ist man weit genug weg, steht alles wieder am Ausgangsort. Nur in der Mission wäre etwa ein Drittel weniger Arbeit, völlig freies Abstellen ein Vielfaches
     - **c) Mission im Hafen**: nutzt dieselben Stellplätze mit festem Ablauf („Container von Platz A auf Lkw B“)
 
+17. **Ausgehstraße** (Wunsch vom 29.12.2026): eine eigene Gasse mit vielen verschiedenen, hochwertigen Leuchtschildern, Bars, Imbissen und Leuten davor, gebaut auf der neuen Nachtbeleuchtung
+
 *Schon früher vorgemerkt:* Lkw im Verkehr; Handy-Browser mit Auto- und Apartmentseite.
 
 ## Steuerung
@@ -760,6 +772,7 @@ js/leitern.js, klettern.js  Leitern (Lage, Suche, Auf- und Abstieg) und die Klet
 js/hochziehen.js   Zweimal Springen: Kante vor der Figur suchen, hochziehen oder drübersteigen (mit Bewegung)
 figur/              Netze (.fig) und Bilder (.webp) der Spielfigur
 werkzeug/figur/     Skripte, mit denen diese Dateien entstehen (braucht das Spiel nicht)
+werkzeug/licht/     Blender-Skript für die Lichtmuster der Nacht (img/licht.webp)
 js/fader.js         Kurze Schwarzblende beim Betreten großer Innenräume
 js/geom.js          Kleine Geometrie-Helfer (Vertexfarben, Kästen, Zylinder, flache Rechtecke)
 js/aircraft.js      Kleinflugzeug (Rumpf/Flügel als glatte Profile, Lackierungen, bewegliches Fahrwerk, Cockpit), Kollisionskästen und Bausteine (Loft, Profile) für die Jets
@@ -848,6 +861,7 @@ js/explore.js       Erkundung: welche 25-m-Zellen schon gesehen wurden, Speicher
 js/fps.js           FPS-Anzeige (Bilder pro Sekunde, auf Wunsch mit Bildzeit und Prozessorzeit)
 js/ladebalken.js    Ladebildschirm: Balken, Atempausen beim Bauen, Merker für abgebrochene Starts
 js/sparsam.js       Schneller zeichnen bei gleichem Bild: Figuren, Schattenkarte, gemeinsame Eckpunkte (wichtig für iPad und iPhone)
+js/nachtlicht.js    Nachtlicht: Lichtkarte für alle Materialien, Spiegelstreifen auf nasser Straße, Lichtschein und Lichtkegel
 js/sicht.js         Verdecktes weglassen: blendet vor jedem Bild aus, was man nicht sieht, und danach wieder ein
 js/horizont.js      Häuser, Hallen und Container als Sichtblocker: 2048 Strahlen rund um die Kamera
 js/portionen.js     Große Netze in kleine Portionen teilen und nur die sichtbaren zeichnen

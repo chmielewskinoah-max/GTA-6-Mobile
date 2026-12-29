@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { paintGeo } from './breakables.js';
+import { LICHT } from './nachtlicht.js';
 
 // Ampeln an den großen Kreuzungen der Stadt: ein Mast pro Zufahrt, rechts vor der Kreuzung.
 // Gegenüberliegende Zufahrten bilden eine Gruppe, die Gruppen haben abwechselnd Grün.
@@ -30,7 +31,8 @@ function phaseOf(t, g, n) {
 }
 
 export class TrafficSignals {
-  constructor(brk, colliders, { junctions }) {
+  constructor(brk, colliders, { junctions, licht = null }) {
+    licht?.quellen.push((L) => this.leuchten(L));
     this.brk = brk;
     this.time = 0;
     this.map = new Map();
@@ -68,7 +70,7 @@ export class TrafficSignals {
       }
       const it = brk.add({ type: 'signal', x, z, y, rot, ux: 1, uz: 0, hl: 0.12, hw: 0.12, h: 3.6, thr: 7, mass: 120, metal: true, refs, piece: poleGeo }, colliders);
       it.signal = sig;
-      sig.heads.push({ group, lenses });
+      sig.heads.push({ group, lenses, x: x + Math.sin(rot) * 0.3, y, z: z + Math.cos(rot) * 0.3, nx: Math.sin(rot), nz: Math.cos(rot) });
     };
     for (const J of junctions) {
       const sig = { key: J.key, x: J.x, z: J.z, groups: J.groups, offset: J.offset, heads: [], broken: false, state: null };
@@ -113,6 +115,26 @@ export class TrafficSignals {
       dirty = true;
     }
     if (dirty) mesh.instanceColor.needsUpdate = true;
+  }
+
+  /** Nachts: Schein, farbiges Licht auf dem Boden und Spiegelstreifen (nachtlicht.js) */
+  leuchten(L) {
+    const c = L.camPos;
+    for (const sig of this.list) {
+      if (sig.broken || Math.abs(sig.x - c.x) > 170 || Math.abs(sig.z - c.z) > 170) continue;
+      const t = this.time + sig.offset;
+      for (const h of sig.heads) {
+        const dx = c.x - h.x; const dz = c.z - h.z;
+        const vorn = (dx * h.nx + dz * h.nz) / (Math.hypot(dx, dz) + 0.1);
+        const on = 2 - phaseOf(t, h.group, sig.groups);
+        const f = LICHT[on === 0 ? 'rot' : on === 1 ? 'gelb' : 'gruen'];
+        L.boden(h.x + h.nx * 1.6, h.y, h.z + h.nz * 1.6, 0, 'weich', 3.2, 3.2, f, 0.055);
+        if (vorn < 0.05) continue;
+        const k = Math.min(1, vorn * 1.6);
+        L.schein(h.x, h.y + LENS_Y[on], h.z, 1.5, f, 0.9 * k);
+        L.streif(h.x, h.y, h.z, LENS_Y[on], f, 1.0 * k, 0.16);
+      }
+    }
   }
 
   /** Darf die Armgruppe jetzt fahren? Gelb nur, wer nicht mehr halten kann. */

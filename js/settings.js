@@ -231,6 +231,19 @@ export const SETTINGS = [
     perf: { impact: 3, load: 'GPU + CPU', text: 'Im Umland ≈ 65.000 (Nah) bzw. ≈ 140.000 (Weit) zusätzliche kleine Dreiecke – gemessen ≈ +35 % bzw. +50 % Grafikzeit; in der Stadt nur in den Parks, kostet dort kaum etwas. Dazu beim Fahren etwas Prozessorzeit für neue Flächen (in kleinen Portionen, höchstens ≈ 2,5 ms pro Bild).' },
   },
   {
+    id: 'nachtlicht',
+    label: 'Nachtlicht',
+    hint: 'Laternen, Scheinwerfer, Ampeln und Schaufenster beleuchten nachts Straße, Häuser, Autos und Personen. Dazu Lichtschein, Lichtkegel bei Regen und Nebel und Spiegelstreifen auf nasser Straße. Aus: einfache helle Flecken wie früher.',
+    type: 'choice',
+    options: [
+      { value: 'off', label: 'Aus' },
+      { value: 'on', label: 'Schön' },
+      { value: 'ultra', label: 'Ultra' },
+    ],
+    default: 'on',
+    perf: { impact: 2, load: 'GPU', text: 'Kostet nur bei Dämmerung und Nacht etwas. Gemessen in der Stadt bei Nacht und Regen gegenüber „Aus“: „Schön“ ≈ +20 % Grafikzeit, „Ultra“ ≈ +35 % (feinere Schatten im Laternenlicht). Prozessor unter 0,1 ms je Bild.' },
+  },
+  {
     id: 'verdeckt',
     label: 'Verdecktes weglassen',
     hint: 'Was ganz hinter Häusern steckt, wird nicht gezeichnet. Am Bild ändert sich dadurch nichts. Zum Vergleichen ausschalten und auf den FPS-Zähler schauen.',
@@ -398,6 +411,8 @@ export class Settings {
       for (const s of SETTINGS) {
         if (typeof saved[s.id] === typeof s.default) this.values[s.id] = saved[s.id];
       }
+      // neu in 0.80: passend zur gewählten Voreinstellung beginnen (erkennbar am Detailgrad)
+      if (saved.nachtlicht === undefined) this.values.nachtlicht = { low: 'off', ultra: 'ultra' }[saved.detail] || 'on';
       // „Zufällig“ gibt es nicht mehr: an seine Stelle ist der Spawnpunkt getreten
       if (this.values.respawn === 'random') this.values.respawn = 'spawn';
     } catch {

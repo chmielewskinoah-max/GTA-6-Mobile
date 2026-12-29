@@ -15,14 +15,14 @@ export const TIMES = { morning: 7.5, noon: 13, evening: 19.3, night: 23.5 };
 // Schlüsselbilder über den Tag (Farben als sRGB-Hex).
 const KEYS = [
   {
-    h: 0, zenith: '#060a1f', horizon: '#241c46', ground: '#0b0a14', glow: '#2a1c3c', sun: '#8fa6ff',
-    sunI: 0, moonI: 1.5, hemiSky: '#4c58a6', hemiGround: '#2a2032', hemiI: 1.35,
-    fog: '#1a1a36', fogD: 0.0042, exposure: 1.12, cloudLit: '#3d3560', cloudShade: '#141325', cover: 0.56, stars: 1, night: 1, env: 0.75,
+    h: 0, zenith: '#040a1c', horizon: '#16284a', ground: '#080b12', glow: '#1c2a48', sun: '#8fa6ff',
+    sunI: 0, moonI: 0.7, hemiSky: '#3b5688', hemiGround: '#1c2430', hemiI: 0.74,
+    fog: '#101c33', fogD: 0.0042, exposure: 1.12, cloudLit: '#2a3a5c', cloudShade: '#0c1424', cover: 0.56, stars: 1, night: 1, env: 0.5,
   },
   {
-    h: 4.8, zenith: '#0a1030', horizon: '#33264f', ground: '#100d18', glow: '#3a2448', sun: '#8fa6ff',
-    sunI: 0, moonI: 1.5, hemiSky: '#4c58a6', hemiGround: '#2a2032', hemiI: 1.35,
-    fog: '#22203c', fogD: 0.004, exposure: 1.12, cloudLit: '#4a3d66', cloudShade: '#17152a', cover: 0.56, stars: 0.8, night: 1, env: 0.75,
+    h: 4.8, zenith: '#081230', horizon: '#263356', ground: '#0c0f18', glow: '#2e2c4c', sun: '#8fa6ff',
+    sunI: 0, moonI: 0.7, hemiSky: '#3b5688', hemiGround: '#1c2430', hemiI: 0.78,
+    fog: '#18233c', fogD: 0.004, exposure: 1.12, cloudLit: '#3a4264', cloudShade: '#101728', cover: 0.56, stars: 0.8, night: 1, env: 0.5,
   },
   {
     h: 6.1, zenith: '#2e3a70', horizon: '#f19a8e', ground: '#3a3038', glow: '#ff9a7a', sun: '#ff9468',
@@ -55,9 +55,9 @@ const KEYS = [
     fog: '#6e3a72', fogD: 0.004, exposure: 1.05, cloudLit: '#e6648f', cloudShade: '#3a2552', cover: 0.5, stars: 0.3, night: 0.65, env: 0.65,
   },
   {
-    h: 21.6, zenith: '#0a0d28', horizon: '#3a2458', ground: '#0d0b16', glow: '#4a2450', sun: '#8fa6ff',
-    sunI: 0, moonI: 1.5, hemiSky: '#4c58a6', hemiGround: '#2a2032', hemiI: 1.35,
-    fog: '#20193a', fogD: 0.0042, exposure: 1.12, cloudLit: '#4a3a6a', cloudShade: '#161329', cover: 0.55, stars: 0.9, night: 1, env: 0.75,
+    h: 21.6, zenith: '#070d26', horizon: '#26305a', ground: '#0a0c14', glow: '#38284c', sun: '#8fa6ff',
+    sunI: 0, moonI: 0.7, hemiSky: '#3b5688', hemiGround: '#1c2430', hemiI: 0.78,
+    fog: '#18203a', fogD: 0.0042, exposure: 1.12, cloudLit: '#363a62', cloudShade: '#101526', cover: 0.55, stars: 0.9, night: 1, env: 0.5,
   },
 ];
 KEYS.push({ ...KEYS[0], h: 24 });
@@ -258,6 +258,9 @@ export class DayNight {
       else s[k] = a[k] + (b[k] - a[k]) * t;
     }
 
+    // ohne Lichtkarte (Nachtlicht „Aus“) beleuchten die Laternen nichts: dann bleibt die Nacht insgesamt heller
+    if (!this.world.nightLights.licht.an) { s.hemiI *= 1 + 0.7 * s.night; s.moonI *= 1 + 0.9 * s.night; }
+
     const wx = this.wx;
     if (wx) this.overcast(s, wx);
 
@@ -323,7 +326,8 @@ export class DayNight {
     nl.city.update(this.time || 0, h, n, (1 - n) * 0.24);
     nl.lampHeads.color.setRGB(0.2 + lit * 2.6, 0.2 + lit * 2.1, 0.2 + lit * 1.5);
     nl.pools.material.opacity = lit * 0.75;
-    nl.pools.visible = lit > 0.02;
+    nl.licht.nacht = lit;
+    nl.pools.visible = lit > 0.02 && !nl.licht.an;
     for (const m of nl.masts || []) m.castShadow = lit < 0.3; // wer selbst leuchtet, wirft keinen Schatten
     for (const p of nl.points || []) {
       p.material.opacity = n;

@@ -817,7 +817,10 @@ export async function buildHouses({ bag, colliders, H, put, mats, beacons, villa
       c.spec.shopTint = rgb('#e8e3d6');
       const i = c.kind.indexOf('front');
       const p = c.P[i]; const q = c.P[i + 1];
-      out.shops.push({ id: c.spec.shop, name, color, type, x: c.x, z: c.z, door: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], y: c.spec.y });
+      const w = Math.hypot(q[0] - p[0], q[1] - p[1]); // n = nach außen, w = Breite der Front
+      const m = c.P.reduce((s, r) => [s[0] + r[0] / c.P.length, s[1] + r[1] / c.P.length], [0, 0]);
+      const s = Math.sign((q[1] - p[1]) * (p[0] - m[0]) - (q[0] - p[0]) * (p[1] - m[1])) || 1;
+      out.shops.push({ id: c.spec.shop, name, color, type, x: c.x, z: c.z, door: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], y: c.spec.y, w, n: [((q[1] - p[1]) / w) * s, (-(q[0] - p[0]) / w) * s] });
       id++;
     }
   }

@@ -1,6 +1,7 @@
 import { passCount } from './instpool.js';
 import * as THREE from 'three';
 import { imNebel } from './nebellicht.js';
+import { LICHT } from './nachtlicht.js';
 import { buildCarTypes, carMaterials, driverGeometries, wheelLoGeometry, DRIVER_SCALE } from './cars.js';
 import { beamTexture, glowTexture } from './textures.js';
 import { mulberry32 } from './textures.js';
@@ -393,6 +394,7 @@ export class Traffic {
     this.glows.matrixAutoUpdate = false;
     scene.add(this.glows);
     this.night = 0;
+    world.nachtlicht?.quellen.push((N) => this.leuchten(N));
 
     // Bremsspuren (Drift / Handbremse): dunkle Streifen hinter den Hinterrädern
     // (liegen etwas über dem sichtbaren Belag; stärkerer Tiefenversatz als Fahrbahn und Markierungen)
@@ -1124,8 +1126,49 @@ export class Traffic {
     }
   }
 
+  /** Nachts: Licht aller fahrenden Autos für die Lichtkarte (nachtlicht.js) */
+  leuchten(N) {
+    if (!(this.night > 0.02)) return;
+    const c = N.camPos;
+    const p = { x: 0, z: 0 };
+    for (const o of this.dynamic) {
+      if (!Traffic.present(o) || !(o.player || (o.active && o.driver)) || (o.dmg && o.dmg.dead)) continue;
+      const dx = c.x - o.x; const dz = c.z - o.z; const d = Math.hypot(dx, dz);
+      if (d > 220) continue;
+      const t = this.types[o.type];
+      const L = t.lamps;
+      const bl = o.dmg ? o.dmg.light : NO_BREAK;
+      const fx = Math.sin(o.heading); const fz = Math.cos(o.heading);
+      const y = o.y || 0; const st = Math.sin(o.pitch || 0);
+      const vorn = d > 0.1 ? (dx * fx + dz * fz) / d : 0; // 1 = die Kamera schaut genau in die Scheinwerfer
+      const an = (bl[0] ? 0 : 0.5) + (bl[1] ? 0 : 0.5);
+      if (an) {
+        const v = t.length / 2 + 20;
+        N.boden(o.x + fx * v, y + st * 8, o.z + fz * v, o.heading, 'auto', 8.5, 20, LICHT.auto, (o.player ? 2.5 : 2.0) * an);
+      }
+      const hell = o.braking ? 1 : 0.32;
+      if (!bl[2] || !bl[3]) N.boden(o.x - fx * (t.length / 2 + 1.2), y, o.z - fz * (t.length / 2 + 1.2), o.heading, 'weich', o.braking ? 3.2 : 2.4, o.braking ? 3.8 : 2.6, LICHT.rueck, hell * 0.3);
+      for (const s of [1, -1]) {
+        if (!bl[s > 0 ? 0 : 1]) {
+          this.toWorld(o, s * L.hx, L.hz, p);
+          const k = vorn > 0 ? 0.3 + 0.8 * vorn * vorn : 0.3 + 0.3 * vorn;
+          if (k > 0.03) N.schein(p.x, y + L.hy + L.hz * st, p.z, 1.1 + 1.5 * Math.max(0, vorn) ** 3, LICHT.auto, k);
+          if (vorn > 0.15) N.streif(p.x, y, p.z, L.hy, LICHT.auto, 1.25 * vorn, 0.2);
+          if (N.dunst > 0.12 && d < 80) N.strahl(p.x, y + L.hy + L.hz * st, p.z, fx, fz, 7, 1.75, LICHT.auto, 0.5);
+        }
+        if (!bl[s > 0 ? 2 : 3]) {
+          this.toWorld(o, s * L.tx, L.tz, p);
+          const k = hell * (vorn < 0 ? 0.45 - 0.6 * vorn : 0.45 - 0.5 * vorn);
+          if (k > 0.02) N.schein(p.x, y + L.ty + L.tz * st, p.z, o.braking ? 1.5 : 1.0, LICHT.rueck, k);
+          if (vorn < -0.15) N.streif(p.x, y, p.z, L.ty, LICHT.rueck, -1.5 * vorn * (o.braking ? 1 : 0.6), 0.2);
+        }
+      }
+    }
+  }
+
   /** Scheinwerfer des Spielerautos + Leuchtpunkte aller fahrenden Autos. */
   updateLights(pp) {
+    const karte = !!this.world.nachtlicht?.an && this.night > 0.02; // dann übernimmt leuchten()
     const n = this.night;
     // Spot vor dem Spielerauto
     const pc = this.playerCar;
@@ -1174,12 +1217,12 @@ export class Traffic {
         }
         if (!lit || k > pos.count - 4) continue;
       }
-      if (n > 0.02) {
+      if (n > 0.02 && !karte) {
         const hb = 0.9 * n;
         if (!bl[0]) add(c, L.hx, L.hy, L.hz, hb, hb * 0.92, hb * 0.78);
         if (!bl[1]) add(c, -L.hx, L.hy, L.hz, hb, hb * 0.92, hb * 0.78);
       }
-      const tb = Math.max(n * 0.45, brake * (0.35 + n * 0.55));
+      const tb = karte ? 0 : Math.max(n * 0.45, brake * (0.35 + n * 0.55));
       if (tb > 0.01) {
         if (!bl[2]) add(c, L.tx, L.ty, L.tz, tb, tb * 0.08, tb * 0.08);
         if (!bl[3]) add(c, -L.tx, L.ty, L.tz, tb, tb * 0.08, tb * 0.08);
@@ -2166,7 +2209,7 @@ Traffic.prototype.setNight = function setNight(n) {
   this.night = n;
   this.lightsMat.color.setScalar(0.8 + n * 2.2);
   this.beamMat.opacity = n * 0.7;
-  this.beams.visible = n > 0.02;
+  this.beams.visible = n > 0.02 && !this.world.nachtlicht?.an;
 };
 
 /**

@@ -27,10 +27,10 @@ export const GROUND_COVER = { off: 0, near: 55, far: 95 };
 
 // Voreinstellungen (Kantenglättung und Bildrate bleiben, wie sie sind)
 export const PRESETS = {
-  low: { renderScale: 60, shadows: 'off', detail: 'low', effects: 'low', groundCover: 'off', viewDistance: 300, trafficDensity: 20, npcDensity: 20 },
-  mid: { renderScale: 80, shadows: 'low', detail: 'mid', effects: 'low', groundCover: 'off', viewDistance: 450, trafficDensity: 35, npcDensity: 35 },
-  high: { renderScale: 100, shadows: 'high', detail: 'high', effects: 'high', groundCover: 'off', viewDistance: 600, trafficDensity: 50, npcDensity: 50 },
-  ultra: { renderScale: 100, shadows: 'ultra', detail: 'ultra', effects: 'high', groundCover: 'far', viewDistance: 1000, trafficDensity: 50, npcDensity: 50 },
+  low: { renderScale: 60, shadows: 'off', detail: 'low', effects: 'low', groundCover: 'off', nachtlicht: 'off', viewDistance: 300, trafficDensity: 20, npcDensity: 20 },
+  mid: { renderScale: 80, shadows: 'low', detail: 'mid', effects: 'low', groundCover: 'off', nachtlicht: 'on', viewDistance: 450, trafficDensity: 35, npcDensity: 35 },
+  high: { renderScale: 100, shadows: 'high', detail: 'high', effects: 'high', groundCover: 'off', nachtlicht: 'on', viewDistance: 600, trafficDensity: 50, npcDensity: 50 },
+  ultra: { renderScale: 100, shadows: 'ultra', detail: 'ultra', effects: 'high', groundCover: 'far', nachtlicht: 'ultra', viewDistance: 1000, trafficDensity: 50, npcDensity: 50 },
 };
 
 // iPads mit der Anzeige „Mehr Fläche“ melden mehr Bildpunkte, als das Display hat (3180 statt 2752 beim 13-Zoll-iPad),
@@ -147,10 +147,21 @@ export class Graphics {
   }
 
   setEffects(level) {
-    const low = level === 'low';
+    this.fx.setQuality(level === 'low' ? 'low' : 'high');
+    this.effects = level;
+    this.spot();
+  }
+
+  /** Nachtlicht: 'off' | 'on' | 'ultra' (nachtlicht.js) */
+  setNachtlicht(v) {
+    this.world.nachtlicht.setStufe(v);
+    this.spot();
+  }
+
+  /** Scheinwerferkegel (echtes Licht) des eigenen Autos: nur ohne Lichtkarte, die leuchtet sonst für alle Autos */
+  spot() {
+    const low = this.effects === 'low' || this.world.nachtlicht.an;
     const had = this.lightsOn;
-    this.fx.setQuality(low ? 'low' : 'high');
-    // Scheinwerferkegel (echtes Licht) des eigenen Autos bei Nacht
     const spot = this.traffic.headSpot;
     if (low && spot.parent) this.scene.remove(spot, spot.target);
     else if (!low && !spot.parent) this.scene.add(spot, spot.target);

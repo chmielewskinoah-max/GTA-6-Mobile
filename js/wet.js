@@ -11,6 +11,7 @@ export const WET = {
 
 /** puddles: Anteil der Fläche, der zur Pfütze werden kann (0 = nur nass). macro: große helle und dunkle Bereiche (gegen Kachelmuster). */
 export function wetSurface(mat, { puddles = 1, dark = 0.55, gloss = 0.36, macro = 0 } = {}) {
+  mat.defines = { ...mat.defines, NASS: '' }; // Spiegelstreifen der Lichter (nachtlicht.js)
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
     prev?.call(mat, sh, r);
