@@ -1292,6 +1292,13 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - `T.deck` = Höhe des Bahnsteigs im Tal; `lift.yA` ist dann der Bahnsteig, `lift.gA` der Schnee. Drehkreuze mit `quer` werden in z-Richtung durchquert.
 - Später: Rolltreppe soll sich bewegen.
 
+## In Arbeit: neuer Schlepplift (nur Vorschau)
+
+- `js/schlepplift.js`, sichtbar nur mit `?schlepp=neu` in der Adresse (`SCHLEPP_NEU` in `js/lifts.js`); das normale Spiel ist unverändert.
+- Schräge Mittelstütze mit Ausleger, Umlenkrad, Antriebskasten, Rollenbatterien; Bügel mit gebogenem Arm, Seiltrommel, geschwungenem Querholz; Leute am Bügel mit runderen Formen.
+- `BUEGEL` enthält die Maße; `T.zug`/`T.vor` nutzt auch `js/liftride.js` (`tbarPlus`), damit der Spieler an der richtigen Stelle hinter der Klemme steht.
+- Nach der Freigabe: Schalter und alte Teile (`tbarReelGeo`, `tbarBarGeo`, `standingSkierGeo`, `bullwheelGeo`, alte `buildTbarStation`) entfernen, Version erhöhen.
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

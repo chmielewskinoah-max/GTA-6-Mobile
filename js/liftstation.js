@@ -66,7 +66,7 @@ const leuchte = (F, x, y, z, w, h, d) => {
 };
 
 /** Vierecke [a, b, c, d] (gegen den Uhrzeigersinn von außen) → Geometrie mit flachen Normalen. */
-function quads(list, hex) {
+export function quads(list, hex) {
   const pos = [];
   for (const [a, b, c, d] of list) pos.push(...a, ...b, ...c, ...a, ...c, ...d);
   const g = new THREE.BufferGeometry();
@@ -447,7 +447,7 @@ function pfeiler(F, T, y0) {
 }
 
 /** Wärterhäuschen: weiß verkleidet, schräge Stirn mit Sichtfenster zur Spur (Seite tuer), flaches Dach mit Schnee. */
-function haeuschen(F, x, z, w, d, y0, tuer) {
+export function haeuschen(F, x, z, w, d, y0, tuer) {
   const y = y0 + 0.15;
   const t = tuer;
   F.box(x, y0 - 0.6, z, w + 0.3, 0.75, d + 0.3, BETON);

@@ -43,6 +43,9 @@ const _s = { side: 0, z: 0 };
 const _c = { x: 0, y: 0, z: 0 };
 const sstep = (t) => t * t * (3 - 2 * t);
 
+/** Schlepplift: so viel weiter als beim alten Bügel steht man hinter der Klemme (schräg gezogenes Seil). */
+const tbarPlus = (T) => (T.zug ? T.zug - T.vor - 1.45 : 0);
+
 export class LiftRider {
   constructor({ world, scene }) {
     this.world = world;
@@ -176,7 +179,7 @@ export class LiftRider {
       const back = T.spacing + 0.5;
       let best = null;
       for (let i = 0; i < L.n; i++) {
-        const e = L.e[i];
+        const e = L.e[i] - tbarPlus(T);
         if (e < loc.z - back || e > loc.z + 0.35) continue;
         const d = Math.abs(e - loc.z);
         if (!best || d < best.d) best = { L, i, seat: 0, end, d };
@@ -225,7 +228,7 @@ export class LiftRider {
     if (key === 'tbar') {
       // Bügel noch nicht da: in der Spur stehen bleiben, bis er kommt (Phase „wait“)
       const loc = L.toLocal(c.end, player.position.x, player.position.z, {});
-      if (L.e[c.i] < loc.z - 0.9) Object.assign(this.ride, { phase: 'wait', waitZ: loc.z, wpos: player.position.clone() });
+      if (L.e[c.i] - tbarPlus(L.T) < loc.z - 0.9) Object.assign(this.ride, { phase: 'wait', waitZ: loc.z, wpos: player.position.clone() });
     }
     L.mul = 1;
     L.player = { i: c.i, seat: c.seat, cabin: null };
@@ -277,8 +280,9 @@ export class LiftRider {
       const rx0 = o.x - 0.32 * ch;
       const rz0 = o.z + 0.32 * sh;
       const side = -0.3;
-      tgt.x = rx0 - sh * 1.3 + side * ch - sh * 0.15;
-      tgt.z = rz0 - ch * 1.3 - side * sh - ch * 0.15;
+      const back = 1.45 + tbarPlus(L.T);
+      tgt.x = rx0 - sh * back + side * ch;
+      tgt.z = rz0 - ch * back - side * sh;
       tgt.y = this.world.groundHeightAt(tgt.x, tgt.z, o.y - 4) + SKI_LIFT;
     } else {
       const a = this.anchor(R.key, R.seat);
@@ -290,7 +294,7 @@ export class LiftRider {
       player.position.copy(R.wpos);
       player.heading = lerpAngle(player.heading, o.h, Math.min(1, dt * 5));
       this.pose(player, 'tbar', dt, 0.2);
-      if (o.e >= R.waitZ - 0.7 || R.t > 8) {
+      if (o.e - tbarPlus(L.T) >= R.waitZ - 0.7 || R.t > 8) {
         const ch0 = Math.cos(o.h);
         const sh0 = Math.sin(o.h);
         const dx = player.position.x - o.x;

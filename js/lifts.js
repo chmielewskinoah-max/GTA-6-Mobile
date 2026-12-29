@@ -5,6 +5,7 @@ import { ALPS } from './layout.js';
 import { WIND } from './nature.js';
 import { LICHT } from './nachtlicht.js';
 import { sesselStation, gondelStation, scheibeGeo, glasMat, stationMats, setStationNacht } from './liftstation.js';
+import { BUEGEL, buegelGeo, radGeo, schleppStation, skiPersonGeos, stuetzeGeo, trommelGeo } from './schlepplift.js';
 
 // Lifte im Skigebiet: Gondelbahn und Sesselbahn sind kuppelbar wie echte Anlagen – in beiden
 // Stationen lösen sich die Klemmen vom Seil, die Kabinen/Sessel laufen über eine Reihe sichtbar
@@ -52,6 +53,10 @@ export const LIFT_TYPES = {
     board: 3.5, release: 8,
   },
 };
+
+/** Neuer Schlepplift (schlepplift.js) – bis zur Freigabe nur mit ?schlepp=neu in der Adresse. */
+export const SCHLEPP_NEU = /[?&]schlepp=neu/.test(globalThis.location?.search || '');
+if (SCHLEPP_NEU) Object.assign(LIFT_TYPES.tbar, { zug: BUEGEL.zug, vor: BUEGEL.vor });
 
 const ARC = 28; // Stützpunkte des Halbkreises um ein Umlenkrad
 const DROP = 0.7; // so weit taucht das Seil in der Station unter die abgekuppelten Klemmen
@@ -412,6 +417,9 @@ const _q2 = new THREE.Quaternion();
 const _q3 = new THREE.Quaternion();
 const _p = new THREE.Vector3();
 const _s = new THREE.Vector3();
+const _bX = new THREE.Vector3();
+const _bY = new THREE.Vector3();
+const _bZ = new THREE.Vector3();
 const _one = new THREE.Vector3(1, 1, 1);
 const _zero = new THREE.Vector3(0, 0, 0);
 const _up = new THREE.Vector3(0, 1, 0);
@@ -835,7 +843,7 @@ export function buildLiftSystem(ski, H) {
   const cableTubes = [];
   const geo = {
     gondola: gondolaBodyGeo(), door: gondolaDoorGeo(), chair: chairBodyGeo(LIFT_TYPES.chair.hang), bar: chairBarGeo(),
-    gripG: gripGeo(1), gripC: gripGeo(0.85), reel: tbarReelGeo(), rope: tbarRopeGeo(), tbar: tbarBarGeo(), seated: seatedSkierGeo(), standing: standingSkierGeo(), tire: tireGeo(),
+    gripG: gripGeo(1), gripC: gripGeo(0.85), reel: SCHLEPP_NEU ? trommelGeo() : tbarReelGeo(), rope: tbarRopeGeo(), tbar: SCHLEPP_NEU ? buegelGeo() : tbarBarGeo(), seated: seatedSkierGeo(), standing: SCHLEPP_NEU ? null : standingSkierGeo(), tire: tireGeo(),
   };
   const mat = H.propMatInst;
   const inst = (g, n, shadow = false) => {
@@ -858,9 +866,10 @@ export function buildLiftSystem(ski, H) {
       const x = ax + ux * t.s;
       const z = az + uz * t.s;
       const Ht = t.h - t.ground;
-      const g = towerGeo(lift.key, T, Ht, t.wT, t.wB);
+      const neu = SCHLEPP_NEU && !T.detach;
+      const g = neu ? stuetzeGeo(T, Ht, t.wT, t.wB) : towerGeo(lift.key, T, Ht, t.wT, t.wB);
       g.rotateY(rot).translate(x, t.ground, z);
-      H.put(x, z, 'metal', H.metalMat, g);
+      H.put(x, z, neu ? 'liftMetallA' : 'metal', neu ? stationMats().aussen.metall : H.metalMat, g);
       const r = lift.key === 'gondola' ? 0.9 : 0.6;
       H.colliders.push({ minX: x - r, maxX: x + r, minZ: z - r, maxZ: z + r, minY: t.ground - 1, maxY: t.h, cam: true, camPush: false });
     }
@@ -880,7 +889,7 @@ export function buildLiftSystem(ski, H) {
 
     // Umlenkräder (drehen sich mit dem Seil)
     for (const [x, z, y] of [[lift.ax, lift.az, lift.hA], [lift.bx, lift.bz, lift.hB]]) {
-      const m = new THREE.Mesh(T.detach ? scheibeGeo(L.g2) : bullwheelGeo(L.g2), T.detach ? stationMats().innen.metall : H.metalMat);
+      const m = new THREE.Mesh(T.detach ? scheibeGeo(L.g2) : SCHLEPP_NEU ? radGeo(L.g2) : bullwheelGeo(L.g2), T.detach ? stationMats().innen.metall : SCHLEPP_NEU ? stationMats().aussen.metall : H.metalMat);
       m.position.set(x, y - (T.detach ? DROP : 0) + 0.02, z);
       H.scene.add(m);
       L.wheels.push(m);
@@ -902,7 +911,13 @@ export function buildLiftSystem(ski, H) {
       M.body = inst(geo.reel, n, true);
       M.rope = inst(geo.rope, n);
       M.bar = inst(geo.tbar, n);
-      M.dummy = inst(geo.standing, n * 2);
+      if (SCHLEPP_NEU) {
+        const P = skiPersonGeos();
+        M.dummy = inst(P.jacke, n * 2);
+        M.rest = inst(P.rest, n * 2);
+        M.rest.instanceMatrix = M.dummy.instanceMatrix; // gleiche Lage, nur ohne Jackenfarbe
+        M.ski = inst(P.ski, n * 2);
+      } else M.dummy = inst(geo.standing, n * 2);
     }
     if (M.dummy) {
       for (let k = 0; k < M.dummy.count; k++) M.dummy.setColorAt(k, jackets[(k * 7 + lift.key.length) % jackets.length]);
@@ -1107,6 +1122,46 @@ export function buildLiftSystem(ski, H) {
           }
         }
         const ex = L.ext[i];
+        if (SCHLEPP_NEU) {
+          // Auslass der Trommel (O), Querholz (A): eingezogen senkrecht darunter, gezogen schräg hinten am Boden
+          const B = BUEGEL;
+          const ox = o.x - B.aus * ch;
+          const oy = o.y - B.auslass;
+          const oz = o.z + B.aus * sh;
+          const hx = ox - sh * B.zug;
+          const hz = oz - ch * B.zug;
+          const y0 = oy - B.stiel - 0.02;
+          const ax = ox + (hx - ox) * Math.max(0, ex);
+          const az = oz + (hz - oz) * Math.max(0, ex);
+          const ay = y0 + (ex > 0.02 ? (H.heightFn(hx, hz) + B.hoehe - y0) * ex : 0);
+          const dir = _bY.set(ox - ax, oy - ay, oz - az);
+          const lang = dir.length();
+          dir.divideScalar(lang);
+          _bX.set(ch, 0, -sh);
+          _bZ.crossVectors(_bX, dir).normalize();
+          _m.makeBasis(_bX, dir, _bZ).setPosition(ax, ay, az);
+          M.bar.setMatrixAt(i, _m);
+          _p.set(ox, oy + 0.02, oz);
+          M.rope.setMatrixAt(i, _m.compose(_p, _q2.setFromUnitVectors(_up, dir), _s.set(0.5, Math.max(0.03, lang - B.stiel + 0.04), 0.5)));
+          for (let k = 0; k < 2; k++) {
+            const show = pl ? k === 1 && nr > 0 : k < nr;
+            if (show && ex > 0.6) {
+              const side = k === 0 ? -0.3 : 0.3;
+              const fx = ax + side * ch + sh * B.vor;
+              const fz = az - side * sh + ch * B.vor;
+              const fy = H.heightFn(fx, fz);
+              const hang = Math.atan2(H.heightFn(fx + sh * 0.7, fz + ch * 0.7) - H.heightFn(fx - sh * 0.7, fz - ch * 0.7), 1.4);
+              _p.set(fx, fy + 0.11, fz);
+              M.dummy.setMatrixAt(i * 2 + k, _m.compose(_p, _q3.copy(_q).multiply(_q2.setFromAxisAngle(_ax, -hang * 0.35)), _one));
+              M.ski.setMatrixAt(i * 2 + k, _m.compose(_p, _q3.copy(_q).multiply(_q2.setFromAxisAngle(_ax, -hang)), _one));
+              dummies++;
+            } else {
+              M.dummy.setMatrixAt(i * 2 + k, _m.compose(_zero, _q, _zero));
+              M.ski.setMatrixAt(i * 2 + k, _m);
+            }
+          }
+          continue;
+        }
         // oberer Seilpunkt (unter der Rolle), eingezogen 1 m tiefer; ausgezogen hinter der Klemme am Boden
         const topY = o.y - 1.1;
         const rx0 = o.x - 0.32 * ch;
@@ -1451,10 +1506,12 @@ function buildTbarStation(line, end, H) {
   const z0 = top ? lift.bz : lift.az;
   const y = top ? lift.yB : lift.yA;
   const rot = Math.atan2(lift.ux, lift.uz) + (top ? Math.PI : 0);
-  const F = frame(H, x0, z0, y, rot);
+  const F = frame(H, x0, z0, y, rot, SCHLEPP_NEU ? stationMats().aussen : null);
   const g2 = T.gauge / 2;
   const CH = T.cableH;
   const atlas = H.atlas;
+  if (SCHLEPP_NEU) schleppStation({ F, line, end, T, H, barrier, bench });
+  else {
   // Portal mit Umlenkrad
   for (const sx of [-1, 1]) {
     F.box(sx * (g2 + 1.1), 0, -0.2, 0.35, CH + 0.6, 0.35, '#8d939a', true);
@@ -1500,6 +1557,7 @@ function buildTbarStation(line, end, H) {
     F.plate(atlas.slots.exitTop, g2 + 1.9, 2.85, rz, 0, 2.0, 0.5, 0.16, '#5b3a22');
     F.box(g2, 0.02, rz, 2.0, 0.03, 0.14, '#f0c020');
     F.lamp(g2 + 3.2, rz + 3, 3.6);
+  }
   }
   F.flush();
 
