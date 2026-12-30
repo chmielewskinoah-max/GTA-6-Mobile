@@ -1397,6 +1397,14 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 
 - `tools/auto/sportentwurf.py <ausgabe> <1-5>`: 1 Keil, 2 Gran Turismo, 3 Hypercar, 4 Retro, 5 Rennstrecke. Grobe Formstudien, ein Entwurf wird nach Wahl des Nutzers ausgearbeitet (Detailgrad wie Frencini Astado / Harlan Dustcrown)
 
+## Frencini Zaffiro: Modell fertig, wartet auf Rückmeldung (noch nicht im Spiel)
+
+- Ausarbeitung von Entwurf 3 (Hypercar). Name ist ein Vorschlag. Entwürfe 1 und 2 gefallen dem Nutzer auch und bleiben für später vorgemerkt
+- `tools/auto/zaffiro.py <ausgabe> [samples] [ansichten] [größe 0..1]`; Ansichten: vorn, heck, seite, front, hinten, oben, hintenoben, lampe, ruecklicht, rad, radh, innen, flanke, auspuff, fuss, kotfluegel. Rund 950 Teile, Bild etwa 40 s
+- `tools/auto/marke.py`: Stier-Emblem und Schriftzug Frencini für neue Modelle (der Astado in `skarn.py` hat noch die eigene Fassung); `kit.studio`: dunkles Fotostudio
+- Falle: Die Scheibenwölbung verschiebt Punkte nach x. Sie darf nur auf die Kanzel wirken, sonst wandert der Kotflügel in den Radausschnitt
+- Nach dem OK: Export wie beim Astado (`export.py`, `klein.py`, `packen.py`), Händler, Verkehr, Fahrwerte, Klang, Vorschaubild, Schaden
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

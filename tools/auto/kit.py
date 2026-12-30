@@ -248,3 +248,18 @@ def buehne(AUS, SAMPLES, ANSICHTEN, SICHT):
     for o in (o for o in auto if o.type != "LIGHT"):
         m_ = o.evaluated_get(dg).to_mesh(); tri += sum(len(p.vertices)-2 for p in m_.polygons)
     print('DREIECKE', tri, 'TEILE', len(auto))
+
+def studio(AUS, SAMPLES, ANSICHTEN, SICHT, hell=1.0):
+    """dunkler Raum mit großen Lichtwannen und leicht spiegelndem Boden"""
+    b = mat('boden', (0.055,0.056,0.060), 0, 0.22); netz('boden', [(-40,-40,0),(40,-40,0),(40,40,0),(-40,40,0)], [(0,1,2,3)], b)
+    w = bpy.data.worlds.new('w'); SZ.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (0.034,0.037,0.045,1)
+    for pos, ziel, bx, by, en, farbe in (((0,0,4.2),(0,0,0),2.2,6.5,300,(1,1,1)), ((1.0,-6.0,2.0),(0,0,0.6),7.0,1.0,260,(1,0.96,0.9)), ((-1.0,6.0,2.2),(0,0,0.6),7.0,1.0,220,(0.86,0.92,1)),
+                                         ((8.0,0.5,0.9),(0,0,0.4),5.0,0.5,130,(1,1,1)), ((-7.0,0.5,2.0),(0,0,0.6),3.0,1.2,150,(1,1,1))):
+        l = bpy.data.lights.new('a', 'AREA'); l.shape = 'RECTANGLE'; l.size = bx; l.size_y = by; l.energy = en*hell; l.color = farbe
+        o = bpy.data.objects.new('a', l); SZ.collection.objects.link(o); o.location = pos; o.rotation_euler = (Vector(ziel)-Vector(pos)).to_track_quat('-Z','Y').to_euler()
+    cam = bpy.data.cameras.new('k'); ko = bpy.data.objects.new('k', cam); SZ.collection.objects.link(ko); SZ.camera = ko
+    SZ.render.engine = 'CYCLES'; SZ.cycles.device = 'CPU'; SZ.cycles.samples = SAMPLES; SZ.cycles.use_denoising = True; SZ.cycles.max_bounces = 7; SZ.cycles.transparent_max_bounces = 10
+    SZ.view_settings.view_transform = 'AgX'; SZ.view_settings.look = 'AgX - Medium High Contrast'; SZ.view_settings.exposure = 0.45
+    for a in ANSICHTEN:
+        pos, ziel, br, (bw, bh) = SICHT[a]; ko.location = pos; ko.rotation_euler = (Vector(ziel)-Vector(pos)).to_track_quat('-Z','Y').to_euler(); cam.lens = br
+        SZ.render.resolution_x = bw; SZ.render.resolution_y = bh; SZ.render.filepath = f'{AUS}/auto-{a}.png'; bpy.ops.render.render(write_still=True); print('BILD', a, flush=True)
