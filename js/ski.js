@@ -502,7 +502,7 @@ export function buildSki(scene, renderer, ctx) {
     ski.chimneys.push({ x, y: b.y + ly, z, k });
   };
   /** Schild aus dem Atlas (beidseitig), Mitte (x, y, z), Blick nach face. */
-  const signAt = (slot, x, y, z, face, w, h, both = true) => {
+  const signAt = (slot, x, y, z, face, w, h, both = true, halle = false) => {
     const g = [atlas.quad(slot, w, h).rotateY(face)];
     if (both) {
       // frei stehende Schilder: richtige Tafel (6 cm) mit Rahmen, Schrift auf beiden Seiten
@@ -513,7 +513,7 @@ export function buildSki(scene, renderer, ctx) {
       g.push(atlas.quad(slot, w, h).rotateY(face + Math.PI).translate(-nx, 0, -nz));
       put(x, z, 'metal', metalMat, box(w + 0.08, h + 0.08, 0.06, '#2d3136').translate(0, -h / 2 - 0.04, 0).rotateY(face).translate(x, y, z));
     }
-    put(x, z, 'skiSigns', atlas.mat, mergeGeometries(g).translate(x, y, z));
+    put(x, z, halle ? 'skiSignsHalle' : 'skiSigns', halle ? atlas.halle : atlas.mat, mergeGeometries(g).translate(x, y, z));
   };
   const lampPost = (x, z, h = 4.2) => {
     const y = heightFn(x, z);
@@ -696,8 +696,7 @@ export function buildSki(scene, renderer, ctx) {
       lampPost(p.x - p.tz * o, p.z + p.tx * o, 4.6);
       side = -side;
     }
-    // Weg zur Bergbahn und zur Hütte
-    lampPost(-1828, 12.6);
+    // Weg zur Hütte und zum Parkplatz
     lampPost(-1800, 74);
     lampPost(-1838, -84);
   }
@@ -1929,7 +1928,8 @@ function signAtlas(renderer) {
     ['sport', 'SPORTHAUS FIRNGRAT', '#a8261f'], ['pension', 'PENSION ALPENGLÜHN', '#3c5a2a'],
     ['sleds', 'SCHNEEMOBILE', '#1f3c6e'],
     ['tickets', 'KASSE · TICKETS', '#1f3c6e'], ['entry', 'EINSTIEG', '#2f6a2a'], ['exitTop', 'AUSSTIEG', '#a8261f'],
-    ['exitOut', 'AUSGANG', '#2f4f6e'], ['stube', 'PANORAMA-STÜBERL', '#5a3a22'],
+    ['exitOut', 'AUSGANG', '#2f4f6e'], ['leitstand', 'LEITSTAND', '#33383d'],
+    ['preis1', 'BERGFAHRT|$14', '#33383d'], ['preis2', 'TAGESKARTE|$58', '#33383d'], ['preis3', 'ABENDKARTE|$32', '#33383d'], ['preis4', 'KINDER|$9', '#33383d'],
   ]) {
     slots[key] = items.length;
     items.push({ t, bg });
@@ -1961,6 +1961,18 @@ function signAtlas(renderer) {
       }
       g.fillStyle = emit ? '#000' : it.bg || '#4a2f1d';
       g.fillRect(x + 4, y + 4, 504, 120);
+      if (it.t.includes('|')) { // Preistafel: links die Karte, rechts der Preis
+        const [name, preis] = it.t.split('|');
+        g.fillStyle = emit ? '#8f7a4c' : '#eef1f3';
+        g.font = 'bold 50px sans-serif';
+        g.textBaseline = 'middle';
+        g.textAlign = 'left';
+        g.fillText(name, x + 24, y + 68);
+        g.fillStyle = emit ? '#ffd27a' : '#ffd76a';
+        g.textAlign = 'right';
+        g.fillText(preis, x + 490, y + 68);
+        return;
+      }
       g.strokeStyle = emit ? '#000' : '#c9a66b';
       g.lineWidth = 6;
       g.strokeRect(x + 12, y + 12, 488, 104);
@@ -1976,8 +1988,11 @@ function signAtlas(renderer) {
   const map = TX.canvasTexture(renderer, S, SH, draw(false));
   const emit = TX.canvasTexture(renderer, S, SH, draw(true));
   const mat = new THREE.MeshStandardMaterial({ map, emissive: 0xffffff, emissiveMap: emit, emissiveIntensity: 0, roughness: 0.6 });
+  // Schilder in den Liftstationen: ganze Fläche von hinten beleuchtet, auch am Tag (dort ist es unter dem Dach dunkel)
+  const halle = new THREE.MeshStandardMaterial({ map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.5, roughness: 0.6 });
   return {
     mat,
+    halle,
     slots,
     quad(slot, w, h) {
       const g = new THREE.PlaneGeometry(w, h);

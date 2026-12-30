@@ -206,7 +206,7 @@ export class LiftRider {
       const sp = L.stationSpot(end, L.sd[i], _s);
       if (sp.side !== -1) continue;
       if (T.key === 'gondola') {
-        if (L.open[i] < 0.6 || Math.abs(sp.z - loc.z) > 1.4) continue;
+        if (L.open[i] < 0.6 || Math.abs(sp.z - loc.z) > 1.75) continue; // etwas mehr als der halbe Abstand zweier Kabinen, sonst gibt es dazwischen eine Lücke
       } else if (sp.z < loc.z - 2.2 || sp.z > loc.z + 0.4 || sp.z > T.board[1]) continue;
       const d = Math.abs(sp.z - loc.z);
       if (!best || d < best.d) {

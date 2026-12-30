@@ -25,8 +25,8 @@ und C (Waffen). Wird nach jedem Teilschritt ergänzt.
 - **A4 Lifte detailreicher** (0.27.0): neues Modul `js/lifts.js`, `ski.js` plant nur noch Trasse und Stützen.
   - Talstationen: Gebäude mit Maschinenhaus, sichtbares Umlenkrad, Warteschlange (3 Gassen mit Gittern),
     Eingangsbogen, Drehkreuze, Kassenhäuschen, Liftwärter-Häuschen, Schilder, Lampen, Bänke.
-  - Bergstationen: Ausstiegsplattform mit Rampe, Wegweiser mit Pistenschildern; Gondel oben zusätzlich
-    „Panorama-Stüberl“ mit Aussichtsterrasse.
+  - Bergstationen: Ausstiegsplattform mit Rampe, Wegweiser mit Pistenschildern (das „Panorama-Stüberl“
+    an der Gondel ist seit 0.88.0 entfernt).
   - Stützen mit Rollenbatterien (Gondel 8, Sessel 6, Schlepp 4 Rollen), Seil liegt sichtbar auf den Rollen.
   - Gondel und Sessel kuppelbar: Reifenförderer mit drehenden Reifen, Abbremsen auf 0,3 bzw. 1 m/s,
     Beschleunigen auf 5 m/s; Gondeltüren öffnen/schließen, Sesselbügel öffnen/schließen.
@@ -1302,6 +1302,18 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - Alte Teile (`tbarReelGeo`, `tbarBarGeo`, `standingSkierGeo`, `bullwheelGeo`) und der Vorschau-Schalter sind entfernt.
 - Geprüft: Bügel stoßen an beiden Stationen nirgends an, Mitfahren mit und ohne Ski, Nacht. Auf dem iPad noch nicht gemessen.
 - Die sitzenden Leute auf der Sesselbahn haben noch die alte eckige Form (`seatedSkierGeo`).
+
+## 0.88.0: Gondelbahn überarbeitet
+
+- `js/gondel.js`: `kabineGeo(fern)`, `kabinenTuerGeo`, `kabinenMats` (Innenseiten leuchten nachts über `gl_FrontFacing`), `turmGeo` für Gondel **und** Sesselbahn. Einbauten in der Kabine müssen den runden Ecken folgen (`deckel`), sonst stechen Kanten durch die Außenhaut.
+- Kabinen näher als `NAH` (130 m) werden mit Türen und Glas gezeichnet, der Rest als einfache Form (`M.fern`).
+- Abstand in der Station: `LIFT_TYPES.gondola.luft` und `slow`. Die Reichweite zum Einsteigen (`js/liftride.js`, 1,75 m) muss größer sein als der halbe Kabinenabstand, sonst verschwindet die Taste zwischen zwei Kabinen.
+- Hallenlicht: neues Muster `halle` in `js/nachtlicht.js` (Rechteck, Rand auf 1,4 m weich). Vorher bekamen Figuren und Kabinen in der Halle nachts gar kein Licht ab, nur Wände und Boden leuchteten von selbst. Auf der Strecke und ohne Lichtkarte: `liftSys.raumLicht()`.
+- Tagsüber heben `hallenLicht` (`js/liftstation.js`) und `atlas.halle` (`js/ski.js`, von hinten beleuchtete Schilder) die Halle an.
+- `js/liftraeume.js` (Leitstand, Kasse) enthält auch die Plätze der Personen, `js/liftleben.js` setzt sie (Klasse `Ortsleben`, rund um die Uhr). Die Kasse wird nur gezeichnet, wenn man von der Eingangshalle aus schaut.
+- Seiten der Rolltreppe: 24 kurze Hindernisse entlang des Handlaufs mit `frei: true` (man kann nicht darauf stehen). Vorher waren es sechs breite Stufen, auf denen die Figur scheinbar in der Luft stand.
+- Leiter an den Stützen ist nur Aussehen, sie ist nicht bei `world.ladders` angemeldet (Wunsch des Nutzers).
+- Gemessen an der Talstation: 160 statt 153 Zeichenaufrufe, etwa 5 % mehr Dreiecke, Rechenzeit gleich. Auf dem iPad noch nicht gemessen.
 
 ## Bekannte Probleme
 

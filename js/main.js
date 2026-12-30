@@ -56,6 +56,7 @@ import { AirTraffic } from './airtraffic.js';
 import { Scenes } from './scenes.js';
 import { HafenLeben } from './hafenleben.js';
 import { StegLeben } from './stegleben.js';
+import { LiftLeben } from './liftleben.js';
 import { Fernrohr } from './fernrohr.js';
 import { Drehkran } from './drehkran.js';
 import { Essen } from './essen.js';
@@ -72,7 +73,7 @@ import { abbruch, breathe, fuelle, geladen, merke, schritt } from './ladebalken.
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.87.0 · Neuer Schlepplift';
+const VERSION = '0.88.0 · Gondelbahn überarbeitet';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}${abbruch ? ` · Neustart nach Abbruch bei ${Math.round(abbruch.p * 100)} %` : ''}`;
 
@@ -421,6 +422,7 @@ const scenes = new Scenes({ scene, renderer, world, traffic, npcs, player, camer
 const hafenLeben = new HafenLeben({ scene, renderer, world, npcs, player, camera, dayNight, dots, ambience, fx, carCtl, traffic });
 // Seebrücke: Buden, Café, Riesenrad, Angler, Spaziergänger, Drehorgel, Möwen
 const stegLeben = new StegLeben({ scene, renderer, world, npcs, player, camera, dayNight, dots, ambience, fx, carCtl, traffic, rad: world.liveSpots.sights.radTeile().rad });
+const liftLeben = new LiftLeben({ scene, renderer, world, npcs, player, camera, dayNight, dots, ambience, fx, carCtl, traffic });
 // Wetter: ein Teilchenfeld für Regen und Schnee, dazu Himmel, Dunst, nasse Straßen, Blitze
 const weather = new Weather({ scene, world, camera, dayNight, player, nature, ambience, traffic, npcs, carCtl, fx });
 world.wasser.himmel = dayNight.sky; world.wasser.quelle = () => ({ wind: weather.now.wind, tag: dayNight, ort: player.position });
@@ -918,7 +920,7 @@ function frame(now) {
   const roomDist = world.interiorAt(player.position.x, player.position.z, player.position.y);
   tpCam.indoor = roomDist && !drehkran.weit ? (carCtl.driving ? roomDist + 2.5 : roomDist) : 0;
   // Raumlicht für Figuren (sonst wären sie nachts in hellen Räumen fast schwarz)
-  const roomT = apartment.inside ? apartment.roomLight : halls.active ? halls.roomLight : roomDist ? 0.1 + (dayNight.night ?? 0) * 0.4 : 0;
+  const roomT = apartment.inside ? apartment.roomLight : halls.active ? halls.roomLight : roomDist ? 0.1 + (dayNight.night ?? 0) * 0.4 : world.ski?.liftSys?.raumLicht(player.position, dayNight.night ?? 0, world.nightLights.licht.an) ?? 0;
   roomLightV += (roomT - roomLightV) * Math.min(1, dt * 3);
   setRoomLight(roomLightV);
   if (shop.camActive) {
@@ -995,6 +997,7 @@ function frame(now) {
   hafenLeben.update(dt);
   drehkran.tick(dt, camera.position);
   stegLeben.update(dt);
+  liftLeben.update(dt);
   ambience.update(dt);
   player.face(dt, carCtl.state);
   const scopeFov = fernrohr.sichtfeld;
@@ -1117,4 +1120,4 @@ overlay.classList.add('ready');
 overlay.addEventListener('pointerdown', startGame, { once: true });
 
 // für Debugging / Tests
-window.__game = { essen, drehkran, hafenLeben, stegLeben, fernrohr, drawScene, studio, player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, boarding, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, halls, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls, skiFx, skiScore, updateSkiResume, skiLocker, skiMenu, strapOn, inSkiArea, fader, apartment, outfits, ambience, nature, dots, daily, airTraffic, scenes, weather, stats, messages, phone, photo, festive, preparePoints };
+window.__game = { essen, drehkran, hafenLeben, stegLeben, liftLeben, fernrohr, drawScene, studio, player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, boarding, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, halls, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls, skiFx, skiScore, updateSkiResume, skiLocker, skiMenu, strapOn, inSkiArea, fader, apartment, outfits, ambience, nature, dots, daily, airTraffic, scenes, weather, stats, messages, phone, photo, festive, preparePoints };

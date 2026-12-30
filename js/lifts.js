@@ -5,6 +5,7 @@ import { ALPS } from './layout.js';
 import { WIND } from './nature.js';
 import { LICHT } from './nachtlicht.js';
 import { sesselStation, gondelStation, scheibeGeo, glasMat, stationMats, setStationNacht } from './liftstation.js';
+import { TURM_FUSS, kabineGeo, kabinenMats, kabinenTuerGeo, setKabinenNacht, turmGeo } from './gondel.js';
 import { BUEGEL, buegelGeo, buegelLage, radGeo, schleppStation, skiPersonGeos, stuetzeGeo, trommelGeo } from './schlepplift.js';
 
 // Lifte im Skigebiet: Gondelbahn und Sesselbahn sind kuppelbar wie echte Anlagen – in beiden
@@ -39,7 +40,7 @@ export const LIFT_TYPES = {
     key: 'gondola', label: 0, gauge: 6.4, cableH: 5.4, deck: 4.25, clear: 13, span: 190, minSpan: 40, towerMin: 10, towerMax: 34,
     length: 2.0, reach: 5.2, over: 1.3, front: 8, swing: 0.2, period: 4.2,
     speed: 5, spacing: 42, station: 22, width: 15.4, roof: 8.6, sag: 0.012,
-    detach: true, slow: 0.3, turn: 1.2, house: 3.5, entry: [5.6, 8.4], exit: [6, 10], board: [9, 12.3], unload: [8.5, 11.7],
+    detach: true, slow: 0.38, luft: 0.55, turn: 1.2, house: 3.5, entry: [5.6, 8.4], exit: [6, 10], board: [9, 12.3], unload: [8.5, 11.7],
   },
   chair: {
     key: 'chair', label: 1, gauge: 4.6, cableH: 3.93, hang: 0.8, floor: 0, clear: 9.3, span: 105, minSpan: 26, towerMin: 7.5, towerMax: 20,
@@ -55,6 +56,7 @@ export const LIFT_TYPES = {
 };
 
 const ARC = 28; // Stützpunkte des Halbkreises um ein Umlenkrad
+const NAH = 130; // Kabinen näher an der Kamera: mit Innenraum, Glas und Türen
 const DROP = 0.7; // so weit taucht das Seil in der Station unter die abgekuppelten Klemmen
 
 const sstep = (a, b, v) => {
@@ -83,7 +85,7 @@ function stationKnots(T, L, U) {
   const S = T.slow;
   const D = L + U;
   if (T.key === 'gondola') {
-    // abkuppeln bei 1,5 m, bis 10 m auf 0,3 m/s (Ausstieg), Umlauf mit 1,2 m/s, Einstieg mit 0,3 m/s,
+    // abkuppeln bei 1,5 m, bis 10 m auf S (Ausstieg), Umlauf mit 1,2 m/s, Einstieg wieder mit S,
     // Türen zu, ab D+13,5 beschleunigen, bei D+20,5 mit 5 m/s ankuppeln
     return [[0, V], [1, V], [10.3, S], [13.5, S], [16, T.turn], [D + 6, T.turn], [D + 9, S], [D + 13.5, S], [D + 21, V], [2 * L + U, V]];
   }
@@ -138,57 +140,6 @@ function rod(ax, ay, az, bx, by, bz, w, h, hex) {
   g.applyMatrix4(m);
   g.translate((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
   return paint(g, hex);
-}
-
-/** Gondelkabine (8er) ohne Türblätter, Ursprung an der Klemme, Tür auf der rechten Seite (lokal −x). */
-function gondolaBodyGeo(glassOut = null) {
-  const RED = '#c51f2a';
-  const GLASS = '#22303b';
-  const WHITE = '#e9ecee';
-  const yb = -5.1; // Unterkante Boden
-  const W = 1.9;
-  const D = 2.0;
-  const p = [
-    // Gehänge: vom Gelenk der Klemme (gripGeo) nach außen gekröpft (läuft an Rollen und Querträger vorbei), dann zur Dachmitte
-    rod(-0.28, -0.14, 0, -0.55, -0.6, 0, 0.12, 0.12, '#8d939a'),
-    rod(-0.55, -0.58, 0, -0.55, -2.3, 0, 0.12, 0.12, '#8d939a'),
-    rod(-0.55, -2.3, 0, 0, -2.95, 0, 0.12, 0.12, '#8d939a'),
-    box(1.3, 0.1, 0.14, '#8d939a').translate(0, -3.0, 0),
-    box(W, 0.12, D, '#3a3d42').translate(0, yb, 0), // Boden
-    box(W - 0.1, 0.06, D - 0.1, '#5a5f66').translate(0, yb + 0.12, 0),
-    box(W + 0.04, 0.26, D + 0.04, WHITE).translate(0, -3.32, 0), // Dach
-    box(W - 0.3, 0.12, D - 0.3, '#f4f6f7').translate(0, -3.06, 0),
-  ];
-  const wall = (x, z, w, d) => {
-    p.push(box(w, 0.95, d, RED).translate(x, yb + 0.12, z));
-    (glassOut || p).push(box(w, 0.85, d, GLASS).translate(x, yb + 1.07, z));
-  };
-  wall(0, D / 2 - 0.03, W, 0.06);
-  wall(0, -D / 2 + 0.03, W, 0.06);
-  wall(W / 2 - 0.03, 0, 0.06, D);
-  // Türseite: zwei Wandstücke links und rechts der Öffnung (1,04 m)
-  wall(-W / 2 + 0.03, 0.76, 0.06, 0.48);
-  wall(-W / 2 + 0.03, -0.76, 0.06, 0.48);
-  p.push(box(0.08, 0.2, 1.1, RED).translate(-W / 2 + 0.03, -3.52, 0)); // Türsturz
-  // Eckpfosten
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) p.push(box(0.08, 1.85, 0.08, RED).translate(sx * (W / 2 - 0.02), yb + 0.12, sz * (D / 2 - 0.02)));
-  // Sitzbänke innen an Front und Rückwand
-  for (const sz of [-1, 1]) {
-    p.push(box(W - 0.2, 0.08, 0.42, '#8b5a33').translate(0, yb + 0.5, sz * (D / 2 - 0.27)));
-    p.push(box(W - 0.2, 0.42, 0.06, '#8b5a33').translate(0, yb + 0.58, sz * (D / 2 - 0.07)));
-  }
-  return mergeGeometries(p);
-}
-
-/** Ein Türblatt (Schiebetür), Mittelpunkt im Ursprung, Fläche in der y-z-Ebene. */
-function gondolaDoorGeo(glassOut = null) {
-  const p = [
-    box(0.05, 0.9, 0.52, '#c51f2a').translate(0, -0.86, 0),
-    box(0.06, 0.06, 0.52, '#c51f2a').translate(0, 0.84, 0),
-    box(0.07, 0.04, 0.3, '#c9ccd0').translate(-0.02, -0.1, 0),
-  ];
-  (glassOut || p).push(box(0.05, 0.8, 0.52, '#2a3a46').translate(0, 0.04, 0));
-  return mergeGeometries(p);
 }
 
 /**
@@ -275,53 +226,6 @@ function tireGeo() {
   return mergeGeometries(p);
 }
 
-/**
- * Stütze: verjüngter Rohrmast, Querträger, Rollenbatterien unter dem Seil, Wartungssteg.
- * wT, wB = Neigung des Seils (Bogenmaß, bergauf positiv) auf der Tal- und der Bergseite: Jede Hälfte
- * der Schwinge kippt um das Gelenk in der Mitte, alle Rollen liegen dadurch am Seil an.
- */
-function towerGeo(key, T, H, wT = 0, wB = 0) {
-  const g2 = T.gauge / 2;
-  const big = key === 'gondola';
-  const r0 = big ? 0.75 : 0.45;
-  const armH = big ? 0.55 : 0.42;
-  const rs = big ? 0.2 : 0.16;
-  const nS = big ? 8 : 6;
-  const pitch = rs * 2 + 0.1;
-  const trainL = nS * pitch;
-  const sheaveY = H - rs - 0.03; // Seil liegt oben auf den Rollen
-  const beamY = sheaveY - rs - 0.16;
-  const armY = beamY - (big ? 0.9 : 0.7);
-  const parts = [
-    box(r0 * 3, 2, r0 * 3, '#a9a49b').translate(0, -1.8, 0),
-    cyl(r0 * 0.6, r0, armY, 10, '#8d939a'),
-    box(T.gauge - 0.2, armH, big ? 0.6 : 0.42, '#8d939a').translate(0, armY, 0),
-  ];
-  for (const sx of [-1, 1]) {
-    const x = sx * g2;
-    // Hänger vom Querträger (innen) zur Schwinge
-    parts.push(box(0.16, beamY - armY - armH + 0.05, 0.16, '#5f656c').translate(x - sx * 0.14, armY + armH, 0));
-    // Schwinge (je Hälfte zwei Seitenbleche) und Rollen, beides entlang des Seils
-    for (const [sz, w] of [[-1, wT], [1, wB]]) {
-      const cs = Math.cos(w);
-      const sn = Math.sin(w);
-      // u = Weg am Seil ab Stützenmitte, q = Abstand senkrecht unter dem Seil
-      const at = (g, u, q) => g.rotateX(-w).translate(x, H + sz * u * sn - q * cs, sz * u * cs + q * sn);
-      for (const o of [-0.1, 0.1]) parts.push(at(paint(new THREE.BoxGeometry(0.04, 0.22, trainL / 2 + 0.05).translate(o, 0, 0), '#2d3136'), trainL / 4 + 0.025, 2 * rs + 0.08));
-      for (let k = 0; k < nS / 2; k++) {
-        const u = pitch * (k + 0.5);
-        parts.push(at(paint(new THREE.CylinderGeometry(rs, rs, 0.12, 10).rotateZ(Math.PI / 2), '#1e1f22'), u, rs + 0.03));
-        parts.push(at(paint(new THREE.CylinderGeometry(rs * 0.45, rs * 0.45, 0.14, 8).rotateZ(Math.PI / 2), '#c9a227'), u, rs + 0.03));
-      }
-    }
-    parts.push(paint(new THREE.CylinderGeometry(0.13, 0.13, 0.32, 10).rotateZ(Math.PI / 2).translate(x, beamY + 0.08, 0), '#c9a227')); // Gelenk
-  }
-  parts.push(box(T.gauge - 0.6, 0.08, 0.9, '#c9a227').translate(0, armY - 0.45, big ? 0.85 : 0.65));
-  parts.push(box(T.gauge - 0.6, 0.5, 0.04, '#c9a227').translate(0, armY - 0.37, big ? 1.3 : 1.1));
-  parts.push(box(0.4, armY - 1.5, 0.05, '#6c737a').translate(0, 0.8, r0 + 0.06));
-  return mergeGeometries(parts);
-}
-
 /** Dünnes Seil als vierkantiger Strang entlang einer Punktliste. */
 function cableTube(pts, r, hex) {
   const pos = [];
@@ -362,6 +266,7 @@ const _q3 = new THREE.Quaternion();
 const _p = new THREE.Vector3();
 const _s = new THREE.Vector3();
 const _bl = {};
+const _bl2 = {};
 const _bX = new THREE.Vector3();
 const _bY = new THREE.Vector3();
 const _bZ = new THREE.Vector3();
@@ -530,7 +435,7 @@ export class LiftLine {
     const lim = tab.slice();
     for (let k = 0; k < n; k++) {
       const j = Math.round(k + lag);
-      const need = T.length + 0.15 - (eK(j) - eK(k)) + H0 * lim[j % n];
+      const need = T.length + (T.luft || 0.15) - (eK(j) - eK(k)) + H0 * lim[j % n];
       if (H0 * tab[k] < need) lim[k] = need / H0;
     }
     for (let k = 0; k < n; k++) {
@@ -787,12 +692,13 @@ export function buildLiftSystem(ski, H) {
   const cableLines = [];
   const cableTubes = [];
   const geo = {
-    gondola: gondolaBodyGeo(), door: gondolaDoorGeo(), chair: chairBodyGeo(LIFT_TYPES.chair.hang), bar: chairBarGeo(),
+    kabine: kabineGeo(), kabineFern: kabineGeo(true), door: kabinenTuerGeo(), chair: chairBodyGeo(LIFT_TYPES.chair.hang), bar: chairBarGeo(),
     gripG: gripGeo(1), gripC: gripGeo(0.85), reel: trommelGeo(), rope: tbarRopeGeo(), tbar: buegelGeo(), seated: seatedSkierGeo(), tire: tireGeo(),
   };
   const mat = H.propMatInst;
-  const inst = (g, n, shadow = false) => {
-    const m = new THREE.InstancedMesh(g, mat, n);
+  const kabMat = kabinenMats();
+  const inst = (g, n, shadow = false, stoff = mat) => {
+    const m = new THREE.InstancedMesh(g, stoff, n);
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     m.castShadow = shadow;
     H.scene.add(m);
@@ -812,10 +718,10 @@ export function buildLiftSystem(ski, H) {
       const z = az + uz * t.s;
       const Ht = t.h - t.ground;
       const schlepp = !T.detach;
-      const g = schlepp ? stuetzeGeo(T, Ht, t.wT, t.wB) : towerGeo(lift.key, T, Ht, t.wT, t.wB);
+      const g = schlepp ? stuetzeGeo(T, Ht, t.wT, t.wB) : turmGeo(lift.key, T, Ht, t.wT, t.wB);
       g.rotateY(rot).translate(x, t.ground, z);
-      H.put(x, z, schlepp ? 'liftMetallA' : 'metal', schlepp ? stationMats().aussen.metall : H.metalMat, g);
-      const r = lift.key === 'gondola' ? 0.9 : 0.6;
+      H.put(x, z, 'liftMetallA', stationMats().aussen.metall, g);
+      const r = TURM_FUSS[lift.key] || 0.6;
       H.colliders.push({ minX: x - r, maxX: x + r, minZ: z - r, maxZ: z + r, minY: t.ground - 1, maxY: t.h, cam: true, camPush: false });
     }
 
@@ -844,8 +750,13 @@ export function buildLiftSystem(ski, H) {
     const n = L.n;
     const M = (L.meshes = {});
     if (lift.key === 'gondola') {
-      M.body = inst(geo.gondola, n, true);
-      M.door = inst(geo.door, n * 2);
+      // nah: Kabine mit Innenraum, Glas und Türen; fern: einfache Form (je Bild neu aufgeteilt)
+      M.body = inst(geo.kabine.koerper, n, true, kabMat.koerper);
+      M.door = inst(geo.door.koerper, n * 2, false, kabMat.koerper);
+      M.fern = inst(geo.kabineFern.koerper, n, false, kabMat.koerper);
+      M.glas = inst(geo.kabine.glas, n, false, kabMat.glas);
+      M.doorGlas = inst(geo.door.glas, n * 2, false, kabMat.glas);
+      M.glas.renderOrder = M.doorGlas.renderOrder = 2;
       M.grip = inst(geo.gripG, n);
     } else if (lift.key === 'chair') {
       M.body = inst(geo.chair, n, true);
@@ -912,23 +823,18 @@ export function buildLiftSystem(ski, H) {
     /** Eigene Gondelkabine mit durchsichtigem Glas (eine für alle Fahrten, bei Bedarf gebaut). */
     cabin() {
       if (cabin) return cabin;
-      const glassB = [];
-      const glassD = [];
-      const body = gondolaBodyGeo(glassB);
-      const door = gondolaDoorGeo(glassD);
-      const glassMat = new THREE.MeshStandardMaterial({ color: 0x9ec4d8, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide });
+      const { koerper, klar } = kabMat;
       cabin = new THREE.Group();
-      const bm = new THREE.Mesh(body, H.propMat);
+      const bm = new THREE.Mesh(geo.kabine.koerper, koerper);
       bm.castShadow = true;
       cabin.add(bm);
-      const gm = new THREE.Mesh(mergeGeometries(glassB), glassMat);
+      const gm = new THREE.Mesh(geo.kabine.glas, klar);
       gm.renderOrder = 2;
       cabin.add(gm);
-      const dg = mergeGeometries(glassD);
       cabin.userData.doors = [-1, 1].map(() => {
         const d = new THREE.Group();
-        d.add(new THREE.Mesh(door, H.propMat));
-        const g = new THREE.Mesh(dg, glassMat);
+        d.add(new THREE.Mesh(geo.door.koerper, koerper));
+        const g = new THREE.Mesh(geo.door.glas, klar);
         g.renderOrder = 2;
         d.add(g);
         cabin.add(d);
@@ -937,6 +843,20 @@ export function buildLiftSystem(ski, H) {
       cabin.visible = false;
       H.scene.add(cabin);
       return cabin;
+    },
+    /** Raumlicht für Figuren in der Gondelbahn: Kabine auf der Strecke, Halle ohne Lichtkarte (nacht 0…1). */
+    raumLicht(p, nacht, karte) {
+      for (const L of lines) {
+        if (L.key !== 'gondola') continue;
+        for (const end of [0, 1]) {
+          const F = L.frames[end];
+          if (Math.abs(p.y - F.y) > 8) continue;
+          const q = L.toLocal(end, p.x, p.z, _bl2);
+          if (Math.abs(q.x) < 8.3 && q.z > (end ? -8.6 : -23) && q.z < 23) return 0.05 + nacht * (karte ? 0.06 : 0.4);
+        }
+        if (L.player) return 0.05 + nacht * 0.36;
+      }
+      return 0;
     },
     byKey: Object.fromEntries(lines.map((l) => [l.key, l])),
     /** Seilstücke [x1, y1, z1, x2, y2, z2, …] (Flugzeuge prüfen, ob sie hineinfliegen). */
@@ -958,7 +878,7 @@ export function buildLiftSystem(ski, H) {
         const d = cam ? Math.hypot(cam.x - L.cx, cam.z - L.cz) - L.rad : 0;
         if (d > 1400 && !L.player) continue;
         if (d > 450 && acc < 0.1 && !L.player) continue;
-        placeCarriers(L, L.pending);
+        placeCarriers(L, L.pending, false, cam);
         if (L.meshes.tire && d < 120) placeTires(L, L.pending);
         L.pending = 0;
       }
@@ -977,18 +897,20 @@ export function buildLiftSystem(ski, H) {
     },
   };
   H.updaters.push((dt, cam) => sys.update(dt, cam));
-  H.updaters.push(() => setStationNacht(H.nightLights.night ?? 0));
+  H.updaters.push(() => { const n = H.nightLights.night ?? 0; setStationNacht(n); setKabinenNacht(n); });
   return sys;
 
   // ---------------------------------------------------------------- Platzieren
 
-  function placeCarriers(L, dtDyn, init = false) {
+  function placeCarriers(L, dtDyn, init = false, cam = null) {
     const T = L.T;
     const M = L.meshes;
     const n = L.n;
     const o = _o;
     const key = T.key;
     let dummies = 0;
+    let nah = 0;
+    let fern = 0;
     for (let i = 0; i < n; i++) {
       const tau = (L.clock + i * L.dt) % L.Tcyc;
       L.lap[i] = Math.floor((L.clock + i * L.dt) / L.Tcyc);
@@ -1003,7 +925,7 @@ export function buildLiftSystem(ski, H) {
       _p.set(o.x, o.y, o.z);
       if (M.grip) M.grip.setMatrixAt(i, _m.compose(_p, _q.setFromEuler(_eu.set(-o.sl, o.h, 0)), _one));
       _q.setFromEuler(_eu.set(o.neig, o.h, o.roll));
-      M.body.setMatrixAt(i, _m.compose(_p, _q, _one));
+      if (key !== 'gondola') M.body.setMatrixAt(i, _m.compose(_p, _q, _one));
       const ch = Math.cos(o.h);
       const sh = Math.sin(o.h);
       // lokaler Versatz (lx, ly, lz) → Welt, mit dem Pendeln
@@ -1019,10 +941,18 @@ export function buildLiftSystem(ski, H) {
         const op = (L.open[i] = L.openOf(i, false));
         // Kabine des Spielers: eigene Kabine mit durchsichtigem Glas (liftride.js), Instanz ausblenden
         const own = pl && pl.cabin;
-        if (own) M.body.setMatrixAt(i, _m.compose(_zero, _q, _zero));
-        for (const s of [-1, 1]) {
-          W(-1.0, -4.12, s * (0.26 + op * 0.5));
-          M.door.setMatrixAt(i * 2 + (s > 0 ? 1 : 0), own ? _m.compose(_zero, _q, _zero) : _m.compose(_p, _q, _one));
+        if (!own && cam && Math.hypot(o.x - cam.x, o.y - cam.y, o.z - cam.z) > NAH) M.fern.setMatrixAt(fern++, _m.compose(_p, _q, _one));
+        else if (!own) {
+          _m.compose(_p, _q, _one);
+          M.body.setMatrixAt(nah, _m);
+          M.glas.setMatrixAt(nah, _m);
+          for (const s of [0, 1]) {
+            W(-1.0, -4.12, (s * 2 - 1) * (0.26 + op * 0.5));
+            _m.compose(_p, _q, _one);
+            M.door.setMatrixAt(nah * 2 + s, _m);
+            M.doorGlas.setMatrixAt(nah * 2 + s, _m);
+          }
+          nah++;
         }
         if (own) {
           pl.cabin.position.set(o.x, o.y, o.z);
@@ -1090,6 +1020,7 @@ export function buildLiftSystem(ski, H) {
       }
     }
     for (const m of Object.values(M)) if (m !== M.tire) m.instanceMatrix.needsUpdate = true;
+    if (M.fern) { M.body.count = M.glas.count = nah; M.door.count = M.doorGlas.count = nah * 2; M.fern.count = fern; }
     if (M.ski) { // nur so viele zeichnen, wie gerade am Bügel stehen
       M.dummy.count = M.rest.count = M.ski.count = dummies;
       M.dummy.instanceColor.needsUpdate = true;
@@ -1160,7 +1091,7 @@ function frame(H, x, z, y, rot, neu = null) {
     },
     sign(slot, lx, ly, lz, face, sw, sh, both = false) {
       const [wx, wz] = W(lx, lz);
-      H.signAt(slot, wx, y + ly, wz, rot + face, sw, sh, both);
+      H.signAt(slot, wx, y + ly, wz, rot + face, sw, sh, both, neu === stationMats().innen);
     },
     /**
      * Schild auf einer Platte mit Rahmen (Dicke t), von beiden Seiten lesbar; Mitte (lx, ly, lz),
@@ -1245,6 +1176,20 @@ function barrier(F, ax, az, bx, bz, y = 0.25) {
   F.colSeg(ax, az, bx, bz, 0.06, y - 0.75, y + 1, FURN);
 }
 
+/** Leitgeländer draußen auf dem Schnee: Rohrbügel mit runden Enden, zwei Holme (führt links und rechts auf eine Tür zu). */
+function leitgelaender(F, ax, az, bx, bz) {
+  const L = Math.hypot(bx - ax, bz - az);
+  const [ux, uz] = [(bx - ax) / L, (bz - az) / L];
+  const P = (t, h) => new THREE.Vector3(ax + ux * t, h, az + uz * t);
+  const r = 0.16;
+  const kurve = new THREE.CatmullRomCurve3([P(0, -0.6), P(0, 0.5), P(0, 1.05 - r), P(r * 0.3, 1.05 - r * 0.3), P(r, 1.05), P(L / 2, 1.05), P(L - r, 1.05), P(L - r * 0.3, 1.05 - r * 0.3), P(L, 1.05 - r), P(L, 0.5), P(L, -0.6)], false, 'centripetal');
+  F.geo(paint(new THREE.TubeGeometry(kurve, 40, 0.035, 8), '#a9afb3'), true);
+  F.rod(ax, 0.58, az, bx, 0.58, bz, 0.04, '#a9afb3');
+  for (const t of [L / 3, (2 * L) / 3]) { const q = P(t, 0); F.geo(cyl(0.028, 0.028, 1.65, 8, '#83898e').translate(q.x, -0.6, q.z), true); }
+  for (const t of [0, L / 3, (2 * L) / 3, L]) { const q = P(t, 0); F.geo(cyl(0.1, 0.12, 0.5, 10, '#5d6266').translate(q.x, -0.42, q.z)); }
+  F.colSeg(ax, az, bx, bz, 0.05, -0.8, 1.05, { cam: false, frei: true });
+}
+
 /** Holzbank (Blick lokal +z). */
 function bench(F, lx, lz, face = 0, y = 0.25) {
   const p = [
@@ -1254,18 +1199,6 @@ function bench(F, lx, lz, face = 0, y = 0.25) {
   for (const sx of [-0.7, 0.7]) p.push(box(0.08, 0.45, 0.4, '#3a3f45').translate(sx, 0, 0));
   F.geo(mergeGeometries(p).rotateY(face).translate(lx, y, lz));
   F.col(lx, lz, Math.abs(Math.cos(face)) * 0.85 + Math.abs(Math.sin(face)) * 0.25, Math.abs(Math.sin(face)) * 0.85 + Math.abs(Math.cos(face)) * 0.25, y - 0.75, y + 0.45, FURN);
-}
-
-/** Kleines Glashäuschen (Liftwart), Mitte lx/lz, Bodenhöhe 0,25. */
-function booth(F, lx, lz, w, d, door = 0) {
-  F.box(lx, 0.25, lz, w, 1.0, d, '#d8d2c6');
-  F.win(lx, 1.25, lz, w, 1.05, d);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) F.box(lx + sx * (w / 2 - 0.02), 0.25, lz + sz * (d / 2 - 0.02), 0.08, 2.1, 0.08, '#3b4046', true);
-  F.box(lx, 2.3, lz, w + 0.4, 0.16, d + 0.4, '#3b4046');
-  F.box(lx, 2.46, lz, w + 0.3, 0.1, d + 0.3, '#f2f5f8');
-  if (door) F.box(lx + door * (w / 2 + 0.01), 0.25, lz, 0.04, 2.0, 0.8, '#6c737a');
-  F.col(lx, lz, w / 2, d / 2, -1, 2.5);
-  F.glow(lx, 2.1, lz, [1, 0.9, 0.7]);
 }
 
 /** Wegweiser mit den Schildern der Pisten, die hier beginnen. */
@@ -1336,64 +1269,17 @@ function buildStation(line, end, H) {
     bench(F, hw + 3.5, e1 + 3.5, Math.PI, 0);
     if (gondola) {
       const X = -hw;
-      barrier(F, X - 0.2, T.entry[0] - 3, X - 2.6, T.entry[0] - 3);
-      barrier(F, X - 2.6, T.entry[0] - 3, X - 2.6, T.entry[1] - 0.8);
-      F.lamp(X - 3.4, T.entry[1] + 1.0, 3.6);
-      buildViewHut(F, hw + 15, 6, H);
+      leitgelaender(F, X - 1.5, T.entry[0] - 0.02, X - 4.6, T.entry[0] - 1.0);
+      leitgelaender(F, X - 1.5, T.entry[1] + 0.02, X - 4.6, T.entry[1] + 1.0);
+      F.lamp(X - 3.6, T.entry[1] + 2.4, 3.6);
     }
   };
   { // Lichtschein auf dem Schnee
     const licht = (lx, lz, r) => { const [wx, wz] = F.W(lx, lz); H.nightLights.licht.lampe({ x: wx, y: y - (top ? 0 : T.deck || 0), z: wz, r, farbe: LICHT.alt, k: 0.8 }); };
     if (gondola) { if (!top) licht(0, -26, 9); else { licht(hw + 4, 8, 8); licht(-hw - 3, 6, 7); } } else { licht(0, 8, 11); licht(-4, 1, 8); }
   }
-  (gondola ? gondelStation : sesselStation)({ F, line, end, H, T, rot, drop: DROP, barrier, bench, booth, outside, portalSign });
+  (gondola ? gondelStation : sesselStation)({ F, line, end, H, T, rot, drop: DROP, barrier, bench, outside, portalSign });
   F.flush();
-}
-
-/** Kleine Hütte mit Aussichtsterrasse (Bergstation der Gondel), Mitte (lx, lz), Terrasse nach +z. */
-function buildViewHut(F, lx, lz, H) {
-  const w = 5.2;
-  const d = 4.2;
-  F.box(lx, -0.2, lz, w + 0.4, 0.45, d + 0.4, '#8f8a82');
-  F.box(lx, 0.25, lz, w, 2.5, d, '#8b5a33');
-  F.win(lx - 1.2, 1.2, lz + d / 2 + 0.01, 1.3, 1.0, 0.06);
-  F.win(lx + 1.3, 1.2, lz + d / 2 + 0.01, 1.0, 1.0, 0.06);
-  F.box(lx - w / 2 - 0.02, 0.25, lz, 0.06, 2.0, 0.9, '#5b3a22');
-  // Satteldach (First entlang z) mit Schnee
-  for (const sx of [-1, 1]) {
-    const roof = box(w / 2 + 0.6, 0.16, d + 0.8, '#4a3020').rotateZ(sx * -0.5);
-    roof.translate(lx + sx * (w / 4 + 0.1), 2.75 + 0.55, lz);
-    F.geo(roof);
-    const snow = box(w / 2 + 0.5, 0.12, d + 0.7, '#f2f5f8').rotateZ(sx * -0.5);
-    snow.translate(lx + sx * (w / 4 + 0.08), 2.9 + 0.55, lz);
-    F.geo(snow);
-  }
-  F.box(lx, 2.75, lz + d / 2 - 0.05, w, 1.3, 0.1, '#8b5a33');
-  F.box(lx, 2.75, lz - d / 2 + 0.05, w, 1.3, 0.1, '#8b5a33');
-  F.col(lx, lz, w / 2 + 0.1, d / 2 + 0.1, -1, 3.6);
-  F.sign(H.atlas.slots.stube, lx, 2.45, lz + d / 2 + 0.08, 0, 3.4, 0.85);
-  // Terrasse
-  const tz0 = lz + d / 2;
-  const tz1 = tz0 + 5;
-  F.box(lx, -0.2, (tz0 + tz1) / 2, w + 2, 0.45, tz1 - tz0, '#8a6a4a');
-  F.col(lx, (tz0 + tz1) / 2, w / 2 + 1, (tz1 - tz0) / 2, -1, 0.25, FURN);
-  const rail = (ax, az, bx, bz) => {
-    F.rod(ax, 1.25, az, bx, 1.25, bz, 0.07, '#5b3a22', false);
-    F.rod(ax, 0.75, az, bx, 0.75, bz, 0.05, '#5b3a22', false);
-    const L = Math.hypot(bx - ax, bz - az);
-    const n = Math.max(1, Math.round(L / 1.6));
-    for (let k = 0; k <= n; k++) F.box(ax + ((bx - ax) * k) / n, 0.25, az + ((bz - az) * k) / n, 0.09, 1.05, 0.09, '#5b3a22');
-    F.colSeg(ax, az, bx, bz, 0.07, -0.5, 1.3, FURN);
-  };
-  rail(lx - w / 2 - 1, tz1, lx + w / 2 + 1, tz1);
-  rail(lx - w / 2 - 1, tz0 + 0.2, lx - w / 2 - 1, tz1);
-  rail(lx + w / 2 + 1, tz0 + 0.2, lx + w / 2 + 1, tz1);
-  bench(F, lx - 1.6, tz1 - 1.1, 0);
-  bench(F, lx + 1.6, tz1 - 1.1, 0);
-  // Fernrohr
-  F.geo(cyl(0.05, 0.07, 1.15, 8, '#5f656c').translate(lx + w / 2 + 0.2, 0.25, tz1 - 0.6), true);
-  F.geo(paint(new THREE.CylinderGeometry(0.09, 0.12, 0.6, 10).rotateX(Math.PI / 2 - 0.15).translate(lx + w / 2 + 0.2, 1.5, tz1 - 0.6), '#2b2e33'), true);
-  F.glow(lx, 2.3, tz0 + 0.3, [1, 0.88, 0.62]);
 }
 
 function buildTbarStation(line, end, H) {

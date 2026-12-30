@@ -19,7 +19,7 @@ const GR = { on: 1024, ultra: 1536 }; // Kantenlänge der Textur
 const NAH = 224;            // m
 const FERN = 1536;          // m
 const VOR = 70;             // die nahe Karte liegt so weit vor der Kamera
-const FELD = { modern: 0, alt: 1, laden: 2, auto: 3, kegel: 4, schein: 5, autokegel: 6, mast: 7, weich: -1 };
+const FELD = { modern: 0, alt: 1, laden: 2, auto: 3, kegel: 4, schein: 5, autokegel: 6, mast: 7, weich: -1, halle: -2 }; // weich: runder Fleck, halle: Rechteck, am Rand auf 1,4 m weich
 
 // ---------------------------------------------------------------- Zusatz in allen beleuchteten Materialien
 
@@ -127,23 +127,24 @@ vec2 kachel(float t, vec2 u) { return (vec2(mod(t, 4.0), t < 3.5 ? 1.0 : 0.0) + 
 const KARTE_V = `
 attribute vec4 a; attribute vec4 b; attribute vec3 c; // Ort x, z, Drehung, Höhe | halbe Breite, halbe Länge, Muster, Stärke | Farbe
 uniform vec4 uFeld; uniform vec4 uTeil;
-varying vec2 vU; varying vec2 vN; varying vec3 vC; varying float vT; varying float vY;
+varying vec2 vU; varying vec2 vN; varying vec3 vC; varying float vT; varying float vY; varying vec2 vR;
 void main() {
   vec2 p = position.xy * b.xy;
   float s = sin(a.z), k = cos(a.z);
   vec2 w = a.xy + p.x * vec2(k, -s) + p.y * vec2(s, k);
   vN = (w - uFeld.xy) * uFeld.z * 2.0;
-  vU = position.xy * 0.5 + 0.5; vC = c * b.w; vT = b.z; vY = a.w;
+  vU = position.xy * 0.5 + 0.5; vC = c * b.w; vT = b.z; vY = a.w; vR = b.xy;
   gl_Position = b.w > 0.0 ? vec4(uTeil.xy + vN * uTeil.zw, 0.0, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 const KARTE_F = `
 uniform sampler2D uB;
-varying vec2 vU; varying vec2 vN; varying vec3 vC; varying float vT; varying float vY;
+varying vec2 vU; varying vec2 vN; varying vec3 vC; varying float vT; varying float vY; varying vec2 vR;
 ${KACHEL}
 void main() {
   if (max(abs(vN.x), abs(vN.y)) > 1.0) discard;
   float l;
-  if (vT < -0.5) { vec2 q = vU * 2.0 - 1.0; l = max(0.0, 1.0 - dot(q, q)); l = l * l * l; }
+  if (vT < -1.5) { vec2 q = smoothstep(vec2(0.0), vec2(1.4), (1.0 - abs(vU * 2.0 - 1.0)) * vR); l = q.x * q.y; }
+  else if (vT < -0.5) { vec2 q = vU * 2.0 - 1.0; l = max(0.0, 1.0 - dot(q, q)); l = l * l * l; }
   else { l = texture2D(uB, kachel(floor(vT + 0.5), vU)).r; l *= l; }
   vec3 f = vC * l;
   gl_FragColor = vec4(f, (f.r + f.g + f.b) * vY);

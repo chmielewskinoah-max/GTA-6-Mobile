@@ -81,7 +81,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Lifte, die laufen**: Gondelbahn mit roten Kabinen vom Dorf bis auf den Gipfel, Vierer-Sesselbahn zum Nordhang und ein Schlepplift am Übungshang – Kabinen, Sessel und Bügel fahren die Seilschleife entlang, die Umlenkräder in den Stationen drehen sich. Stützen sind so gesetzt, dass das Seil überall genug Abstand zum Hang hat. Seit 0.40.0 werden Gondel- und Sesselbahn danach geglättet: Vor einer Geländekante sind die Stützen höher, die Stütze an der Kante niedriger, wo nötig steht eine zusätzliche Stütze – das Seil knickt nirgends mehr hart ab
   - **Lifte im Detail (0.27.0)**:
     - **Talstationen**: Stationsgebäude mit Maschinenhaus (Antrieb, Getriebe), sichtbarem Umlenkrad, Warteschlange mit Absperrgittern in drei Gassen, Eingangsbogen mit Liftschild, Drehkreuzen, Kassenhäuschen („Kasse · Tickets“), Liftwärter-Häuschen, Schildern „Einstieg“, Lampen und Bänken. Die Schilder „Einstieg“, „Ausgang“ und „Ausstieg“ hängen seit 0.40.0 an einem Rahmen über dem Durchgang (zwei Pfosten, Querträger, Schild an Stangen darunter), deutlich über Kopfhöhe und von innen wie außen lesbar
-    - **Bergstationen**: Ausstiegsplattform mit Rampe, Wegweiser mit den Schildern der Pisten, die dort beginnen. Oben an der Gondelbahn steht das kleine **„Panorama-Stüberl“** mit Aussichtsterrasse, Bänken und Fernrohr
+    - **Bergstationen**: Ausstiegsplattform mit Rampe, Wegweiser mit den Schildern der Pisten, die dort beginnen.
     - **Stützen** mit Rollenbatterien, über die das Seil sichtbar läuft, Querträger, Wartungssteg und Leiter
     - **Kuppelbare Gondel- und Sesselbahn**: In den Stationen lösen sich Kabinen und Sessel vom Seil und werden über eine Reihe sichtbar drehender Reifen geführt. Sie bremsen weich ab (Gondel auf ca. 0,3 m/s, Sessel auf ca. 1 m/s), fahren langsam durch Ein- und Ausstieg und beschleunigen danach wieder auf 5 m/s, bevor sie ans Seil kuppeln. Die Gondeltüren öffnen sich in der Station und schließen vor dem Beschleunigen, die Sicherheitsbügel der Sessel gehen vor der Station auf und danach wieder zu
     - **Schlepplift**: Bügel hängen an gebogenen Armen mit Seiltrommel, das Seil wird beim Einsteigen schräg nach hinten ausgezogen und schnellt oben nach dem Loslassen zurück. Unten schräge Stütze mit Umlenkrad und Antriebskasten, Einstiegsgasse mit Gummimatte und Wärterhäuschen, oben Schild „Ausstieg“, dazwischen eine Schleppspur im Schnee
@@ -203,6 +203,14 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Gondelbahn überarbeitet (0.88.0)**:
+  - **Neue Gondeln**: hell mit dunklem Fensterband und roter Linie wie die Stationen, runde Ecken, gepolsterte Bänke, Lichtleisten, Skihalter an den Türen. In den Stationen halten sie mehr Abstand zueinander
+  - **Neue Stützen** (Gondel- und Sesselbahn): Betonsockel mit Schrauben, kräftiger Mast, geschlossener Querträger, Wartungsstege neben den Rollen statt der Querrinne im Weg der Gondeln. An einer Seite eine Wartungsleiter mit Schutzkorb (nur zum Ansehen)
+  - **Leitstand** in Tal- und Bergstation: verglaste Kabine mit Bildschirmen, Bedienpult und einer Person, die dort arbeitet
+  - **Neue Kasse**: Holzlamellen, Preistafel, Pistentafel, zwei Schalter und dahinter ein echter Raum mit zwei Leuten
+  - **Licht in den Stationen**: Gondeln, Figuren und Boden werden vom Hallenlicht beleuchtet, bei Tag und Nacht. Auch in der fahrenden Kabine ist es nachts hell
+  - **Rolltreppe**: man steht nicht mehr auf unsichtbaren Stufen an der Seite, sondern rutscht vom Handlauf ab
+  - **Bergstation**: kleine Hütte entfernt, Geländer am Eingang neu (zwei kurze Leitgeländer links und rechts). Eine Laterne vor der Talstation entfernt
 - **Neuer Schlepplift (0.87.0)**:
   - **Talstation**: eine schräge graue Stütze mit Leiter trägt Umlenkrad, Antriebskasten mit Kabeln, zwei Rollenbatterien und einen Wartungsrahmen. Dazu neues Wärterhäuschen, Schilderbogen, Absperrung, Notaus und Bank
   - **Bergstation und Stützen** im gleichen Stil
@@ -832,7 +840,10 @@ js/terrain.js       Höhenfeld (Hügel, Schlucht, Wasser, Berge, Schneedecke) un
 js/roads.js         Landstraßen, Highway und Panoramastraße: Kurven, Höhenprofil, Brücken, Markierungen, Leitplanken
 js/outskirts.js     Vorstadt, Tankstelle, Diner, Bauernhof, Felder, Flugplatz, Windräder, Wälder
 js/lifts.js         Lifte: Seilführung, Stützen, Tal-/Bergstationen (Warteschlange, Drehkreuze, Kasse, Schilder), Kuppel-Fahrprofil, fahrende Kabinen/Sessel/Bügel, Reifenförderer, Türen und Bügel
-js/liftstation.js   Bau der Gondel- und Sesselstationen: Haube, Umlenkung, gefaltete Halle, Eingangshalle mit Treppe und Rolltreppe, Wärterhäuschen, Nachtlicht
+js/liftstation.js   Bau der Gondel- und Sesselstationen: Haube, Umlenkung, gefaltete Halle, Eingangshalle mit Treppe und Rolltreppe, Nachtlicht
+js/liftraeume.js   Leitstand (Tal und Berg) und Kasse der Gondelbahn mit Einrichtung
+js/liftleben.js    Personal der Gondelbahn: je eine Person im Leitstand, zwei an der Kasse
+js/gondel.js       Gondelkabine mit Türen, Stützen der Gondel- und Sesselbahn
 js/schlepplift.js   Schlepplift: Tal- und Bergstation, Stützen, Umlenkrad, Bügel mit Seiltrommel, Leute am Bügel
 js/ski.js           Skigebiet: Planung der Lifte und Pisten, Pistenmarkierung, Skidorf (Häuser an der Dorfstraße, Gärten, Dorfplatz, Kapelle, Läden, Fußwege, Schneewälle), Almhütte, Gipfelrestaurant, Funpark, Aussichtspunkt, Abstellplätze der Pistenraupen und Schneemobile
 js/interiors.js     Begehbare Gebäude: Bausatz (Wände mit Türen/Fenstern, Decken, Treppen, Raum-Zonen, Aktionspunkte) und Diner, Terminal, Werkstatt/Autohaus, Tower, Hangars
