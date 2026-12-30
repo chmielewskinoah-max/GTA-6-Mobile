@@ -1397,13 +1397,16 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 
 - `tools/auto/sportentwurf.py <ausgabe> <1-5>`: 1 Keil, 2 Gran Turismo, 3 Hypercar, 4 Retro, 5 Rennstrecke. Grobe Formstudien, ein Entwurf wird nach Wahl des Nutzers ausgearbeitet (Detailgrad wie Frencini Astado / Harlan Dustcrown)
 
-## Orvanti Zaffiro: Hypercar, zweite Fassung wartet auf Rückmeldung (noch nicht im Spiel)
+## Orvanti Zaffiro: Hypercar, dritte Fassung wartet auf Rückmeldung (noch nicht im Spiel)
 
 - Ausarbeitung von Entwurf 3. Marke auf Wunsch gewechselt (war Frencini): **Orvanti**, Emblem = Falke im Sturzflug, eigene kantige Buchstaben. Entwürfe 1 und 2 bleiben für später vorgemerkt
 - Wünsche des Nutzers umgesetzt: Schlitz hinter dem Vorderrad (und der gleiche an der Heckecke) weg, Lufteinlass in der Haube weg, Flügel tiefer und flacher angestellt, neue Felgen
-- `tools/auto/zaffiro.py <ausgabe> [samples] [ansichten] [größe 0..1]`; Umgebung `FELGE=1..6`, `FLUEGEL=1..5`, `EINLASS=0` (großer Seiteneinlass zu). Ansichten `spoiler1` bis `spoiler5` zeigen die Flügel im Vergleich. Rund 770 Teile
-  - Flügel: 1 flaches V auf Schwanenhälsen (Standard), 2 Entenbürzel, 3 Bogen in die Kotflügel, 4 Rennflügel mit zweitem Blatt, 5 gepfeilte Schwingen
-- `tools/auto/raeder.py <ausgabe> [samples] [designs]`: Räder mit Bremse, sechs Felgen (1 Kralle, 2 Doppel-Y = Standard, 3 Fünfstern, 4 Rennspeiche, 5 Geflecht, 6 Aero-Carbon). Umrisse mit `shapely` (per pip in die Blender-Umgebung)
+- Dritte Fassung: Kotflügel decken die Räder rundum ab (vorher lag das Blech vorn oben bis zu 13 cm zu weit innen; `ueber_rad` zieht es nach außen, mindestens 10 mm Überstand), blaues Nasenband nur noch etwa halb so hoch, Schlund dafür höher und in zwei Etagen, neue Felge 7, alle Spoiler neu als echte Körper
+- Alle sieben Felgen gefallen bzw. sollen später ins Spiel. Offen: welcher Spoiler, großer Seiteneinlass ja oder nein
+- `tools/auto/zaffiro.py <ausgabe> [samples] [ansichten] [größe 0..1]`; Umgebung `FELGE=1..7`, `FLUEGEL=1..4`, `EINLASS=0` (großer Seiteneinlass zu). Ansichten `spoiler1` bis `spoiler4` zeigen die Flügel im Vergleich. Rund 800 Teile
+- `tools/auto/heckfluegel.py`: Ein lackierter Rücken läuft von der Dachhutze nach hinten, wird breit und geht in das Blatt über (4 bis 6 cm dick, unten Carbon, Lichtband in der Abrisskante)
+  - 1 Bogen (Standard, senkt sich in die Kotflügel), 2 Schwinge auf zwei Stützen, 3 Bürzel (Heckdeckel wächst hoch), 4 Ringflügel (geschlossen, zwei Ebenen)
+- `tools/auto/raeder.py <ausgabe> [samples] [designs]`: Räder mit Bremse, sieben Felgen (1 Kralle, 2 Doppel-Y, 3 Fünfstern, 4 Rennspeiche, 5 Geflecht, 6 Aero-Carbon, 7 Doppel-Y fein = Standard). Umrisse mit `shapely` (per pip in die Blender-Umgebung)
 - `tools/auto/marke.py`: Embleme und Schriftzüge von Frencini und Orvanti (der Astado in `skarn.py` hat noch die eigene Fassung); `kit.studio`: dunkles Fotostudio
 - Falle: Die Scheibenwölbung verschiebt Punkte nach x. Sie darf nur auf die Kanzel wirken, sonst wandert der Kotflügel in den Radausschnitt
 - Nach dem OK: Export wie beim Astado (`export.py`, `klein.py`, `packen.py`), Händler, Verkehr, Fahrwerte, Klang, Vorschaubild, Schaden

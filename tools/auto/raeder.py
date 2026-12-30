@@ -1,4 +1,4 @@
-# Räder für die Sportwagen: Reifen, Keramikbremse und sechs Felgendesigns. Die Felgenflächen entstehen aus flachen Umrissen (shapely),
+# Räder für die Sportwagen: Reifen, Keramikbremse und sieben Felgendesigns. Die Felgenflächen entstehen aus flachen Umrissen (shapely),
 # bekommen eine glanzgedrehte Fase und werden nach innen gewölbt.
 # Musterbilder: python raeder.py <ausgabeordner> [samples] [designs, z. B. 1,2,3]        -> auto-felge1.png …
 import bpy, bmesh, sys, os, math
@@ -10,7 +10,7 @@ from shapely.geometry import Polygon, Point
 from shapely.ops import unary_union
 from shapely import affinity
 U = 2*math.pi
-FELGEN = {1: 'Kralle', 2: 'Doppel-Y', 3: 'Fünfstern', 4: 'Rennspeiche', 5: 'Geflecht', 6: 'Aero-Carbon'}
+FELGEN = {1: 'Kralle', 2: 'Doppel-Y', 3: 'Fünfstern', 4: 'Rennspeiche', 5: 'Geflecht', 6: 'Aero-Carbon', 7: 'Doppel-Y fein'}
 
 def stoffe():
     W = dict(gummi=mat('gummi', (0.011,0.011,0.011), 0, 0.78), bronze=mat('bronze', (0.30,0.145,0.050), 1, 0.28), dunkel=mat('dunkelbronze', (0.115,0.050,0.018), 1, 0.34), hell=mat('hellbronze', (0.56,0.33,0.14), 1, 0.24),
@@ -32,6 +32,7 @@ def umriss(design):
         k = [zug([(.10,-.02),(.40,.045),pol(1.03,7)], [.17,.135,.080]), zug([(.30,.015),(.56,-.085),pol(1.03,-17)], [.10,.105,.072]), zug([(.47,-.045),(.68,-.265),pol(1.03,-41)], [.07,.085,.064])]
         return kehlen(unary_union(k)).intersection(rand), 5, False
     if design == 2: return kehlen(unary_union([strich((.10,0),(.52,0),.165,.110), strich((.45,.012),pol(1.03,12.9),.085,.068), strich((.45,-.012),pol(1.03,-12.9),.085,.068)])).intersection(rand), 7, False
+    if design == 7: return kehlen(unary_union([strich((.10,0),(.50,0),.108,.072), strich((.44,.008),pol(1.03,7.4),.056,.046), strich((.44,-.008),pol(1.03,-7.4),.056,.046)]), .014).intersection(rand), 10, False
     if design == 3:       # breite Arme mit Keilschlitz und seitlichem Knick
         arm = Polygon([(.10,.115),(.42,.120),(.74,.205),(1.03,.245),(1.03,-.245),(.74,-.205),(.42,-.120),(.10,-.115)]); schlitz = Polygon([(.40,0),(.72,.098),(1.05,.128),(1.05,-.128),(.72,-.098)])
         return arm.difference(schlitz.buffer(-.006).buffer(.006)).intersection(rand), 5, False
@@ -84,7 +85,7 @@ def rad(c, s, R, B, design, W, vorn=True, innen=0.050):
     if design == 6:
         gesicht(dreh_, f, fl, n, ganz, lambda r: tief(r)*0.35+(h+.001)*0.65, 0.010, 0.0016, (W['carbon'], HBRONZE, KLAVIER), 'aeroscheibe')
         stern = kehlen(unary_union([strich((.10,0),(.60,0),.155,.070), strich((.40,0),(.575,.085),.05,.045), strich((.40,0),(.575,-.085),.05,.045)])); gesicht(dreh_, f, stern, 5, False, lambda r: tief(r)*0.30+(h+.001)*0.70+.004, 0.018, 0.0022, (BRONZE, HBRONZE, DBRONZE)); na = tief(rn)*0.30+(h+.001)*0.70+.004
-    else: gesicht(dreh_, f, fl, n, ganz, tief, 0.016 if design == 5 else 0.022, 0.0022, (BRONZE, HBRONZE, DBRONZE))
+    else: gesicht(dreh_, f, fl, n, ganz, tief, {5: 0.016, 7: 0.019}.get(design, 0.022), 0.0022, (BRONZE, HBRONZE, DBRONZE))
     if design != 6: dreh(c, a, [(-0.02,rn+.004),(na-.012,rn+.004),(na-.0035,rn+.002),(na+.0010,rn-.002),(na+.0010,0.046)], BRONZE, 48, 'nabe')
     else: dreh(c, a, [(-0.02,rn+.004),(na-.0035,rn+.004),(na+.0010,rn),(na+.0010,0.046)], BRONZE, 48, 'nabe')
     dreh(c, a, [(na-.004,0.046),(na+.016,0.043),(na+.020,0.040),(na+.020,0.034)], KLAVIER, 12, 'zentralmutter'); dreh(c, a, [(na+.018,0.0345),(na+.0205,0.0335),(na+.0210,0.030),(na+.0212,0)], KLAVIER, 40, 'nabenspiegel'); dreh(c, a, [(na+.0202,0.0360),(na+.0225,0.0350),(na+.0225,0.0325),(na+.0202,0.0315)], HBRONZE, 40, 'nabenring')

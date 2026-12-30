@@ -1,27 +1,27 @@
 # Eigenes Fahrzeug "Orvanti Zaffiro" (Marke und Name erfunden): Mittelmotor-Hypercar mit Tropfenkabine, freistehenden hinteren
 # Kotflügeln, Dachhutze und Rückenfinne. Nachtblau, Sichtcarbon, bronzene Räder. Aus Entwurf 3 von sportentwurf.py.
-# Aufruf: python zaffiro.py <ausgabeordner> [samples] [ansichten] [größe 0..1]     (Ansichten spoiler1 bis spoiler5 zeigen die Flügel im Vergleich)
-# Umgebung: FELGE=1..6 (raeder.py), FLUEGEL=1..5, EINLASS=0 schließt den großen Seiteneinlass     Achsen: +x vorne, +y links, +z oben, Meter
+# Aufruf: python zaffiro.py <ausgabeordner> [samples] [ansichten] [größe 0..1]     (Ansichten spoiler1 bis spoiler4 zeigen die Flügel im Vergleich)
+# Umgebung: FELGE=1..7 (raeder.py), FLUEGEL=1..4 (heckfluegel.py), EINLASS=0 schließt den großen Seiteneinlass     Achsen: +x vorne, +y links, +z oben, Meter
 import bpy, sys, os
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 from marke import falke, orvanti, schriftzug
-import raeder
+import raeder, heckfluegel
 AUS = sys.argv[1]; SAMPLES = int(sys.argv[2]) if len(sys.argv) > 2 else 16
 ANSICHTEN = sys.argv[3].split(',') if len(sys.argv) > 3 else ['vorn', 'seite', 'heck']; MASS = float(sys.argv[4]) if len(sys.argv) > 4 else 1.0
-FELGE, FLUEGEL, EINLASS = (int(os.environ.get(k, v)) for k, v in (('FELGE', 2), ('FLUEGEL', 1), ('EINLASS', 1)))
+FELGE, FLUEGEL, EINLASS = (int(os.environ.get(k, v)) for k, v in (('FELGE', 7), ('FLUEGEL', 1), ('EINLASS', 1)))
 
 # ---------------------------------------------------------------- Form: Linien über die Länge
-V, H = 2.36, -2.24; FR, HR = 1.42, -1.34; RV, RH = 0.350, 0.385; XF, XD = 1.34, 0.50        # Bug, Heck, Achsen, Radradien, Scheibenfuß, Dachanfang
+V, H = 2.36, -2.24; FR, HR = 1.42, -1.34; RADEIN = (0.046, 0.046); RV, RH = 0.350, 0.385; XF, XD = 1.34, 0.50        # Bug, Heck, Achsen, Radradien, Scheibenfuß, Dachanfang
 L = dict(
   zr=[(-2.24,0.700),(-1.9,0.800),(-1.3,0.955),(-0.6,1.075),(-0.1,1.128),(0.25,1.130),(0.52,1.080),(1.36,0.765),(1.55,0.712),(2.05,0.548),(2.36,0.430)],
   y7=[(-2.24,0.07),(-1.9,0.11),(-1.3,0.21),(-0.6,0.37),(0.0,0.47),(0.5,0.53),(1.15,0.58),(1.36,0.50),(1.6,0.34),(2.36,0.24)],
   y6=[(-2.24,0.22),(-1.9,0.27),(-1.3,0.38),(-0.6,0.56),(0.0,0.70),(0.6,0.74),(1.15,0.67),(1.42,0.50),(2.36,0.42)],
-  z6=[(-2.24,0.660),(-1.7,0.735),(-1.0,0.800),(-0.4,0.790),(0.4,0.748),(1.15,0.752),(1.42,0.742),(1.75,0.632),(2.05,0.520),(2.36,0.415)],
-  y5=[(-2.24,0.860),(-1.34,0.865),(-0.6,0.80),(0.4,0.80),(1.42,0.848),(2.36,0.80)], z5=[(-2.24,0.880),(-1.75,0.925),(-1.34,0.930),(-0.6,0.800),(0.3,0.715),(1.0,0.790),(1.42,0.845),(1.9,0.700),(2.36,0.455)],
-  y4=[(-2.24,0.965),(-1.34,1.015),(-0.5,0.960),(0.4,0.930),(1.42,1.000),(2.36,0.930)], z4=[(-2.24,0.790),(-1.34,0.770),(-0.4,0.660),(0.4,0.580),(1.42,0.690),(2.36,0.410)],
-  y3=[(-2.24,0.930),(-1.34,0.975),(-0.6,0.800),(0.3,0.820),(1.42,0.965),(2.36,0.900)], z3=[(-2.24,0.46),(0,0.36),(2.36,0.28)],
+  z6=[(-2.24,0.660),(-1.7,0.735),(-1.0,0.800),(-0.4,0.790),(0.4,0.748),(1.15,0.752),(1.42,0.742),(1.75,0.652),(2.05,0.540),(2.36,0.418)],
+  y5=[(-2.24,0.860),(-1.34,0.865),(-0.6,0.80),(0.4,0.80),(1.12,0.855),(1.42,0.900),(1.80,0.915),(2.36,0.850)], z5=[(-2.24,0.880),(-1.75,0.925),(-1.34,0.930),(-0.6,0.800),(0.3,0.715),(1.0,0.790),(1.42,0.862),(1.75,0.800),(2.02,0.688),(2.36,0.455)],
+  y4=[(-2.24,0.965),(-1.85,1.005),(-1.34,1.028),(-0.90,1.000),(-0.5,0.950),(0.4,0.930),(1.10,0.990),(1.42,1.012),(1.95,1.014),(2.36,0.985)], z4=[(-2.24,0.790),(-1.34,0.822),(-0.4,0.660),(0.4,0.580),(1.10,0.675),(1.42,0.745),(1.75,0.740),(2.02,0.660),(2.36,0.415)],
+  y3=[(-2.24,0.930),(-1.34,0.985),(-0.95,0.935),(-0.6,0.800),(0.3,0.820),(1.05,0.960),(1.42,0.994),(1.95,1.000),(2.36,0.965)], z3=[(-2.24,0.46),(0,0.36),(2.36,0.28)],
   zu=[(H,0.24),(H+0.5,0.13),(1.6,0.115),(V,0.125)], bug=[(0.10,0.06),(0.25,0.06),(0.38,0.0),(0.46,-0.05)], heck=[(0.16,0.24),(0.45,0.08),(0.75,0.0),(0.92,-0.03)])
 RUND = (0.03,0.03,0.10,0.07,0.09,0.05,0.10); k_ = lambda n, x: kurve(L[n], x)
 def z7(x): return max(k_('zr', x)-(0.008+0.034*glatt(XF, XD, x)*glatt(H, H+0.9, x)), k_('z6', x)+0.003)
@@ -44,15 +44,23 @@ def schnittlinie(x, NS=9, NB=8):
     return [(p.x, p.y) for p in out+[Q[-1]]]
 def biege(x, y, z):
     n = abs(y)/0.95; b = glatt(V-1.0, V, x); h = glatt(H+0.8, H, x)
-    x2 = x - b*0.52*n**2.7 + b*k_('bug', z) + h*(0.17*n**3.2 + k_('heck', z))
+    x2 = x - b*0.44*n**3.0 + b*k_('bug', z) + h*(0.17*n**3.2 + k_('heck', z))
     return x2 - 0.24*(y/0.7)**2*glatt(XD-0.5, XF-0.1, x)*glatt(XF+0.55, XF, x)*glatt(k_('z6', x)-0.03, k_('z6', x)+0.02, z)*glatt(k_('y6', x)+0.12, k_('y6', x), abs(y)), y, z      # nur die Kanzel, nicht der Kotflügel
+def ueber_rad(p):
+    """zieht das Blech rund um den Radausschnitt so weit nach außen, dass es den Reifen überall abdeckt"""
+    x, y, z = p
+    if y < 0.68: return p
+    for xr, R in ((FR, RV), (HR, RH)):
+        r = math.hypot(x-xr, z-R); fehlt = k_('y4', xr)-RADEIN[xr < 0]+0.020-y
+        if r < R+0.26 and fehlt > 0 and z > 0.12: y += fehlt*glatt(R+0.26, R+0.070, r)*glatt(0.68, 0.82, y)*glatt(2*R+0.10, 2*R-0.03, z)
+    return x, y, z
 def bau_haut():
     R = 0.06; xs = [H+R*(1-math.cos(math.pi/2*k/8)) for k in range(9)] + [H+R+(V-H-2*R)*k/210 for k in range(1,210)] + [V-R*(1-math.cos(math.pi/2*(8-k)/8)) for k in range(9)]
     E = []; zc = 0.5
     def reihe(x, s=0.0, lam=1.0):
         Z = [(max(0, y-s*min(1, y/0.5)), z-s*max(-1, min(1, (z-zc)/0.2))) for y, z in schnittlinie(x)]; lg = [0]
         for a, b in zip(Z, Z[1:]): lg.append(lg[-1]+abs(b[1]-a[1])+0.15*abs(b[0]-a[0]))
-        for (y, z), l in zip(Z, lg): c = Z[0][1]+(Z[-1][1]-Z[0][1])*l/lg[-1]; E.append(biege(x, y*lam, c+(z-c)*lam*lam))
+        for (y, z), l in zip(Z, lg): c = Z[0][1]+(Z[-1][1]-Z[0][1])*l/lg[-1]; E.append(ueber_rad(biege(x, y*lam, c+(z-c)*lam*lam)))
     LAM = [1-k/18 for k in range(1, 19)]
     for l in LAM[::-1]: reihe(H, R, l)
     for x in xs: t = max(0, 1-(x-H)/R, 1-(V-x)/R); reihe(x, R*(1-math.sqrt(max(0, 1-t*t))))
@@ -102,9 +110,9 @@ feld(reihe(XF-0.050, 0.485, 26), lambda x: 0.0, lambda x: 0.925, FS, (KAN,), 6)
 feld(reihe(1.13, -0.20, 32), lambda x: 1.10+0.60*glatt(0.98, 1.14, x), lambda x: 1.905, SG, (KAN,), 3)
 feld(reihe(-0.235, SP+0.10, 18), lambda x: 1.905-0.80*(0.12+0.88*glatt(SP+0.05, SP+0.50, x)), lambda x: 1.905, SGD, (KAN,), 3)
 # ---- Bug: ein durchgehender Schlund mit Stegen, Scheinwerfer als drei Krallen
-schlund = ([(0,0.130),(0.50,0.135),(0.50,0.305),(0,0.235)], [(0.50,0.135),(0.915,0.150),(0.935,0.400),(0.50,0.305)])
+schlund = ([(0,0.130),(0.50,0.135),(0.50,0.386),(0,0.366)], [(0.50,0.135),(0.925,0.150),(0.945,0.408),(0.50,0.386)])
 for p in schlund: T.schnitt(p, 'x', LOCH, VORN, (0, UNT))
-KRALLEN = ((0.430,0.530,2.100),(0.560,0.660,2.020),(0.690,0.790,1.900)); LAMPE = lambda c, n: c.x > 1.2 and n.z > 0.05
+KRALLEN = ((0.470,0.570,2.105),(0.600,0.700,2.035),(0.730,0.830,1.930)); LAMPE = lambda c, n: c.x > 1.2 and n.z > 0.05
 for y0, y1, xa in KRALLEN: T.schnitt([(xa,y0),(xa-0.055,y1),(xa-0.330,y1+0.022),(xa-0.265,y0+0.022)], 'z', LV, LAMPE)
 for k in range(5): x = 1.585-0.075*k; T.schnitt([(x,0.770),(x-0.030,0.885),(x-0.068,0.885),(x-0.038,0.770)], 'z', SCHL, OBEN)      # Entlüftung über dem Vorderrad
 # ---- Flanke: Pfeil-Einlass, Motorhaube mit Lamellen, Fugen
@@ -162,9 +170,10 @@ VO, HI, OB, SE = (lambda y, z: T.vorn(y, z)), (lambda y, z: T.hinten(y, z)), (la
 
 # ---------------------------------------------------------------- Bug
 gitter(VO, schlund, 0.030, 0.050, 0.0016, DUNKEL)
-for y in (0.50, 0.215): leiste(VO, [(y-0.045,0.128),(y,0.235+0.13*(y-0.215)*1.7),(y+0.012,0.250+0.13*(y-0.215)*1.9)], klinge(0.020, 0.060, -0.004), CARBON, 'steg', 5)
-leiste(VO, [(0.52,0.215),(0.90,0.255)], klinge(0.013, 0.055, 0.010), CARBON, 'lamelle'); leiste(VO, [(0.54,0.275),(0.915,0.335)], klinge(0.013, 0.055, 0.010), CARBON, 'lamelle')
-leiste(VO, [(0.0,0.243),(0.50,0.313),(0.905,0.402)], [(-.003,.002),(-.003,-.004),(.003,-.004),(.003,.002)], BRONZE, 'zierlinie', 14)
+for y in (0.50, 0.215): leiste(VO, [(y-0.045,0.128),(y,0.200),(y+0.010,0.246+0.04*y)], klinge(0.020, 0.060, -0.004), CARBON, 'steg', 5)
+leiste(VO, [(0.0,0.256),(0.50,0.270),(0.930,0.312)], klinge(0.024, 0.075, -0.010), CARBON, 'nasenfluegel', 16); leiste(VO, [(0.0,0.2705),(0.50,0.2845),(0.915,0.3245)], [(-.0016,.006),(-.0016,-.0105),(.0016,-.0105),(.0016,.006)], BRONZE, 'zierlinie', 16)
+for z0, z1 in ((0.322,0.360), (0.192,0.222)): leiste(VO, [(0.06 if z0 > 0.3 else 0.53,z0),(0.915,z1)], klinge(0.011, 0.050, 0.022), CARBON, 'lamelle', 14)
+leiste(VO, [(0.0,0.372),(0.50,0.392),(0.915,0.412)], [(-.003,.002),(-.003,-.004),(.003,-.004),(.003,.002)], BRONZE, 'zierlinie', 14)
 for i, (y0, y1, xa) in enumerate(KRALLEN):
     licht(OB, [(xa-0.235,y0+0.0335),(xa-0.028,y0+0.0150),(xa-0.068,y1-0.010)], 0.0065, 0.016, LED, 8)       # L-förmiger Lichtleiter
     for k in range(9): x = xa-0.095-0.021*k; leiste(OB, [(x,y0+0.050),(x-0.012,y1+0.006)], [(-.0012,.044),(-.0008,.034),(.0008,.034),(.0012,.044)], DUNKEL, 'rippe', 3)
@@ -258,59 +267,10 @@ for y in (-0.72,-0.50,-0.28,0.28,0.50,0.72):
 lippe(rundum(T.hinten, 0.38, 0.80, HR-RH-0.07), lambda y: 0.040-0.020*glatt(0.75, 0.95, y), 0.12, 0.342, 0.013, CARBON, 'hecksplitter')
 kasten(xd+0.100, 0, 0.190, 0.26, 0.070, 0.058, CARBON, 0.012, (0,0,0), 'regenlichthalter'); kasten(xd-0.030, 0, 0.190, 0.010, 0.050, 0.036, ROT, 0.004, (0,0,0), 'regenlicht')
 
-# ---------------------------------------------------------------- Heckflügel: fünf Bauformen, jede mit passender Rückenfinne
-def finne(FO, xe=-2.13, licht_=True):                 # FO = Höhe über dem Rücken
-    E = []; XI = reihe(-0.55, xe, 40); zr = lambda x: T.oben(x, 0)[2]
-    for x in XI:
-        zb = zr(x)-0.02; zt = zb+0.02+kurve(FO[::-1], x)
-        for d, z in ((0.010,zb),(0.0075,zt-0.012),(0.003,zt),(-0.003,zt),(-0.0075,zt-0.012),(-0.010,zb)): E.append((x-0.055*max(0, z-zb), d, z))
-    netz('finne', E, [(i*6+j, i*6+j+1, i*6+7+j, i*6+6+j) for i in range(40) for j in range(5)]+[tuple(range(6)), tuple(range(240, 246))], CARBON, 28); h = kurve(FO[::-1], xe)
-    if licht_: rohr([(xe-0.055*(h*t+0.02)-0.002, 0, zr(xe)+0.012+t*(h-0.030)) for t in reihe(0.10, 0.95, 8)], 0.0055, ROT, 'bremslicht')
-FLACH = [(-0.55,0.066),(-0.80,0.078),(-1.10,0.092),(-1.50,0.108),(-1.85,0.128),(-2.13,0.160)]
-def blatt(sch, dick, m=CARBON, nb=40, name='fluegel'):
-    """Flügelblatt über die Breite; sch(u) mit u = -1..1 -> (y, Vorderkante x, z, Tiefe, Anstellung als Höhe der Hinterkante)"""
-    q = [(1-math.cos(math.pi*k/14))/2 for k in range(15)]; f = lambda t: dick*(1.5*math.sqrt(t)*(1-t)+0.02); pr = [(t, f(t)*0.55) for t in q]+[(t, -f(t)) for t in q[-2:0:-1]]; k = len(pr); E = []
-    for i in range(nb+1):
-        u = -1+2*i/nb; y, x0, z0, tf, an = sch(u); a, b = sch(max(-1, u-0.01)), sch(min(1, u+0.01)); d = Vector((b[0]-a[0], b[2]-a[2])).normalized()          # Dicke steht senkrecht auf der Bauchlinie
-        E += [(x0-t*tf, y-d.y*(h+an*(0.45*t+0.55*t*t)), z0+d.x*(h+an*(0.45*t+0.55*t*t))) for t, h in pr]
-    netz(name, E, [(i*k+j, i*k+(j+1)%k, i*k+k+(j+1)%k, i*k+k+j) for i in range(nb) for j in range(k)]+[tuple(range(k)), tuple(range(nb*k, nb*k+k))], m, 40)
-def platte(y, P, d=0.0045, kante=None, schraeg=0.0, m=CARBON):         # stehende Platte links und rechts, P = (x, z)
-    n = len(P); zm = sum(z for x, z in P)/n
-    for s in (1, -1):
-        netz('endplatte', [(x, s*(y+e+schraeg*(z-zm)), z) for e in (-d, d) for x, z in P], [tuple(range(n)), tuple(range(n, 2*n))]+[(i, (i+1)%n, n+(i+1)%n, n+i) for i in range(n)], m, 20)
-        if kante: rohr([(x, s*(y+d+0.0012+schraeg*(z-zm)), z) for x, z in P[kante[0]:kante[1]]], 0.0026, BRONZE, 'zierlinie')
-def hals(y, W_, b0, b1, n=14):                                          # Schwanenhals entlang W_ = (x, z), Breite b0 -> b1
-    for s in (1, -1):
-        E = []
-        for t in reihe(0, len(W_)-1, n): x, z = (kurve([(j, w[a]) for j, w in enumerate(W_)], t) for a in (0, 1)); br = b0+(b1-b0)*t/(len(W_)-1); E += [(x+e*br/2, s*y+d, z) for e, d in ((-1,-.006),(1,-.006),(1,.006),(-1,.006))]
-        netz('fluegelhals', E, [(i*4+j, i*4+(j+1)%4, i*4+4+(j+1)%4, i*4+4+j) for i in range(n) for j in range(4)]+[(0,1,2,3),(n*4,n*4+1,n*4+2,n*4+3)], CARBON, 35)
-def f_v():                # 1: flaches V auf Schwanenhälsen
-    finne(FLACH); x0, z0, b = -1.955, 0.930, 0.84
-    blatt(lambda u: (u*b, x0+0.07*abs(u)**1.6, z0+0.050*abs(u)**1.5+0.012*abs(u), 0.275*(1-0.20*u*u), 0.030), 0.028)
-    x, z = x0+0.07, z0+0.062; platte(b+0.002, [(x+0.045,z-0.052),(x+0.005,z+0.030),(x-0.245,z+0.062),(x-0.300,z+0.054),(x-0.275,z-0.070),(x-0.060,z-0.086)], kante=(1, 4))
-    y = 0.60; za = T.oben(x0+0.06, y)[2]; hals(y, [(x0+0.10,za-0.02),(x0+0.045,za+0.055),(x0-0.03,z0+0.078),(x0-0.115,z0+0.055)], 0.12, 0.055)
-def f_buerzel():          # 2: Entenbürzel, aus dem Heckdeckel gezogen
-    finne([(-0.55,0.066),(-0.80,0.072),(-1.10,0.074),(-1.50,0.070),(-1.85,0.060),(-2.02,0.050)], -2.02, False); E = []; Y = reihe(-0.93, 0.93, 60)
-    for y in Y:
-        a = abs(y); fall = glatt(0.95, 0.70, a); xk = T.hinten(y, 0.62)[0]; xk = min(xk, T.hinten(y, 0.70)[0])+0.02; xa = xk+0.30; h = 0.030+0.050*fall; zk = T.oben(xk+0.055, y)[2]
-        E += [(xa, y, T.oben(xa, y)[2]-0.004), (xa-0.10, y, T.oben(xa-0.10, y)[2]+0.006*fall+0.003), (xa-0.20, y, T.oben(xa-0.20, y)[2]+h*0.42), (xk-0.010, y, zk+h), (xk-0.018, y, zk+h-0.004), (xk+0.012, y, zk+h*0.30), (xk+0.050, y, zk-0.030)]
-    k = 7; netz('buerzel', E, [(i*k+j, i*k+j+1, i*k+k+j+1, i*k+k+j) for i in range(60) for j in range(k-1)]+[tuple(range(k)), tuple(range(60*k, 60*k+k))], CARBON, 32); rohr([tuple(Vector(E[i*k+4])+Vector((-0.001,0,-0.006))) for i in range(18, 43)], 0.0045, ROT, 'bremslicht')
-def f_bogen():            # 3: Bogen, dessen Enden in die Kotflügel laufen
-    finne(FLACH); x0, z0, b, zf = -1.900, 0.995, 0.880, 0.870; su = lambda w: abs(w)**0.52          # Überellipse: oben flach, außen senkrecht in den Kotflügel
-    def form(u): w = u*math.pi/2; a = abs(u); return math.copysign(b*su(math.sin(w)), u), x0+0.075*glatt(0.45, 1, a), zf+(z0-zf)*su(max(0, math.cos(w))), 0.235+0.085*glatt(0.45, 1, a), 0.026*(1-glatt(0.45, 0.8, a))
-    blatt(form, 0.026, nb=120)
-def f_doppel():           # 4: Rennflügel mit zweitem Blatt
-    finne([(-0.55,0.066),(-0.80,0.074),(-1.10,0.084),(-1.50,0.094),(-1.85,0.100),(-2.06,0.105)], -2.06); x0, z0, b = -1.930, 0.985, 0.86
-    blatt(lambda u: (u*b, x0, z0-0.022*(1-u*u), 0.240, 0.022), 0.028); blatt(lambda u: (u*b, x0-0.225, z0+0.050-0.018*(1-u*u), 0.105, 0.030), 0.014)
-    platte(b+0.002, [(x0+0.030,z0-0.050),(x0+0.050,z0-0.005),(x0+0.015,z0+0.040),(x0-0.240,z0+0.105),(x0-0.350,z0+0.112),(x0-0.350,z0-0.005),(x0-0.270,z0-0.052)], kante=(1, 6))
-    y = 0.42; za = T.oben(x0+0.10, y)[2]; hals(y, [(x0+0.13,za-0.02),(x0+0.085,za+0.10),(x0+0.005,z0+0.055),(x0-0.095,z0+0.022)], 0.13, 0.060)
-def f_schwinge():         # 5: zwei gepfeilte Schwingen an der Rückenfinne
-    finne([(-0.55,0.066),(-0.80,0.086),(-1.10,0.112),(-1.50,0.150),(-1.85,0.195),(-2.13,0.235)]); z0 = 0.935
-    form = lambda u: (math.copysign(0.004+0.876*abs(u), u), -1.780-0.250*abs(u)**1.25, z0+0.085*abs(u)**1.7, 0.300*(1-0.52*abs(u)**1.4), 0.028)
-    blatt(form, 0.026, nb=60); y = 0.70; x_, z_ = form((y-0.004)/0.876)[1:3]; za = T.oben(x_-0.06, y)[2]; platte(y, [(x_-0.01,za-0.02),(x_-0.035,z_-0.004),(x_-0.150,z_-0.002),(x_-0.120,za-0.02)], 0.005, schraeg=0.12)
-FLUEGEL_TEILE = {}; NUR = [int(a[-1]) for a in ANSICHTEN if a.startswith('spoiler')]+[FLUEGEL]*any(not a.startswith('spoiler') for a in ANSICHTEN)
-for nr, bau in enumerate((f_v, f_buerzel, f_bogen, f_doppel, f_schwinge), 1):
-    if nr in NUR: alt_ = set(bpy.data.objects); bau(); FLUEGEL_TEILE[nr] = [o for o in bpy.data.objects if o not in alt_]
+# ---------------------------------------------------------------- Heckflügel (heckfluegel.py), jeder als eigene, umschaltbare Gruppe
+TEILE_M = dict(lack=LACK, carbon=CARBON, klavier=KLAVIER, licht=RLED, bronze=BRONZE); FLUEGEL_TEILE = {}
+NUR = {int(a[-1]) for a in ANSICHTEN if a.startswith('spoiler')} | {FLUEGEL for a in ANSICHTEN if not a.startswith('spoiler')}
+for nr in NUR: alt_ = set(bpy.data.objects); heckfluegel.bau(nr, T, TEILE_M); FLUEGEL_TEILE[nr] = [o for o in bpy.data.objects if o not in alt_]
 def zeige(ansicht):
     n = int(ansicht[-1]) if ansicht.startswith('spoiler') else FLUEGEL
     for nr, O in FLUEGEL_TEILE.items():
@@ -319,7 +279,7 @@ def zeige(ansicht):
 # ---------------------------------------------------------------- Räder
 U = 2*math.pi
 def rad(x, s, R, B):
-    raeder.rad((x, s*(k_('y4', x)-0.030-B/2), R), s, R, B, FELGE, STOFFE, x > 0, 0.050 if x > 0 else 0.078)
+    raeder.rad((x, s*(k_('y4', x)-RADEIN[x < 0]-B/2), R), s, R, B, FELGE, STOFFE, x > 0, 0.050 if x > 0 else 0.078)
     # Radhaus: Decke bleibt unter der Haut
     b = R+0.040; nr = 30; ny = 9; E = []
     for j in range(ny):
@@ -358,5 +318,5 @@ studio(AUS, SAMPLES, ANSICHTEN, {
     'lampe': ((4.9,-2.6,1.20),(1.95,-0.52,0.50),120,g_(1400,800)), 'ruecklicht': ((-5.0,-2.4,1.20),(-2.05,-0.40,0.66),110,g_(1400,800)), 'rad': ((2.9,-4.6,0.75),(1.42,-0.92,0.38),150,g_(1100,900)), 'radh': ((-2.9,-4.6,0.85),(-1.34,-0.92,0.42),130,g_(1100,900)),
     'fuss': ((0.5,-3.2,1.35),(0.35,-0.70,0.76),190,g_(1400,800)), 'kotfluegel': ((1.0,-3.4,2.0),(1.35,-0.72,0.75),130,g_(1400,800)),
     'innen': ((0.35,-2.7,1.75),(0.42,0.10,0.55),62,g_(1400,850)), 'flanke': ((-1.6,-5.2,1.25),(-0.55,-0.75,0.62),85,g_(1400,850)), 'auspuff': ((-4.8,-0.9,0.85),(-2.2,0,0.47),105,g_(1300,850)), 'emblem': ((5.2,-0.5,1.5),(2.215,0,0.47),330,g_(1000,800)),
-    **{f'spoiler{k}': ((-5.6,-4.0,1.75),(-1.05,-0.05,0.66),70,g_(1300,760)) for k in range(1, 6)}}, 1.0, zeige)
+    **{f'spoiler{k}': ((-5.4,-3.9,1.95),(-1.20,-0.05,0.68),72,g_(1300,760)) for k in range(1, 5)}}, 1.0, zeige)
 print('TEILE', len(SZ.collection.objects))
