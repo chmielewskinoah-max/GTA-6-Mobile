@@ -146,7 +146,6 @@ export class Daily {
   /** Nachts stehen die Lifte. Kommt jemand an die Station, läuft der Lift für ihn wieder an. */
   liftHours(dt) {
     const p = this.player.position;
-    let running = false;
     for (const L of this.lines) {
       let want = 1;
       if (this.closed && this.carCtl.state !== 'lift') {
@@ -161,9 +160,7 @@ export class Daily {
       L.run = clamp(L.run + Math.sign(want - L.run) * dt * (want ? 0.45 : 0.16), 0, 1);
       if (!this.closed) L.empty = false;
       else if (!L.empty && Math.hypot(this.camera.position.x - L.cx, this.camera.position.z - L.cz) - L.rad > 160) L.empty = true; // Fahrgäste sind längst oben
-      if (L.run > 0.2) running = true;
     }
-    this.ambience.liftsOff = !running;
   }
 
   // ---------------------------------------------------------------- Pistenraupen

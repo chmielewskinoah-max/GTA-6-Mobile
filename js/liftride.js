@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { LIFT_RATE, LIFT_TYPES } from './lifts.js';
 import { handQ } from './gunplay.js';
 import { BUEGEL, buegelLage } from './schlepplift.js';
+import { SITZ_X, Steiger } from './liftsteigen.js';
 
 // Hände auf den Oberschenkeln: Lage (siehe handQ) und wohin die Ellbogen zeigen
 const STIEL = { q: handQ([0, 0.83, 0.55], [-0.35, 0, 1]), pol: new THREE.Vector3(0.75, -1, -0.2).normalize(), hoch: 0.86 }; // linke Hand am Bügelstiel (m über dem Querholz)
@@ -18,12 +19,14 @@ const LAP = {
 // Kurz nach der Abfahrt erscheinen zwei Knöpfe: Tempo (1× → 2× → 4× → 8×, der ganze Lift läuft schneller,
 // weil alle Kabinen am selben Seil hängen) und Überspringen (abblenden, kurz vor der Ankunft wieder
 // aufblenden, normal aussteigen). Beim Aussteigen läuft der Lift wieder mit 1×.
+// Die Bewegungen beim Ein- und Aussteigen (Gondel, Sessel) stehen in liftsteigen.js.
 
 const SEAT_DROP = 0.85; // Sitzfläche → Fußpunkt der Figur (Hüfte 0,95 darüber, Oberschenkel ~0,1 dick)
-const BOARD_T = 0.8; // Sekunden für das Einsteigen
+const BOARD_T = 1.25; // Sekunden für das Einsteigen am Schlepplift
 const SKI_LIFT = 0.08; // Schlepplift: Figur steht auf den Ski (gezeichneter Hang liegt etwas über der Bodenhöhe)
 const SKI_TIEF = 0.045; // so weit sitzen die Ski dabei unter der Schuhsohle
-const EXIT_T = 0.9; // Sekunden für das Aussteigen (Schlepplift: Ausgleiten 1,4 s)
+const TOR_ZU = 12.3; // so weit (z) darf eine Kabine höchstens sein, damit man noch einsteigen kann
+const SPUR_Z = [2.7, 5.4]; // Sessel: Platz in der Spur
 export const LIFT_SPEEDS = [1, 2, 4, 8]; // Tempo-Stufen
 const CTL_AFTER = 2.2; // Knöpfe erscheinen so viele Sekunden nach dem Einsteigen (Fahrt läuft schon)
 const FADE_T = 0.4; // Abblenden / Aufblenden (s)
@@ -62,13 +65,14 @@ export class LiftRider {
     this.gear = null;     // SkiGear (skiing.js) – zeigt die gekauften Ski an den Füßen
     this.skiModel = null; // Ski für diese Fahrt (driving.js setzt es vor dem Einsteigen) oder null
     this.skisOn = false;
+    this.steiger = new Steiger();
     this.fade = 0; // 0 … 1 schwarz (Überspringen), liest driving.js
   }
 
   /** Knöpfe Tempo / Überspringen anbieten? (kurz nach der Abfahrt, bis zur Ankunft) */
   get canControl() {
     const R = this.ride;
-    return !!R && R.phase === 'ride' && R.t > CTL_AFTER && !R.skip;
+    return !!R && R.phase === 'ride' && R.t > CTL_AFTER && !R.skip && !R.nah;
   }
 
   /** Aktuelle Tempo-Stufe (1, 2, 4). */
@@ -81,8 +85,8 @@ export class LiftRider {
     const R = this.ride;
     if (!R || !this.canControl) return this.speed;
     R.mulIdx = (R.mulIdx + 1) % LIFT_SPEEDS.length;
-    R.L.mul = LIFT_SPEEDS[R.mulIdx];
-    return R.L.mul;
+    R.L.mulZiel = LIFT_SPEEDS[R.mulIdx];
+    return this.speed;
   }
 
   /** Fahrt überspringen: abblenden, Lift bis kurz vor die Ankunft vorrücken, aufblenden. */
@@ -201,14 +205,21 @@ export class LiftRider {
     if (loc.z < T.board[0] - 0.4 || loc.z > T.board[1] + 0.4) return null;
     if (zoneOnly) return true;
     let best = null;
+    const spur = Math.max(SPUR_Z[0], Math.min(SPUR_Z[1], loc.z));
+    const ab = T.station + Math.PI * L.g2; // Beginn der Abfahrtsseite
     for (let i = 0; i < L.n; i++) {
       if (L.st[i] !== end) continue;
-      const sp = L.stationSpot(end, L.sd[i], _s);
-      if (sp.side !== -1) continue;
+      const z = L.sd[i] - ab; // < 0: noch in der Kehre
+      let d;
       if (T.key === 'gondola') {
-        if (L.open[i] < 0.6 || Math.abs(sp.z - loc.z) > 1.75) continue; // etwas mehr als der halbe Abstand zweier Kabinen, sonst gibt es dazwischen eine Lücke
-      } else if (sp.z < loc.z - 2.2 || sp.z > loc.z + 0.4 || sp.z > T.board[1]) continue;
-      const d = Math.abs(sp.z - loc.z);
+        // die nächste Kabine: eine, die gerade vorbeikommt, oder die folgende (man geht ihr entgegen)
+        if (L.open[i] < 0.6 || z < Math.max(8.7, loc.z - 3.3) || z > Math.min(TOR_ZU, loc.z + 1.75)) continue;
+        d = Math.abs(z - loc.z);
+      } else {
+        // der nächste Sessel, der noch weit genug weg ist, um vor ihm in die Spur zu gehen
+        d = spur - z;
+        if (d < 1.15 || d > 6.2) continue;
+      }
       if (!best || d < best.d) {
         // Sessel: Platz, der der Figur am nächsten ist (Sitz 0 = außen am Gehweg)
         const seat = T.key === 'chair' ? Math.max(0, Math.min(3, Math.round((loc.x + L.g2 + 0.84) / 0.56))) : 0;
@@ -237,7 +248,7 @@ export class LiftRider {
       const loc = L.toLocal(c.end, player.position.x, player.position.z, {});
       if (L.e[c.i] - TBAR_LEAD < loc.z - 0.9) Object.assign(this.ride, { phase: 'wait', waitZ: loc.z, wpos: player.position.clone() });
     }
-    L.mul = 1;
+    L.mulZiel = 1;
     L.player = { i: c.i, seat: c.seat, cabin: null };
     if (key === 'gondola') {
       const cab = this.sys.cabin();
@@ -247,12 +258,65 @@ export class LiftRider {
     player.velocity.set(0, 0, 0);
     player.standCar = null;
     if (key !== 'gondola') this.showSkis(player, true);
+    if (key !== 'tbar') this.boardPlan(player, c, o);
+    this.steiger.start();
     return NAMES[key];
+  }
+
+  /** Gondel und Sessel: Weg und Dauer des Einsteigens */
+  boardPlan(player, c, o) {
+    const R = this.ride;
+    const { L } = R;
+    const p = player.position;
+    R.p0 = p.clone();
+    R.steig = p.y;
+    if (R.key === 'gondola') {
+      R.tuerX = Math.max(-1.5, Math.min(-1.25, R.from.x));
+      // die Kabine rollt weiter, während man hingeht
+      const v = 0.6 * LIFT_RATE * o.v;
+      let t = 0.5;
+      for (let k = 0; k < 4; k++) t = Steiger.anlauf(Math.hypot(R.from.x - R.tuerX, R.from.z - v * t));
+      R.anlauf = t;
+    } else {
+      const loc = L.toLocal(c.end, p.x, p.z, {});
+      const w = L.toWorld(c.end, -L.g2 + this.anchor('chair', R.seat).x, Math.max(SPUR_Z[0], Math.min(SPUR_Z[1], loc.z)), {});
+      R.spur = new THREE.Vector3(w.x, this.world.groundHeightAt(w.x, w.z, p.y + 1), w.z);
+      R.anlauf = Steiger.anlauf(Math.hypot(w.x - p.x, w.z - p.z)) + 0.1;
+    }
+  }
+
+  /** Tempo der Anlage: beim Ein- und Aussteigen langsamer, damit es passt (lifts.js gleicht weich an) */
+  regle(o) {
+    const R = this.ride;
+    const { L } = R;
+    const { T } = L;
+    const v = Math.max(0.1, o.v) * LIFT_RATE;
+    let ziel = LIFT_SPEEDS[R.mulIdx];
+    if (R.phase === 'board' && R.key === 'gondola') {
+      const rest = R.anlauf + Steiger.gondelZeit.hinein + 0.25 - R.t;
+      const z = L.stationSpot(R.end, o.sd, _s).z;
+      ziel = rest > 0 ? Math.max(0.18, Math.min(0.75, (TOR_ZU + 0.15 - z) / (v * rest))) : 0.6;
+    } else if (R.phase === 'board' && R.key === 'chair') {
+      const rest = R.anlauf - R.t + 0.15;
+      ziel = R.da ? 0.7 : rest > 0 ? Math.max(0.2, Math.min(1, (R.rest ?? 1) / (v * rest))) : Math.max(0.6, Math.min(1, (R.rest ?? 1) * 0.8));
+    } else if (R.phase === 'exit' && R.key !== 'tbar') ziel = R.key === 'gondola' ? 0.6 : 0.22;
+    else if (R.key === 'tbar' && (R.phase === 'wait' || R.phase === 'board')) {
+      // sanft anziehen: Bügel kommt langsam, dann nimmt er einen mit
+      ziel = R.phase === 'board' ? 0.35 : o.e - TBAR_LEAD > R.waitZ - 2.6 ? 0.35 : 0.8;
+    } else if (R.key === 'tbar' && R.phase === 'ride' && o.e > L.R - T.release - 5) { R.nah = true; ziel = this.skisOn ? 0.75 : 0.45; }
+    else if (R.key === 'tbar' && R.phase === 'ride' && R.t < 3) ziel = Math.min(ziel, 0.35 + Math.max(0, R.t - BOARD_T) * 0.5);
+    else if (R.phase === 'ride' && ziel > 1) {
+      // schnelle Stufen: in der Zielstation wieder normal
+      const exitEnd = R.key === 'gondola' ? 1 - R.end : 1;
+      R.nah = R.key === 'tbar' ? o.e > L.R - L.T.release - 8 : o.st === exitEnd && o.sd > 1;
+      if (R.nah) ziel = 1;
+    }
+    L.mulZiel = ziel;
   }
 
   /** Sitz- bzw. Standpunkt in Fahrzeug-Koordinaten (x links, y vom Seil, z vorwärts). */
   anchor(key, seat) {
-    if (key === 'gondola') return { x: 0.35, y: -4.52, z: -0.62 };
+    if (key === 'gondola') return { x: SITZ_X, y: -4.52, z: -0.62 };
     if (key === 'chair') return { x: -0.84 + seat * 0.56, y: -2.58 - (LIFT_TYPES.chair.hang || 0), z: -0.12 };
     return null; // Schlepplift: am Boden hinter dem Bügel (eigene Rechnung)
   }
@@ -279,6 +343,10 @@ export class LiftRider {
       out.z = o.z + _v.z;
       return out;
     };
+    this.regle(o);
+    const K = { o, toW, dt };
+    const S = this.steiger;
+    let kam = 1; // Kamera: 0 = bei der Figur, 1 = in der Mitte des Fahrzeugs
     let neig = 0; // so weit macht die Figur das Pendeln mit
     // Zielpunkt der Figur (Fußpunkt) und Blickrichtung
     const tgt = { x: 0, y: 0, z: 0 };
@@ -299,8 +367,10 @@ export class LiftRider {
     if (R.phase === 'wait') {
       // Schlepplift: stehen bleiben, zur Spur drehen, bis der Bügel da ist
       player.position.copy(R.wpos);
+      player.position.y += this.skiHoch(R.t / 0.3);
       player.heading = lerpAngle(player.heading, o.h, Math.min(1, dt * 5));
-      this.pose(player, 'tbar', dt, 0.2);
+      if (this.skisOn) this.pose(player, 'tbar', dt, 0.2);
+      else S.gehe(player, dt, player.position.x, player.position.z, player.heading, null);
       if (o.e - TBAR_LEAD >= R.waitZ - 0.7 || R.t > 8) {
         const ch0 = Math.cos(o.h);
         const sh0 = Math.sin(o.h);
@@ -311,29 +381,26 @@ export class LiftRider {
         R.phase = 'board';
         R.t = 0;
       }
-    } else if (R.phase === 'board') {
-      const k = sstep(Math.min(1, R.t / BOARD_T));
-      // Startpunkt (mitbewegt) → bei der Gondel durch die Tür → Sitz
-      const f = toW(R.from.x, 0, R.from.z, {});
-      f.y = o.y + R.from.y;
-      let x;
-      let y;
-      let z;
-      if (R.key === 'gondola') {
-        const door = toW(-1.35, -4.92 - 0.0, 0, {});
-        const u = 1 - k;
-        x = u * u * f.x + 2 * u * k * door.x + k * k * tgt.x;
-        z = u * u * f.z + 2 * u * k * door.z + k * k * tgt.z;
-        y = f.y + (tgt.y - f.y) * k;
-      } else {
-        x = f.x + (tgt.x - f.x) * k;
-        y = f.y + (tgt.y - f.y) * k;
-        z = f.z + (tgt.z - f.z) * k;
+    } else if (R.phase === 'board' && R.key !== 'tbar') {
+      const k = R.key === 'gondola' ? S.gondelEin(R, player, K, this) : S.sesselEin(R, player, K, this, this.skisOn);
+      const sitzt = R.key === 'gondola' ? R.t - R.anlauf - 1.3 : R.da ? R.t - R.da : 0;
+      kam = R.key === 'gondola' ? sstep(Math.max(0, Math.min(1, (R.t - R.anlauf) / 1.6))) : k;
+      neig = sstep(Math.max(0, Math.min(1, sitzt / 0.6)));
+      if (k >= 1) {
+        R.phase = 'ride';
+        R.t = 0;
       }
-      player.position.set(x, y, z);
+    } else if (R.phase === 'board') {
+      // Schlepplift: Startpunkt (mitbewegt) → an den Bügel
+      const k = sstep(Math.min(1, R.t / BOARD_T));
+      const f = R.p0 || (R.p0 = player.position.clone());
+      player.position.set(f.x + (tgt.x - f.x) * k, f.y + (tgt.y - f.y) * k, f.z + (tgt.z - f.z) * k);
       player.heading = lerpAngle(R.h0, o.h, k);
-      this.pose(player, R.key, dt, k);
-      if (R.key === 'tbar') this.greife(player, o, sstep(Math.max(0, k * 2 - 1)));
+      if (!this.skisOn && k < 0.5) S.gehe(player, dt, player.position.x, player.position.z, player.heading, null);
+      else {
+        this.pose(player, R.key, dt, k);
+        this.greife(player, o, sstep(Math.max(0, k * 2 - 1)));
+      }
       neig = k;
       if (R.t >= BOARD_T) R.phase = 'ride';
     } else if (R.phase === 'ride') {
@@ -341,11 +408,37 @@ export class LiftRider {
       player.heading = o.h;
       this.pose(player, R.key, dt, 1);
       if (R.key === 'tbar') this.greife(player, o, 1);
+      else {
+        // die Pose gilt hier genau, sonst rutschen die Füße vom Hinsetzen nach
+        player.rig.head.rotation.x += (0 - player.rig.head.rotation.x) * Math.min(1, dt * 6);
+        if (R.key === 'chair') {
+          const auf = L.open[R.i];
+          S.buegel(player, K, R.seat, auf);
+          if (auf < 0.12 && !R.zu) { R.zu = true; this.sound?.('liftBuegelZu'); }
+          if (auf > 0.12 && R.zu) { R.zu = false; this.sound?.('liftBuegelAuf'); }
+        } else {
+          const auf = L.openOf(R.i, false);
+          const zu = auf < (R.auf ?? auf) ? true : auf > (R.auf ?? auf) ? false : R.zu; // schließt sie gerade oder öffnet sie?
+          if (zu !== R.zu && (zu || R.zu)) this.sound?.(zu ? 'liftTuerZu' : 'liftTuerAuf');
+          R.zu = zu;
+          R.auf = auf;
+        }
+      }
       neig = 1;
       if (this.arrived(o)) this.startExit(player, o);
+    } else if (R.phase === 'exit' && R.key !== 'tbar') {
+      const k = R.key === 'gondola' ? S.gondelAus(R, player, K, this) : S.sesselAus(R, player, K, this, this.skisOn);
+      const auf = sstep(Math.min(1, R.t / 0.6));
+      neig = 1 - auf;
+      kam = R.key === 'gondola' ? 1 - sstep(Math.max(0, Math.min(1, (R.t - 0.6) / 1.4))) : 1 - sstep(Math.min(1, R.t / 1.2));
+      if (k >= 1) {
+        this.finish(player);
+        return true;
+      }
     } else if (R.phase === 'exit') {
-      const dur = R.key === 'tbar' ? 1.4 : EXIT_T;
-      const k = sstep(Math.min(1, R.t / dur));
+      const dur = R.exT;
+      const q = Math.min(1, R.t / dur);
+      const k = q * (R.exS + q * (3 - 2 * R.exS + q * (R.exS - 2))); // mit dem Schwung des Lifts los, dann ausrollen
       const a = R.exA;
       const b = R.exB;
       const c = R.exC;
@@ -356,8 +449,14 @@ export class LiftRider {
       if (R.key === 'tbar') y = this.world.groundHeightAt(x, z, y + 1) + (SKI_LIFT + (this.skisOn ? SKI_TIEF : 0)) * (1 - k);
       player.position.set(x, y, z);
       player.heading = lerpAngle(R.exH0, R.exH, k);
-      this.pose(player, R.key, dt, R.key === 'tbar' ? 1 - k * 0.6 : 1 - k);
-      if (R.key === 'tbar') this.greife(player, o, sstep(Math.max(0, 1 - R.t / 0.35)));
+      if (!this.skisOn && R.t > 0.35) {
+        player.rig.armL.grip.w = 0;
+        S.gehe(player, dt, x, z, player.heading, null);
+      } else {
+        S.bezug(x, z);
+        this.pose(player, R.key, dt, 1 - k * 0.6);
+        this.greife(player, o, sstep(Math.max(0, 1 - R.t / 0.35)));
+      }
       if (R.t >= dur) {
         this.finish(player);
         player.object.rotation.set(0, player.heading, 0);
@@ -376,10 +475,7 @@ export class LiftRider {
       c.x = o.x + az * sh;
       c.y = o.y + a.y - SEAT_DROP;
       c.z = o.z + az * ch;
-      let k = 1;
-      if (R.phase === 'board') k = sstep(Math.min(1, R.t / BOARD_T));
-      else if (R.phase === 'exit') k = 1 - sstep(Math.min(1, R.t / EXIT_T));
-      this.focus.set(c.x, c.y, c.z).lerp(player.position, 1 - k);
+      this.focus.set(c.x, c.y, c.z).lerp(player.position, 1 - kam);
     }
     return false;
   }
@@ -458,8 +554,9 @@ export class LiftRider {
       const cw = R.key === 'gondola' ? 1.05 : 1.2;
       const sp = L.stationSpot(exitEnd, o.sd, _s);
       // vor der Lücke im Geländer bzw. in der Seitenwand (Ausgang) absetzen
-      const lz = Math.max(T.exit[0] + 0.7, Math.min(T.exit[1] - 0.7, sp.z - 0.4));
-      const out = L.toWorld(exitEnd, L.g2 + cw + 0.9, lz, {});
+      const lz = Math.max(T.exit[0] + 0.7, Math.min(T.exit[1] - 0.7, sp.z - (R.key === 'gondola' ? 1.5 : 1.3)));
+      const out = L.toWorld(exitEnd, L.g2 + cw + (R.key === 'gondola' ? 1.1 : 0.9), lz, {});
+      R.steig = F.y + (T.floor ?? 0.25);
       c = { x: out.x, y: F.y + (T.floor ?? 0.25), z: out.z };
       // Gondel: über die Tür (Fahrzeug-links = −x zeigt zum Gehweg)
       const dl = R.key === 'gondola' ? -1.35 : -0.2;
@@ -468,13 +565,20 @@ export class LiftRider {
     }
     R.phase = 'exit';
     R.t = 0;
+    if (R.key === 'tbar') {
+      const weg = Math.hypot(b.x - a.x, b.z - a.z) * 2;
+      const v = Math.max(0.3, o.v) * LIFT_RATE * (L.mul || 1);
+      R.exT = Math.max(1.6, Math.min(2.8, (1.5 * weg) / v));
+      R.exS = Math.min(2, (v * R.exT) / weg);
+    }
     R.exA = a;
     R.exB = b;
     R.exC = c;
     R.exH0 = player.heading;
     R.exH = h;
-    // Fahrzeug freigeben (Sessel-Bügel bleibt offen, Schleppbügel schnellt zurück, Kabine wieder Instanz)
-    this.release();
+    this.steiger.start();
+    // Fahrzeug freigeben (Schleppbügel schnellt zurück); Kabine und Sessel erst, wenn man draußen ist
+    if (R.key === 'tbar') this.release();
   }
 
   release() {
@@ -482,7 +586,7 @@ export class LiftRider {
     if (!R || R.released) return;
     R.released = true;
     R.L.player = null;
-    R.L.mul = 1; // Lift läuft wieder normal
+    R.L.mulZiel = 1; // Lift läuft wieder normal
     R.skip = null;
     this.fade = 0;
     const cab = this.sys?.cabin && R.key === 'gondola' ? this.sys.cabin() : null;
@@ -503,11 +607,17 @@ export class LiftRider {
   loese(player) {
     const rig = player.rig;
     rig.upper.rotation.set(0, 0, 0);
+    rig.head.rotation.x = 0;
     for (const arm of [rig.armL, rig.armR]) if (arm.grip) { arm.grip.w = 0; arm.grip.faust = null; }
     rig.armL.shoulder.rotation.y = 0; // nur die Sitzhaltung dreht die Schultern um y
     rig.armR.shoulder.rotation.y = 0;
     rig.hips.position.y = 0.95;
+    // eine angefangene Landung von vorher nicht nachholen
+    if (player.gang) Object.assign(player.gang, { crouch: 0, crouchV: 0, airT: 0, air: 0 });
   }
+
+  /** so viel höher stehen die Schuhe mit Ski darunter (k = 0…1 eingeblendet) */
+  skiHoch(k) { return this.skisOn ? (SKI_LIFT + SKI_TIEF) * sstep(Math.max(0, Math.min(1, k))) : 0; }
 
   /** Schlepplift: linke Hand greift den Stiel des Bügels, Füße und Ski liegen flach am Hang. */
   greife(player, o, w) {

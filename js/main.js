@@ -48,6 +48,7 @@ import { Halls } from './halls.js';
 import { TuningMenu } from './tuningui.js';
 import { Fader } from './fader.js';
 import { Ambience } from './ambience.js';
+import { LiftKlang } from './liftklang.js';
 import { Nature } from './nature.js';
 import { Dots } from './dots.js';
 import { Daily } from './daily.js';
@@ -73,7 +74,7 @@ import { abbruch, breathe, fuelle, geladen, merke, schritt } from './ladebalken.
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.88.2 · Licht in der Wohnung';
+const VERSION = '0.89.0 · Lifte mit Leben';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}${abbruch ? ` · Neustart nach Abbruch bei ${Math.round(abbruch.p * 100)} %` : ''}`;
 
@@ -386,6 +387,7 @@ const outfits = new Outfits(player);
 const apartment = new Apartment({ renderer, scene, camera, world, player, tpCam, dayNight, traffic, sun, hemi, survival, fader, haltung: carCtl.lifts });
 const ambience = new Ambience({ audio: engineAudio, world, traffic, dayNight, player, camera, carCtl });
 radFahrt.hint = (t) => survival.flash(t, 3.2);
+const liftKlang = new LiftKlang({ ambience, world, rider: liftRider });
 drehkran.player = player; radFahrt.sound = drehkran.sound = essen.sound = (name) => ambience.event(name);
 const boarding = new Boarding({ carCtl, player, world, planes, tpCam, camera, fader, sound: (name) => ambience.event(name) });
 carCtl.boarding = boarding;
@@ -1001,6 +1003,7 @@ function frame(now) {
   stegLeben.update(dt);
   liftLeben.update(dt);
   ambience.update(dt);
+  liftKlang.update(dt);
   player.face(dt, carCtl.state);
   const scopeFov = fernrohr.sichtfeld;
   if (scopeFov) player.object.visible = false;
@@ -1122,4 +1125,4 @@ overlay.classList.add('ready');
 overlay.addEventListener('pointerdown', startGame, { once: true });
 
 // für Debugging / Tests
-window.__game = { essen, drehkran, hafenLeben, stegLeben, liftLeben, fernrohr, drawScene, studio, player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, boarding, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, halls, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls, skiFx, skiScore, updateSkiResume, skiLocker, skiMenu, strapOn, inSkiArea, fader, apartment, outfits, ambience, nature, dots, daily, airTraffic, scenes, weather, stats, messages, phone, photo, festive, preparePoints };
+window.__game = { liftKlang, essen, drehkran, hafenLeben, stegLeben, liftLeben, fernrohr, drawScene, studio, player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, boarding, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, halls, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls, skiFx, skiScore, updateSkiResume, skiLocker, skiMenu, strapOn, inSkiArea, fader, apartment, outfits, ambience, nature, dots, daily, airTraffic, scenes, weather, stats, messages, phone, photo, festive, preparePoints };

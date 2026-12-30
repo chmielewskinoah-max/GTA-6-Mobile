@@ -203,6 +203,10 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Lifte mit Leben (0.89.0)**:
+  - **Einsteigen und Aussteigen mit Animation** an allen drei Liften: In die Gondel geht die Figur zur Tür, hält sich am Rahmen fest, bückt sich hinein, dreht sich und setzt sich; hinaus andersherum. Am Sessellift stellt sie sich in die Spur, schaut über die Schulter und setzt sich, sobald der Sessel da ist, und hält dann den Bügel. Am Schlepplift greift sie den Bügel und wird sanft angezogen. Alles auch mit Ski an den Füßen
+  - **Rolltreppen fahren**: vom Eingang der Talstation aus rechts hinauf, links hinunter, mit echten Stufen; stehen, gehen, sprinten und dagegen anlaufen geht. Grüne und rote Leuchten zeigen die Richtung
+  - **Geräusche**: Motor und Getriebe an den Umlenkrädern unten und oben, leises Surren während der Fahrt (auf der Strecke stärker als in der Station) und ein Klacken bei jeder einzelnen Rolle der Stützen – auch wenn man unter einer Stütze steht. Dazu Türen, Bügel, Hinsetzen und die laufenden Rolltreppen. Bei höherem Tempo klingt alles entsprechend schneller; Lautstärke über „Umgebungsgeräusche“
 - **Licht in der Wohnung (0.88.2)**:
   - **Nachts kommt das Licht aus den Leuchten**: Deckenspots, Leuchtstreifen in der Decke, Pendel-, Steh- und Tischlampen, Kamin und Fernseher leuchten jeweils von ihrem Platz aus. Die ganze Wohnung bleibt hell genug, aber mit hellen und dunkleren Bereichen
   - **Alle Lampen** (Bogenlampe, Esstisch, Kücheninsel, Schreibtisch, Nachttische …) leuchten leicht gelblich
@@ -230,7 +234,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Leute am Lift**: runde Formen statt Klötze, mit Helm, Stöcken und Ski
 - **Neue Liftstationen (0.86.0)**:
   - Der Gondellift hat im Tal und auf dem Berg eine große Halle in Hellgrau und Dunkelgrau, vorne mit gefalteter Form.
-  - Im Tal liegt der Bahnsteig oben: hinauf geht es über eine gerade Treppe oder eine Rolltreppe (sie steht noch still). Oben auf dem Berg geht man ebenerdig auf die Piste.
+  - Im Tal liegt der Bahnsteig oben: hinauf geht es über eine gerade Treppe oder die fahrenden Rolltreppen (rechts hoch, links runter). Oben auf dem Berg geht man ebenerdig auf die Piste.
   - Beim Sessellift stecken Seil und Umlenkung in einer Haube auf zwei Pfeilern. Darunter steht man direkt im Schnee, daneben ein kleines Wärterhäuschen.
   - Freistehende Schilder im ganzen Skigebiet sind jetzt richtige Tafeln mit Dicke.
 - **Lifte und Schneefahrzeuge (0.85.0)**:
@@ -915,6 +919,9 @@ js/snowcraft.js     Modelle von Schneemobil (drei Bauformen) und Pistenraupe mit
 js/engine.js        Drehzahl, Gänge und Getriebearten des gefahrenen Autos: Schaltpunkte, Zwischengas, Zugpause (Anzeige, Sound, Fahrgefühl)
 js/exhaust.js       Pops & Bangs (wann es knallt), Auspuffflammen, Probehören in der Werkstatt
 js/audio.js         Motorsound (Web Audio, synthetisch): Zündtakt, Bass, Last, Schaltpausen, Begrenzer, Auspuffanlagen, Turbo, Knaller
+js/liftsteigen.js   Ein- und Aussteigen an Gondel, Sessel und Schlepplift: Weg, Schritte, Hände, Hinsetzen und Aufstehen
+js/liftklang.js     Geräusche der Lifte: Antrieb an den Umlenkrädern, Surren während der Fahrt, Klacken jeder einzelnen Rolle, Türen und Bügel
+js/rolltreppe.js    Fahrende Stufen der Rolltreppen; wer darauf steht, wird mitgenommen
 js/ambience.js      Umgebungsgeräusche je Ort und Uhrzeit (synthetisch): Stadt, Wind, Vögel, Glocke, Schritte …
 js/nature.js        Wind (Bäume, Fahnen), Vogelschwärme, Tauben, Kaminrauch, Schneefahnen, Atemwolken
 js/schedule.js      Tagesablauf: wie belebt es zu welcher Stunde ist

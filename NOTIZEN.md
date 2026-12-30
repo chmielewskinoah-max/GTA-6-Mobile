@@ -1290,7 +1290,6 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - `signAt(..., both)` in `js/ski.js` baut für frei stehende Schilder jetzt eine 6-cm-Tafel.
 - Leistung an den Stationen gleich oder etwas besser als vorher (Gondel Tal 102 statt 152 Zeichenaufrufe).
 - `T.deck` = Höhe des Bahnsteigs im Tal; `lift.yA` ist dann der Bahnsteig, `lift.gA` der Schnee. Drehkreuze mit `quer` werden in z-Richtung durchquert.
-- Später: Rolltreppe soll sich bewegen.
 
 ## 0.87.0: Neuer Schlepplift
 
@@ -1329,6 +1328,17 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - Gerechnet wird im Shader von `interiors.js` (`ctx.wohn`), je Raum nur die eigenen Leuchten, als ausgeschriebener Code statt Schleife. Die Werkstatt-Hallen teilen die Materialien: `uWohn` = 0 schaltet dort auf das alte Modell.
 - **Nachts zählt Himmel und Mond im Raum nicht** (`uAussen` = 1 − Nacht). Für die Figur ersetzt `beforeDraw` das Himmelslicht durch das Lampenlicht an ihrer Stelle, `afterDraw` stellt es zurück (sonst wäre der Fensterblick falsch beleuchtet).
 - Helligkeit abstimmen: `setze()` (Spots 0,4 / Vouten 0,5 / zurückgeworfenes Licht je Raum).
+
+## 0.89.0: Lifte mit Leben
+
+- **Rolltreppen** (`js/rolltreppe.js`): Stufen sind ein InstancedMesh, das je Umlauf nur um eine Stufentiefe wandert. Standfläche = `roof(x, z)` am Hindernis, Mitnahme über `bandAt()` in `player.js`.
+- **Ein- und Aussteigen** (`js/liftsteigen.js`, Klasse `Steiger`): `liftride.js` steuert nur noch die Phasen. Gehen läuft über `player.gang` mit dem Bezug Boden oder Kabine (`bezug`), Hände über `arm.grip`.
+  - Der Lift wird dafür kurz langsamer (`regle`, `L.mulZiel`), nie sprunghaft; `lifts.js` glättet `L.mul`.
+  - Mit Ski steht die Figur um `skiHoch()` höher. `rig.upper.rotation.y` setzt auf Ski niemand sonst zurück – nie aufaddieren.
+  - `loese()` löscht eine angefangene Landung im Gang, sonst sackt die Figur nach dem Aussteigen in die Knie.
+- **Klang** (`js/liftklang.js`) hängt am Klanggraph von `ambience.js` und folgt dessen Lautstärke. Rollen: Abstand und Anzahl je Stütze in `ROLLEN` (muss zu den Modellen passen); `strecke()` rechnet ihre Lage auf dem Seilumlauf aus. Je Rolle ein Klack zum genauen Zeitpunkt, höchstens alle 35 ms.
+  - Höchstens zwei Antriebe klingen gleichzeitig (`motoren`). Tonhöhe folgt `L.mul` und `L.run`; nachts laufen sie mit dem Lift aus.
+  - Ausreichend Anteil zwischen 250 und 800 Hz lassen, tiefer hört man am iPad fast nichts.
 
 ## Bekannte Probleme
 

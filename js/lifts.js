@@ -376,6 +376,7 @@ export class LiftLine {
     this.ext = new Float32Array(n);
     this.extV = new Float32Array(n);
     this.lap = new Int32Array(n);
+    this.mul = this.mulZiel = 1; // Tempo-Stufe jetzt und gewünscht
     this.player = null; // { i, seat } – Spieler fährt mit (A5)
     this.pending = 0;
     this.cx = (lift.ax + lift.bx) / 2;
@@ -868,6 +869,10 @@ export function buildLiftSystem(ski, H) {
       for (const L of lines) {
         // LIFT_RATE: Grundtempo; L.mul: Tempo-Stufe beim Mitfahren (liftride.js) – das ganze Seil läuft schneller
         const dl = dt * LIFT_RATE * (L.mul || 1) * (L.run ?? 1); // L.run: nachts steht der Lift (daily.js)
+        if (L.mul !== L.mulZiel) { // weich auf das gewünschte Tempo (liftride.js)
+          L.mul += (L.mulZiel - L.mul) * Math.min(1, dt * 5);
+          if (Math.abs(L.mul - L.mulZiel) < 0.003) L.mul = L.mulZiel;
+        }
         L.clock = (L.clock + dl) % L.Tcyc;
         L.pending += dl;
         L.windT += dt;

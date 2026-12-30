@@ -3,7 +3,8 @@
 //  - Klangbetten: Stadtrauschen, Wind (stärker am Berg und in der Höhe), Blätter, Grillen, Regen
 //  - Einzelne Laute aus der Ferne: Hupen, Sirenen, Vögel am Morgen, Hund, Eule, Kirchenglocke
 //  - Hafen und Küste: Wellen an der Kaimauer, Möwen, Schiffshorn, klappernde Leinen, Markttreiben
-//  - Quellen in der Nähe: vorbeifahrende Autos, Flugzeuge, Windräder, Lifte, Brunnen, Kamin
+//  - Quellen in der Nähe: vorbeifahrende Autos, Flugzeuge, Windräder, Brunnen, Kamin
+//  - Lifte: liftklang.js
 //  - drinnen dumpfer; im Diner und im Café leise Musik, Schritte je nach Untergrund
 //
 // Alles hängt am Audio-Kontext des Motorsounds (audio.js); Werte werden nur zehnmal je Sekunde gesetzt.
@@ -359,11 +360,6 @@ export class Ambience {
     const ski = world.ski;
     this.spots = [
       ...TURBINES.map(([x, z]) => ({ x, y: world.groundHeightAt(x, z) + 40, z, r: 170, f: 230, q: 0.8, am: 0.5, hz: 0.85, v: 0.8 })),
-      ...(ski?.lifts || []).flatMap((l) => {
-        const end = l.towers[l.towers.length - 1];
-        const s = l.len ?? l.length ?? (end ? end.s : 0);
-        return [0, s].map((d) => ({ x: l.ax + l.ux * d, y: null, z: l.az + l.uz * d, r: 75, f: 170, q: 1.4, am: 0.12, hz: 7, v: 0.9, lift: true }));
-      }),
     ];
     this.chapel = (ski?.buildings || []).find((b) => b.kind === 'chapel' || b.key === 'chapel' || b.type === 'chapel') || null;
   }
@@ -688,7 +684,7 @@ export class Ambience {
     let val = 0;
     let info = null;
     for (const s of this.spots) {
-      if ((s.lift && this.liftsOff) || (s.on && !s.on())) continue;
+      if (s.on && !s.on()) continue;
       const i = this.place(s.x, s.y, s.z, s.r);
       if (i.near * s.v > val) { val = i.near * s.v; best = s; info = i; }
     }

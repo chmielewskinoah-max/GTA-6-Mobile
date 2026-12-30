@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { paint, cyl } from './geom.js';
 import { kasse, leitstand } from './liftraeume.js';
+import { rolltreppen } from './rolltreppe.js';
 
 // Stationen der Kuppelbahnen: Umlenkung, Reifen und Klemmenöffner stecken in einer gewölbten Haube
 // (helle Platten mit grauen Kanten, schmales Fensterband). Darunter sieht man nur das gelbe Umlenkrad auf
@@ -842,8 +843,9 @@ export function gondelStation({ F, line, end, H, T, rot, drop, barrier, bench, o
       F.rod(x, ym + 1.0, zp0, x, ym + 1.0, zp0 + pod - tT, 0.06, '#c3c8cd');
       F.rod(x, ym + 1.0, zp0 + pod - tT, x, E + 1.0, back - 0.1, 0.06, '#c3c8cd');
     }
-    rolltreppe(s * 3.86, s);
+    rolltreppe(s * 3.86, s < 0);
   }
+  rolltreppen(F, H, { B, E, z0, z1: back, flach: 1.3, b: 1.0, mat: stationMats().innen.metall, liste: [{ x: -3.86, auf: true }, { x: 3.86, auf: false }] });
   // Glasgeländer am Rand des Bahnsteigs über der Kasse
   glasGelaender(F, -2.95, E, back + 0.12, 2.95, E, back + 0.12);
 
@@ -1002,29 +1004,16 @@ export function gondelStation({ F, line, end, H, T, rot, drop, barrier, bench, o
     }
   }
 
-  /** Rolltreppe (steht noch): Stufen aus Metall, Glasbalustrade, schwarzer Handlauf, Kammplatten. */
-  function rolltreppe(x, s) {
+  /** Rolltreppe ohne die fahrenden Stufen (rolltreppe.js): Verkleidung, Glasbalustrade, schwarzer Handlauf, Ampel. */
+  function rolltreppe(x, auf) {
     const b = 1.0;
     const flach = 1.3; // waagrechter Teil unten und oben
-    const t = (LT - 2 * flach) / nS;
     const zu = z0 + flach;
     const zo = back - flach;
-    for (let k = 0; k < nS; k++) {
-      const yo = B + hub * (k + 1);
-      const za = zu + k * t;
-      const letzte = k === nS - 1;
-      const tief = letzte ? back - za : t;
-      F.box(x, yo - hub, za + tief / 2, b, hub, tief, k % 2 ? '#6d747b' : '#7a8188', true);
-      F.box(x, yo - 0.004, za + 0.025, b, 0.01, 0.045, '#e0b020');
-      for (const o of [-0.3, -0.1, 0.1, 0.3]) F.box(x + o, yo - 0.002, za + tief / 2, 0.05, 0.008, tief, '#596067');
-      F.col(x, za + tief / 2, b / 2 + 0.02, tief / 2, -D - 1, yo, FURN);
-    }
-    F.box(x, B, z0 + flach / 2, b, 0.015, flach, '#8b9299', true);
-    F.box(x, E + 0.004, back - 0.2, b, 0.014, 1.0, '#8b9299', true);
     for (const o of [-1, 1]) {
       const xs = x + o * (b / 2 + 0.11);
       // Verkleidung der Seite bis zum Boden: helle Bleche mit Fugen, dunkle Fußleiste; Glas, Handlauf
-      F.geo(quads([[[xs, B, z0], [xs, B, back], [xs, E + 0.12, back], [xs, B + 0.12, zu]]], '#b3b9bd'), true);
+      F.geo(quads([[[xs, B, z0], [xs, B, zo], [xs, E + 0.12, zo], [xs, B + 0.12, zu]], [[xs, B, zo], [xs, B, back], [xs, E + 0.12, back], [xs, E + 0.12, zo]]], '#b3b9bd'), true);
       F.box(xs, B, (zu + back) / 2, 0.03, 0.14, back - zu, DUNKEL);
       for (let k = 1; k < 7; k++) { const z = zu + (k * (zo - zu)) / 7; F.box(xs, B + 0.14, z, 0.012, ((E - B) * k) / 7 - 0.02, 0.018, '#858b90'); }
       F.box(xs, B, z0 + flach / 2, 0.16, 0.14, flach, '#9aa1a8', true);
@@ -1038,6 +1027,8 @@ export function gondelStation({ F, line, end, H, T, rot, drop, barrier, bench, o
         F.rod(xs, ya + 0.98, za, xs, yb + 0.98, zb, 0.09, '#17191c');
       }
       for (const [z, y] of [[z0 + 0.05, B], [back + 0.35, E]]) F.geo(paint(new THREE.TorusGeometry(0.4, 0.045, 6, 12, Math.PI).rotateZ(Math.PI / 2).rotateY(z < back ? -Math.PI / 2 : Math.PI / 2).translate(xs, y + 0.58, z), '#17191c'), true);
+      // Leuchten am Kopf der Balustrade: grün = hier geht es drauf, rot = hier kommt man herunter
+      for (const [z, y, gruen] of [[z0 - 0.005, B, auf], [back + 0.305, E, !auf]]) F.geo(paint(new THREE.CylinderGeometry(0.04, 0.04, 0.03, 12).rotateX(Math.PI / 2).translate(xs, y + 0.075, z), gruen ? '#35d05a' : '#c4202a'), true);
       // Hindernis folgt dem Handlauf; frei: man kann nicht darauf stehen, sondern rutscht zur Seite ab
       const n = 24;
       const [zv, zh] = [z0 - 0.3, back + 0.7];
@@ -1046,7 +1037,6 @@ export function gondelStation({ F, line, end, H, T, rot, drop, barrier, bench, o
         F.col(xs, z, 0.07, (zh - zv) / n / 2, -D - 1, B + (E - B) * Math.min(1, Math.max(0, (z - zu) / (zo - zu))) + 1.0, { cam: false, frei: true });
       }
     }
-    void s;
   }
 
   function staender(x, z) { // Skiständer mit Ski

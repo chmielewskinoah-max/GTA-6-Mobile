@@ -7,6 +7,7 @@ import { Schwimmen } from './schwimmen.js';
 import { Klettern } from './klettern.js';
 import { Aufstieg, ABSTAND, SPROSSE } from './leitern.js';
 import { Hochziehen, kante } from './hochziehen.js';
+import { bandAt } from './rolltreppe.js';
 
 const RUN_SPEED = 6.5;      // Joystick voll ausgelenkt
 const SPRINT_SPEED = 10.5;
@@ -213,6 +214,13 @@ export class Player {
       }
     }
     this.velocity.y -= GRAVITY * dt;
+
+    // Rolltreppe: die Stufe trägt einen mit (die Beine merken davon nichts)
+    const band = this.onGround ? bandAt(this.position.x, this.position.y, this.position.z) : null;
+    if (band) {
+      this.position.x += band.vx * dt;
+      this.position.z += band.vz * dt;
+    }
 
     // horizontale Bewegung + Kollision (niedrige Kanten bis STEP_HEIGHT steigt man hinauf)
     const x0 = this.position.x;

@@ -485,7 +485,7 @@ export function buildSki(scene, renderer, ctx) {
   const obb = (cx, cz, ux, uz, hl, hw, minY, maxY, o = {}) => {
     const ex = Math.abs(ux) * hl + Math.abs(uz) * hw;
     const ez = Math.abs(uz) * hl + Math.abs(ux) * hw;
-    colliders.push({ obb: true, cx, cz, ux, uz, hl, hw, minX: cx - ex, maxX: cx + ex, minZ: cz - ez, maxZ: cz + ez, minY, maxY, cam: o.cam ?? true, camPush: !(o.cam ?? true), ...(o.ceil ? { ceil: true, noPush: true } : {}) });
+    colliders.push({ obb: true, cx, cz, ux, uz, hl, hw, minX: cx - ex, maxX: cx + ex, minZ: cz - ez, maxZ: cz + ez, minY, maxY, cam: o.cam ?? true, camPush: !(o.cam ?? true), ...(o.ceil ? { ceil: true, noPush: true } : {}), ...(o.frei ? { frei: true } : {}), ...(o.solid === false ? { solid: false } : {}), ...(o.roof ? { roof: o.roof } : {}) });
   };
   /** Geometrie in einem gedrehten Rahmen (lokal +z → (sin rot, cos rot)) an Weltposition setzen. */
   const putLocal = (x, y, z, rot, key, mat, geos) => {
