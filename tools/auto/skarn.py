@@ -1,6 +1,6 @@
 # Eigenes Fahrzeug "Frencini Skarn" (erfunden): Sport-SUV mit Coupé-Dach, dunkelgrün metallic, bronzene Räder.
 # Aufruf: python skarn.py <ausgabeordner> [samples] [ansichten]   (braucht das Paket bpy)
-# Umgebungsvariablen: FORM=1|2|3 (flaches Coupé, Coupé-SUV, SUV), SPOILER=1 (Heckklappe ausgefahren)
+# Umgebungsvariablen: FORM=1|2|3 (flaches Coupé, Coupé-SUV, SUV - vom Nutzer vorerst abgewählt), SPOILER=1 (Heckklappe ausgefahren)
 # Achsen: +x vorne, +y links, +z oben, Maße in Metern.
 import bpy, sys, os
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -217,7 +217,7 @@ T.schnitt([(-1.05,0.2),(1.05,0.2),(1.05,0.352),(-1.05,0.352)], 'y', SCHW, lambda
 # ---- Heck: Rückleuchten, schwarzer Einsatz, Diffusor
 HB = T.neu(KLAVIER, -0.034, KLAVIER); T.deckel[HB] = abdeckglas('ruecklichtglas', (0.80,0.30,0.28)); DIF = T.neu(KUNST, 0.008, KUNST); KZ = T.neu(KLAVIER, -0.004, KUNST); HS2 = T.neu(CARBON, -0.035, CARBON); SL = T.neu(SCHWARZ, -0.045, KUNST)
 auch = lambda c, n: c.x < -1.90 and n.x < 0.05
-for poly in ([(0.350,0.893),(0.800,0.886),(0.800,0.954),(0.350,0.947)], [(0.800,0.886),(0.900,0.836),(1.05,0.836),(1.05,1.020),(0.930,0.998),(0.800,0.954)]): T.schnitt(poly, 'x', HB, lambda c, n: c.x < -1.65 and n.x < 0.35)
+for poly in ([(0.415,0.8921),(0.800,0.886),(0.800,0.954),(0.415,0.9478)], [(0.800,0.886),(0.900,0.836),(1.05,0.836),(1.05,1.020),(0.930,0.998),(0.800,0.954)]): T.schnitt(poly, 'x', HB, lambda c, n: c.x < -1.65 and n.x < 0.35)
 HECKNAH = ((-4.6, 2.6, 1.35), (-2.24, 0.68, 0.965), 165, (1500, 750))
 def bildpunkt(sicht, px, py):       # Kamerastandort und Punkt auf der Haut, der in dieser Ansicht bei (px, py) liegt
     o, z, f, (b, h) = sicht; o = Vector(o); d = (Vector(z)-o).normalized(); re = d.cross(Vector((0,0,1))).normalized(); ob = re.cross(d)
@@ -282,7 +282,7 @@ for s in (1, -1):
                     c = R[k][0]; E.append((f(c.x, c.y)[0]-vx*prof[-1][1], s*c.x, c.y)); F.append(tuple(range(k*n, k*n+n))+(len(E)-1,))
                 netz(name, E, F, stoff, 40)
     ypsilon(V_, 1, LED, (0.603,0.8235), (0.826,0.8235), (0.926,0.8955), (0.912,0.8090), 0.0058)
-    ypsilon(H_, -1, RLED, (0.372,0.920), (0.846,0.920), (0.924,0.9775), (0.930,0.8580), 0.0062, 0.793)
+    ypsilon(H_, -1, RLED, (0.437,0.920), (0.846,0.920), (0.924,0.9775), (0.930,0.8580), 0.0062, 0.793)
     # zwei helle Strahler über dem Strich des Y: Chromring, Reflektor, gewölbte Linse
     def rund(c, a, prof, m, name, seg=36):        # die Höhe wird später gestreckt, deshalb hier gestaucht: bleibt kreisrund
         o = dreh(c, a, prof, m, seg, name)
@@ -296,8 +296,8 @@ for s in (1, -1):
     for k in range(22):
         y = 0.612+0.0145*k; zo = 0.841+0.2*(y-0.553)-0.004; zu = 0.7985
         if y < 0.925: leiste(V_, 1, lin((y,zu),(y+0.004,zo),4), [(-.0014,.049),(-.0010,.040),(.0010,.040),(.0014,.049)], DUNKEL, 'rippe')
-    for k in range(38):
-        y = 0.366+0.0145*k
+    for k in range(33):
+        y = 0.4385+0.0145*k
         if abs(y-0.793) > 0.012: g = max(0, (y-0.80)/0.13); leiste(H_, -1, lin((y,0.892-0.048*min(1,g)),(y,0.948+0.036*min(1,g)),4), [(-.0020,.033),(-.0012,.024),(.0012,.024),(.0020,.033)], ROTD, 'rippe')
     def klinge(pts, hoch, tief, ab, m, kante=None):      # flache Lamelle entlang einer Linie auf der Front
         E = []; F = []; K = []; n = len(pts); P = [Vector(p) for p in pts]
@@ -509,8 +509,8 @@ def schriftzug(teile, z0, breite, dicke, fase, dazu, ab, m, name):
     for v in me.vertices: z = z0+v.co.y/(1+HOCH); q = T.hinten(-v.co.x, z); E.append((q[0]-(v.co.z+dicke/2+fase+ab), -v.co.x, z))
     netz(name, E, [tuple(p.vertices) for p in me.polygons], m, 40)
 NAME = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'frencini.json')))
-schriftzug(NAME['grund'], 0.900, 0.335, 0.0030, 0.0003, 0, -0.0010, KLAVIER, 'schriftgrund')
-schriftzug(NAME['schrift'], 0.900, 0.335, 0.0050, 0.0010, -0.0006, -0.0005, HBRONZE, 'schriftzug')
+schriftzug(NAME['grund'], 0.900, 0.385, 0.0030, 0.0003, 0, -0.0010, KLAVIER, 'schriftgrund')
+schriftzug(NAME['schrift'], 0.900, 0.385, 0.0050, 0.0010, -0.0006, -0.0005, HBRONZE, 'schriftzug')
 # Wischer
 for a, b in (((1.21,0.10),(1.12,0.62)), ((1.225,-0.52),(1.20,0.02))):
     rohr([T.oben(*p, 0.012) for p in lin(a, b, 10)], 0.006, SCHWARZ)
@@ -525,10 +525,10 @@ def strecken():
         else:
             for v in o.data.vertices: v.co.z = hz(v.co.z); v.co.x = lx(v.co.x)
 def rad(x, s):
-    c = (x, s*0.902, RAD); a = (0, s, 0)
-    dreh(c, a, [(-0.13,0.295),(-0.142,0.318),(-0.143,0.352),(-0.128,RAD-0.016),(-0.095,RAD-0.003),(-0.05,RAD),(0.05,RAD),(0.095,RAD-0.003),(0.126,RAD-0.016),(0.142,0.352),(0.140,0.320),(0.128,0.304)], GUMMI, 72, 'reifen')
-    for t in (-0.07, -0.024, 0.024, 0.07): dreh(c, a, [(t-0.005, RAD-0.0005-abs(t)*0.015),(t-0.005, RAD+0.0006),(t+0.005, RAD+0.0006),(t+0.005, RAD-0.0005)], SCHWARZ, 72)
-    dreh(c, a, [(0.126,0.307),(0.137,0.305),(0.140,0.300),(0.137,0.294),(0.120,0.290),(0.02,0.282),(-0.12,0.278)], BRONZE, 72, 'felgenrand')
+    c = (x, s*0.920, RAD); a = (0, s, 0)
+    dreh(c, a, [(-0.187,0.295),(-0.199,0.318),(-0.200,0.352),(-0.185,RAD-0.016),(-0.152,RAD-0.003),(-0.107,RAD),(0.05,RAD),(0.095,RAD-0.003),(0.126,RAD-0.016),(0.142,0.352),(0.140,0.320),(0.128,0.304)], GUMMI, 72, 'reifen')
+    for t in (-0.112, -0.057, 0, 0.055): dreh(c, a, [(t-0.005, RAD-0.0005-abs(t+0.0285)*0.013),(t-0.005, RAD+0.0006),(t+0.005, RAD+0.0006),(t+0.005, RAD-0.0005)], SCHWARZ, 72)
+    dreh(c, a, [(0.126,0.307),(0.137,0.305),(0.140,0.300),(0.137,0.294),(0.120,0.290),(0.02,0.282),(-0.177,0.278)], BRONZE, 72, 'felgenrand')
     dreh(c, a, [(-0.026,0.200),(-0.012,0.200),(-0.012,0.105),(0.000,0.095),(0.000,0.0)], STAHL, 56, 'scheibe')
     dreh(c, a, [(-0.075,0.278),(-0.075,0.0)], SCHWARZ, 40)
     M = Vector(c); aus = Vector(a)
@@ -557,7 +557,7 @@ def rad(x, s):
         dreh(m_, a, [(0.030,0.0085),(0.054,0.0085),(0.058,0.0055),(0.058,0.0)], DUNKEL, 6)
     dreh(c, a, [(-0.02,0.080),(0.036,0.078),(0.044,0.070),(0.045,0.0)], BRONZE, 48); dreh(c, a, [(0.036,0.034),(0.058,0.033),(0.062,0.028),(0.063,0.0)], KLAVIER, 32)
     # Radhaus
-    n = 26; E = []; F = []
+    n = 26; E = []; F = []                              # Reifen 20 % breiter als im ersten Entwurf (0,34 m)
     for i in range(n+1):
         w = math.pi*i/n
         for y in (0.50, 0.955): E.append((x+(BOGEN+0.004)*math.cos(w), s*y, RAD+(BOGEN+0.004)*math.sin(w)))
