@@ -5,6 +5,7 @@ import { createInteriorKit } from './interiors.js';
 import { signTexture } from './textures.js';
 import { drawChannel, CHANNELS } from './tv.js';
 import { HOME_AT } from './city/streets.js';
+import { Wohnlicht, Lichttafel, wohnShader, SPOTS, FARBEN } from './wohnlicht.js';
 import { Kueche, Wohnen, SITZORTE, STUHL_Z } from './wohnen.js';
 
 // Eigene Wohnung im Hochhaus: draußen nur das Portal, der Raum selbst entsteht erst beim ersten
@@ -19,7 +20,6 @@ const X1 = 7;
 const Z0 = -8;       // Nordfenster
 const Z1 = 6;
 const H = 3.3;
-const _p = new THREE.Vector3();
 
 // ---------------------------------------------------------------- Portal am Hochhaus
 
@@ -417,20 +417,17 @@ function furnish(F, K, ex) {
   const cove = (xa, za, xb, zb) => {
     const w = 0.5;
     for (const [cx, cz, sx, sz] of [[(xa + xb) / 2, za + w / 2, xb - xa, w], [(xa + xb) / 2, zb - w / 2, xb - xa, w], [xa + w / 2, (za + zb) / 2, w, zb - za - 2 * w], [xb - w / 2, (za + zb) / 2, w, zb - za - 2 * w]]) F.geo(bright(new THREE.BoxGeometry(sx, 0.12, sz).toNonIndexed(), '#efece5', 1.5).translate(cx, H - 0.1, cz), M.int);
-    for (const [cx, cz, sx, sz] of [[(xa + xb) / 2, za + w + 0.02, xb - xa - 2 * w, 0.04], [(xa + xb) / 2, zb - w - 0.02, xb - xa - 2 * w, 0.04], [xa + w + 0.02, (za + zb) / 2, 0.04, zb - za - 2 * w], [xb - w - 0.02, (za + zb) / 2, 0.04, zb - za - 2 * w]]) F.box(cx, H - 0.1, cz, sx, 0.05, sz, '#ffffff', { mat: M.lamp });
+    for (const [cx, cz, sx, sz] of [[(xa + xb) / 2, za + w + 0.02, xb - xa - 2 * w, 0.04], [(xa + xb) / 2, zb - w - 0.02, xb - xa - 2 * w, 0.04], [xa + w + 0.02, (za + zb) / 2, 0.04, zb - za - 2 * w], [xb - w - 0.02, (za + zb) / 2, 0.04, zb - za - 2 * w]]) F.box(cx, H - 0.1, cz, sx, 0.05, sz, '#ffffff', { mat: M.decke });
   };
   cove(X0 + 0.25, Z0 + 0.25, 1.1, 2.1);
   cove(1.3, Z0 + 0.25, X1 - 0.02, -2.1);
-  const spot = (x, z) => { cyl(x, H - 0.03, z, 0.09, 0.09, 0.04, 12, '#ffffff', M.lamp); cyl(x, H - 0.02, z, 0.115, 0.115, 0.03, 12, DARK); };
-  for (const x of [-8, -6.4, -4.8, -3.2]) spot(x, 5.0);
-  for (const z of [3, 4.6]) for (const x of [2.2, 4, 5.8]) spot(x, z);
-  for (const x of [2.4]) for (const z of [-1.2, 0.6]) spot(x, z);
-  for (const x of [4.5, 6]) for (const z of [-1, 1]) spot(x, z);
+  const spot = (x, z) => { cyl(x, H - 0.03, z, 0.09, 0.09, 0.04, 12, '#ffffff', M.decke); cyl(x, H - 0.02, z, 0.115, 0.115, 0.03, 12, DARK); };
+  for (const [x, z] of SPOTS) spot(x, z);
   // Innenwände
   F.wall(1.2, Z0, 1.2, -2, { h: H, t: 0.16, color: WALL });
-  F.wall(1.2, -2, X1, -2, { h: H, t: 0.16, color: WALL, holes: [{ s: 1.0, w: 1.0, y1: 2.3 }] });
+  F.wall(1.12, -2, X1, -2, { h: H, t: 0.16, color: WALL, holes: [{ s: 1.08, w: 1.0, y1: 2.3 }] });
   F.wall(3.6, -2, 3.6, 2, { h: H, t: 0.14, color: WALL, holes: [{ s: 3.05, w: 0.9, y1: 2.25 }] });
-  F.wall(3.6, 2, X1, 2, { h: H, t: 0.14, color: WALL });
+  F.wall(3.53, 2, X1, 2, { h: H, t: 0.14, color: WALL });
   F.wall(X0, Z1, X1, Z1, { h: H, t: 0.2, color: WALL });
   F.wall(X1, Z0, X1, Z1, { h: H, t: 0.2, color: WALL, holes: [{ s: 12, w: 1.3, y1: 2.35 }] });
   // Holzlamellen hinter dem Fernseher, Steinplatte mit Kamin
@@ -732,21 +729,24 @@ function furnish(F, K, ex) {
   F.interact(-1.6, -4.6, 0, 1.5, 'Fernseher', 'home:tv');
   F.interact(-3.7, 4.9, 0, 0.9, 'Espresso', 'home:coffee');
   F.interact(-2.45, 4.7, 0, 0.8, 'Kühlschrank', 'home:fridge');
-  F.interact(1.9, 2.4, 0, 1.2, 'Licht', 'home:light');
+  // Lichtschalter: Glasplatte mit den fünf Farben des Deckenlichts; [x, z, Richtung der Wandfläche]
+  for (const [x, z, nx, nz] of SCHALTER) {
+    const t = (d, k, y, w, h, tief, farbe, o = {}) => F.box(x + nx * d + (nx ? 0 : k), y, z + nz * d + (nz ? 0 : k), nx ? tief : w, h, nx ? w : tief, farbe, o);
+    t(0.005, 0, 1.09, 0.1, 0.17, 0.014, '#e9ecef', { mat: M.steel }); t(0.013, 0, 1.096, 0.088, 0.158, 0.008, '#17191d', { mat: M.gloss });
+    FARBEN.forEach((q, i) => t(0.018, (i - 2) * 0.0155, 1.222, 0.009, 0.009, 0.004, q.hex, { mat: M.glow }));
+    for (const k of [-0.021, 0.021]) t(0.0185, k, 1.112, 0.036, 0.085, 0.006, '#2a2e34', { mat: M.gloss });
+    for (const k of [-0.021, 0.021]) t(0.022, k, 1.183, 0.012, 0.003, 0.002, '#cfd6df', { mat: M.glow });
+    F.interact(x + nx * 0.5, z + nz * 0.5, 0, 0.85, 'Licht einstellen', 'home:light');
+  }
   F.interact(-7.7, -3.7, 0, 1.0, 'Durchs Teleskop schauen', 'home:scope');
   SITZORTE.forEach((s, i) => F.interact(s.x, s.z, 0, s.art === 'klavier' || s.art === 'pc' ? 1.0 : 0.75, { klavier: 'Klavier spielen', pc: 'An den Computer setzen' }[s.art] || 'Hinsetzen', `home:sitz:${i}`));
   F.interact(6.0, 0.5, 0, 0.9, 'Duschen', 'home:shower');
 }
 
-// Lampen: [x, y, z, Reichweite (m), Stärke, Farbe]; die letzten beiden sind Kamin und Fernseher
-const WARM = [1, 0.73, 0.44];
-const LAMPS = [
-  [-3.2, 3.0, -4.6, 2.6, 0.55, WARM], [-6.8, 3.0, -4.4, 2.4, 0.4, WARM], [-4.2, 1.75, -5.7, 1.3, 0.9, WARM],
-  [-5.6, 2.2, 0.2, 1.5, 0.95, WARM], [-5.6, 1.95, 3.4, 1.5, 1.0, WARM], [-6.5, 1.53, 5.35, 1.0, 0.8, [1, 0.88, 0.7]],
-  [-0.2, 1.38, 5.3, 1.1, 0.9, WARM], [2.2, 3.0, 4.0, 1.9, 0.6, WARM], [5.4, 2.9, 3.9, 1.9, 0.6, WARM], [2.3, 2.9, -0.4, 1.5, 0.65, WARM],
-  [6.5, 0.95, -6.35, 1.15, 0.95, WARM], [6.5, 0.95, -3.65, 1.15, 0.95, WARM], [3.6, 2.7, -5, 2.0, 0.55, WARM], [5.0, 1.7, -1.1, 1.6, 0.95, [1, 0.9, 0.76]],
-  [0.6, 0.85, -4.6, 1.0, 0.75, [1, 0.42, 0.12]], [0.2, 1.8, -4.6, 1.5, 0.0, [0.45, 0.65, 1]],
-];
+const LAMPEN_MAX = 16; // Lampenplätze der Werkstatt-Hallen (halls.js), gleiche Materialien
+// Lichtschalter an der Wand: [x, z, Blickrichtung]: Flur, Wohnzimmer, Schlafzimmer, Eingang
+const SCHALTER = [[3.53, 1.76, -1, 0], [1.12, -2.22, -1, 0], [2.95, -2.08, 0, -1], [6.9, 2.72, -1, 0]];
+const _m = new THREE.Matrix4();
 
 const FIRE_FRAG = `
   varying vec2 vUv; uniform float uT;
@@ -771,9 +771,8 @@ export class Apartment {
     this.at = this.world.home;
     this.inside = false;
     this.built = false;
-    this.light = 1;       // 0 = aus … 1 = an (weich)
-    this.lightOn = true;
-    this.lightAuto = true; // ohne Eingriff: abends an, tagsüber gedimmt
+    this.licht = new Wohnlicht();
+    this.lichtAuto(); // ohne Eingriff: abends an, tagsüber gedimmt
     this.tvOn = false;
     this.channel = 0;
     this.tvT = 0;
@@ -784,9 +783,12 @@ export class Apartment {
     this.world.rooms.warm(this.fire);
     if (!this.at) return;
     // Bausatz mit eigenen Materialien (Licht an/aus nur hier); beim Laden mit übersetzt, gebaut wird erst beim Betreten
-    this.lamps = { pos: { value: LAMPS.map(() => new THREE.Vector4()) }, col: { value: LAMPS.map(() => new THREE.Vector3()) } };
+    const plaetze = (V) => Array.from({ length: LAMPEN_MAX }, () => new V());
+    this.lamps = { pos: { value: plaetze(THREE.Vector4) }, col: { value: plaetze(THREE.Vector3) } };
+    this.tafel = new Lichttafel({ hol: () => ({ ...this.an, farbe: this.licht.farbe }), tu: (was, wert) => this.lichtTu(was, wert) });
     this.colliders = [];
-    this.K = createInteriorKit(this.renderer, { put() {}, colliders: this.colliders, nightLights: { windows: [] }, glows: [], parking: [], planeGlassMat: null, lamps: this.lamps });
+    this.K = createInteriorKit(this.renderer, { put() {}, colliders: this.colliders, nightLights: { windows: [] }, glows: [], parking: [], planeGlassMat: null, lamps: this.lamps, wohn: wohnShader });
+    this.K.M.decke = new THREE.MeshBasicMaterial(); // Spots und Voutenbänder: Farbe wählbar
     for (const m of ['int', 'gloss', 'steel', 'wood', 'polish', 'tile']) this.world.rooms.warm(this.K.M[m]);
     const { x, y, z } = this.at.door;
     this.world.interiors.interactions.push({ x, y, z, r: 1.9, label: 'Wohnung: nach oben', id: 'home:enter' });
@@ -811,7 +813,7 @@ export class Apartment {
     this.atlas = atlas.map;
     const F = K.frame(HOME.x, HOME.z, 0, Y0, 'wohnung', 40);
     furnish(F, K, { view: this.view.mat, fire: this.fire, tv: this.tvMat, atlas });
-    const flat = new Set([K.M.glass, K.M.lamp, K.M.glow, this.view.mat, this.fire, this.tvMat, atlas]);
+    const flat = new Set([K.M.glass, K.M.lamp, K.M.decke, K.M.glow, this.view.mat, this.fire, this.tvMat, atlas]);
     const hull = [F.worldBox(X0 - 0.4, Z0 - 0.4, X1 + 0.4, Z1 + 0.4, -0.6, H + 0.6)];
     this.room = world.rooms.add({
       name: 'wohnung', show: 40, seeThrough: true, detached: true, openings: [], boxes: hull, seals: hull, shell: [],
@@ -892,8 +894,7 @@ export class Apartment {
       this.inside = true;
       this.gruppe.visible = true;
       this.solid(true);
-      this.lightOn = true;
-      this.lightAuto = true;
+      this.lichtAuto();
       this.shootAll();
       this.place(4.7, 0, 4, -Math.PI / 2);
       this.world.rooms.prepare(this.room);
@@ -920,6 +921,7 @@ export class Apartment {
 
   leave() {
     this.inside = false;
+    this.tafel.zu();
     this.gruppe.visible = false;
     this.essen.abbruch();
     this.solid?.(false);
@@ -944,37 +946,65 @@ export class Apartment {
     this.tpCam.update(0.016, P.position);
   }
 
-  applyLight(k) {
-    const K = this.K;
-    if (!K) return;
-    const night = this.dayNight.night ?? 0;
-    const on = this.light * k;
-    // ohne Licht: nur, was durch die Fenster hereinkommt; der Fernseher flackert leise mit
-    const tv = this.tvOn ? 0.6 + 0.4 * Math.sin(this.tvT * 9) * Math.sin(this.tvT * 2.3) : 0;
-    K.fill.value = 0.26 * (1 - night) + 0.035 * night + on * (0.06 - 0.02 * night);
-    const n = LAMPS.length;
-    const t = this.fire.uniforms.uT.value;
-    for (let i = 0; i < n; i++) {
-      const [, , , , s, c] = LAMPS[i];
-      let v = s * on * (0.3 + 0.2 * night);
-      if (i === n - 2) v = s * (0.4 + 0.6 * night) * (0.8 + 0.12 * Math.sin(t * 11) + 0.08 * Math.sin(t * 23.7));
-      if (i === n - 1) v = tv * (0.12 + 0.5 * night);
-      this.lamps.col.value[i].set(c[0] * v, c[1] * v, c[2] * v);
-    }
-    for (const m of K.panels) m.emissiveIntensity = 0.18 * (1 - night) + 0.05 + on * (0.1 + 0.25 * night);
-    K.M.lamp.color.setRGB(0.12 + 0.88 * on, 0.12 + 0.83 * on, 0.12 + 0.73 * on);
-    this.roomLight = 0.1 * (1 - night) + 0.03 + on * (0.06 + 0.3 * night);
+  /** Licht wieder der Tageszeit überlassen */
+  lichtAuto() { this.an = { decke: true, lampen: true }; this.auto = { decke: true, lampen: true }; }
+
+  /** Lichtschalter: 'decke' | 'lampen' an/aus, 'farbe' wählen (schaltet das Deckenlicht mit ein) */
+  lichtTu(was, wert) {
+    if (was === 'farbe') { this.licht.waehle(wert); this.an.decke = true; this.auto.decke = this.auto.decke && (this.dayNight.night ?? 0) > 0.25; } else { this.an[was] = !this.an[was]; this.auto[was] = false; }
+    this.onSound?.('click');
   }
 
-  /** Vor dem Zeichnen: Lampen in Kamerakoordinaten (der Shader rechnet darin). */
+  /** Licht des Bildes: was leuchtet wie stark (wohnlicht.js rechnet, hier nur Schalter, Flackern, Leuchtflächen) */
+  applyLight(dt) {
+    const K = this.K;
+    if (!K) return;
+    const L = this.licht;
+    const night = this.dayNight.night ?? 0;
+    const ziel = (n) => (this.an[n] ? (this.auto[n] ? 0.4 + 0.6 * Math.min(1, night * 4) : 1) : 0);
+    L.update(dt, ziel('decke'), ziel('lampen'));
+    const t = this.fire.uniforms.uT.value;
+    L.setze(night, 0.8 + 0.12 * Math.sin(t * 11) + 0.08 * Math.sin(t * 23.7), this.tvOn ? 0.6 + 0.4 * Math.sin(this.tvT * 9) * Math.sin(this.tvT * 2.3) : 0);
+    // Leuchtflächen selbst: heller Kern in der Farbe der Leuchte
+    const kern = (m, c, v) => m.color.setRGB(0.09 + v * (0.03 + 1.15 * c[0]), 0.09 + v * (0.03 + 1.15 * c[1]), 0.09 + v * (0.03 + 1.15 * c[2]));
+    kern(K.M.lamp, [1, 0.8, 0.5], L.lampen);
+    kern(K.M.decke, L.c, L.decke);
+    // Bilder und Schilder: in der Farbe des Raumlichts
+    const f = L.figur(-3, 1.4, 1);
+    const tag = 0.23 * (1 - night) + 0.02;
+    for (const m of K.panels) { m.emissive.setRGB(tag + f.c[0] * 0.75, tag + f.c[1] * 0.75, tag + f.c[2] * 0.75); m.emissiveIntensity = 1; }
+    this.roomLight = 0.13 * (1 - night); // Figur: bei Tag Raumlicht, nachts das Licht der Lampen (beforeDraw)
+  }
+
+  /** Vor dem Zeichnen: Raumkoordinaten für den Shader; Himmel und Mond werden zum Lampenlicht an der Figur. */
   beforeDraw(camera) {
-    if (!this.inside || !this.room) return;
+    const U = wohnShader.uniforms;
+    U.uWohn.value = this.inside && this.room ? 1 : 0;
+    if (!U.uWohn.value) return;
     camera.updateMatrixWorld();
-    const P = this.lamps.pos.value;
-    LAMPS.forEach(([x, y, z, r], i) => {
-      _p.set(HOME.x + x, Y0 + y, HOME.z + z).applyMatrix4(camera.matrixWorldInverse);
-      P[i].set(_p.x, _p.y, _p.z, 1 / (r * r));
-    });
+    U.uRaum.value.copy(_m.makeTranslation(-HOME.x, -Y0, -HOME.z)).multiply(camera.matrixWorld);
+    const { hemi, sun, scene } = this;
+    const tag = U.uAussen.value;
+    const p = this.player.position;
+    const f = this.licht.figur(p.x - HOME.x, p.y - Y0 + 1.25, p.z - HOME.z);
+    this.vorher ||= { oben: new THREE.Color(), unten: new THREE.Color() };
+    const V = this.vorher;
+    V.oben.copy(hemi.color); V.unten.copy(hemi.groundColor); V.hemi = hemi.intensity; V.sun = sun.intensity; V.env = scene.environmentIntensity; V.an = true;
+    const misch = (c, d) => c.multiplyScalar(V.hemi * tag / Math.PI).setRGB(c.r + d[0], c.g + d[1], c.b + d[2]);
+    for (let i = 0; i < 3; i++) f.oben[i] += f.c[i] * 0.75;
+    misch(hemi.color, f.oben); misch(hemi.groundColor, f.unten);
+    hemi.intensity = Math.PI;
+    sun.intensity = V.sun * tag;
+    scene.environmentIntensity = V.env * (0.12 + 0.88 * tag);
+    this.K.M.glass.color.setHex(0xb8d0dc).multiplyScalar(0.2 + 0.8 * tag); // Scheiben: nachts nicht milchig vom Raumlicht
+  }
+
+  /** Nach dem Zeichnen: Himmel zurück (der Fensterblick wird mit dem echten Licht aufgenommen) */
+  afterDraw() {
+    const V = this.vorher;
+    if (!V?.an) return;
+    V.an = false;
+    this.hemi.color.copy(V.oben); this.hemi.groundColor.copy(V.unten); this.hemi.intensity = V.hemi; this.sun.intensity = V.sun; this.scene.environmentIntensity = V.env; this.K.M.glass.color.setHex(0xb8d0dc);
   }
 
   drawTv(force = false) {
@@ -993,11 +1023,8 @@ export class Apartment {
     else if (id === 'home:exit') this.exit();
     else if (id === 'home:coffee') this.kueche.kaffee((t) => heal(`${t} – Leben voll`));
     else if (id === 'home:fridge') this.kueche.kuehlschrank((t) => heal(`${t} – Leben voll`));
-    else if (id === 'home:light') {
-      this.lightOn = !this.lightOn;
-      this.lightAuto = false;
-      this.onSound?.('click');
-    } else if (id === 'home:tv') {
+    else if (id === 'home:light') { this.onSound?.('click'); this.tafel.auf(this.player.position); }
+    else if (id === 'home:tv') {
       if (!this.tvOn) { this.tvOn = true; this.channel = 0; } else if (++this.channel >= CHANNELS.length) { this.tvOn = false; }
       this.drawTv();
       S.flash(this.tvOn ? `Fernseher: ${CHANNELS[this.channel]}` : 'Fernseher aus', 1.4);
@@ -1020,7 +1047,7 @@ export class Apartment {
       D.update(0.0001, this.player.position);
       this.survival.hp = 100;
       this.survival.sinceHurt = 999;
-      this.lightAuto = true;
+      this.lichtAuto();
       this.shootAll();
       this.onSleep?.(dur);
     }, { hold: 1.5, text: `${dur} ${dur === 1 ? 'Stunde' : 'Stunden'} später …`, done: () => this.survival.flash(to === 7.5 ? 'Guten Morgen – ausgeschlafen, Leben voll' : 'Ausgeruht – Leben voll') });
@@ -1039,11 +1066,8 @@ export class Apartment {
       if (!this.fader.active) this.leave();
       return;
     }
-    const night = this.dayNight.night ?? 0;
-    const want = this.lightAuto ? (night > 0.25 ? 1 : 0.25) : this.lightOn ? 1 : 0;
-    if (this.lightAuto) this.lightOn = want > 0.5;
-    this.light += (want - this.light) * Math.min(1, dt * 7);
-    this.applyLight(1);
+    this.tafel.update(this.player.position);
+    this.applyLight(dt);
     this.fire.uniforms.uT.value = (this.fire.uniforms.uT.value + dt) % 500;
     if (this.tvOn) {
       this.tvT += dt;

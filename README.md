@@ -203,6 +203,11 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Licht in der Wohnung (0.88.2)**:
+  - **Nachts kommt das Licht aus den Leuchten**: Deckenspots, Leuchtstreifen in der Decke, Pendel-, Steh- und Tischlampen, Kamin und Fernseher leuchten jeweils von ihrem Platz aus. Die ganze Wohnung bleibt hell genug, aber mit hellen und dunkleren Bereichen
+  - **Alle Lampen** (Bogenlampe, Esstisch, Kücheninsel, Schreibtisch, Nachttische …) leuchten leicht gelblich
+  - **Lichtschalter an der Wand** (Eingang, Flur, Wohnzimmer, Schlafzimmer): **Licht einstellen** öffnet eine kleine Tafel. Deckenlicht in Hellweiß, Gelblich, Rot, Blau oder Grün, Deckenlicht und Lampen einzeln an und aus. Die Farbe bleibt gespeichert
+  - Auch die Figur wird vom Licht der Lampen angestrahlt, je nachdem, wo sie steht
 - **Computer in der Wohnung (0.88.1)**:
   - **An den Schreibtisch setzen**: Der Bürostuhl dreht und rollt mit, eine Hand liegt auf der Tastatur, eine auf der Maus. Dann geht der Computer an: Schreibtisch mit Symbolen, Fenster und Leiste, mit denselben Apps wie am Handy. Über den Aus-Knopf unten rechts verlässt du ihn, mit **COMPUTER** geht er wieder an, mit **Aufstehen** stehst du auf
   - **Möbel passen zur Figur**: Esstisch und Stühle höher und größer, ebenso Kücheninsel mit Hockern, Arbeitsplatte, Hängeschränke, Schreibtisch, Waschtisch, Konsole, Garderobe und Teleskop
@@ -921,6 +926,7 @@ js/stegleben.js     Leben auf der Seebrücke: Buden, Café, Riesenrad, Angler, S
 js/fahrgaeste.js    Fahrgäste in den Gondeln (feste Haltungen, je Haltung ein Zeichenaufruf)
 js/essen.js         Etwas nehmen, essen und trinken: Ablauf und Handhaltung
 js/speisen.js       Die Speisen und Getränke als Modelle, Bissen für Bissen
+js/wohnlicht.js     Wohnung: Lichtmodell (Spots, Leuchtstreifen, Lampen) und Lichttafel
 js/wohnen.js        Wohnung: Kühlschrank, Kaffeemaschine, Sofa, Sessel, Klavier, Computerplatz
 js/lied.js          Eigenes Klavierstück
 js/drehkran.js      Türen und Fahrerstuhl des alten Drehkrans

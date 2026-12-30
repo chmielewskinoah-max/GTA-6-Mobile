@@ -1323,6 +1323,13 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - **Sitzplatz** `art: 'pc'` in `wohnen.js`; der Stuhl ist beweglich (`rolle(k)`), sein fester Körper bleibt an der leeren Stelle (`STUHL_Z`).
 - **Eingang**: Der Gehweg fällt vor dem Haus um etwa 8 %. `buildEntrance` bekommt deshalb die Geländehöhe (`hoehe`).
 
+## 0.88.2: Licht in der Wohnung
+
+- **`js/wohnlicht.js`**: Alle Leuchten stehen in `LAMPEN` und `SPOTS` (Raumkoordinaten). Neue Lampe im Raum = Zeile in `LAMPEN` (die ersten `SCHIRM` = 8 strahlen nicht nach oben) und Leuchtfläche mit `M.lamp`. Deckenleuchten nutzen `M.decke` (Farbe wählbar).
+- Gerechnet wird im Shader von `interiors.js` (`ctx.wohn`), je Raum nur die eigenen Leuchten, als ausgeschriebener Code statt Schleife. Die Werkstatt-Hallen teilen die Materialien: `uWohn` = 0 schaltet dort auf das alte Modell.
+- **Nachts zählt Himmel und Mond im Raum nicht** (`uAussen` = 1 − Nacht). Für die Figur ersetzt `beforeDraw` das Himmelslicht durch das Lampenlicht an ihrer Stelle, `afterDraw` stellt es zurück (sonst wäre der Fensterblick falsch beleuchtet).
+- Helligkeit abstimmen: `setze()` (Spots 0,4 / Vouten 0,5 / zurückgeworfenes Licht je Raum).
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

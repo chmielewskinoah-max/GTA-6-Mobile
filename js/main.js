@@ -73,7 +73,7 @@ import { abbruch, breathe, fuelle, geladen, merke, schritt } from './ladebalken.
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.88.1 · Computer in der Wohnung';
+const VERSION = '0.88.2 · Licht in der Wohnung';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}${abbruch ? ` · Neustart nach Abbruch bei ${Math.round(abbruch.p * 100)} %` : ''}`;
 
@@ -383,7 +383,7 @@ carCtl.onInteract = (id, it) => {
 // Eigene Wohnung im Hochhaus (Schwarzblende, eigener Raum über der Karte) und Outfits
 const fader = new Fader();
 const outfits = new Outfits(player);
-const apartment = new Apartment({ renderer, scene, camera, world, player, tpCam, dayNight, traffic, survival, fader, haltung: carCtl.lifts });
+const apartment = new Apartment({ renderer, scene, camera, world, player, tpCam, dayNight, traffic, sun, hemi, survival, fader, haltung: carCtl.lifts });
 const ambience = new Ambience({ audio: engineAudio, world, traffic, dayNight, player, camera, carCtl });
 radFahrt.hint = (t) => survival.flash(t, 3.2);
 drehkran.player = player; radFahrt.sound = drehkran.sound = essen.sound = (name) => ambience.event(name);
@@ -860,6 +860,7 @@ function drawScene() {
   if (own?.hall) traffic.cull(camera, halls.frustum(camera)); // Werkstatt-Halle: nur das Auto auf der Bühne
   else if (!own?.detached) traffic.cull(camera, narrow); // in der Wohnung ist die Karte ganz weg
   renderer.render(scene, camera);
+  apartment.afterDraw();
   world.postRender();
 }
 

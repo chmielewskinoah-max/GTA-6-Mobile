@@ -99,10 +99,12 @@ export function createInteriorKit(renderer, ctx) {
         const n = lamps.pos.value.length;
         sh.uniforms.uLp = lamps.pos;
         sh.uniforms.uLc = lamps.col;
-        sh.fragmentShader = `uniform float uFill;\nuniform vec4 uLp[${n}];\nuniform vec3 uLc[${n}];\n` + sh.fragmentShader.replace(
+        const Z = ctx.wohn; // eigenes Lichtmodell der Wohnung (wohnlicht.js); die Werkstatt-Hallen nutzen dieselben Materialien ohne
+        if (Z) Object.assign(sh.uniforms, Z.uniforms);
+        sh.fragmentShader = `uniform float uFill;\nuniform vec4 uLp[${n}];\nuniform vec3 uLc[${n}];\n${Z ? Z.KOPF : ''}` + sh.fragmentShader.replace('#include <aomap_fragment>', Z ? Z.aussen : '#include <aomap_fragment>').replace(
           '#include <emissivemap_fragment>',
           `#include <emissivemap_fragment>
-          {
+          ${Z ? `${Z.RUMPF} else` : ''} {
             vec3 lampSum = uFill * vec3(1.0, 0.95, 0.88);
             for (int i = 0; i < ${n}; i++) {
               vec3 L = uLp[i].xyz + vViewPosition;
@@ -120,7 +122,7 @@ export function createInteriorKit(renderer, ctx) {
         '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * uFill * vec3(1.0, 0.94, 0.84);',
       );
     };
-    m.customProgramCacheKey = () => (lamps ? `interiorLamps${lamps.pos.value.length}` : 'interiorFill');
+    m.customProgramCacheKey = () => (lamps ? `interiorLamps${lamps.pos.value.length}${ctx.wohn ? 'W' : ''}` : 'interiorFill');
     return m;
   };
   const tex = (w, h, draw, opts) => TX.canvasTexture(renderer, w, h, draw, opts);
