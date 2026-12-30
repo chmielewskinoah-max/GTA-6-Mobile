@@ -1397,11 +1397,14 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 
 - `tools/auto/sportentwurf.py <ausgabe> <1-5>`: 1 Keil, 2 Gran Turismo, 3 Hypercar, 4 Retro, 5 Rennstrecke. Grobe Formstudien, ein Entwurf wird nach Wahl des Nutzers ausgearbeitet (Detailgrad wie Frencini Astado / Harlan Dustcrown)
 
-## Frencini Zaffiro: Modell fertig, wartet auf Rückmeldung (noch nicht im Spiel)
+## Orvanti Zaffiro: Hypercar, zweite Fassung wartet auf Rückmeldung (noch nicht im Spiel)
 
-- Ausarbeitung von Entwurf 3 (Hypercar). Name ist ein Vorschlag. Entwürfe 1 und 2 gefallen dem Nutzer auch und bleiben für später vorgemerkt
-- `tools/auto/zaffiro.py <ausgabe> [samples] [ansichten] [größe 0..1]`; Ansichten: vorn, heck, seite, front, hinten, oben, hintenoben, lampe, ruecklicht, rad, radh, innen, flanke, auspuff, fuss, kotfluegel. Rund 950 Teile, Bild etwa 40 s
-- `tools/auto/marke.py`: Stier-Emblem und Schriftzug Frencini für neue Modelle (der Astado in `skarn.py` hat noch die eigene Fassung); `kit.studio`: dunkles Fotostudio
+- Ausarbeitung von Entwurf 3. Marke auf Wunsch gewechselt (war Frencini): **Orvanti**, Emblem = Falke im Sturzflug, eigene kantige Buchstaben. Entwürfe 1 und 2 bleiben für später vorgemerkt
+- Wünsche des Nutzers umgesetzt: Schlitz hinter dem Vorderrad (und der gleiche an der Heckecke) weg, Lufteinlass in der Haube weg, Flügel tiefer und flacher angestellt, neue Felgen
+- `tools/auto/zaffiro.py <ausgabe> [samples] [ansichten] [größe 0..1]`; Umgebung `FELGE=1..6`, `FLUEGEL=1..5`, `EINLASS=0` (großer Seiteneinlass zu). Ansichten `spoiler1` bis `spoiler5` zeigen die Flügel im Vergleich. Rund 770 Teile
+  - Flügel: 1 flaches V auf Schwanenhälsen (Standard), 2 Entenbürzel, 3 Bogen in die Kotflügel, 4 Rennflügel mit zweitem Blatt, 5 gepfeilte Schwingen
+- `tools/auto/raeder.py <ausgabe> [samples] [designs]`: Räder mit Bremse, sechs Felgen (1 Kralle, 2 Doppel-Y = Standard, 3 Fünfstern, 4 Rennspeiche, 5 Geflecht, 6 Aero-Carbon). Umrisse mit `shapely` (per pip in die Blender-Umgebung)
+- `tools/auto/marke.py`: Embleme und Schriftzüge von Frencini und Orvanti (der Astado in `skarn.py` hat noch die eigene Fassung); `kit.studio`: dunkles Fotostudio
 - Falle: Die Scheibenwölbung verschiebt Punkte nach x. Sie darf nur auf die Kanzel wirken, sonst wandert der Kotflügel in den Radausschnitt
 - Nach dem OK: Export wie beim Astado (`export.py`, `klein.py`, `packen.py`), Händler, Verkehr, Fahrwerte, Klang, Vorschaubild, Schaden
 

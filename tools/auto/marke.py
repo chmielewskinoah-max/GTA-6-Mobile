@@ -1,10 +1,10 @@
-# Markenzeichen der erfundenen Marke Frencini für alle Modelle: Stier-Emblem und Schriftzug (Umriss in frencini.json).
+# Markenzeichen der erfundenen Marken: Frencini (Stier, Schriftzug aus frencini.json) und Orvanti (stürzender Falke, eigene kantige Buchstaben).
 import json, os
 from kit import *
 NAME = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'frencini.json')))
 
-def stier(c, n, mass, B, flach=1.0):
-    """angreifender Stier von vorn aus kantigen Platten. mass = Meter je Zeicheneinheit, B = Werkstoffe {bronze, dunkel, hell, klavier, schwarz}"""
+def platten(c, n, mass, B, flach=1.0):
+    """liefert (platte, beide): kantige Platten in der Ebene n um c, Zeichnung mit y nach unten. mass = Meter je Zeicheneinheit"""
     c = Vector(c); n = Vector(n).normalized(); up = Vector((0,0,1)); up = (up-n*up.dot(n)).normalized(); v = up.cross(n)
     def platte(P, h, m, rand=4.2, grat=0.0):
         fl = sum(a[0]*b[1]-b[0]*a[1] for a, b in zip(P, P[1:]+P[:1])); P = P if fl > 0 else P[::-1]; k = len(P)
@@ -20,7 +20,11 @@ def stier(c, n, mass, B, flach=1.0):
         dach = lambda p: h+grat*(1-abs(p[0])/150)
         if rand: koerper([(versetzt(rand), -16), (versetzt(rand), h-1.1)], B['klavier'])
         koerper([(P, -16), (P, lambda p: dach(p)-0.7), (versetzt(-1.6), dach)], m)
-    beide = lambda P, *a, **k: [platte([(x*sg, y) for x, y in P], *a, **k) for sg in (1, -1)]
+    return platte, lambda P, *a, **k: [platte([(x*sg, y) for x, y in P], *a, **k) for sg in (1, -1)]
+
+def stier(c, n, mass, B, flach=1.0):
+    """Frencini: angreifender Stier von vorn. B = Werkstoffe {bronze, dunkel, hell, klavier, schwarz}"""
+    platte, beide = platten(c, n, mass, B, flach)
     platte([(54,-108),(82,-150),(122,-162),(146,-140),(178,-162),(168,-124),(142,-113),(116,-138),(94,-130),(76,-98)], 1.6, B['bronze'])
     beide([(18,96),(58,84),(70,118),(60,150),(66,176),(28,176),(36,150),(40,126)], 1.4, B['dunkel'])
     beide([(0,-132),(34,-126),(74,-100),(56,-62),(64,6),(92,50),(64,88),(32,112),(0,122)], 2.0, B['dunkel'], grat=1.6)
@@ -32,9 +36,32 @@ def stier(c, n, mass, B, flach=1.0):
     beide([(x, y+92) for x, y in K], 5.0, B['hell'], rand=5.5, grat=1.8)
     beide([(34,46),(9,62),(13,70),(31,60)], 7.0, B['schwarz'], rand=0); beide([(9,116),(21,111),(18,123),(10,125)], 7.0, B['schwarz'], rand=0)
 
-def umrissflaeche(teile, breite, dicke, fase=0.0, dazu=0.0):
+def falke(c, n, mass, B, flach=1.0):
+    """Orvanti: Falke im Sturzflug, drei Klingen je Flügel, Kopf unten"""
+    platte, beide = platten(c, n, mass, B, flach)
+    beide([(6,-34),(26,-50),(66,-128),(58,-52),(40,-8),(10,20)], 1.6, B['dunkel'], grat=1.0)
+    beide([(8,4),(46,-22),(112,-134),(96,-44),(64,14),(12,52)], 2.8, B['bronze'], grat=1.2)
+    beide([(8,40),(74,2),(164,-124),(140,-24),(92,50),(12,92)], 4.0, B['hell'], grat=1.4)
+    beide([(0,-60),(10,-96),(24,-132),(6,-116),(0,-120)], 1.4, B['bronze'])
+    platte([(0,-72),(13,-20),(17,50),(27,84),(20,112),(6,128),(0,152),(-6,128),(-20,112),(-27,84),(-17,50),(-13,-20)], 5.6, B['bronze'], grat=1.5)
+    beide([(8,96),(21,86),(18,98),(9,106)], 7.6, B['schwarz'], rand=0)
+
+def orvanti(strich=0.165, luft=0.42):
+    """Schriftzug ORVANTI aus geraden, schräg gekappten Strichen, auf Breite 1 gebracht (Ringe wie in frencini.json)"""
+    from shapely.geometry import LineString, box
+    from shapely.ops import unary_union
+    from shapely import affinity
+    Z = [([[(0,.24),(.22,0),(.92,0),(.92,.76),(.70,1),(0,1),(0,.24),(.22,0)]], .92), ([[(0,-.2),(0,1),(.70,1),(.86,.84),(.86,.56),(.70,.40),(.22,.40)],[(.46,.40),(.92,-.12)]], .90), ([[(-.05,1.12),(.46,.02),(.97,1.12)]], .92),
+         ([[(-.05,-.12),(.46,.98),(.97,-.12)]], .92), ([[(0,-.2),(0,.97),(.86,.03),(.86,1.2)]], .86), ([[(-.03,1),(.89,1)],[(.43,1),(.43,-.2)]], .86), ([[(0,-.2),(0,1.2)]], 0)]
+    teile = []; x = 0
+    for linien, b in Z:
+        g = unary_union([LineString(l).buffer(strich/2, cap_style='flat', join_style='mitre', mitre_limit=4) for l in linien]).intersection(box(-1,-strich/2,2,1+strich/2)); teile.append(affinity.translate(g, x, 0)); x += b+strich+luft
+    alles = unary_union(teile); x0, y0, x1, y1 = alles.bounds; g = 1/(x1-x0); ring = lambda r: [((a-(x0+x1)/2)*g, (b-(y0+y1)/2)*g) for a, b in list(r.coords)[:-1]]
+    return [[ring(p.exterior)]+[ring(i) for i in p.interiors] for p in (alles.geoms if hasattr(alles, 'geoms') else [alles])]
+
+def umrissflaeche(teile, breite, dicke, fase=0.0, dazu=0.0, stufen=2):
     """gefüllte, leicht gefaste Fläche aus Umrissen: (Punkte, Flächen), Breite in Metern"""
-    k = bpy.data.curves.new('f', 'CURVE'); k.dimensions = '2D'; k.fill_mode = 'BOTH'; k.extrude = dicke/2; k.bevel_depth = fase; k.bevel_resolution = 2; k.offset = dazu
+    k = bpy.data.curves.new('f', 'CURVE'); k.dimensions = '2D'; k.fill_mode = 'BOTH'; k.extrude = dicke/2; k.bevel_depth = fase; k.bevel_resolution = stufen; k.offset = dazu
     for teil in teile:
         for ring in teil:
             sp = k.splines.new('POLY'); sp.points.add(len(ring)-1); sp.use_cyclic_u = True
@@ -44,4 +71,4 @@ def umrissflaeche(teile, breite, dicke, fase=0.0, dazu=0.0):
 
 def schriftzug(art, ort, breite, dicke, m, name, fase=0.0, dazu=0.0):
     """ort(a, b, h): a = waagerecht in Leserichtung, b = hoch, h = Höhe über der Fläche -> Punkt"""
-    E, F = umrissflaeche(NAME[art], breite, dicke, fase, dazu); return netz(name, [ort(a, b, h+dicke/2+fase) for a, b, h in E], F, m, 40)
+    E, F = umrissflaeche(NAME[art] if isinstance(art, str) else art, breite, dicke, fase, dazu); return netz(name, [ort(a, b, h+dicke/2+fase) for a, b, h in E], F, m, 40)
