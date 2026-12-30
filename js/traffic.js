@@ -338,7 +338,7 @@ export class Traffic {
       // Vereinfachte Autos: Matrizen und Farben erst in eigenen Puffern sammeln (fester Platz pro Auto).
       // Vor dem Zeichnen kommen nur die Autos im Bild – dicht gepackt – in die Instanzen (cull()).
       // Alle Teile (Lack, Glas, Anbauteile, Leuchten) teilen sich dieselben Matrizen.
-      const stoff = (part) => (part === 'trim' && t.felgen ? mats.frencini : mats[part]);
+      const stoff = (part) => mats[t.stoffe?.[part] || part];
       t.loMesh = PARTS.map((part) => mk(t.lo[part], stoff(part), n, false, true));
       for (const m of t.loMesh) {
         m.instanceMatrix = t.loMesh[0].instanceMatrix;
@@ -1614,8 +1614,13 @@ export class Traffic {
     c.drift = drift;
     c.handbrake = hb;
     // Seitenneigung (SUV deutlich, Sportwagen kaum)
-    const rollTarget = THREE.MathUtils.clamp(H.roll * 0.25 * sp * c.yawRate, -0.07, 0.07);
-    c.roll = (c.roll || 0) + (rollTarget - (c.roll || 0)) * Math.min(1, dt * 6);
+    const rollMax = H.weich ? 0.1 : 0.07;
+    const rollTarget = THREE.MathUtils.clamp(H.roll * 0.25 * sp * c.yawRate, -rollMax, rollMax);
+    if (H.weich) {
+      // weiche Federn, müde Dämpfer: legt sich verzögert in die Kurve und schwingt beim Geradestellen nach
+      c.rollV = (c.rollV || 0) + ((rollTarget - (c.roll || 0)) * 30 - (c.rollV || 0) * 3.4) * Math.min(dt, 0.05);
+      c.roll = THREE.MathUtils.clamp((c.roll || 0) + c.rollV * Math.min(dt, 0.05), -0.14, 0.14);
+    } else c.roll = (c.roll || 0) + (rollTarget - (c.roll || 0)) * Math.min(1, dt * 6);
     this.wand(c, t, safe, dt);
     // Boden: Hügel, Brücken, Bordsteine – über Kuppen hebt das Auto ab
     const land = this.vertical(c, dt);

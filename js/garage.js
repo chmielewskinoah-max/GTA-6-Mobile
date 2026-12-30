@@ -16,6 +16,7 @@ const STORAGE_KEY = 'opencity.garage.v1';
 export const START_MONEY = 50000;
 /** Listenpreise (auch Grundlage für Verkauf und Versicherung). */
 export const PRICES = {
+  'Harlan Dustcrown': 18000,
   'Vossberg Sprint RS': 120000,
   'Ardenza Vulcano': 180000,
   'Valtora Fiamma': 240000,

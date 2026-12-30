@@ -627,7 +627,7 @@ export class CarController {
     const lc = this.lc;
     const kmh0 = Math.hypot(c.speed, c.slip || 0) * 3.6 * SPEED_DISPLAY;
     const lcHold = !!input.launch || (input.gas && input.brake);
-    if (lc.state !== 'armed' && lcHold && !dead && !c.air && kmh0 < LC_ARM_KMH && !input.handbrake) {
+    if (lc.state !== 'armed' && lcHold && !t.ohneLaunch && !dead && !c.air && kmh0 < LC_ARM_KMH && !input.handbrake) {
       lc.state = 'armed';
       lc.rev = 0;
     }
@@ -696,9 +696,10 @@ export class CarController {
       sqT = this.aF > 0 ? Math.min(1.3, this.aF / aRef) * 0.016 : Math.max(-1.2, this.aF / (t.perf.brake * BRAKE_GAIN)) * 0.02;
       if (c.hold) sqT = gasIn > 0.6 ? 0.03 : 0.005;
       sqT += 0.028 * (c.lspin || 0);
-      sqT *= 1 + Math.max(0, (t.handling.roll - 0.004) * 90); // SUV federt weicher
+      sqT *= t.handling.weich ? 2.3 : 1 + Math.max(0, (t.handling.roll - 0.004) * 90); // SUV federt weicher
     }
-    c.squatV = (c.squatV || 0) + ((sqT - (c.squat || 0)) * 90 - (c.squatV || 0) * 11) * dt;
+    const weich = t.handling.weich; // alte Federn: langsamer und mit Nachschwingen
+    c.squatV = (c.squatV || 0) + ((sqT - (c.squat || 0)) * (weich ? 34 : 90) - (c.squatV || 0) * (weich ? 3.4 : 11)) * dt;
     c.squat = (c.squat || 0) + c.squatV * dt;
     if (!Number.isFinite(c.squat + c.squatV)) c.squat = c.squatV = 0;
 
@@ -808,7 +809,7 @@ export class CarController {
     const lc = this.lc;
     let mode = 'none';
     if (lc.state === 'armed') mode = lc.rev >= LC_READY ? 'ready' : 'armed';
-    else if (lc.state === 'off' && !dead && !c.air && kmh < LC_ARM_KMH) mode = 'avail';
+    else if (lc.state === 'off' && !dead && !c.air && !this.traffic.types[c.type].ohneLaunch && kmh < LC_ARM_KMH) mode = 'avail';
     this.setLaunchUi(mode);
   }
 

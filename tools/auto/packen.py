@@ -1,4 +1,5 @@
 # Packt die Zwischendateien von export.py in eine Datei fürs Spiel: python packen.py <ordner mit k1,k2,r0..r6.npz> <ziel.bin>
+# Dustcrown: python packen.py <ordner mit dust.npz> <ziel.bin> dustcrown
 # Aufbau: "OCM1", Länge des Kopfes (u32), Kopf (JSON), dann je Teil Lage (i16 ×3, 0,1 mm), Normale (i8 ×3), Farbe (u8 ×3, sRGB), Dreiecke (u16/u32)
 import sys, json, struct
 import numpy as np
@@ -17,12 +18,17 @@ def dazu(name, d, g):
     P, N, C, I = P[erst][ordnung], np.round(summe[ordnung]*127).astype(np.int8), C[erst][ordnung], neu[idx]
     T = I.reshape(-1, 3); T = T[(T[:,0] != T[:,1]) & (T[:,1] != T[:,2]) & (T[:,0] != T[:,2])]
     kopf['teile'][name] = [len(P), T.size, lege(P), lege(N), lege(C), lege(T.astype(np.uint16 if len(P) < 65536 else np.uint32))]; print(name, 'Ecken', len(P), 'Dreiecke', len(T))
-for f in (1, 2):
+AUTO = sys.argv[3] if len(sys.argv) > 3 else 'frencini'
+if AUTO == 'dustcrown':
+    d = np.load(f'{O}/dust.npz')
+    for g in sorted(k[:-2] for k in d.files if k.endswith('_p')): dazu(g, d, g)
+for f in (1, 2) if AUTO == 'frencini' else ():
     d = np.load(f'{O}/k{f}.npz'); kopf[f'info{f}'] = json.loads(str(d['info']))
     for g in ('nah_lack','nah_trim','nah_glas','nah_licht','fern_lack','fern_trim','fern_glas','fern_licht','klappe'): dazu(f'{f}_{g}', d, g)
-for r in range(7): dazu(f'rad{r}', np.load(f'{O}/r{r}.npz'), 'rad')
-d = np.load(f'{O}/r0.npz')
-for g in ('sattelV', 'sattelH', 'kappe'): dazu(g, d, g)
-dazu('kappe6', np.load(f'{O}/r6.npz'), 'kappe')
+if AUTO == 'frencini':
+  for r in range(7): dazu(f'rad{r}', np.load(f'{O}/r{r}.npz'), 'rad')
+  d = np.load(f'{O}/r0.npz')
+  for g in ('sattelV', 'sattelH', 'kappe'): dazu(g, d, g)
+  dazu('kappe6', np.load(f'{O}/r6.npz'), 'kappe')
 h = json.dumps(kopf, separators=(',', ':')).encode(); h += b' '*(-len(h) % 4)
 open(Z, 'wb').write(b'OCM1'+struct.pack('<I', len(h))+h+bytes(blob)); print('Bytes', len(blob))

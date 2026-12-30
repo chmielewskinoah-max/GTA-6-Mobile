@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { lookActive, lookKey, lowerDrop, rimStyle, roofMask, spoilerGeometry, neonGroup } from './carlook.js';
 import { wheelGeometry } from './cars.js';
+import { altLack, neuLack, altTeile, rostAttribut, vinylFarbe } from './harlan.js';
 import { frenciniStoff, radFarbig, radDrehung, radGruppe, kappeZu, sattelZu, klappenWinkel } from './frencini.js';
 
 // Schadensmodell für Autos.
@@ -277,6 +278,7 @@ function analyseType(t) {
     if (src.index) src = src.toNonIndexed(); // (geladene Modelle teilen sich Ecken)
     const g = kind === 'paint' || kind === 'trim' ? splitGeometry(src, planes) : src;
     info.geos[kind] = g;
+    if (t.rost && (kind === 'paint' || kind === 'trim')) rostAttribut(g);
     const pos = g.attributes.position.array;
     const n = pos.length / 3;
     const part = new Uint8Array(n);
@@ -380,7 +382,7 @@ class DamageVisual {
     // Werkstatt-Optik (carlook.js): Lackart, Dach, Felgen, Spoiler, Tieferlegung, Scheiben, Neon
     const look = c.look || null;
     this.look = look;
-    this.paintMat = mgr.paintMat(look);
+    this.paintMat = mgr.paintMat(look, t);
     this.glassMat = mgr.glassMat(look);
     this.drop = look ? lowerDrop(t, look) : 0;
     for (const kind of LAYERS) {
@@ -406,8 +408,10 @@ class DamageVisual {
         }
       } else if (src.attributes.color) {
         col = new Float32Array(src.attributes.color.array);
+        if (t.rost && kind === 'trim' && look?.roof) vinylFarbe(src.attributes.aRost.array, col, new THREE.Color(look.roof));
       }
       if (col) geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      if (src.attributes.aRost) geo.setAttribute('aRost', src.attributes.aRost);
       let crack = null;
       if (kind === 'glass') {
         crack = new Float32Array(n);
@@ -416,7 +420,7 @@ class DamageVisual {
       if (!src.boundingSphere) src.computeBoundingSphere();
       geo.boundingSphere = src.boundingSphere.clone();
       geo.boundingSphere.radius += 0.6;
-      const mesh = new THREE.Mesh(geo, kind === 'paint' ? this.paintMat : kind === 'glass' ? this.glassMat : kind === 'trim' && t.felgen ? mgr.mats.frencini : mgr.mats[kind]);
+      const mesh = new THREE.Mesh(geo, kind === 'paint' ? this.paintMat : kind === 'glass' ? this.glassMat : mgr.mats[t.stoffe?.[kind] || kind]);
       mesh.castShadow = kind === 'paint' || kind === 'trim';
       mesh.receiveShadow = kind !== 'lights';
       this.group.add(mesh);
@@ -457,7 +461,7 @@ class DamageVisual {
     this.extra = [];
     if (look && look.spoiler) {
       const sp = spoilerGeometry(t, look.spoiler, (lz) => mgr.traffic.carTopAt(t, lz), c.color);
-      if (sp?.paint) this.addExtra(this.group, sp.paint, this.paintMat);
+      if (sp?.paint) this.addExtra(this.group, t.rost ? rostAttribut(sp.paint) : sp.paint, this.paintMat);
       if (sp?.trim) this.addExtra(this.group, sp.trim, mgr.mats.trim);
     }
     this.neon = look && look.neon ? neonGroup(t, look.neon) : null;
@@ -620,6 +624,12 @@ class DamageVisual {
       geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
       if (col) geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
       if (crack) geo.setAttribute('aCrack', new THREE.BufferAttribute(crack, 1));
+      const rost = L.geo.attributes.aRost?.array;
+      if (rost) {
+        const r = new Float32Array(n * 4);
+        for (let k = 0; k < n; k++) for (let e = 0; e < 4; e++) r[k * 4 + e] = rost[list[k] * 4 + e];
+        geo.setAttribute('aRost', new THREE.BufferAttribute(r, 4));
+      }
       geo.translate(-hinge.x, -hinge.y, -hinge.z);
       const mesh = new THREE.Mesh(geo, L.mesh.material);
       mesh.castShadow = L.mesh.castShadow;
@@ -864,6 +874,12 @@ export class CarDamage {
       glass: crackedGlass(new THREE.MeshStandardMaterial({ color: 0x7d90a0, roughness: 0.05, metalness: 1, transparent: true, opacity: 0.68, depthWrite: false })),
       lights: traffic.lightsMat,
       frencini: frenciniStoff(true),
+      harlanLack: altLack(true),
+      harlanTrim: altTeile(true),
+      // Werkstatt-Lack auf dem Harlan: neuer Glanz, der Rost schlägt weiter durch
+      harlanMetallic: neuLack({ roughness: 0.34, metalness: 0.85, clearcoat: 1, clearcoatRoughness: 0.03 }),
+      harlanMatte: neuLack({ roughness: 0.78, metalness: 0.12, clearcoat: 0.001, clearcoatRoughness: 1 }),
+      harlanPearl: neuLack({ roughness: 0.26, metalness: 0.55, clearcoat: 1, clearcoatRoughness: 0.04, iridescence: 1, iridescenceIOR: 1.5, iridescenceThicknessRange: [250, 520] }),
       wheel: wheelMat,
       wheelBurnt: new THREE.MeshStandardMaterial({ color: 0x161412, roughness: 0.9, metalness: 0.3 }),
     };
@@ -886,7 +902,8 @@ export class CarDamage {
     tri.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
     tri.setAttribute('color', new THREE.Float32BufferAttribute([1, 1, 1, 1, 1, 1, 1, 1, 1], 3));
     tri.setAttribute('aCrack', new THREE.Float32BufferAttribute([0, 0, 0], 1));
-    for (const k of ['paint', 'paintBurnt', 'trim', 'glass', 'wheelBurnt', 'paintPearl', 'frencini']) {
+    tri.setAttribute('aRost', new THREE.Float32BufferAttribute(new Float32Array(12), 4));
+    for (const k of ['paint', 'paintBurnt', 'trim', 'glass', 'wheelBurnt', 'paintPearl', 'frencini', 'harlanLack', 'harlanTrim']) {
       const m = new THREE.Mesh(tri, this.mats[k]);
       m.frustumCulled = false;
       m.castShadow = k !== 'glass';
@@ -898,8 +915,9 @@ export class CarDamage {
 
   // ----- Werkstatt-Optik
 
-  paintMat(look) {
+  paintMat(look, t) {
     const f = look?.finish;
+    if (t?.rost) return f === 'metallic' ? this.mats.harlanMetallic : f === 'matte' ? this.mats.harlanMatte : f === 'pearl' ? this.mats.harlanPearl : this.mats.harlanLack;
     return f === 'metallic' ? this.mats.paintMetallic : f === 'matte' ? this.mats.paintMatte : f === 'pearl' ? this.mats.paintPearl : this.mats.paint;
   }
 
@@ -912,7 +930,7 @@ export class CarDamage {
     const key = `${t.name}|${look.rims || 0}|${look.rimColor || ''}`;
     let g = this.rimGeos.get(key);
     if (!g) {
-      g = wheelGeometry(rimStyle(t, look), true);
+      g = !look.rims && t.radFarbe ? t.radFarbe(look.rimColor) : wheelGeometry(rimStyle(t, look), true);
       this.rimGeos.set(key, g);
     }
     return g;

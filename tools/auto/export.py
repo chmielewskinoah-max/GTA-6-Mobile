@@ -6,12 +6,12 @@ import sys, os, json
 import bpy; bpy.ops.wm.read_factory_settings(use_empty=True)
 import numpy as np
 from mathutils import Vector
-from mathutils.bvhtree import BVHTree
 from shapely.geometry import Polygon
 HIER = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HIER)
 WAS, ZIEL = sys.argv[1], sys.argv[2]
 FORM = int(os.environ.get('FORM', 1))
 import kit
+from klein import teil, srgb
 kit.buehne = lambda *a, **k: None
 _kasten = kit.kasten
 def kasten(*a, **k):
@@ -43,7 +43,6 @@ exec(compile(q, 'skarn.py', 'exec'), G)
 
 SZ = bpy.context.scene
 MITTE = 0.045                                  # Fahrzeugmitte (Blender-x) – im Spiel liegt sie bei z = 0
-def srgb(c): c = max(0, min(1, c)); return round(255*(12.92*c if c < 0.0031308 else 1.055*c**(1/2.4)-0.055))
 FARBE = {'klavier': (16,13,12), 'carbon': (41,41,51), 'carbonmatt': (41,41,51), 'schwarz': (10,10,10), 'schild': (203,204,198), 'dunkelmetall': (70,70,74),
          'led': (236,244,255), 'strahler': (255,250,240), 'rled': (255,36,26), 'rot': (255,30,24), 'orange': (120,50,10)}
 LICHT = {'led', 'strahler', 'rled', 'rot'}; LACKE = {'lack'}; GLAS = {'glas', 'glasdunkel'}; WEG = {'lampenglas', 'ruecklichtglas'}
@@ -60,29 +59,6 @@ GROB = {'haut0': 0.0165, 'haut5': 0.05, 'haut6': 0.04, 'haut8': 0.05, 'haut9': 0
 RADFEIN = {'reifen': 0.42, 'felgenrand': 0.5, 'felgenring': 0.55, 'scheibe': 0.36, 'scheibentopf': 0.3, 'lochung|dunkelmetall': 0, 'lochung|schwarz': 0.4, 'scheibenbolzen': 0, 'nabenkappe': 0.36, 'nabenspiegel': 0.12, 'emblem': 0.7, 'emblem|klavier': 0.2,
            'sattel': 0.42, 'kolben': 0.22, 'kolbendeckel': 0.2, 'belag|schwarz': 0, 'belag|dunkelmetall': 0.4, 'rohr': 0.2, 'dreh': 0.5, 'speiche': 1, 'platte': 0.7, 'einlage': 0.7, 'kante': 1, 'schraube': 1}
 FEST = {'sattel', 'sattelschrift', 'sattelfenster', 'kolben', 'kolbendeckel', 'belag', 'rohr'}; KAPPE = {'nabenkappe', 'nabenspiegel', 'emblem'}
-
-def teil(o, anteil):
-    """Dreiecke eines Teils: Ecken (n,3,3), Normalen (n,3,3) – verkleinert, Normalen vom Original"""
-    dg = bpy.context.evaluated_depsgraph_get(); me = bpy.data.meshes.new_from_object(o.evaluated_get(dg)); me.transform(o.matrix_world)
-    me.calc_loop_triangles(); co = np.array([v.co for v in me.vertices]); tr = np.array([t.vertices for t in me.loop_triangles]); lo = np.array([t.loops for t in me.loop_triangles])
-    cn = np.array([c.vector for c in me.corner_normals]); P = co[tr]; N = cn[lo]
-    if anteil >= 1: return P, N
-    baum = BVHTree.FromPolygons([tuple(c) for c in co], [tuple(int(i) for i in t) for t in tr])
-    k = bpy.data.objects.new('k', me); SZ.collection.objects.link(k); d = k.modifiers.new('d', 'DECIMATE'); d.ratio = anteil; d.use_collapse_triangulate = True
-    dg.update(); m2 = bpy.data.meshes.new_from_object(k.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(k)
-    m2.calc_loop_triangles(); c2 = np.array([v.co for v in m2.vertices]); t2 = np.array([t.vertices for t in m2.loop_triangles])
-    if not len(t2): return P[:0], N[:0]
-    Q = c2[t2]; g = np.cross(Q[:,1]-Q[:,0], Q[:,2]-Q[:,0]); l = np.linalg.norm(g, axis=1); ok = l > 1e-10; Q = Q[ok]; g = g[ok]/l[ok][:,None]; M = Q.mean(1); out = np.zeros_like(Q)
-    for i in range(len(Q)):
-        for e in range(3):
-            p = Q[i,e]*0.88+M[i]*0.12; r = baum.find_nearest(Vector(p)); n = g[i]
-            if r[0] is not None:
-                a, b, c = P[r[2]]; v0 = b-a; v1 = c-a; v2 = np.array(r[0])-a; d00 = v0@v0; d01 = v0@v1; d11 = v1@v1; d20 = v2@v0; d21 = v2@v1; de = d00*d11-d01*d01
-                if abs(de) > 1e-18:
-                    v = (d11*d20-d01*d21)/de; w = (d00*d21-d01*d20)/de; h = N[r[2],0]*(1-v-w)+N[r[2],1]*v+N[r[2],2]*w; hl = np.linalg.norm(h)
-                    if hl > 1e-6 and (h/hl)@g[i] > 0.25: n = h/hl
-            out[i,e] = n
-    return Q, out
 
 T = {}
 ZAHL = {}

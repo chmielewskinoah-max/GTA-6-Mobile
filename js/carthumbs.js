@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { frenciniStoff, radGruppe } from './frencini.js';
+import { altLack, altTeile } from './harlan.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 // Vorschaubilder der Automodelle für das Fahrzeug-Menü (Händler, Garage).
@@ -83,6 +84,8 @@ export class CarThumbs {
       lights: m.lights.clone(),
       wheel: m.wheel.clone(),
       frencini: frenciniStoff(),
+      harlanLack: altLack(),
+      harlanTrim: altTeile(),
     };
     this.mats.lights.color.set(0xffffff);
     this.car = new THREE.Group();
@@ -99,7 +102,7 @@ export class CarThumbs {
   build(type) {
     const t = this.traffic.types[type];
     this.car.clear();
-    for (const part of PARTS) this.car.add(new THREE.Mesh(t.hi[part], this.mats[part === 'trim' && t.felgen ? 'frencini' : part]));
+    for (const part of PARTS) this.car.add(new THREE.Mesh(t.hi[part], this.mats[t.stoffe?.[part] || part]));
     if (t.klappe) {
       const k = new THREE.Mesh(t.klappe.geo, this.mats.paint);
       k.position.set(0, t.klappe.y, t.klappe.z);
@@ -145,6 +148,7 @@ export class CarThumbs {
     const h = Math.max(1, Math.min(OUT_H / pr, size.y));
     this.build(type);
     this.mats.paint.color.set(color);
+    this.mats.harlanLack.color.set(color);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     const exposure = r.toneMappingExposure;

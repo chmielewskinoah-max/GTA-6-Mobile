@@ -1368,6 +1368,15 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - Autotests ohne Einsteigen: vor `startDrive` immer `traffic.takeOver(c)`, sonst fehlt das Auto in `traffic.dynamic`.
 - Messung (Ultra, vier Autos im Bild): 178 Zeichenaufrufe statt 172 beim Vulcano, 750 000 statt 524 000 Dreiecke. Auf dem iPad noch nicht gemessen.
 
+## 0.93.0: Harlan Dustcrown
+
+- Quelle `tools/auto/dustcrown.py`. Neu bauen: `export_dust.py <ordner>/dust.npz` (10 s), `packen.py <ordner> <ziel> dustcrown`, `gzip -9 -n` nach `modelle/dustcrown.ocm`. `klein.py` enthält das Kleinrechnen für beide Exporte, `js/ocm.js` den gemeinsamen Lader.
+- Rost (`js/harlan.js`): ein kachelbares Rauschbild (256², beim Start berechnet) plus Zonen in Autokoordinaten. Das Attribut `aRost` hält die ursprüngliche Lage je Ecke, damit der Rost bei Dellen und losen Teilen nicht wandert; w ist der Werkstoff der Anbauteile (Kennfarben aus `export_dust.py`, nicht einzeln ändern). Die Abwicklung braucht `abs(x)`, sonst zieht der Rost auf der linken Schulter Schlieren.
+- Eigene Materialien je Modell: `t.stoffe = { paint, trim }` (Namen in `carMaterials` und in `damage.js`). Werkstatt-Lacke haben für den Harlan eigene rostende Fassungen, das Zweitfarben-Dach färbt den Vinylbezug.
+- Rad: Schauseite auf beiden Seiten im Modell, dadurch gelten die normalen Radinstanzen und Werkstattfelgen.
+- Fahrwerk: `handling.weich` schaltet Wanken (`traffic.physics`) und Nicken (`driving.js`) auf weiche Federn mit wenig Dämpfung. Gemessen: 7,2° Wankwinkel (Vulcano 4,0°), schwingt etwa 1,5 s nach. `ohneLaunch` nimmt die Launch Control weg.
+- Messung (Ultra, vier Autos im Bild): Zeichenaufrufe wie beim Vulcano (163), 619 000 statt 521 000 Dreiecke. Auf dem iPad noch nicht gemessen.
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.
