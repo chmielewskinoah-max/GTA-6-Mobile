@@ -462,7 +462,7 @@ if FORM < 3:
 kasten(T.vorn(0,0.45)[0]+0.002, 0, 0.446, 0.010, 0.412, 0.076, mat('schild', (0.6,0.6,0.58), 0, 0.5), 0.003, (0,-0.10,0)); kasten(T.vorn(0,0.45)[0]-0.003, 0, 0.445, 0.012, 0.424, 0.088, KUNST, 0.004, (0,-0.10,0))
 kasten(T.hinten(0,0.70)[0]-0.003, 0, 0.690, 0.010, 0.46, 0.11, bpy.data.materials['schild'], 0.003)
 DBRONZE = mat('dunkelbronze', (0.115,0.050,0.018), 1.0, 0.34); HBRONZE = mat('hellbronze', (0.56,0.33,0.14), 1.0, 0.24)
-def stier(c, n, mass):
+def stier(c, n, mass, dehn=None, flach=1.0):
     """Emblem: angreifender Stier von vorn aus wenigen kantigen Platten. mass = Meter je Zeicheneinheit"""
     c = Vector(c); n = Vector(n).normalized(); up = Vector((0,0,1)); up = (up-n*up.dot(n)).normalized(); v = up.cross(n)
     def platte(P, h, m, rand=4.2, grat=0.0):          # P im Uhrzeiger- oder Gegensinn; h = Höhe über der Haut in mm
@@ -474,7 +474,7 @@ def stier(c, n, mass):
                 n1 = Vector((s1.y, -s1.x)); n2 = Vector((s2.y, -s2.x)); q = n1+n2; q = q/max(0.5, q.length_squared/2); o.append(tuple(b+q*d))
             return o
         def raum(p, t):
-            w = c+v*(p[0]*mass)-up*(p[1]*mass)+n*(t/1000); return (w.x, w.y, c.z+(w.z-c.z)/(1+HOCH))
+            w = c+v*(p[0]*mass)-up*(p[1]*mass)+n*(t*flach/1000); return (w.x, w.y, c.z+(w.z-c.z)/(1+(HOCH if dehn is None else dehn)))
         def koerper(ringe, m):
             E = [raum(p, t if not callable(t) else t(p)) for R, t in ringe for p in R]
             F = [(r_*k+i, r_*k+(i+1) % k, r_*k+k+(i+1) % k, r_*k+k+i) for r_ in range(len(ringe)-1) for i in range(k)] + [tuple(range((len(ringe)-1)*k, len(ringe)*k))]
@@ -559,25 +559,24 @@ def rad(x, s):
         netz('lochung', E, F, stoff)
     for k in range(10): w = 2*math.pi*k/10; dreh(ort(w, 0.1065, 0), a, [(-0.012,0.0044),(-0.0055,0.0042),(-0.0045,0.0032),(-0.0045,0.0)], STAHL, 10, 'scheibenbolzen')
     # Bremssattel: Sechskolbensattel mit Kolbenwölbungen, Fenster zu den Belägen, Schrauben, Leitung und Schriftzug
-    w0 = math.radians(148 if x > 0 else 32); HW = 0.47; E = []; F = []; ns = 40
+    w0 = math.radians(148 if x > 0 else 32); HW = 0.56; E = []; F = []; ns = 40
     for i in range(ns+1):
-        u = -1+2*i/ns; e = max(0, (abs(u)-0.74)/0.26)**1.6; w = w0+HW*u; ro = 0.2300-0.0130*e; ri = 0.1390+0.0110*e; h = 0.0290-0.0130*e
-        for r_, t in ((ri+0.002,-0.008),(ri,0.004),(ri+0.003,h-0.010),(ri+0.011,h-0.002),(ri+0.018,h),(ro-0.030,h),(ro-0.022,h-0.0015),(ro-0.008,h-0.009),(ro,h-0.019),(ro+0.001,-0.010),(ro-0.004,-0.040),(ro-0.030,-0.052)): E.append(ort(w, r_, t))
+        u = -1+2*i/ns; e = max(0, (abs(u)-0.74)/0.26)**1.6; w = w0+HW*u; ro = 0.2470-0.0150*e; ri = 0.1330+0.0110*e; h = 0.0400-0.0160*e
+        for r_, t in ((ri+0.002,-0.008),(ri,0.004),(ri+0.003,h-0.013),(ri+0.010,h-0.003),(ri+0.018,h),(ro-0.034,h),(ro-0.024,h-0.0020),(ro-0.009,h-0.010),(ro,h-0.022),(ro+0.001,-0.012),(ro-0.004,-0.046),(ro-0.030,-0.060)): E.append(ort(w, r_, t))
     k_ = 12
     for i in range(ns):
         for j_ in range(k_-1): F.append((i*k_+j_, i*k_+j_+1, i*k_+k_+j_+1, i*k_+k_+j_))
     F += [tuple(range(k_)), tuple(range(ns*k_, ns*k_+k_))]; netz('sattel', E, F, BRONZE, 34)
-    for u, g in ((-0.60,0.0150),(0,0.0165),(0.60,0.0150)):      # drei Kolben je Seite
-        dreh(ort(w0+HW*u, 0.2030, 0), a, [(0.005,g+0.0045),(0.0215,g+0.0030),(0.0290,g+0.0004),(0.0318,g-0.0032),(0.0326,g-0.0070),(0.0326,0.0)], BRONZE, 36, 'kolben')
-        dreh(ort(w0+HW*u, 0.2030, 0), a, [(0.0320,0.0058),(0.0338,0.0054),(0.0342,0.0040),(0.0342,0.0)], DUNKEL, 6, 'kolbenschraube')
+    for u, g in ((-0.60,0.0185),(0,0.0205),(0.60,0.0185)):      # drei Kolben je Seite
+        dreh(ort(w0+HW*u, 0.2130, 0), a, [(0.010,g+0.0045),(0.0310,g+0.0030),(0.0405,g+0.0004),(0.0436,g-0.0036),(0.0446,g-0.0080),(0.0446,0.0)], BRONZE, 40, 'kolben')
+        dreh(ort(w0+HW*u, 0.2130, 0), a, [(0.0440,0.0085),(0.0451,0.0082),(0.0453,0.0072),(0.0453,0.0)], DUNKEL, 32, 'kolbendeckel')
     for u in (-0.30, 0.30):                                      # Kühlfenster zwischen den Kolben
-        E = [ort(w0+HW*(u+du), 0.1920+dr, 0.0293) for du, dr in ((-0.100,-0.0055),(0.100,-0.0055),(0.075,0.0065),(-0.075,0.0065))]; netz('sattelfenster', E, [(0,1,2,3)], SCHWARZ)
-    for u in (-0.90, 0.90): dreh(ort(w0+HW*u, 0.1850, 0), a, [(0.008,0.0095),(0.0225,0.0092),(0.0240,0.0078),(0.0240,0.0)], DUNKEL, 24, 'sattelschraube'); dreh(ort(w0+HW*u, 0.1850, 0), a, [(0.0230,0.0056),(0.0285,0.0054),(0.0292,0.0044),(0.0292,0.0)], STAHL, 6, 'sattelschraube')
+        E = [ort(w0+HW*(u+du), 0.1985+dr, 0.0403) for du, dr in ((-0.090,-0.0070),(0.090,-0.0070),(0.062,0.0080),(-0.062,0.0080))]; netz('sattelfenster', E, [(0,1,2,3)], SCHWARZ)
     for t0, t1, stoff in ((-0.0118,-0.0068,SCHWARZ),(-0.0070,-0.0035,DUNKEL)):   # Belag und Trägerplatte
         E = [ort(w0+(HW+0.035)*(-1+2*i/16), r_, t) for i in range(17) for r_, t in ((0.150,t0),(0.150,t1),(0.203,t1),(0.203,t0))]; netz('belag', E, [(i*4+j_, i*4+(j_+1) % 4, i*4+4+(j_+1) % 4, i*4+4+j_) for i in range(16) for j_ in range(4)]+[(0,1,2,3),(64,65,66,67)], stoff, 30)
-    rohr([ort(w0+HW*u, 0.2355-0.004*abs(u), -0.004) for u in [-0.93+1.86*k/20 for k in range(21)]], 0.0022, STAHL, seg=8)
-    if not SATTELSCHRIFT: E, F = flaeche(NAME['schrift'], 1.0, 0.006, 0.001, 0); SATTELSCHRIFT.append(([tuple(0.098*k for k in v) for v in E], F))
-    V, P = SATTELSCHRIFT[0]; netz('sattelschrift', [ort(w0+s*vx/0.168, 0.1690+vy, 0.0296+vz) for vx, vy, vz in V], P, SCHWARZ)
+    rohr([ort(w0+HW*u, 0.2520-0.006*abs(u), -0.004) for u in [-0.93+1.86*k/20 for k in range(21)]], 0.0022, STAHL, seg=8)
+    if not SATTELSCHRIFT: E, F = flaeche(NAME['schrift'], 1.0, 0.006, 0.001, 0); SATTELSCHRIFT.append(([tuple(0.122*k for k in v) for v in E], F))
+    V, P = SATTELSCHRIFT[0]; netz('sattelschrift', [ort(w0+s*vx/0.167, 0.1670+vy, 0.0405+vz) for vx, vy, vz in V], P, SCHWARZ)
     # Felgen
     def arm(w, R, m, n=1, kipp=0, dick=0.040, name='speiche'):       # Speiche: R = (Radius, Winkelversatz, halbe Breite, Tiefe); folgt dem Kreisbogen
         q_ = [(-1,-dick),(-0.96,-0.004)] + [(-0.86+1.72*k/(n+1), 0) for k in range(n+2)] + [(0.96,-0.004),(1,-dick)]; E = []; F = []; k_ = len(q_)
@@ -614,7 +613,6 @@ def rad(x, s):
             arm(U*k/5, [(r, 0, f_(r, 0.0035+0.018*max(0, (r-0.09)/0.2)), d) for r, d in ((0.050,0.056),(0.090,0.076),(0.140,0.098),(0.200,0.116),(0.260,0.128),(0.297,0.133))], BRONZE, 14, dick=0.020, name='platte')
             arm(U*k/5, [(r, 0, max(0.004, f_(r, 0.034+0.018*max(0, (r-0.09)/0.2))), d+0.0012) for r, d in ((0.112,0.0857),(0.140,0.098),(0.200,0.116),(0.255,0.1270))], CARBON, 14, dick=0.004, name='einlage')
     elif FELGE == 6:        # Vielspeiche: 36 einzelne, schnurgerade Speichen von der Nabe bis zum Rand
-        dreh(c, a, [(0.030,0.086),(0.058,0.086),(0.0635,0.083),(0.0645,0.079),(0.0635,0.074),(0.050,0.071),(0.030,0.070)], BRONZE, 60, 'nabenring')
         for k in range(36): arm(U*k/36, [(0.078,0,0.0036,0.0610),(0.180,0,0.0041,0.0955),(0.288,0,0.0049,0.1320)], BRONZE, dick=0.020)
     if FELGE == 0:
         # Zehn Speichen, die sich ab der Mitte in zwei Arme teilen
@@ -628,10 +626,11 @@ def rad(x, s):
                 for i in range(len(R)-1):
                     for j in range(5): F.append((i*6+j, i*6+j+1, i*6+7+j, i*6+6+j))
                 netz('speiche', E, F, BRONZE, 28)
-    for k in range(5):
-        w = 2*math.pi*(k+.5)/5+math.pi/2; m_ = (x+0.058*math.cos(w), c[1], RAD+0.058*math.sin(w))
-        dreh(m_, a, [(0.030,0.0085),(0.054,0.0085),(0.058,0.0055),(0.058,0.0)], DUNKEL, 6)
-    dreh(c, a, [(-0.02,0.080),(0.036,0.078),(0.044,0.070),(0.045,0.0)], BRONZE, 48); dreh(c, a, [(0.036,0.034),(0.058,0.033),(0.062,0.028),(0.063,0.0)], KLAVIER, 32)
+    # Geschlossene Nabenkappe über den Radschrauben: Bronzering, schwarzer Spiegel, Stier in der Mitte
+    NR, ND = (0.0840, 0.0820) if FELGE == 6 else (0.0740, 0.0780)
+    dreh(c, a, [(-0.02,NR-0.004),(ND-0.022,NR-0.002),(ND-0.010,NR),(ND-0.003,NR-0.0010),(ND,NR-0.0035),(ND+0.0006,NR-0.0070),(ND,NR-0.0100),(ND-0.0035,NR-0.0115)], BRONZE, 80, 'nabenkappe')
+    dreh(c, a, [(ND-0.0050,NR-0.0105),(ND-0.0032,NR-0.0125),(ND-0.0026,NR-0.0200),(ND-0.0018,NR*0.45),(ND-0.0014,0.0)], KLAVIER, 80, 'nabenspiegel')
+    stier(ort(0, 0, ND-0.0020), a, (NR-0.0125)*2*0.77/360, 0, 0.55)
     # Radhaus
     n = 26; E = []; F = []                              # Reifen 20 % breiter als im ersten Entwurf (0,34 m)
     for i in range(n+1):
