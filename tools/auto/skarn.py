@@ -525,23 +525,60 @@ def strecken():
             o.location.z = hz(o.location.z); o.location.x = lx(o.location.x)
         else:
             for v in o.data.vertices: v.co.z = hz(v.co.z); v.co.x = lx(v.co.x)
+SATTELSCHRIFT = []
+def flaeche(teile, breite, dicke, fase, dazu):       # gefüllte Fläche aus Umrissen: (Punkte, Flächen)
+    k = bpy.data.curves.new('f', 'CURVE'); k.dimensions = '2D'; k.fill_mode = 'BOTH'; k.extrude = dicke/2; k.bevel_depth = fase; k.offset = dazu
+    for teil in teile:
+        for ring in teil:
+            sp = k.splines.new('POLY'); sp.points.add(len(ring)-1); sp.use_cyclic_u = True
+            for q, (a, b) in zip(sp.points, ring): q.co = (a*breite, b*breite, 0, 1)
+    o = bpy.data.objects.new('f', k); SZ.collection.objects.link(o); me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(o)
+    return [tuple(v.co) for v in me.vertices], [tuple(p.vertices) for p in me.polygons]
 def rad(x, s):
     c = (x, s*0.920, RAD); a = (0, s, 0)
     dreh(c, a, [(-0.187,0.295),(-0.199,0.318),(-0.200,0.352),(-0.185,RAD-0.016),(-0.152,RAD-0.003),(-0.107,RAD),(0.05,RAD),(0.095,RAD-0.003),(0.126,RAD-0.016),(0.142,0.352),(0.140,0.320),(0.128,0.304)], GUMMI, 72, 'reifen')
     for t in (-0.112, -0.057, 0, 0.055): dreh(c, a, [(t-0.005, RAD-0.0005-abs(t+0.0285)*0.013),(t-0.005, RAD+0.0006),(t+0.005, RAD+0.0006),(t+0.005, RAD-0.0005)], SCHWARZ, 72)
     dreh(c, a, [(0.126,0.307),(0.137,0.305),(0.140,0.300),(0.137,0.294),(0.120,0.290),(0.02,0.282),(-0.177,0.278)], BRONZE, 72, 'felgenrand')
-    dreh(c, a, [(-0.026,0.200),(-0.012,0.200),(-0.012,0.105),(0.000,0.095),(0.000,0.0)], STAHL, 56, 'scheibe')
     dreh(c, a, [(-0.075,0.278),(-0.075,0.0)], SCHWARZ, 40)
     M = Vector(c); aus = Vector(a)
-    # Bremssattel
-    for w0 in (math.radians(150 if s*x > 0 else 30),):
+    ort = lambda w, r_, t: tuple(M+Vector((math.cos(w), 0, math.sin(w)))*r_+aus*t)
+    # Bremsscheibe: zwei Reibringe mit Luftspalt, dunkler Topf, gelocht in geschwungenen Reihen
+    dreh(c, a, [(-0.0215,0.120),(-0.0215,0.2075),(-0.0205,0.2085),(-0.0135,0.2085),(-0.0120,0.2070),(-0.0120,0.1130),(-0.0140,0.1115)], STAHL, 90, 'scheibe')
+    dreh(c, a, [(-0.044,0.120),(-0.044,0.2085),(-0.033,0.2085),(-0.033,0.120)], STAHL, 72, 'scheibe'); dreh(c, a, [(-0.034,0.200),(-0.020,0.200)], SCHWARZ, 60)
+    dreh(c, a, [(-0.030,0.1125),(-0.0135,0.1125),(-0.0100,0.1100),(-0.0070,0.1000),(0.0040,0.0940),(0.0060,0.0880),(0.0060,0.0)], DUNKEL, 72, 'scheibentopf')
+    for stoff, r0, r1, t in ((DUNKEL, 0.0042, 0.0028, -0.01185), (SCHWARZ, 0.0032, 0.0, -0.01170)):
         E = []; F = []
-        for i in range(13):
-            w = w0-0.42+0.84*i/12; e = Vector((math.cos(w), 0, math.sin(w)))
-            for r, t in ((0.135,-0.010),(0.225,-0.010),(0.228,0.012),(0.200,0.019),(0.145,0.017)): E.append(tuple(M+e*r+aus*t))
-        for i in range(12):
-            for j in range(5): F.append((i*5+j, i*5+(j+1)%5, i*5+5+(j+1)%5, i*5+5+j))
-        F += [tuple(range(5)), tuple(range(60, 65))]; netz('sattel', E, F, BRONZE, 30)
+        for k in range(14):
+            for i in range(7):
+                w = 2*math.pi*k/14+s*0.62*(i/6)**1.25; R_ = 0.1205+0.0134*i; m_ = Vector(ort(w, R_, t)); n0 = len(E)
+                for q in range(12): z = 2*math.pi*q/12; E.append(tuple(m_+Vector((math.cos(z), 0, math.sin(z)))*r0))
+                if r1:
+                    for q in range(12): z = 2*math.pi*q/12; E.append(tuple(m_+Vector((math.cos(z), 0, math.sin(z)))*r1))
+                    F += [(n0+q, n0+(q+1) % 12, n0+12+(q+1) % 12, n0+12+q) for q in range(12)]
+                else: F.append(tuple(range(n0, n0+12)))
+        netz('lochung', E, F, stoff)
+    for k in range(10): w = 2*math.pi*k/10; dreh(ort(w, 0.1065, 0), a, [(-0.012,0.0044),(-0.0055,0.0042),(-0.0045,0.0032),(-0.0045,0.0)], STAHL, 10, 'scheibenbolzen')
+    # Bremssattel: Sechskolbensattel mit Kolbenwölbungen, Fenster zu den Belägen, Schrauben, Leitung und Schriftzug
+    w0 = math.radians(148 if x > 0 else 32); HW = 0.47; E = []; F = []; ns = 40
+    for i in range(ns+1):
+        u = -1+2*i/ns; e = max(0, (abs(u)-0.74)/0.26)**1.6; w = w0+HW*u; ro = 0.2300-0.0130*e; ri = 0.1390+0.0110*e; h = 0.0290-0.0130*e
+        for r_, t in ((ri+0.002,-0.008),(ri,0.004),(ri+0.003,h-0.010),(ri+0.011,h-0.002),(ri+0.018,h),(ro-0.030,h),(ro-0.022,h-0.0015),(ro-0.008,h-0.009),(ro,h-0.019),(ro+0.001,-0.010),(ro-0.004,-0.040),(ro-0.030,-0.052)): E.append(ort(w, r_, t))
+    k_ = 12
+    for i in range(ns):
+        for j_ in range(k_-1): F.append((i*k_+j_, i*k_+j_+1, i*k_+k_+j_+1, i*k_+k_+j_))
+    F += [tuple(range(k_)), tuple(range(ns*k_, ns*k_+k_))]; netz('sattel', E, F, BRONZE, 34)
+    for u, g in ((-0.60,0.0150),(0,0.0165),(0.60,0.0150)):      # drei Kolben je Seite
+        dreh(ort(w0+HW*u, 0.2030, 0), a, [(0.005,g+0.0045),(0.0215,g+0.0030),(0.0290,g+0.0004),(0.0318,g-0.0032),(0.0326,g-0.0070),(0.0326,0.0)], BRONZE, 36, 'kolben')
+        dreh(ort(w0+HW*u, 0.2030, 0), a, [(0.0320,0.0058),(0.0338,0.0054),(0.0342,0.0040),(0.0342,0.0)], DUNKEL, 6, 'kolbenschraube')
+    for u in (-0.30, 0.30):                                      # Kühlfenster zwischen den Kolben
+        E = [ort(w0+HW*(u+du), 0.1920+dr, 0.0293) for du, dr in ((-0.100,-0.0055),(0.100,-0.0055),(0.075,0.0065),(-0.075,0.0065))]; netz('sattelfenster', E, [(0,1,2,3)], SCHWARZ)
+    for u in (-0.90, 0.90): dreh(ort(w0+HW*u, 0.1850, 0), a, [(0.008,0.0095),(0.0225,0.0092),(0.0240,0.0078),(0.0240,0.0)], DUNKEL, 24, 'sattelschraube'); dreh(ort(w0+HW*u, 0.1850, 0), a, [(0.0230,0.0056),(0.0285,0.0054),(0.0292,0.0044),(0.0292,0.0)], STAHL, 6, 'sattelschraube')
+    for t0, t1, stoff in ((-0.0118,-0.0068,SCHWARZ),(-0.0070,-0.0035,DUNKEL)):   # Belag und Trägerplatte
+        E = [ort(w0+(HW+0.035)*(-1+2*i/16), r_, t) for i in range(17) for r_, t in ((0.150,t0),(0.150,t1),(0.203,t1),(0.203,t0))]; netz('belag', E, [(i*4+j_, i*4+(j_+1) % 4, i*4+4+(j_+1) % 4, i*4+4+j_) for i in range(16) for j_ in range(4)]+[(0,1,2,3),(64,65,66,67)], stoff, 30)
+    rohr([ort(w0+HW*u, 0.2355-0.004*abs(u), -0.004) for u in [-0.93+1.86*k/20 for k in range(21)]], 0.0022, STAHL, seg=8)
+    if not SATTELSCHRIFT: E, F = flaeche(NAME['schrift'], 1.0, 0.006, 0.001, 0); SATTELSCHRIFT.append(([tuple(0.098*k for k in v) for v in E], F))
+    V, P = SATTELSCHRIFT[0]; netz('sattelschrift', [ort(w0+s*vx/0.168, 0.1690+vy, 0.0296+vz) for vx, vy, vz in V], P, SCHWARZ)
+    # Felgen
     def arm(w, R, m, n=1, kipp=0, dick=0.040, name='speiche'):       # Speiche: R = (Radius, Winkelversatz, halbe Breite, Tiefe); folgt dem Kreisbogen
         q_ = [(-1,-dick),(-0.96,-0.004)] + [(-0.86+1.72*k/(n+1), 0) for k in range(n+2)] + [(0.96,-0.004),(1,-dick)]; E = []; F = []; k_ = len(q_)
         for r, off, b, d in R:
@@ -576,9 +613,9 @@ def rad(x, s):
             f_ = lambda r, spalt: r*U/10-spalt
             arm(U*k/5, [(r, 0, f_(r, 0.0035+0.018*max(0, (r-0.09)/0.2)), d) for r, d in ((0.050,0.056),(0.090,0.076),(0.140,0.098),(0.200,0.116),(0.260,0.128),(0.297,0.133))], BRONZE, 14, dick=0.020, name='platte')
             arm(U*k/5, [(r, 0, max(0.004, f_(r, 0.034+0.018*max(0, (r-0.09)/0.2))), d+0.0012) for r, d in ((0.112,0.0857),(0.140,0.098),(0.200,0.116),(0.255,0.1270))], CARBON, 14, dick=0.004, name='einlage')
-    elif FELGE == 6:        # Vielspeiche: dreißig einzelne, schnurgerade Speichen von der Nabe bis zum Rand
+    elif FELGE == 6:        # Vielspeiche: 36 einzelne, schnurgerade Speichen von der Nabe bis zum Rand
         dreh(c, a, [(0.030,0.086),(0.058,0.086),(0.0635,0.083),(0.0645,0.079),(0.0635,0.074),(0.050,0.071),(0.030,0.070)], BRONZE, 60, 'nabenring')
-        for k in range(30): arm(U*k/30, [(0.078,0,0.0040,0.0610),(0.180,0,0.0044,0.0955),(0.288,0,0.0052,0.1320)], BRONZE, dick=0.020)
+        for k in range(36): arm(U*k/36, [(0.078,0,0.0036,0.0610),(0.180,0,0.0041,0.0955),(0.288,0,0.0049,0.1320)], BRONZE, dick=0.020)
     if FELGE == 0:
         # Zehn Speichen, die sich ab der Mitte in zwei Arme teilen
         for k in range(10):
@@ -628,7 +665,7 @@ kasten(0.50, 0, gz(1.44), 0.02, 0.22, 0.05, ARMA, 0.015)
 strecken()
 for x in ACHSEN:
     for s in (1, -1): rad(lx(x), s)
-if 'felge' in ANSICHTEN:       # Zusatzlicht für die Nahaufnahme der Felgen
+if 'felge' in ANSICHTEN or 'bremse' in ANSICHTEN:       # Zusatzlicht für die Nahaufnahme der Felgen
     for ort_, en, gr in (((3.6, 4.2, 2.2), 170, 1.6), ((0.2, 4.6, 1.0), 60, 1.2)):
         l = bpy.data.lights.new('felge', 'AREA'); l.energy = en; l.size = gr; o = bpy.data.objects.new('felge', l); o.location = ort_
         o.rotation_euler = (Vector(ort_)-Vector((1.63, 0.95, 0.42))).to_track_quat('Z', 'Y').to_euler(); bpy.context.scene.collection.objects.link(o)
@@ -646,6 +683,7 @@ buehne(AUS, SAMPLES, ANSICHTEN, {
     'oben':  ((2.4, 5.6, 5.6), (0.0, 0, 0.6), 62, (1400, 800)),
     'rad':   ((2.9, 3.6, 0.8), (1.55, 0.9, 0.44), 95, (900, 700)),
     'felge': ((2.35, 6.0, 0.80), (1.63, 0.95, 0.455), 158, (900, 800)),
+    'bremse': ((1.85, 5.2, 0.62), (1.52, 0.95, 0.50), 330, (1100, 850)),
     'fenster': ((-1.2, 9.0, 1.45), (-1.05, 0, 1.18), 150, (1000, 500)),
     'lampenah': ((4.6, 2.6, 1.15), (2.25, 0.74, 0.885), 190, (1500, 750)),
     'hecknah': HECKNAH,
