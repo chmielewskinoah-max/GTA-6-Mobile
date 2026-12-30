@@ -30,6 +30,7 @@ import { insidePoly, overPoly, pushOutOfPoly, rayPoly } from './polybox.js';
 import { cityHeight } from './terrain.js';
 import { covered, nearCity, coastX, zoneAt, promSeite } from './city/plan.js';
 import { buildCity, cityGround } from './city/build.js';
+import { baueEinfahrt, einfahrtBoden, vorEinfahrt } from './city/garageneinfahrt.js';
 import { PLOTS } from './city/plots.js';
 import { HOME_AT, SLABS } from './city/streets.js';
 import { streetSide } from './city/street.js';
@@ -509,6 +510,7 @@ export async function buildWorld(scene, renderer, weiter = async () => {}) {
   const homeLight = new THREE.MeshStandardMaterial({ color: 0xf4f1e6, emissive: 0xffe6bc, emissiveIntensity: 0, roughness: 0.5 });
   nightLights.windows.push(homeLight);
   const home = buildEntrance({ put, propMat, lightMat: homeLight, colliders, renderer, nightLights, site: homeSite, hoehe: outer.city.H });
+  const einfahrt = baueEinfahrt({ put, colliders, renderer, nightLights, licht: nachtlicht, H: outer.city.H }); // Tiefgarage (tiefgarage.js)
   // alles, was an den Straßen der Stadt steht
   const street = streetSide({ lanes: outer.city.lanes, H: outer.city.H, houses: outer.city.houses, home, zoneOf: zoneAt });
   treeSpots.push(...street.trees);
@@ -825,7 +827,11 @@ export async function buildWorld(scene, renderer, weiter = async () => {}) {
    * Bodenhöhe. y = aktuelle Höhe des Objekts: Unter einer Brücke zählt das Gelände,
    * darauf die Fahrbahn (ohne y: die höchste Fläche).
    */
+  const etagen = []; // Böden von Räumen hoch über der Karte, auf denen Autos stehen: { x0, x1, z0, z1, y }
   function groundHeightAt(x, z, y = Infinity) {
+    if (y > 500 && y < 1e3) for (const e of etagen) if (y > e.y - 1 && y < e.y + 8 && x > e.x0 && x < e.x1 && z > e.z0 && z < e.z1) return e.y;
+    const u = einfahrtBoden(terrain.heightAtFn, x, z);
+    if (u !== null) return u;
     const g = cityGround(terrain.heightAtFn, x, z, y);
     if (g !== null) return g;
     const h = terrain.heightAt(x, z);
@@ -1523,6 +1529,9 @@ export async function buildWorld(scene, renderer, weiter = async () => {}) {
     interiors,
     /** Hochhaus mit der eigenen Wohnung: Portal und Fensterblick (apartment.js) */
     home,
+    /** Einfahrt der Tiefgarage (city/garageneinfahrt.js) */
+    einfahrt,
+    etagen,
     blockedAt,
     metalAt,
     supportAt,
@@ -1588,7 +1597,7 @@ export async function buildWorld(scene, renderer, weiter = async () => {}) {
     /** Waffenläden: { id, name, sub, where, x, z (vor der Tür), y } */
     gunShops: outer.gunShops || [],
     /** Kein Parken vor der Werkstatt-Einfahrt */
-    noParking: (x, z) => atWorkshop(x, z, 6.5, 10) || inBusBay(x, z),
+    noParking: (x, z) => atWorkshop(x, z, 6.5, 10) || inBusBay(x, z) || vorEinfahrt(x, z, 3),
     /** Daten für die Minimap (Bodenfarbe, Flächen, Felder, Häuser, Parks) */
     map: {
       heightFn: outer.heightFn,

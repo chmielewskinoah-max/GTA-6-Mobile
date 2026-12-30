@@ -1,6 +1,7 @@
 import { TYPES, CURB, bridgeAt, whatAt, riverDist, coastX } from './plan.js';
 import { PLOTS } from './plots.js';
 import { mulberry32 } from '../textures.js';
+import { vorEinfahrt } from './garageneinfahrt.js';
 
 // Was an den Straßen steht: Laternen, Bäume, Palmen, Ampeln, Haltestellen, Stadtmöbel – nur die
 // Plätze dafür (Lage, Höhe, Drehung). Gebaut wird es in world.js mit den vorhandenen Bausteinen.
@@ -54,6 +55,7 @@ export function streetSide({ lanes, H, houses, home, zoneOf }) {
       if (Math.abs(dx * q.tx + dz * q.tz) < (q.id === 'werkstatt' ? 7.5 : 5) + r && Math.abs(dx * q.nx + dz * q.nz) < 12) return true;
     }
     if (home && Math.hypot(x - home.door.x, z - home.door.z) < 7 + r) return true;
+    if (vorEinfahrt(x, z, r)) return true;
     for (const s of out.stops) if (Math.hypot(x - s.x, z - s.z) < 5 + r) return true;
     return false;
   };

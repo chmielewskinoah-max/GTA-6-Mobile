@@ -626,6 +626,7 @@ export class Ambience {
         if (n % 16 === 1) for (const k of [[57, 60, 64], [53, 57, 60]][n >> 4]) SHOTS.tone(G, G.inside, t, { f: NOTE(k), v: 0.006, len: 1.5, type: 'triangle', a: 0.3, r: 0.8 });
         this.beatT += 0.155;
       }
+    } else if (hall === 'tiefgarage') { if (due('crackle', 14, 34, true)) this.event('air'); // Lüftung
     } else if (due('crackle', 5, 13, true)) this.event(pick(['clank', 'clank', 'air', 'wrenchFar']));
   }
 

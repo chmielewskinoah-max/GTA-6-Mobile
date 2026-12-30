@@ -77,6 +77,7 @@ Entschieden: gemischte Farben, Stärke deutlich, nachts etwas öfter Regen. Die 
 | **Autoradio:** mehrere Sender, eigener Sender mit eigenen Dateien, Zufall, Überspringen, Aus, merkt sich den Zustand | vor oder nach Paket 6 | Welche Musikrichtungen? Auch in Lkw, Booten und Flugzeugen? |
 | **Strand überarbeiten** – fertig in 0.91.0 | – | Offen: Leute am Strand, sobald die neuen Passanten da sind |
 | **Bäume überarbeiten** | Palmen fertig in 0.91.0, übrige Bäume offen | Realistischer oder weiter leicht stilisiert? Überall oder zuerst in der Stadt? |
+| **Tiefgarage bei der Wohnung** – fertig in 0.94.0 | – | Später: Luxus-Apartment zum Kaufen mit edlerer Garage |
 
 Autos und Passanten stehen schon als Paket 9 und 10 im Plan.
 

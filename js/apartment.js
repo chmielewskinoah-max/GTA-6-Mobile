@@ -722,7 +722,7 @@ function furnish(F, K, ex) {
   F.zone(1.2, 2, X1, Z1, -0.5, H + 0.2, 2.9);
   F.zone(1.2, -2, 3.6, 2, -0.5, H + 0.2, 2.2);
   F.zone(3.6, -2, X1, 2, -0.5, H + 0.2, 2.0);
-  F.interact(5.9, 4, 0, 1.5, 'Aufzug: zur Straße', 'home:exit');
+  F.interact(5.9, 4, 0, 1.5, 'Aufzug', 'home:exit');
   F.interact(4.55, -5.0, 0, 1.4, 'Schlafen', 'home:sleep');
   F.interact(5.85, -3.45, 0, 1.1, 'Schlafen', 'home:sleep');
   F.interact(5.0, -3.2, 0, 1.0, 'Kleiderschrank: Outfit wechseln', 'home:outfit');
@@ -791,7 +791,7 @@ export class Apartment {
     this.K.M.decke = new THREE.MeshBasicMaterial(); // Spots und Voutenbänder: Farbe wählbar
     for (const m of ['int', 'gloss', 'steel', 'wood', 'polish', 'tile']) this.world.rooms.warm(this.K.M[m]);
     const { x, y, z } = this.at.door;
-    this.world.interiors.interactions.push({ x, y, z, r: 1.9, label: 'Wohnung: nach oben', id: 'home:enter' });
+    this.world.interiors.interactions.push({ x, y, z, r: 1.9, label: 'Aufzug', id: 'home:enter' });
   }
 
   /** Raum beim ersten Betreten bauen. */
@@ -886,9 +886,11 @@ export class Apartment {
     this.view.next = -1;
   }
 
-  enter() {
+  /** vorher(): im Schwarzen den alten Raum schließen (Tiefgarage) */
+  enter(vorher) {
     if (!this.at || this.inside) return;
     this.fader.run(() => {
+      vorher?.();
       this.build();
       this.hang();
       this.inside = true;
@@ -907,9 +909,13 @@ export class Apartment {
   }
 
   exit() {
-    if (!this.inside) return;
+    if (this.inside) this.hinaus(() => this.leave());
+  }
+
+  /** Auf die Straße vor den Hauseingang (aus der Wohnung oder der Tiefgarage) */
+  hinaus(vorher) {
     this.fader.run(() => {
-      this.leave();
+      vorher();
       const d = this.at.door;
       const r = this.at.rot;
       this.player.position.set(d.x + Math.sin(r) * 0.3, d.y, d.z + Math.cos(r) * 0.3);

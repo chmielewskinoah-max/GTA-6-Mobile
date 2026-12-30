@@ -1377,6 +1377,16 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - Fahrwerk: `handling.weich` schaltet Wanken (`traffic.physics`) und Nicken (`driving.js`) auf weiche Federn mit wenig Dämpfung. Gemessen: 7,2° Wankwinkel (Vulcano 4,0°), schwingt etwa 1,5 s nach. `ohneLaunch` nimmt die Launch Control weg.
 - Messung (Ultra, vier Autos im Bild): Zeichenaufrufe wie beim Vulcano (163), 619 000 statt 521 000 Dreiecke. Auf dem iPad noch nicht gemessen.
 
+## 0.94.0: Tiefgarage
+
+- **Einfahrt** (`city/garageneinfahrt.js`): Koordinaten `a` (nach außen, 0 = Hauswand) und `l` (seitlich). Sockelbau bekommt eine Kerbe (`kerbe`), darüber liegt ein eigener Kollisionskörper ab Unterkante Sturz. Bodenflächen der Stadt werden mit `ohneTunnel` ausgeschnitten, 30 cm breiter als der Tunnel, sonst schaut ihre Kante als feine Linie durch die Wand. Bodenhöhe: `einfahrtBoden` in `groundHeightAt`
+- **Raum** (`tiefgaragenraum.js`): frei über der Karte auf y = 640, gleicher Bausatz wie Wohnung und Werkstatt. Hindernisse, Zonen und Aktionspunkte werden aus den Listen des Bausatzes herausgenommen und selbst angemeldet. Licht, Spiegelung, Sichtkegel und Lampen kommen von `Halls.prototype`. Hohe Räume tragen ihren Boden in `world.etagen` ein
+- **Decken** brauchen `noPush: true`, sonst schiebt `pushCamera` die Kamera seitlich aus dem ganzen Raum
+- **Autos in der Garage** haben weiter `status: 'garage'`, stehen aber als `parked` in der Welt (`garage.hinstellen`/`wegstellen`, `indoor = true`). Beim Speichern und Neuladen ändert sich dadurch nichts. Belegung: `garage.data.stell` (6 Kennungen), an der Tafel abgewählte in `stellWeg`
+- **Losfahren:** `carCtl.halt(dt, gas)` hält das Auto auf dem Platz und startet bei Gas die Blende
+- **Später:** Luxus-Apartment mit eigener, edlerer Garage; Raum und Logik sind dafür schon getrennt
+- Gemessen: Garage mit sechs Autos 81 Zeichenaufrufe und 0,44 Mio. Dreiecke, Straße davor 151 und 0,36 Mio.
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

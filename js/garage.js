@@ -290,7 +290,8 @@ export class Garage {
   ownerOf(car) {
     if (!car || !car.personal || !car.pvId) return null;
     const v = this.byId(car.pvId);
-    return v && v.status !== 'garage' && v.status !== 'claim' ? v : null;
+    if (v && v.status === 'garage') return car.parked ? v : null; // steht auf seinem Platz in der Tiefgarage
+    return v && v.status !== 'claim' ? v : null;
   }
 
   /** Das Privatfahrzeug, das gerade draußen steht (höchstens eins). */
@@ -575,6 +576,7 @@ export class Garage {
     const c = this.carOf(v);
     if (!c) return { ok: false, msg: 'Dieses Modell gibt es nicht mehr.' };
     if (this.carCtl.car === c) return { ok: false, msg: 'Du sitzt bereits in deinem Fahrzeug.' };
+    if (this.imHaus?.()) return { ok: false, msg: 'Du bist in der Tiefgarage – steig in dein Auto und gib Gas.' };
     if (this.carCtl.state === 'lift') return { ok: false, msg: 'Während der Fahrt geht das nicht – warte, bis du ausgestiegen bist.' };
     if (this.busyWith(c)) return { ok: false, msg: 'Einen Moment …' };
     if (v.status === 'out' && c.dmg && c.dmg.fire > 0) return { ok: false, msg: 'Dein Fahrzeug brennt gerade!' };
@@ -690,6 +692,22 @@ export class Garage {
     this.traffic.setLook(c, v.up);    // und sind zu sehen (Optik)
     v.status = 'out';
     v.pos = { x: spot.x, y: c.y || 0, z: spot.z, heading: spot.heading };
+  }
+
+  /** In der Tiefgarage auf einen Stellplatz stellen – das Auto bleibt „in der Garage“ (tiefgarage.js). */
+  hinstellen(v, spot) {
+    const c = this.carOf(v);
+    unpackDamage(this.traffic, c, v.damage);
+    this.spawnAt(v, c, spot);
+    v.status = 'garage';
+    v.pos = null;
+  }
+
+  /** … und wieder wegräumen (Schaden wird gemerkt). */
+  wegstellen(v) {
+    const c = this.carOf(v);
+    this.stash(v);
+    if (c) c.indoor = false;
   }
 
   // ---------- Platz suchen ----------
@@ -938,6 +956,7 @@ export class Garage {
     }
     let dirty = false;
     for (const v of this.data.vehicles) {
+      if (v.status === 'garage' && this.imHaus?.()) { const c = this.carOf(v); if (c?.pvId === v.id && c.parked && c.dmg?.dead) v.status = 'out'; } // in der Tiefgarage zerstört
       if (v.status === 'out') {
         const c = this.carOf(v);
         if (!c || c.pvId !== v.id || !c.parked) {

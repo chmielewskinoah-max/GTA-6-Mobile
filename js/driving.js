@@ -683,6 +683,7 @@ export class CarController {
     // bei hohem Tempo in Teilschritten rechnen (sonst rutscht das Auto durch Wände)
     const steps = Math.min(6, Math.max(1, Math.ceil((Math.abs(c.speed) * dt) / 0.8)));
     if (auto) auto(dt);
+    else if (this.halt?.(dt, gasIn)) c.braking = false; // auf dem Stellplatz (tiefgarage.js)
     else for (let i = 0; i < steps; i++) this.traffic.physics(c, dt / steps, throttle, this.steerAxis, false, input.handbrake);
     c.braking = auto ? !!c.autoBrake : (throttle < 0 && c.speed > 0.3) || (input.handbrake && Math.abs(c.speed) > 0.3) || c.hold;
 

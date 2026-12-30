@@ -496,10 +496,11 @@ export class Halls {
     scene.environmentIntensity = L.env;
     this.kit.fill.value = L.fill;
     const sc = sun.shadow.camera;
-    if (sc.right !== SHADOW_R) {
+    const r = H.D.schatten || SHADOW_R;
+    if (sc.right !== r) {
       this.range = sc.right;
-      sc.left = sc.bottom = -SHADOW_R;
-      sc.right = sc.top = SHADOW_R;
+      sc.left = sc.bottom = -r;
+      sc.right = sc.top = r;
       sc.updateProjectionMatrix();
     }
   }

@@ -9,6 +9,7 @@ import { drape } from './ground.js';
 import { SHOPS } from './facade.js';
 import { PLOTS } from './plots.js';
 import { buildSights } from './sights.js';
+import { istKante, kerbe, ecken, sturz } from './garageneinfahrt.js';
 
 // Häuser der Stadt. Jedes Viertel hat eigene Baustile, Höhen und Grundstücksgrößen; Ecken gibt es in
 // drei Arten: derselbe Raum hinter beiden Scheiben, abgeschrägt mit Eingang oder mit gemauertem Pfeiler.
@@ -85,12 +86,22 @@ export async function buildHouses({ bag, colliders, H, put, mats, beacons, villa
       const cos = ((p[0] - u[0]) * (v[0] - p[0]) + (p[1] - u[1]) * (v[1] - p[1])) / (l1 * l2);
       return l1 > 3.4 && l2 > 3.4 && Math.abs(cos) < 0.45 ? room++ : 0;
     });
+    let tunnel = -1; // Kante mit der Einfahrt zur Tiefgarage
     const upper = { layer: L[o.up], kind: o.office ? 1 : 0, tint: o.tint, seed: s, off: -1, shift: (R() * 4) | 0 };
     for (let i = 0; i < n; i++) {
       const p = P[i]; const q = P[(i + 1) % n];
       const k = kind[i];
       const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
       if (len < 0.3) continue;
+      if (istKante(p, q)) {
+        // Einfahrt: Pfeiler links und rechts, Sturz darüber, oben wie überall
+        tunnel = i;
+        const [a, , , b] = ecken();
+        const glatt = { layer: L.wand, tint: o.gTint || o.tint, seed: s + 0.5, plain: true };
+        B.wall(p, a, lo, y1, glatt); B.wall(b, q, lo, y1, glatt); B.wall(a, b, sturz(H), y1, glatt);
+        if (o.floors) face(p, q, y1, y2, upper, { cr: ids[i], cl: ids[(i + 1) % n], pier0: 0, pier1: 0 });
+        continue;
+      }
       // Sockel bis unter das Gelände
       const g0 = Math.min(ground(p), ground(q));
       if (g0 < y - 0.03) for (let t = y; t > lo + 0.05; t -= 4.4) B.wall(p, q, Math.max(lo, t - 4.4), t, { layer: G.stein[0], off: G.stein[1], tint: WHITE, seed: s, plain: true });
@@ -175,8 +186,10 @@ export async function buildHouses({ bag, colliders, H, put, mats, beacons, villa
     }
     if (o.balcony) balconies(P, kind, y1, o);
     if (o.erker) erker(P, kind, y1, o, s);
-    colliders.push(polyCollider(P, lo - 1, roofFn ? y2 : top, roofFn ? { roof: roofFn } : {}));
-    dicht(P, y2);
+    const K = tunnel < 0 ? P : kerbe(P, tunnel);
+    colliders.push(polyCollider(K, lo - 1, roofFn ? y2 : top, roofFn ? { roof: roofFn } : {}));
+    if (tunnel >= 0) colliders.push(polyCollider(ecken(), sturz(H), top));
+    dicht(K, y2);
     return { y, y1, y2, top };
   }
 

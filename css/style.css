@@ -2056,3 +2056,22 @@ body.in-licht #hint { visibility: hidden; }
   #lichttafel .lt-farben { order: 4; grid-column: 1 / -1; margin: 4px -4px 0; }
   #lichttafel .lt-an { min-width: 58px; height: 36px; }
 }
+
+/* Auswahltafel: Aufzug, Stellplätze (js/wahltafel.js) */
+#wahltafel { position: fixed; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 30; width: min(440px, calc(100vw - 330px)); min-width: 320px;
+  padding: 12px 14px 14px; border-radius: 20px; background: rgba(14,17,23,.86); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,.12); color: #fff;
+  font: 600 15px system-ui, -apple-system, sans-serif; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+#wahltafel.hidden { display: none; }
+#wahltafel button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+#wahltafel .wt-kopf { display: flex; align-items: center; justify-content: space-between; }
+#wahltafel .wt-kopf b { font-size: 17px; }
+#wahltafel .wt-kopf button { width: 44px; height: 44px; margin: -8px -10px -6px 0; font-size: 17px; opacity: .75; }
+#wahltafel .wt-liste { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 8px; }
+#wahltafel .wt-liste button { min-height: 62px; padding: 9px 14px; border-radius: 15px; background: rgba(255,255,255,.1); text-align: left; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+#wahltafel .wt-liste button:active { background: rgba(127,234,223,.32); }
+#wahltafel .wt-liste b { font-size: 17px; }
+#wahltafel .wt-liste span { font-size: 12.5px; font-weight: 500; opacity: .72; }
+#wahltafel .wt-liste.viele { max-height: min(46vh, 340px); overflow-y: auto; touch-action: pan-y; gap: 7px; }
+#wahltafel .wt-liste.viele button { min-height: 50px; padding: 6px 12px; }
+#wahltafel .wt-liste.viele b { font-size: 14.5px; }
+#wahltafel .wt-liste .on { background: rgba(29,127,124,.75); }

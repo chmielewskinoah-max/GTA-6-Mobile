@@ -45,6 +45,7 @@ import { measureViewport, viewW, viewH, viewInfo } from './viewport.js';
 import { SpawnPoint } from './spawnpoint.js';
 import { Workshops } from './workshop.js';
 import { Halls } from './halls.js';
+import { Tiefgarage } from './tiefgarage.js';
 import { TuningMenu } from './tuningui.js';
 import { Fader } from './fader.js';
 import { Ambience } from './ambience.js';
@@ -74,7 +75,7 @@ import { abbruch, breathe, fuelle, geladen, merke, schritt } from './ladebalken.
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.93.0 · Harlan Dustcrown';
+const VERSION = '0.94.0 · Tiefgarage';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}${abbruch ? ` · Neustart nach Abbruch bei ${Math.round(abbruch.p * 100)} %` : ''}`;
 
@@ -364,6 +365,8 @@ carCtl.onInteract = (id, it) => {
   if (essen.active && (SNACKS[id] || id === 'home:coffee' || id === 'home:fridge')) return; // erst aufessen
   if (id === 'coffee' || id === 'home:coffee') stats.count('coffee');
   if (id === 'home:sleep') stats.count('sleeps');
+  if (id === 'home:enter' || id === 'home:exit' || id === 'tief:aufzug') return tiefgarage.aufzug({ 'home:enter': 'strasse', 'home:exit': 'wohnung' }[id] || 'garage');
+  if (id === 'tief:tafel') return tiefgarage.einteilen();
   if (id.startsWith('home:')) return apartment.action(id);
   if (id.startsWith('fest:')) return festive.action(id);
   if (SNACKS[id]) {
@@ -610,6 +613,11 @@ const garageMenu = new GarageMenu({
 const halls = new Halls({
   renderer, scene, camera, world, traffic, dayNight, fx, sun, hemi, kit: apartment.K, lamps: apartment.lamps,
   audio: engineAudio, voiceVolume: () => settings.get('ambience') / 100, onSound: (name) => ambience.event(name),
+});
+// Tiefgarage unter der Wohnung: Einfahrt mit Rolltor, sechs Stellplätze, Aufzug
+const tiefgarage = new Tiefgarage({
+  renderer, scene, camera, world, traffic, garage, carCtl, player, survival, fader, tpCam, dayNight, sun, hemi,
+  kit: apartment.K, lamps: apartment.lamps, apartment, onSound: (name) => ambience.event(name),
 });
 const shop = new Workshops({ scene, camera, world, traffic, carCtl, controls, survival, garage, tpCam, halls, fader });
 shop.onSound = (name) => ambience.event(name);
@@ -858,6 +866,7 @@ function drawScene() {
   const narrow = world.preRender(camera);
   apartment.beforeDraw(camera);
   halls.beforeDraw(camera);
+  tiefgarage.beforeDraw(camera);
   const own = world.rooms.inside;
   if (own?.hall) traffic.cull(camera, halls.frustum(camera)); // Werkstatt-Halle: nur das Auto auf der Bühne
   else if (!own?.detached) traffic.cull(camera, narrow); // in der Wohnung ist die Karte ganz weg
@@ -910,6 +919,7 @@ function frame(now) {
   skiScore.update(dt);
   shop.update(dt);
   halls.update(dt);
+  tiefgarage.update(dt);
   rides.update(dt, camera.position);
   planes.update(dt, camera.position);
   const busy = carCtl.state !== 'foot';
@@ -924,7 +934,7 @@ function frame(now) {
   const roomDist = world.interiorAt(player.position.x, player.position.z, player.position.y);
   tpCam.indoor = roomDist && !drehkran.weit ? (carCtl.driving ? roomDist + 2.5 : roomDist) : 0;
   // Raumlicht für Figuren (sonst wären sie nachts in hellen Räumen fast schwarz)
-  const roomT = apartment.inside ? apartment.roomLight : halls.active ? halls.roomLight : roomDist ? 0.1 + (dayNight.night ?? 0) * 0.4 : world.ski?.liftSys?.raumLicht(player.position, dayNight.night ?? 0, world.nightLights.licht.an) ?? 0;
+  const roomT = apartment.inside ? apartment.roomLight : halls.active ? halls.roomLight : tiefgarage.active ? tiefgarage.roomLight : roomDist ? 0.1 + (dayNight.night ?? 0) * 0.4 : world.ski?.liftSys?.raumLicht(player.position, dayNight.night ?? 0, world.nightLights.licht.an) ?? 0;
   roomLightV += (roomT - roomLightV) * Math.min(1, dt * 3);
   setRoomLight(roomLightV);
   if (shop.camActive) {
@@ -1047,13 +1057,14 @@ function frame(now) {
   // Tageszeit, Licht und Schattenkamera (folgt dem Spieler)
   dayNight.update(dt, player.position);
   dayNight.follow(camera.position);
+  tiefgarage.light();
   halls.light(); // in der Werkstatt-Halle: deren Licht statt Sonne und Himmel
   preparePoints();
   navi.update(dt, player.position.x, player.position.z, carCtl.state !== 'foot');
   updateNaviHud();
   minimap.update(realDt);
   // Erkundung: rund um die Figur aufdecken (in der Luft weiter)
-  explore.update(realDt, player.position.x, player.position.z, () => (halls.active ? 0 : player.position.y - world.map.heightFn(player.position.x, player.position.z) - 4));
+  explore.update(realDt, player.position.x, player.position.z, () => (halls.active || tiefgarage.active ? 0 : player.position.y - world.map.heightFn(player.position.x, player.position.z) - 4));
   const clockText = dayNight.clock;
   if (clockText !== lastClock) {
     lastClock = clockText;
@@ -1125,4 +1136,4 @@ overlay.classList.add('ready');
 overlay.addEventListener('pointerdown', startGame, { once: true });
 
 // für Debugging / Tests
-window.__game = { liftKlang, essen, drehkran, hafenLeben, stegLeben, liftLeben, fernrohr, drawScene, studio, player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, boarding, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, halls, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls, skiFx, skiScore, updateSkiResume, skiLocker, skiMenu, strapOn, inSkiArea, fader, apartment, outfits, ambience, nature, dots, daily, airTraffic, scenes, weather, stats, messages, phone, photo, festive, preparePoints };
+window.__game = { tiefgarage, liftKlang, essen, drehkran, hafenLeben, stegLeben, liftLeben, fernrohr, drawScene, studio, player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, boarding, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, halls, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls, skiFx, skiScore, updateSkiResume, skiLocker, skiMenu, strapOn, inSkiArea, fader, apartment, outfits, ambience, nature, dots, daily, airTraffic, scenes, weather, stats, messages, phone, photo, festive, preparePoints };

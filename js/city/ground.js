@@ -8,6 +8,7 @@ import { lengths, offset, resample, inPoly } from './graph.js';
 import { addLadder } from '../leitern.js';
 import { flussBruecken, bruestungAb, baueBruestungen, gelaenderStueck, pfeiler, quader } from './bruecken.js';
 import { Liste } from './liste.js';
+import { EINFAHRT, ohneTunnel, zufahrt } from './garageneinfahrt.js';
 
 // Boden der Stadt: Asphalt, Gehwege mit Bordstein, Höfe und Plätze, Flusskanal mit Kaimauern, Brücken
 // und Markierungen. Alle Flächen werden an denselben 4-m-Dreiecken geschnitten, aus denen auch die
@@ -395,6 +396,8 @@ export async function buildGround({ bag, colliders, weiter }) {
         const [key, size] = yardOf(b);
         const full = same === id + 10;
         const deep = full && b.inner && inside(b.inner, x, z);
+        // Einfahrt der Tiefgarage (garageneinfahrt.js): dort kein Hof und kein Gehweg
+        const teile = id === EINFAHRT.block ? (k, P, dy, s) => { if (P.length > 2) for (const T of ohneTunnel(P, half)) emitCell(bag, k, T, x, z, dy, s); } : (k, P, dy, s) => emitCell(bag, k, P, x, z, dy, s);
         if (b.slab) {
           bag.H = (px, pz) => kaiGrund(H, px, pz);
           const [k, s] = b.use === 'hafen' ? BELAG[belag(x, z)] : [key, size];
@@ -408,14 +411,15 @@ export async function buildGround({ bag, colliders, weiter }) {
           bag.H = H;
           continue;
         }
-        if (deep) { emitCell(bag, key, cell, x, z, CURB + 0.012, size); continue; }
+        if (deep) { teile(key, cell, CURB + 0.012, size); continue; }
         const shore = b.use === 'park' && riverDist(x + 2, z + 2) < 32 && z < -106 && !atRoad(x + 2, z + 2, 6); // Ufer im Park: Wiese bis ans Wasser
-        emitCell(bag, shore ? 'cLawn' : b.quay || !b.inner ? 'cSlab' : 'cWalk', full ? cell : clip(id, b.poly, x, z), x, z, CURB, shore ? 5 : 3);
-        if (b.inner && !b.quay && !shore) emitCell(bag, key, clip(`i${id}`, b.inner, x, z), x, z, CURB + 0.012, size);
+        teile(shore ? 'cLawn' : b.quay || !b.inner ? 'cSlab' : 'cWalk', full ? cell : clip(id, b.poly, x, z), CURB, shore ? 5 : 3);
+        if (b.inner && !b.quay && !shore) teile(key, clip(`i${id}`, b.inner, x, z), CURB + 0.012, size);
       }
     }
   }
   strips.clear();
+  zufahrt((P) => drape(bag, 'cRoad', P, CURB + 0.018, 8));
   // ---------- Bordsteine ----------
   for (const b of BLOCKS) {
     if (b.slab) { quayWalls(b); continue; }

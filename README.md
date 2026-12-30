@@ -57,6 +57,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 - **Motorsound** (synthetisch erzeugt, keine Sounddateien; seit 0.53.0 tiefer und mächtiger): jedes Modell klingt anders – V8 (Fiamma, Apex R), V12 (Saetta), Sechszylinder-Boxer (Sprint RS), 16 Zylinder (Orage), blubbernder V8 (Vulcano). Echter Bass für Kopfhörer, dazu tiefe Obertöne, die auch Handy- und iPad-Lautsprecher wiedergeben. Leerlauf, Hochdrehen unter Last, Schaltpausen, Zwischengas, Begrenzer-Stottern bei der Launch Control. **Pops & Bangs hat ab Werk kein Auto mehr** – die gibt es als Software in der Werkstatt, ebenso eine Auspuffanlage. Mit eingebautem Turbo hört man Pfeifen und Abblasen. Lautstärke im Menü einstellbar (0 = aus); auf iPhone/iPad ist der Ton erst nach dem ersten Tippen zu hören, seit 0.54.1 auch im Stummmodus (Einstellung „Ton auch im Stummmodus“, ab iOS/iPadOS 17; Musik aus anderen Apps hält dafür an). Im Menü/Pause ist der Ton aus. Nur das eigene Auto ist zu hören, nicht der Verkehr
 - Tag-Nacht-Zyklus (24 h = 10 min, abschaltbar, 4 Tageszeiten wählbar): Wolkenhimmel, pink-lila Sonnenuntergang, Sterne, beleuchtete Fenster, Laternen und echte Scheinwerfer bei Nacht (Lichtkegel beleuchtet Straße und Umgebung, Rücklichter, Bremslichter)
 - Autos: parkende Wagen am Straßenrand und fließender Verkehr (Rechtsverkehr, Abbiegen an Kreuzungen, Bremsen vor Hindernissen); angerempelte Autos fahren nach ein paar Sekunden weiter
+- **Tiefgarage unter der Wohnung** (seit 0.94.0): sechs Stellplätze für die eigenen Autos, Einfahrt mit Rolltor, Aufzug zu Straße und Wohnung
 - **Harlan Dustcrown** (seit 0.93.0): altes, langes Ami-Coupé einer erfundenen Marke mit V8, Weißwandreifen, viel Chrom, Vinyldach und echtem Rost. Mit $18.000 das günstigste Auto beim Händler und ab und zu im Verkehr, in mehreren verblichenen Farben. Gemütlich und schwammig: wankt in Kurven, nickt beim Bremsen und schwingt nach; Dreigang-Automatik, keine Launch Control. In der Werkstatt voll umbaubar, der Rost bleibt auch unter neuem Lack
 - **Frencini Astado und Astado GT** (seit 0.92.0): zwei schnelle, straffe Sport-SUV-Coupés der erfundenen Marke Frencini (Stier-Emblem, Schriftzug am Heck), dunkelgrün metallic mit Bronzefelgen und Carbon-Teilen. Beim Händler ($265.000 / $285.000) und ab und zu im Verkehr, dort mit wechselnden Felgen. Ab 100 km/h fährt am Heck ein Spoiler aus, unter 75 km/h wieder ein. **Sieben Felgen** in der Werkstatt: Gabelspeiche, Fünfstern, Turbine, Kreuzspeiche, Klinge, Aero, Vielspeiche. Der Stier in der Nabe bleibt beim Fahren immer aufrecht
 - Sechs eigene Sportwagen (frei erfundene Marken, jedes Modell mit eigener Karosserie und eigenen Erkennungsmerkmalen): Valtora Fiamma (Mittelmotor, S-Kanal in der Haube, runde Doppel-Rückleuchten), Ardenza Saetta (V12-Keil, Y-Leuchten, großer Flügel), Vossberg Sprint RS (Heckmotor, ovale Scheinwerfer, Leuchtband, Schwanenhals-Flügel), Ashcombe Apex R (Track-Hypercar, Tropfen-Kanzel, Glas in den Türen, Carbon-Flügel), Lamarque Orage (Hypercar, Hufeisen-Grill, Mittelgrat auf der Haube, Chrom-C-Linie, zweifarbig, fester Heckflügel), Ardenza Vulcano (Sport-SUV, hohe Front mit Trapez-Grill und Y-Scheinwerfern, abfallendes Dach mit Spoiler, kantige Radlauf-Verkleidungen). Gewölbte Hauben, spiegelnde Scheiben. Leistung, Höchstgeschwindigkeit und Fahrverhalten orientieren sich an echten Fahrzeugklassen; der Modellname erscheint beim Einsteigen
@@ -205,6 +206,11 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Tiefgarage (0.94.0)**:
+  - Neben dem Hauseingang der eigenen Wohnung führt eine kurze Rampe zu einem **Rolltor mit Ampel und Leuchtschild**. Für eigene Autos geht es auf und die Ampel wird grün, dann wird es schwarz und man steht zu Fuß in der Garage neben dem Auto. Für fremde Autos bleibt es zu
+  - **Sechs Stellplätze** mit den eigenen Autos (Lack, Umbauten und Schäden wie zuletzt). Einsteigen und Gas geben: Man steht mit dem Auto draußen vor der Einfahrt. War noch ein anderes eigenes Auto draußen, kommt es dafür in die Garage
+  - Bei mehr als sechs Autos legt man an der **Tafel neben dem Aufzug** fest, welche dort stehen
+  - Der **Aufzug** fragt jetzt, wohin: Straße, Tiefgarage oder Wohnung
 - **Harlan Dustcrown (0.93.0)**: rostiges V8-Coupé mit weichem Fahrwerk beim Händler und im Verkehr; Rost auf Blech und Chrom, eigene Federung mit Nachschwingen
 - **Frencini Astado (0.92.0)**: zwei neue Fahrzeuge (Astado und Astado GT) beim Händler, im Verkehr und am Straßenrand; sieben Felgen-Designs zum Wechseln in der Werkstatt; ausfahrender Heckspoiler; gelochte Bremsscheiben, feststehende Bremssättel, Nabenkappen mit immer aufrechtem Stier
 - **Ein Strand zum Verweilen (0.91.0)**:
@@ -833,6 +839,7 @@ js/city/houses.js   Häuser je Viertel: Baustile, Höhen, Eckhäuser, Hochhäuse
 js/city/lots.js, plots.js  Grundstücke entlang der Straßen, freigehaltene Plätze (Werkstatt, Waffenläden)
 js/city/bruecken.js Brüstungen der Flussbrücken mit Pfeilern, Anschluss der Ufergeländer
 js/city/einfahrt.js Einfahrten am Villenhügel: Fläche, Gelände, Randsteine, Mauern
+js/city/garageneinfahrt.js Einfahrt der Tiefgarage: Rampe, Tunnel, Rahmen, Schild, Bodenhöhe
 js/city/villas.js   Villenhügel: Grundstücke, Villen, Aussichtsplatz, Sternwarte
 js/city/sights.js, parks.js, coast.js  Besondere Orte, Parks und Strand
 js/city/stegplan.js, seebruecke.js  Seebrücke: Lageplan mit Höhen, Bau (Bohlen, Pfähle, Geländer, Bogen, Lichterketten)
@@ -980,6 +987,9 @@ js/carlook.js       Werkstatt-Optik am Modell: Zweifarb-Dach, Felgen-Stile, Spoi
 js/workshop.js      Werkstätten: Ablauf (Rolltor, Einfahrt, Blende, Halle, Ausfahrt), Kamera außen und um das Auto
 js/shopfronts.js    Werkstätten von außen: Fassaden, Schilder, Rolltor-Bilder, schlichter Raum hinter dem Tor
 js/halls.js         Werkstatt-Hallen: Aufbau in Schritten, Licht, Hebebühne, Umbau-Szene, Untertitel
+js/tiefgarage.js     Tiefgarage: Rolltor und Ampel, Hinein- und Hinausfahren, Stellplätze, Aufzug
+js/tiefgaragenraum.js Tiefgarage: Bau und Einrichtung des Raums, Licht
+js/wahltafel.js      Kleine Auswahltafel unten im Bild (Aufzug, Stellplätze)
 js/hallrooms.js     Die drei Hallen (Stadt, Flugplatz, Tankstelle): Raum, Lampen, Einrichtung
 js/hallprops.js     Werkstatt-Einrichtung als Bausteine (Werkzeugwand, Reifenregal, Motorständer, Kompressor …)
 js/mechanic.js      Mechaniker: Aussehen, Laufen, Winken, Arbeiten mit Schlagschrauber
