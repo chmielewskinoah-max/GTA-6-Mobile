@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { frenciniStoff, radGruppe } from './frencini.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 // Vorschaubilder der Automodelle für das Fahrzeug-Menü (Händler, Garage).
@@ -81,6 +82,7 @@ export class CarThumbs {
       trim: m.trim.clone(),
       lights: m.lights.clone(),
       wheel: m.wheel.clone(),
+      frencini: frenciniStoff(),
     };
     this.mats.lights.color.set(0xffffff);
     this.car = new THREE.Group();
@@ -97,9 +99,20 @@ export class CarThumbs {
   build(type) {
     const t = this.traffic.types[type];
     this.car.clear();
-    for (const part of PARTS) this.car.add(new THREE.Mesh(t.hi[part], this.mats[part]));
+    for (const part of PARTS) this.car.add(new THREE.Mesh(t.hi[part], this.mats[part === 'trim' && t.felgen ? 'frencini' : part]));
+    if (t.klappe) {
+      const k = new THREE.Mesh(t.klappe.geo, this.mats.paint);
+      k.position.set(0, t.klappe.y, t.klappe.z);
+      this.car.add(k);
+    }
     const e = new THREE.Euler();
-    t.wheels.forEach((wh) => {
+    t.wheels.forEach((wh, i) => {
+      if (t.felgen) {
+        const r = radGruppe(wh, i, t.serie, this.mats.frencini, 0.4, 0.32);
+        r.position.set(wh.x, wh.r, wh.z);
+        this.car.add(r);
+        return;
+      }
       const w = new THREE.Mesh(t.wheelHi, this.mats.wheel);
       e.set(0.4, wh.front ? 0.32 : 0, 0, 'YXZ');
       w.position.set(wh.x, wh.r, wh.z);

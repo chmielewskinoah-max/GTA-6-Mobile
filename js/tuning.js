@@ -89,6 +89,9 @@ export const RIMS = [
   { name: 'Y-Speichen', price: 6000, style: { type: 'y', spokes: 5 } },
   { name: 'Tiefbett', price: 7500, style: { type: 'double', spokes: 6, rim: 0.8, lip: '#e2e4e8' } },
 ];
+/** Felgen, die zu einem Modell passen (Frencini hat seine eigenen sieben). */
+export const rimsOf = (t) => t?.felgen || RIMS;
+const MAX_RIM = 6;
 export const RIM_COLORS = [
   { name: 'Silber', hex: '#c9ccd1' },
   { name: 'Schwarz', hex: '#1b1c1f' },
@@ -144,7 +147,7 @@ export function normUp(u) {
     armor: lvl(o.armor, 3),
     finish: FINISHES.some((f) => f.key === o.finish) ? o.finish : 'gloss',
     roof: hex(o.roof),
-    rims: lvl(o.rims, RIMS.length - 1),
+    rims: lvl(o.rims, MAX_RIM),
     rimColor: hex(o.rimColor),
     spoiler: lvl(o.spoiler, SPOILERS.length - 1),
     lower: lvl(o.lower, LOWERING.length - 1),

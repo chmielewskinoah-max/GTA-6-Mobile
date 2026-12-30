@@ -2,6 +2,7 @@ import { passCount } from './instpool.js';
 import * as THREE from 'three';
 import { imNebel } from './nebellicht.js';
 import { LICHT } from './nachtlicht.js';
+import { FrenciniRaeder, radDrehung, zufallsFelge, bewegeKlappe, klappenWinkel } from './frencini.js';
 import { buildCarTypes, carMaterials, driverGeometries, wheelLoGeometry, DRIVER_SCALE } from './cars.js';
 import { beamTexture, glowTexture } from './textures.js';
 import { mulberry32 } from './textures.js';
@@ -230,7 +231,13 @@ export class Traffic {
     this.frustum = new THREE.Frustum();
     this.projScreen = new THREE.Matrix4();
 
-    const pickType = () => (rand() * this.types.length) | 0;
+    // seltene Modelle (t.selten < 1) kommen im Verkehr und auf Parkplätzen entsprechend weniger oft vor
+    const summe = this.types.reduce((s, t) => s + (t.selten ?? 1), 0);
+    const pickType = () => {
+      let u = rand() * summe;
+      for (let i = 0; i < this.types.length; i++) if ((u -= this.types[i].selten ?? 1) < 0) return i;
+      return 0;
+    };
     // jede Marke hat ihre typischen Farben (die Signaturfarbe kommt doppelt so oft vor)
     const color = (type) => {
       const p = this.types[type].palette;
@@ -293,6 +300,8 @@ export class Traffic {
     }
     // Autos, die sich bewegen können (Verkehr + vom Spieler bewegte Parker)
     this.dynamic = [...this.cars, ...this.personal];
+    // Frencini: jedes Auto bekommt eine zufällige Felge (Privatfahrzeuge: Serie bzw. Werkstatt, setLook)
+    for (const c of [...this.parked, ...this.cars]) if (this.types[c.type].felgen) c.felge = c.personal ? this.types[c.type].serie : zufallsFelge();
     this.playerCar = null;
 
     // ---------- Instanced Meshes ----------
@@ -329,7 +338,8 @@ export class Traffic {
       // Vereinfachte Autos: Matrizen und Farben erst in eigenen Puffern sammeln (fester Platz pro Auto).
       // Vor dem Zeichnen kommen nur die Autos im Bild – dicht gepackt – in die Instanzen (cull()).
       // Alle Teile (Lack, Glas, Anbauteile, Leuchten) teilen sich dieselben Matrizen.
-      t.loMesh = PARTS.map((part) => mk(t.lo[part], mats[part], n, false, true));
+      const stoff = (part) => (part === 'trim' && t.felgen ? mats.frencini : mats[part]);
+      t.loMesh = PARTS.map((part) => mk(t.lo[part], stoff(part), n, false, true));
       for (const m of t.loMesh) {
         m.instanceMatrix = t.loMesh[0].instanceMatrix;
         m.count = 0;
@@ -345,9 +355,9 @@ export class Traffic {
       t.loCars = [];
       // Detaillierte Autos ebenso: zuerst die im Bild, dahinter die, von denen man nur den Schatten
       // sehen kann. Bild und Schatten zeichnen dann verschieden viele Instanzen (passCount).
-      t.hiMesh = PARTS.map((part) => passCount(mk(t.hi[part], mats[part], HI_CAP_MAX, part !== 'lights', true)));
+      t.hiMesh = PARTS.map((part) => passCount(mk(t.hi[part], stoff(part), HI_CAP_MAX, part !== 'lights', true)));
       for (const m of t.hiMesh) m.instanceMatrix = t.hiMesh[0].instanceMatrix;
-      t.hiWheels = passCount(mk(t.wheelHi, mats.wheel, HI_CAP_MAX * 4, true, true));
+      t.hiWheels = t.felgen ? null : passCount(mk(t.wheelHi, mats.wheel, HI_CAP_MAX * 4, true, true));
       // Instanzfarbe von Anfang an anlegen (sonst späteres Neukompilieren des Shaders)
       for (let i = 0; i < HI_CAP_MAX; i++) t.hiMesh[0].setColorAt(i, white);
       t.hiMesh[0].instanceColor.setUsage(THREE.DynamicDrawUsage);
@@ -355,6 +365,8 @@ export class Traffic {
       t.hiWheelStore = matrixStore(HI_CAP_MAX * 4);
       t.hiCars = [];
     });
+    const fz = this.types.filter((t) => t.felgen);
+    this.frencini = fz.length ? new FrenciniRaeder(fz, (geo, mat, n, schatten) => passCount(mk(geo, mat, n, schatten, true)), mats.frencini, mats.paint, HI_CAP_MAX) : null;
     this.wheels = mk(wheelLoGeometry(), mats.wheel, all.length * 4, false, true);
     this.wheels.count = 0;
     this.wheelStore = matrixStore(all.length * 4);
@@ -463,6 +475,9 @@ export class Traffic {
         this.recolor(c);
       }
     }
+    const F = this.types[c.type].felgen;
+    if (F) c.felge = (F[up?.rims || 0] || F[0]).nr;
+    c.klappeFest = !!up?.spoiler; // nachgerüsteter Spoiler: die Klappe darunter bleibt eingefahren
     this.damage.setLook(c, up);
     this.writeMatrices(c);
   }
@@ -487,6 +502,9 @@ export class Traffic {
     c.slip = 0;
     c.yawRate = 0;
     c.drift = 0;
+    c.klappe = 0;
+    c.klappeAuf = false;
+    if (this.types[c.type].felgen && !c.personal) c.felge = zufallsFelge();
   }
 
   /** 0 = kein Verkehr, 1 = maximal */
@@ -564,6 +582,17 @@ export class Traffic {
       const wheels = hi ? t.hiWheelStore : this.wheelStore;
       const wheelSlot = hi ? c.hiSlot * 4 : c.wheelSlot;
       (hi ? t.hiStore : t.loStore).setMatrixAt(slot, _mb);
+      if (hi && t.felgen) {
+        // Frencini: drehendes Rad, dazu Nabenkappe und Sattel nur mit Lenkeinschlag; Heckspoiler je nach Tempo
+        t.wheels.forEach((wh, i) => {
+          const k = slot * 4 + i;
+          t.radAus[k] = D && D.tire[i] === 2 ? 1 : 0;
+          const dreh = wh.front ? c.spin : c.spin + (c.spinR || 0);
+          _w.compose(_p.set(wh.x, wh.r, wh.z), radDrehung(_q, wh, dreh, c.steer, true), _s.set(wh.w, wh.r, wh.r)).premultiply(_m).toArray(t.radS, k * 16);
+          _w.compose(_p, radDrehung(_q, wh, 0, c.steer, false), _s).premultiply(_m).toArray(t.festS, k * 16);
+        });
+        _w.makeRotationX(klappenWinkel(t, c)).setPosition(0, t.klappe.y, t.klappe.z).premultiply(_mb).toArray(t.klappeS, slot * 16);
+      }
       // Räder: Geometrie hat Radius 1 und Breite 1 → pro Rad skalieren (vorne/hinten verschieden)
       t.wheels.forEach((wh, i) => {
         if (D && D.tire[i] === 2) { wheels.setMatrixAt(wheelSlot + i, HIDDEN); return; }
@@ -667,10 +696,11 @@ export class Traffic {
   cullHi(camera, F, H) {
     const cx = camera.position.x;
     const cz = camera.position.z;
+    this.frencini?.beginne();
     for (const t of this.types) {
       const list = t.hiCars;
       const im = t.hiMesh[0].instanceMatrix;
-      const wm = t.hiWheels.instanceMatrix;
+      const wm = t.hiWheels?.instanceMatrix;
       const ic = t.hiMesh[0].instanceColor;
       const S = t.hiStore;
       const W = t.hiWheelStore;
@@ -692,7 +722,8 @@ export class Traffic {
             const a = s * 16;
             for (let i = 0; i < 16; i++) im.array[k * 16 + i] = S.src[a + i];
             list[s].color.toArray(ic.array, k * 3);
-            for (let w = 0; w < 4; w++) {
+            if (!wm) this.frencini.dazu(t, list[s], s, pass);
+            else for (let w = 0; w < 4; w++) {
               const b = (k * 4 + w) * 16;
               const wa = (s * 4 + w) * 16;
               const off = W.hidden[s * 4 + w];
@@ -709,17 +740,21 @@ export class Traffic {
         m.nShadow = k;
         m.count = k;
       }
-      t.hiWheels.visible = k > 0;
-      t.hiWheels.nView = seen * 4;
-      t.hiWheels.nShadow = k * 4;
-      t.hiWheels.count = k * 4;
+      if (wm) {
+        t.hiWheels.visible = k > 0;
+        t.hiWheels.nView = seen * 4;
+        t.hiWheels.nShadow = k * 4;
+        t.hiWheels.count = k * 4;
+      }
       if (!k) continue;
       for (const [a, n] of [[im, k * 16], [wm, k * 64], [ic, k * 3]]) {
+        if (!a) continue;
         a.clearUpdateRanges();
         a.addUpdateRange(0, n);
         a.needsUpdate = true;
       }
     }
+    this.frencini?.packe();
   }
 
   /** Fahrer: nur in der Nähe und im Bild (hinter Glas, klein – weiter weg nicht zu erkennen). */
@@ -976,6 +1011,7 @@ export class Traffic {
     this.frustum.setFromProjectionMatrix(this.projScreen);
     const pp = player.position;
     if (this.highway) this.hwNear = this.highway.closest(pp.x, pp.z);
+    for (const c of this.dynamic) if (this.types[c.type].klappe && (c.active || c.parked) && bewegeKlappe(c, Math.abs(c.speed || 0) * ANZEIGE, dt)) this.writeMatrices(c);
     this.lodTimer -= dt;
     if (this.lodTimer <= 0) {
       this.lodTimer = LOD_STEP;

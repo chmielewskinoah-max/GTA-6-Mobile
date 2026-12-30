@@ -1358,6 +1358,16 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - Messung gegen 0.90.0 (Software-Renderer, Ultra): Strand 584/570 ms, Club 550/525, am Boden Richtung Seebrücke 611/560, Luft 513/520; Dreiecke +0 bis +6 %.
 - Leute am Strand kommen erst mit den neuen Passanten.
 
+## 0.92.0: Frencini Astado und Astado GT
+
+- Quelle `tools/auto/skarn.py` (`FORM=1` Astado, `FORM=2` Astado GT; `FORM=3` bleibt draußen). Neu bauen: `export.py karosserie|rad` je Karosserie/Felge (rund 30–60 s), dann `packen.py <ordner> <ziel>` und `gzip -9 -n` nach `modelle/frencini.ocm`. Runde Teile werden mit weniger Segmenten gebaut (`RUND`), nicht kleingerechnet, sonst eiern die Räder.
+- `js/frencini.js` lädt die Datei beim Start (Vorladen in `index.html`). Fehlt sie, startet das Spiel mit den übrigen Autos.
+- Felgen: `c.felge` ist die Nummer des Designs (0–6), `up.rims` der Platz in `t.felgen` (0 = Serie des Modells). Verkehr würfelt, eigene Autos nehmen `up.rims`.
+- Rad dreht, Nabenkappe und Bremssattel lenken nur mit (`radDrehung(..., rollt=false)`). Rechte Räder sind um 180° gedreht (nicht gespiegelt), der Stier steht dadurch auf beiden Seiten richtig herum.
+- Heckspoiler: `bewegeKlappe` in `traffic.update` nach Tacho-km/h (auf über 100, zu unter 75). Mit nachgerüstetem Spoiler (`c.klappeFest`) bleibt er unten.
+- Autotests ohne Einsteigen: vor `startDrive` immer `traffic.takeOver(c)`, sonst fehlt das Auto in `traffic.dynamic`.
+- Messung (Ultra, vier Autos im Bild): 178 Zeichenaufrufe statt 172 beim Vulcano, 750 000 statt 524 000 Dreiecke. Auf dem iPad noch nicht gemessen.
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

@@ -1,4 +1,4 @@
-# Eigenes Fahrzeug "Frencini Skarn" (erfunden): Sport-SUV mit Coupé-Dach, dunkelgrün metallic, bronzene Räder.
+# Eigenes Fahrzeug "Frencini Astado" / "Astado GT" (Marke und Name erfunden, Arbeitstitel war Skarn): Sport-SUV mit Coupé-Dach, dunkelgrün metallic, bronzene Räder.
 # Aufruf: python skarn.py <ausgabeordner> [samples] [ansichten]   (braucht das Paket bpy)
 # Umgebungsvariablen: FORM=1|2|3 (flaches Coupé, Coupé-SUV, SUV - vom Nutzer vorerst abgewählt), SPOILER=1 (Heckklappe ausgefahren)
 # Achsen: +x vorne, +y links, +z oben, Maße in Metern.

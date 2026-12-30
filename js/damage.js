@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { lookActive, lookKey, lowerDrop, rimStyle, roofMask, spoilerGeometry, neonGroup } from './carlook.js';
 import { wheelGeometry } from './cars.js';
+import { frenciniStoff, radFarbig, radDrehung, radGruppe, kappeZu, sattelZu, klappenWinkel } from './frencini.js';
 
 // Schadensmodell für Autos.
 //
@@ -271,8 +272,9 @@ function analyseType(t) {
   const lightOf = (cx, cz) => (cz > 0 ? (cx > 0 ? 0 : 1) : (cx > 0 ? 2 : 3));
 
   for (const kind of LAYERS) {
-    const src = t.hi[kind];
+    let src = t.hi[kind];
     if (!src) continue;
+    if (src.index) src = src.toNonIndexed(); // (geladene Modelle teilen sich Ecken)
     const g = kind === 'paint' || kind === 'trim' ? splitGeometry(src, planes) : src;
     info.geos[kind] = g;
     const pos = g.attributes.position.array;
@@ -414,7 +416,7 @@ class DamageVisual {
       if (!src.boundingSphere) src.computeBoundingSphere();
       geo.boundingSphere = src.boundingSphere.clone();
       geo.boundingSphere.radius += 0.6;
-      const mesh = new THREE.Mesh(geo, kind === 'paint' ? this.paintMat : kind === 'glass' ? this.glassMat : mgr.mats[kind]);
+      const mesh = new THREE.Mesh(geo, kind === 'paint' ? this.paintMat : kind === 'glass' ? this.glassMat : kind === 'trim' && t.felgen ? mgr.mats.frencini : mgr.mats[kind]);
       mesh.castShadow = kind === 'paint' || kind === 'trim';
       mesh.receiveShadow = kind !== 'lights';
       this.group.add(mesh);
@@ -423,14 +425,33 @@ class DamageVisual {
         disp: new Float32Array(n * 3), hide: new Uint8Array(n), info: this.info.layers[kind],
       };
     }
-    const wheelGeo = look && (look.rims || look.rimColor) ? mgr.rimGeo(t, look) : t.wheelHi;
+    const wheelGeo = t.felgen ? radFarbig(c.felge || 0, look?.rimColor) : look && (look.rims || look.rimColor) ? mgr.rimGeo(t, look) : t.wheelHi;
+    this.radMat = t.felgen ? mgr.mats.frencini : mgr.mats.wheel;
     this.wheels = t.wheels.map(() => {
-      const m = new THREE.Mesh(wheelGeo, mgr.mats.wheel);
+      const m = new THREE.Mesh(wheelGeo, this.radMat);
       m.castShadow = true;
       m.matrixAutoUpdate = false;
       this.wheelGroup.add(m);
       return m;
     });
+    // Frencini: Nabenkappe und Bremssattel drehen sich nicht mit; Heckspoiler als eigenes, bewegliches Teil
+    this.fest = [];
+    if (t.felgen) {
+      this.fest = t.wheels.map((wh, i) => [kappeZu(c.felge || 0), sattelZu(i)].map((geo) => {
+        const m = new THREE.Mesh(geo, this.radMat);
+        m.matrixAutoUpdate = false;
+        this.wheelGroup.add(m);
+        return m;
+      }));
+      const g = t.klappe.geo.clone();
+      const n = g.attributes.position.count;
+      g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+      for (let i = 0; i < n; i++) c.color.toArray(g.attributes.color.array, i * 3);
+      this.klappe = new THREE.Mesh(g, this.paintMat);
+      this.klappe.position.set(0, t.klappe.y, t.klappe.z);
+      this.klappe.receiveShadow = true;
+      this.group.add(this.klappe);
+    }
     this.pivots = [];
     // Spoiler (fährt mit der Karosserie) und Neon (unter dem Auto, ohne Seitenneigung)
     this.extra = [];
@@ -467,6 +488,7 @@ class DamageVisual {
   dispose() {
     this.mgr.scene.remove(this.group, this.wheelGroup);
     for (const m of this.extra) m.geometry.dispose();
+    this.klappe?.geometry.dispose();
     this.neon?.dispose();
     for (const L of Object.values(this.layers)) L.geo.dispose();
     for (const pv of this.pivots) if (pv) pv.traverse((o) => o.geometry?.dispose());
@@ -720,7 +742,8 @@ class DamageVisual {
       for (let i = 0; i < T.col.length; i++) T.col[i] = T.col0[i] * (1 - b * 0.85) + 0.02 * b;
       T.geo.attributes.color.needsUpdate = true;
     }
-    for (const m of this.wheels) m.material = b > 0.5 ? this.mgr.mats.wheelBurnt : this.mgr.mats.wheel;
+    for (const m of [...this.wheels, ...this.fest.flat()]) m.material = b > 0.5 ? this.mgr.mats.wheelBurnt : this.radMat;
+    if (this.klappe) this.klappe.material = b > 0.5 ? this.mgr.mats.wheelBurnt : this.paintMat;
     // lose, noch angehängte Teile verkohlen mit
     for (const pv of this.pivots) {
       if (!pv) continue;
@@ -762,9 +785,20 @@ class DamageVisual {
     t.wheels.forEach((wh, i) => {
       const m = this.wheels[i];
       const st = D.tire[i];
+      for (const f of this.fest[i] || []) f.visible = st !== 2;
       if (st === 2) { m.visible = false; return; }
       m.visible = true;
       const squash = st === 1 ? 0.84 : 1;
+      if (t.felgen) {
+        const spin = (c.spin + (wh.front ? 0 : c.spinR || 0)) * (st === 1 ? 0.97 : 1);
+        for (const [k, teil] of [m, ...this.fest[i]].entries()) {
+          teil.matrix.compose(_v.set(0, 0, 0), radDrehung(_q, wh, spin, c.steer, k === 0), _v2.set(wh.w, wh.r, wh.r));
+          if (squash !== 1) teil.matrix.premultiply(_m2.makeScale(1, squash, 1));
+          teil.matrix.premultiply(_m2.makeTranslation(wh.x, wh.r * squash, wh.z));
+          teil.matrixWorldNeedsUpdate = true;
+        }
+        return;
+      }
       _e.set((c.spin + (wh.front ? 0 : c.spinR || 0)) * (st === 1 ? 0.97 : 1), wh.front ? c.steer : 0, 0, 'YXZ');
       _q.setFromEuler(_e);
       m.matrix.compose(_v.set(0, 0, 0), _q, _v2.set(wh.w, wh.r, wh.r));
@@ -772,6 +806,10 @@ class DamageVisual {
       m.matrix.premultiply(_m2.makeTranslation(wh.x, wh.r * squash, wh.z));
       m.matrixWorldNeedsUpdate = true;
     });
+    if (this.klappe) {
+      this.klappe.visible = D.partState[P.trunk] === 0;
+      this.klappe.rotation.x = this.look?.spoiler ? 0 : klappenWinkel(t, c);
+    }
     // lose Teile pendeln
     for (let p = 1; p < this.pivots.length; p++) {
       const pv = this.pivots[p];
@@ -825,6 +863,7 @@ export class CarDamage {
       trim: darkBackfaces(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.25, side: THREE.DoubleSide }), 'dmg-trim'),
       glass: crackedGlass(new THREE.MeshStandardMaterial({ color: 0x7d90a0, roughness: 0.05, metalness: 1, transparent: true, opacity: 0.68, depthWrite: false })),
       lights: traffic.lightsMat,
+      frencini: frenciniStoff(true),
       wheel: wheelMat,
       wheelBurnt: new THREE.MeshStandardMaterial({ color: 0x161412, roughness: 0.9, metalness: 0.3 }),
     };
@@ -847,7 +886,7 @@ export class CarDamage {
     tri.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
     tri.setAttribute('color', new THREE.Float32BufferAttribute([1, 1, 1, 1, 1, 1, 1, 1, 1], 3));
     tri.setAttribute('aCrack', new THREE.Float32BufferAttribute([0, 0, 0], 1));
-    for (const k of ['paint', 'paintBurnt', 'trim', 'glass', 'wheelBurnt', 'paintPearl']) {
+    for (const k of ['paint', 'paintBurnt', 'trim', 'glass', 'wheelBurnt', 'paintPearl', 'frencini']) {
       const m = new THREE.Mesh(tri, this.mats[k]);
       m.frustumCulled = false;
       m.castShadow = k !== 'glass';
@@ -1148,10 +1187,10 @@ export class CarDamage {
       this.fx.dust(w.x, c.y || 0, w.z, 4, 0.6);
     } else if (st === 2) {
       // Rad rollt davon
-      const mesh = new THREE.Mesh(t.wheelHi, this.mats.wheel);
+      const mesh = t.felgen ? radGruppe(wh, i, c.felge || 0, this.mats.frencini) : new THREE.Mesh(t.wheelHi, this.mats.wheel);
       mesh.castShadow = true;
       const holder = new THREE.Group();
-      mesh.scale.set(wh.w, wh.r, wh.r);
+      if (!t.felgen) mesh.scale.set(wh.w, wh.r, wh.r);
       holder.add(mesh);
       const vel = this.velocity(c);
       const side = Math.sign(wh.x);

@@ -19,6 +19,8 @@ export const PRICES = {
   'Vossberg Sprint RS': 120000,
   'Ardenza Vulcano': 180000,
   'Valtora Fiamma': 240000,
+  'Frencini Astado': 265000,
+  'Frencini Astado GT': 285000,
   'Ashcombe Apex R': 320000,
   'Ardenza Saetta': 450000,
   'Lamarque Orage': 1250000,

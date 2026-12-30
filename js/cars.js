@@ -5,6 +5,7 @@ import {
   clean, box, rbox, cyl, at, beam, tint, plate, sideExtrude, ellipse, mirrorX,
   tab, Surface, vSamples, zSamples, Parts, surfaceMesh, cap, patchZ, patchV, patchEllipse, stripe,
 } from './carkit.js';
+import { frenciniTypen, frenciniStoff } from './frencini.js';
 
 // Sechs eigene Sportwagen. Jedes Modell hat seine eigene Karosserieform (Querschnitte entlang z),
 // eigene Kabine, Lichter, Lufteinlässe, Flügel und Felgen. Gebaut wird jedes Modell zweimal:
@@ -1066,7 +1067,7 @@ export function driverGeometries() {
 }
 
 export function buildCarTypes() {
-  return MODELS.map((d) => buildType(d));
+  return [...MODELS.map((d) => buildType(d)), ...frenciniTypen()];
 }
 
 export function carMaterials() {
@@ -1078,6 +1079,8 @@ export function carMaterials() {
     wheel: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.45 }),
     // Scheinwerfer / Rücklichter: unbeleuchtet, Helligkeit steuert der Tag-Nacht-Zyklus
     lights: new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xcccccc }),
+    // Frencini: Anbauteile und Räder (Carbon, Klavierlack, Metall – je nach Eckenfarbe)
+    frencini: frenciniStoff(),
   };
 }
 
