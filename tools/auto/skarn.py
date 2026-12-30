@@ -630,7 +630,7 @@ def rad(x, s):
     NR, ND = (0.0840, 0.0820) if FELGE == 6 else (0.0740, 0.0780)
     dreh(c, a, [(-0.02,NR-0.004),(ND-0.022,NR-0.002),(ND-0.010,NR),(ND-0.003,NR-0.0010),(ND,NR-0.0035),(ND+0.0006,NR-0.0070),(ND,NR-0.0100),(ND-0.0035,NR-0.0115)], BRONZE, 80, 'nabenkappe')
     dreh(c, a, [(ND-0.0050,NR-0.0105),(ND-0.0032,NR-0.0125),(ND-0.0026,NR-0.0200),(ND-0.0018,NR*0.45),(ND-0.0014,0.0)], KLAVIER, 80, 'nabenspiegel')
-    stier(ort(0, 0, ND-0.0020), a, (NR-0.0125)*2*0.77/360, 0, 0.55)
+    stier(ort(0, 0, ND-0.0020), a, (NR-0.0125)*2*0.60/360, 0, 0.55)
     # Radhaus
     n = 26; E = []; F = []                              # Reifen 20 % breiter als im ersten Entwurf (0,34 m)
     for i in range(n+1):
