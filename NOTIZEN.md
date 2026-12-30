@@ -1393,6 +1393,10 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - Ruckler: ein Bild > 120 ms oder 0,5 s unter 65 % der Ziel-Bildrate. „Spielcode“ ist die Zeit im eigenen Bild; der Rest bis zum längsten Bild ist Warten auf Grafikchip, Browser oder Nachladen außerhalb
 - Abschnitte über `protokoll.marke(name)` in `frame()`
 
+## Sportwagen: fünf Entwürfe (noch nicht im Spiel)
+
+- `tools/auto/sportentwurf.py <ausgabe> <1-5>`: 1 Keil, 2 Gran Turismo, 3 Hypercar, 4 Retro, 5 Rennstrecke. Grobe Formstudien, ein Entwurf wird nach Wahl des Nutzers ausgearbeitet (Detailgrad wie Frencini Astado / Harlan Dustcrown)
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.
