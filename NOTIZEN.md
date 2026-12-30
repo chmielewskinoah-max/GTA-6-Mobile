@@ -1315,6 +1315,14 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - Leiter an den Stützen ist nur Aussehen, sie ist nicht bei `world.ladders` angemeldet (Wunsch des Nutzers).
 - Gemessen an der Talstation: 160 statt 153 Zeichenaufrufe, etwa 5 % mehr Dreiecke, Rechenzeit gleich. Auf dem iPad noch nicht gemessen.
 
+## 0.88.1: Computer in der Wohnung, Möbelhöhen
+
+- **Maße in der Wohnung**: Die Figur ist 1,93 m groß. Richtwerte: Sitzfläche Stuhl 0,54, Esstisch 0,86, Schreibtisch 0,845, Arbeitsplatte 1,0, Insel 1,0, Barhocker 0,77, Waschtisch 0,94.
+- **Flimmern** entstand durch Flächen in derselben Ebene (Aufzugrahmen/Wand, Leuchtkörper/Gehäuse). Rahmen immer ein paar Zentimeter vor die Wand setzen.
+- **Computer** = `Phone` mit `pc = true` (`phone.open('home', null, true)`): gleiche Ansichten, nur anderes Aussehen (`#phone.pc` in `css/phone.css`), Leiste `.pc-bar`, Nachrichten als Liste und Verlauf nebeneinander. Neue Apps in `APPS` erscheinen auf beiden. Später: Internetseiten zum Kaufen nur am Computer (dann `APPS` um ein Feld „nur pc“ erweitern).
+- **Sitzplatz** `art: 'pc'` in `wohnen.js`; der Stuhl ist beweglich (`rolle(k)`), sein fester Körper bleibt an der leeren Stelle (`STUHL_Z`).
+- **Eingang**: Der Gehweg fällt vor dem Haus um etwa 8 %. `buildEntrance` bekommt deshalb die Geländehöhe (`hoehe`).
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

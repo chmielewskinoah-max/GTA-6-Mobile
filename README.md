@@ -203,6 +203,12 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Computer in der Wohnung (0.88.1)**:
+  - **An den Schreibtisch setzen**: Der Bürostuhl dreht und rollt mit, eine Hand liegt auf der Tastatur, eine auf der Maus. Dann geht der Computer an: Schreibtisch mit Symbolen, Fenster und Leiste, mit denselben Apps wie am Handy. Über den Aus-Knopf unten rechts verlässt du ihn, mit **COMPUTER** geht er wieder an, mit **Aufstehen** stehst du auf
+  - **Möbel passen zur Figur**: Esstisch und Stühle höher und größer, ebenso Kücheninsel mit Hockern, Arbeitsplatte, Hängeschränke, Schreibtisch, Waschtisch, Konsole, Garderobe und Teleskop
+  - **Nicht mehr in Möbel laufen**: Stühle am Esstisch und die offenen Zimmertüren sind jetzt fest
+  - **Grafikfehler behoben**: Rahmen am Aufzug, die beiden Wandleuchten am Hauseingang; die Klingeltafel sitzt frei an der Wand
+  - **Hauseingang am Hang**: ebene Schwelle vor der Tür, der rote Läufer folgt dem Gehweg, Kübel und Stützen reichen bis zum Boden
 - **Gondelbahn überarbeitet (0.88.0)**:
   - **Neue Gondeln**: hell mit dunklem Fensterband und roter Linie wie die Stationen, runde Ecken, gepolsterte Bänke, Lichtleisten, Skihalter an den Türen. In den Stationen halten sie mehr Abstand zueinander
   - **Neue Stützen** (Gondel- und Sesselbahn): Betonsockel mit Schrauben, kräftiger Mast, geschlossener Querträger, Wartungsstege neben den Rollen statt der Querrinne im Weg der Gondeln. An einer Seite eine Wartungsleiter mit Schutzkorb (nur zum Ansehen)
@@ -915,7 +921,7 @@ js/stegleben.js     Leben auf der Seebrücke: Buden, Café, Riesenrad, Angler, S
 js/fahrgaeste.js    Fahrgäste in den Gondeln (feste Haltungen, je Haltung ein Zeichenaufruf)
 js/essen.js         Etwas nehmen, essen und trinken: Ablauf und Handhaltung
 js/speisen.js       Die Speisen und Getränke als Modelle, Bissen für Bissen
-js/wohnen.js        Wohnung: Kühlschrank, Kaffeemaschine, Sofa, Sessel, Klavier
+js/wohnen.js        Wohnung: Kühlschrank, Kaffeemaschine, Sofa, Sessel, Klavier, Computerplatz
 js/lied.js          Eigenes Klavierstück
 js/drehkran.js      Türen und Fahrerstuhl des alten Drehkrans
 js/fernrohr.js      Durch die Fernrohre schauen: Blick, Zoom, runder Ausschnitt
@@ -928,7 +934,7 @@ js/nebellicht.js    Licht im Dunst: Lichtflecke und Leuchtpunkte werden im Nebel
 js/places.js        Ortsnamen zu Koordinaten (für Statistik, Nachrichten und Fotos)
 js/stats.js         Statistik, Ereignisse (Sprung, Raserei, Drift …) und Erfolge
 js/messages.js      Kontakte und Nachrichten (für Missionen), Zeilen für den Fernseher
-js/phone.js         Handy: Startbildschirm, Apps, Einblendungen, Fotospeicher
+js/phone.js         Handy und Computer („pc“): Startbildschirm, Apps, Einblendungen, Fotospeicher
 js/photo.js         Fotomodus: freie Kamera, Filter, Rahmen, Haltungen, Aufnahme
 js/festive.js       Schmuck im Advent, Marktstände, Feuerwerk an Silvester
 js/airtraffic.js    Linienflugzeug (Landung, Rollen, Start) und Kondensstreifen

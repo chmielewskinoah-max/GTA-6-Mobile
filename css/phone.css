@@ -65,10 +65,10 @@ body.in-shop #btn-phone, body.in-shop #phone-note { display: none !important; }
   font: 500 14px/1.35 system-ui, -apple-system, sans-serif;
   background-size: cover; background-position: center;
 }
-.ph-screen.home[data-sky="night"] { background-image: radial-gradient(circle at 72% 16%, rgba(255,255,255,.35) 0 1.5px, transparent 2.5px), radial-gradient(circle at 24% 28%, rgba(255,255,255,.3) 0 1px, transparent 2px), radial-gradient(circle at 48% 9%, rgba(255,255,255,.3) 0 1px, transparent 2px), linear-gradient(#0b1030, #2b1e52 60%, #4b2a5e); }
-.ph-screen.home[data-sky="dawn"] { background-image: linear-gradient(#34457a, #d9826b 62%, #ffcf8e); }
-.ph-screen.home[data-sky="day"] { background-image: linear-gradient(#2c74b8, #6db3dd 60%, #d5e8ec); }
-.ph-screen.home[data-sky="dusk"] { background-image: linear-gradient(#2a2458, #b1476e 55%, #ff9f5e); }
+.ph-screen.wall[data-sky="night"] { background-image: radial-gradient(circle at 72% 16%, rgba(255,255,255,.35) 0 1.5px, transparent 2.5px), radial-gradient(circle at 24% 28%, rgba(255,255,255,.3) 0 1px, transparent 2px), radial-gradient(circle at 48% 9%, rgba(255,255,255,.3) 0 1px, transparent 2px), linear-gradient(#0b1030, #2b1e52 60%, #4b2a5e); }
+.ph-screen.wall[data-sky="dawn"] { background-image: linear-gradient(#34457a, #d9826b 62%, #ffcf8e); }
+.ph-screen.wall[data-sky="day"] { background-image: linear-gradient(#2c74b8, #6db3dd 60%, #d5e8ec); }
+.ph-screen.wall[data-sky="dusk"] { background-image: linear-gradient(#2a2458, #b1476e 55%, #ff9f5e); }
 .ph-status { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 9px 22px 4px; font-size: 13px; }
 .ph-status b { font-weight: 700; font-variant-numeric: tabular-nums; }
 .ph-net { display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; opacity: .92; }
@@ -204,6 +204,79 @@ body.in-shop #btn-phone, body.in-shop #phone-note { display: none !important; }
 }
 @media (min-width: 700px) and (min-height: 700px) { .ph-body { width: 400px; height: 760px; } }
 
+/* ---------- Computer in der Wohnung: dieselben Apps auf einem breiten Bildschirm (phone.js „pc“) ---------- */
+.pc-bar, .pc-x { display: none; }
+#phone.pc { background: rgba(6, 8, 12, .62); }
+#phone.pc .ph-body { width: min(1240px, 100%); height: min(800px, 100%); padding: 10px 10px 16px; border-radius: 16px; background: linear-gradient(#26292f, #0f1114 30%, #191b20); }
+#phone.pc .ph-screen { border-radius: 7px; }
+#phone.pc .ph-status, #phone.pc .ph-home { display: none; }
+#phone.pc .pc-bar { flex: none; order: 9; display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 12px; background: rgba(12, 17, 26, .84); border-top: 1px solid rgba(255,255,255,.1); }
+.pc-start { display: grid; grid-template-columns: 9px 9px; gap: 3px; padding: 9px 10px; border: 0; border-radius: 9px; background: none; }
+.pc-start i { width: 9px; height: 9px; border-radius: 2px; background: #6fb1ff; }
+.pc-run { flex: 1; min-width: 0; display: flex; justify-content: center; gap: 5px; overflow-x: auto; scrollbar-width: none; }
+.pc-run::-webkit-scrollbar { display: none; }
+.pc-run button { flex: none; position: relative; padding: 5px; border: 0; border-radius: 10px; background: none; }
+.pc-run span { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 9px; font-size: 17px; background: linear-gradient(160deg, rgba(255,255,255,.28), rgba(255,255,255,0) 55%), var(--c); }
+.pc-run .on { background: rgba(255,255,255,.14); }
+.pc-run .on::after { content: ''; position: absolute; left: 13px; right: 13px; bottom: 1px; height: 3px; border-radius: 2px; background: #6fb1ff; }
+.pc-bar time { text-align: right; font-size: 11px; line-height: 1.3; opacity: .92; font-variant-numeric: tabular-nums; }
+.pc-bar time b { display: block; font-size: 13.5px; }
+.pc-off { display: flex; padding: 9px; border: 0; border-radius: 9px; background: none; }
+.pc-bar button:active, .pc-x:active { background: rgba(255,255,255,.2); }
+/* Schreibtisch: Symbole links in Spalten, Uhr rechts */
+#phone.pc .ph-screen.home .ph-view { display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: flex-start; gap: 20px; padding: 22px 26px; }
+#phone.pc .ph-hero { flex: none; padding: 4px 0 0; text-align: right; }
+#phone.pc .ph-big { font-size: clamp(44px, 9vh, 76px); }
+#phone.pc .ph-apps { display: grid; grid-template: repeat(4, auto) / none; grid-auto-flow: column; grid-auto-columns: 104px; gap: clamp(10px, 2.4vh, 24px) 6px; }
+/* Fenster */
+#phone.pc .ph-head:not(.hidden) { margin: 16px auto 0; width: min(1010px, calc(100% - 48px)); padding: 6px 8px 6px 14px; border-radius: 12px 12px 0 0; background: #222834; font-size: 15px; }
+#phone.pc .ph-head > span { flex: 1; }
+#phone.pc .ph-back { display: none; }
+#phone.pc .ph-screen[data-view="pic"] .ph-back { display: block; }
+#phone.pc .pc-x { display: block; width: 40px; height: 32px; border: 0; border-radius: 8px; background: none; font: 600 15px system-ui, -apple-system, sans-serif; }
+#phone.pc .ph-screen:not(.home) .ph-view { margin: 0 auto 16px; width: min(1010px, calc(100% - 48px)); padding: 18px 24px 24px; border-radius: 0 0 12px 12px; background: #141821; box-shadow: 0 22px 50px rgba(0,0,0,.45); }
+#phone.pc .ph-screen[data-view="thread"] .ph-view { padding: 0; overflow: hidden; }
+.pc-mail { display: grid; grid-template-columns: minmax(190px, 34%) 1fr; height: 100%; }
+.pc-mail > div { min-height: 0; overflow-y: auto; padding: 10px 16px 20px; touch-action: pan-y; scrollbar-width: none; }
+.pc-mail > div::-webkit-scrollbar { display: none; }
+.pc-mail > div:first-child { background: rgba(255,255,255,.035); border-right: 1px solid rgba(255,255,255,.08); }
+.pc-mail .ph-list button { border-radius: 10px; padding: 10px 8px; }
+.pc-mail .ph-list .on { background: rgba(111, 177, 255, .2); }
+.pc-mail .ph-msg { max-width: 70%; }
+#phone.pc .ph-stats { columns: 2; column-gap: 40px; }
+#phone.pc .ph-stats > div { break-inside: avoid; }
+#phone.pc .ph-stats h4 { break-after: avoid; }
+#phone.pc .ph-awards { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 8px; }
+#phone.pc .ph-awards > div { margin: 0; }
+#phone.pc .ph-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+#phone.pc .ph-pic { display: grid; grid-template-columns: 2fr 1fr; align-items: start; gap: 18px; }
+#phone.pc .ph-pic img { grid-row: 1 / 4; max-height: 60vh; }
+#phone.pc .ph-pic .ph-seg { flex-direction: column; }
+@media (max-height: 560px) {
+  #phone.pc { padding-top: max(4px, env(safe-area-inset-top)); padding-bottom: max(4px, env(safe-area-inset-bottom)); }
+  #phone.pc .ph-body { padding: 6px 6px 8px; border-radius: 12px; }
+  #phone.pc .pc-bar { height: 42px; }
+  .pc-run button { padding: 3px; } .pc-run span { width: 29px; height: 29px; font-size: 15px; }
+  #phone.pc .ph-screen.home .ph-view { padding: 12px 18px; }
+  #phone.pc .ph-apps { grid-template-rows: repeat(3, auto); grid-auto-columns: 82px; }
+  #phone.pc .ph-apps span { width: 46px; height: 46px; font-size: 24px; border-radius: 13px; }
+  #phone.pc .ph-head:not(.hidden) { margin-top: 6px; padding: 2px 6px 2px 12px; }
+  #phone.pc .ph-screen:not(.home) .ph-view { margin-bottom: 6px; padding: 12px 16px; }
+}
+@media (orientation: portrait) {
+  #phone.pc .ph-body { height: min(74%, 900px); }
+  #phone.pc .pc-run { justify-content: flex-start; }
+}
+@media (max-width: 560px) {
+  #phone.pc .ph-screen.home .ph-view { flex-direction: column; align-items: center; justify-content: flex-start; }
+  #phone.pc .ph-hero { text-align: center; }
+  #phone.pc .ph-apps { grid-template: none / repeat(4, 1fr); grid-auto-flow: row; width: 100%; }
+  #phone.pc .ph-stats { columns: 1; }
+  .pc-mail { grid-template-columns: 128px 1fr; }
+  .pc-mail > div { padding: 8px 8px 16px; }
+  .pc-mail .ph-list small, .pc-mail .ph-list em { display: none; }
+}
+
 /* ---------- App „Charakter“: links bzw. oben steht die Figur (charstudio.js) ---------- */
 body.char-studio > *:not(#game):not(#phone):not(#menu) { visibility: hidden !important; }
 body.char-studio #phone { justify-content: flex-end; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; touch-action: none; cursor: grab; }
@@ -262,6 +335,14 @@ body.char-studio .ph-body { cursor: default; }
   .ch-foot { padding: 5px 12px 17px; }
   .ch-foot button { flex-direction: row; justify-content: center; gap: 5px; }
 }
+
+/* „Charakter“ am Computer: Fenster am Rand, damit man die Figur sieht */
+body.char-studio #phone.pc { background: none; }
+body.char-studio #phone.pc .pc-bar { display: none; }
+body.char-studio #phone.pc .ph-head { margin: 0; width: 100%; border-radius: 0; }
+body.char-studio #phone.pc .ph-screen .ph-view { margin: 0; width: 100%; padding: 0; border-radius: 0; box-shadow: none; }
+@media (min-width: 561px) and (orientation: landscape) { body.char-studio #phone.pc .ph-body { width: min(420px, 50vw); height: min(760px, 100%); } }
+@media (orientation: portrait) { body.char-studio #phone.pc .ph-body { height: 55%; } }
 
 /* ---------- Fotomodus ---------- */
 body.photo > *:not(#game):not(#photo):not(#menu) { visibility: hidden !important; }

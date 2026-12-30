@@ -7,6 +7,8 @@ import { CharApp } from './charapp.js';
 // Handy: Knopf oben rechts (Taste H), Startbildschirm mit Apps, Nachrichten mit Antworten,
 // Statistik, Erfolge, Wetter, Kalender, Fotos. Solange es offen ist, pausiert das Spiel. Während des
 // Spiels gibt es nur eine kleine Einblendung oben (antippen öffnet den Verlauf).
+// Am Schreibtisch in der Wohnung (wohnen.js) läuft dasselbe als Computer („pc“): breiter Bildschirm mit
+// Symbolen, Fenstern und Leiste; später kommen dort Internetseiten zum Einkaufen dazu.
 
 const PHOTOS = 'opencity.photos.v1';
 const MAX_PHOTOS = 12;
@@ -93,8 +95,9 @@ export class Phone {
     el.setAttribute('aria-label', 'Handy');
     el.innerHTML = `<div class="ph-body"><div class="ph-screen">
       <div class="ph-status"><b></b><span class="ph-net"></span></div>
-      <div class="ph-head"><button class="ph-back" aria-label="Zurück">‹</button><span></span></div>
+      <div class="ph-head"><button class="ph-back" aria-label="Zurück">‹</button><span></span><button class="pc-x" data-pc="home" aria-label="Fenster schließen">✕</button></div>
       <div class="ph-view"></div>
+      <div class="pc-bar"><button class="pc-start" data-pc="home" aria-label="Schreibtisch"><i></i><i></i><i></i><i></i></button><div class="pc-run">${APPS.map(([id, name, icon, col]) => `<button data-pc="${id}" aria-label="${name}" title="${name}"><span style="--c:${col}">${icon}</span></button>`).join('')}</div><time></time><button class="pc-off" data-pc="aus" aria-label="Computer verlassen"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v8M6.6 6.6a8 8 0 1 0 10.8 0"/></svg></button></div>
       <button class="ph-home" aria-label="Zum Startbildschirm"><i></i></button>
     </div></div>`;
     document.body.append(el);
@@ -106,8 +109,17 @@ export class Phone {
     this.viewEl = q('.ph-view');
     q('.ph-back').addEventListener('click', () => this.back());
     q('.ph-home').addEventListener('click', () => { if (this.view === 'home') this.close(); else this.show('home'); });
-    el.addEventListener('pointerdown', (e) => { if (e.target === el && this.view !== 'char') this.close(); }); // (bei „Charakter“ dreht man dort die Figur)
+    el.addEventListener('pointerdown', (e) => { if (e.target === el && this.view !== 'char' && !this.pc) this.close(); }); // (bei „Charakter“ dreht man dort die Figur)
     this.viewEl.addEventListener('click', (e) => this.onClick(e));
+    this.timeEl = q('.pc-bar time');
+    q('.ph-screen').addEventListener('click', (e) => {
+      const v = e.target.closest('[data-pc]')?.dataset.pc;
+      if (!v) return;
+      this.sound.play('tap');
+      if (v === 'aus') this.close();
+      else if (v === 'home') this.show('home');
+      else this.app(v);
+    });
     this.char = new CharApp({ studio: this.studio, player: this.player, phoneEl: el, body: q('.ph-body'), view: this.viewEl });
 
     this.btn = document.getElementById('btn-phone');
@@ -181,9 +193,13 @@ export class Phone {
 
   // ---------------------------------------------------------------- Öffnen, Ansichten
 
-  open(view = 'home', arg = null) {
+  /** pc: am Computer in der Wohnung statt auf dem Handy */
+  open(view = 'home', arg = null, pc = false) {
     if (this.isOpen || !this.canOpen()) return;
     this.isOpen = true;
+    this.pc = pc;
+    this.el.classList.toggle('pc', pc);
+    this.el.setAttribute('aria-label', pc ? 'Computer' : 'Handy');
     this.onOpen?.();
     this.el.classList.remove('hidden');
     this.hideNote();
@@ -211,7 +227,7 @@ export class Phone {
 
   back() {
     if (this.view === 'home') this.close();
-    else this.show(this.view === 'thread' ? 'msgs' : this.view === 'pic' ? 'photos' : 'home');
+    else this.show(this.view === 'thread' && !this.pc ? 'msgs' : this.view === 'pic' ? 'photos' : 'home');
   }
 
   key(code) {
@@ -219,8 +235,14 @@ export class Phone {
     else if (code === 'Escape' || code === 'Backspace') this.back();
   }
 
+  /** Eine App vom Startbildschirm oder aus der Leiste */
+  app(v) {
+    if (v === 'camera') { this.close(); this.photo.open(); } else if (v === 'map') { this.close(); this.openMap(); } else if (v === 'cars') { this.close(); this.openCars(); } else this.show(v);
+  }
+
   show(view, arg = null) {
     this.stopTimers();
+    if (this.pc && view === 'msgs') { const T = this.messages.threads(); if (T.length) { view = 'thread'; arg = T[0].from; } } // breiter Bildschirm: Liste und Verlauf nebeneinander
     this.view = view;
     this.arg = arg;
     const D = this.dayNight;
@@ -231,17 +253,30 @@ export class Phone {
     const bars = this.player.position.x < -2300 ? 1 : this.player.position.x < -1500 ? 3 : 4;
     this.netEl.innerHTML = `<span class="ph-bars">${[1, 2, 3, 4].map((i) => `<i class="${i <= bars ? 'on' : ''}"></i>`).join('')}</span><span class="ph-bat${bat < 20 ? ' low' : ''}"><i style="width:${bat}%"></i></span>${bat} %`;
     this.head.classList.toggle('hidden', view === 'home');
-    this.head.lastElementChild.innerHTML = view === 'thread' ? `<em style="background:${CONTACTS[arg].color}">${CONTACTS[arg].icon}</em>${esc(CONTACTS[arg].name)}` : view === 'pic' ? 'Fotos' : TITLES[view] || '';
+    this.head.children[1].innerHTML = view === 'thread' ? `<em style="background:${CONTACTS[arg].color}">${CONTACTS[arg].icon}</em>${esc(CONTACTS[arg].name)}` : view === 'pic' ? 'Fotos' : TITLES[view] || '';
     this.screen.dataset.view = view;
     this.screen.classList.toggle('home', view === 'home');
+    const wand = view === 'home' || this.pc; // Hintergrundbild zu sehen
+    this.screen.classList.toggle('wall', wand);
     const wall = this.photos.find((p) => p.id === this.wall);
-    this.screen.style.backgroundImage = view === 'home' && wall ? `linear-gradient(rgba(0,0,0,.18), rgba(0,0,0,.4)), url(${wall.src})` : '';
+    this.screen.style.backgroundImage = wand && wall ? `linear-gradient(rgba(0,0,0,.18), rgba(0,0,0,.4)), url(${wall.src})` : '';
     this.screen.dataset.sky = D.hour < 6 || D.hour >= 21 ? 'night' : D.hour < 9 ? 'dawn' : D.hour < 17.5 ? 'day' : 'dusk';
-    this.viewEl.innerHTML = this[`v_${view}`](arg);
-    this.viewEl.scrollTop = view === 'thread' ? this.viewEl.scrollHeight : 0;
+    const seite = this[`v_${view}`](arg);
+    this.viewEl.innerHTML = this.pc && view === 'thread' ? `<div class="pc-mail"><div>${this.v_msgs()}</div><div>${seite}</div></div>` : seite;
+    this.viewEl.scrollTop = 0;
+    if (view === 'thread') this.runter();
+    if (this.pc) {
+      const an = view === 'thread' ? 'msgs' : view === 'pic' ? 'photos' : view;
+      for (const b of this.el.querySelectorAll('.pc-run button')) b.classList.toggle('on', b.dataset.pc === an);
+      this.viewEl.querySelector(`.ph-list [data-v="${arg}"]`)?.classList.add('on');
+      this.timeEl.innerHTML = `<b>${D.clock}</b>${new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })}`;
+    }
     if (view === 'char') this.char.open();
     else this.char.close();
   }
+
+  /** Nachrichtenverlauf ans Ende rollen */
+  runter() { const e = this.viewEl.querySelector('.pc-mail > :last-child') || this.viewEl; e.scrollTop = e.scrollHeight; }
 
   onClick(e) {
     const b = e.target.closest('[data-do]');
@@ -249,9 +284,7 @@ export class Phone {
     this.sound.play('tap');
     const v = b.dataset.v;
     switch (b.dataset.do) {
-      case 'app':
-        if (v === 'camera') { this.close(); this.photo.open(); } else if (v === 'map') { this.close(); this.openMap(); } else if (v === 'cars') { this.close(); this.openCars(); } else this.show(v);
-        break;
+      case 'app': this.app(v); break;
       case 'thread': this.show('thread', v); break;
       case 'reply': this.reply(Number(b.dataset.n), Number(v)); break;
       case 'go': {
@@ -320,7 +353,7 @@ export class Phone {
     this.pending = { from, text: answer };
     this.timers.push(setTimeout(() => {
       const c = this.viewEl.querySelector('.ph-chat');
-      if (c) { c.insertAdjacentHTML('beforeend', '<div class="ph-msg typing"><i></i><i></i><i></i></div>'); this.viewEl.scrollTop = this.viewEl.scrollHeight; }
+      if (c) { c.insertAdjacentHTML('beforeend', '<div class="ph-msg typing"><i></i><i></i><i></i></div>'); this.runter(); }
     }, 450));
     this.timers.push(setTimeout(() => { this.show('thread', from); this.sound.play('message'); }, 1500 + answer.length * 14)); // show() stellt die wartende Antwort zu
   }

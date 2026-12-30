@@ -6,7 +6,7 @@ import { handLage } from './essen.js';
 import { LIED, TAKT } from './lied.js';
 
 // Bewegliches und Benutzbares in der Wohnung (js/apartment.js): Kühlschrank mit zwei Türen, Kaffeemaschine, Sofa und
-// Sessel zum Hinsetzen, Flügel mit echten Tasten.
+// Sessel zum Hinsetzen, Flügel mit echten Tasten, Computerplatz mit Drehstuhl.
 //
 // Zahlen in Raumkoordinaten der Wohnung (x nach Osten, z nach Süden, y über dem Boden).
 
@@ -22,7 +22,7 @@ const rohr = (r0, r1, h, c, x, y, z, seg = 14) => paint(new THREE.CylinderGeomet
 const KS = { x: -2.45, z0: 5.265, b: 0.86, y0: 0.02, y1: 2.07 }; // Kühlschrank: Mitte, Vorderkante des Schranks
 const TUER = 0.055; const FACH = { x: -2.5, y: 1.23, z: 5.44 };  // hier steht, was man herausnimmt
 const VORRAT = [['pizza', 'Kalte Pizza von gestern'], ['saft', 'Orangensaft'], ['sandwich', 'Sandwich'], ['joghurt', 'Joghurt mit Beeren']];
-const KAFFEE = { x: -3.7, y: 0.983, z: 5.47, knopf: V(-3.62, 1.262, 5.455) };
+const KAFFEE = { x: -3.7, y: 1.063, z: 5.47, knopf: V(-3.62, 1.342, 5.455) };
 
 export class Kueche {
   /** M = Materialien des Raums, gruppe = Gruppe an der Raumecke, essen = js/essen.js */
@@ -44,7 +44,7 @@ export class Kueche {
     this.ware = new THREE.Mesh(new THREE.BufferGeometry(), essen.mat); this.ware.position.set(FACH.x, FACH.y, FACH.z); gruppe.add(this.ware);
     // Kaffeemaschine: Tasse und Strahl
     this.tasse = new THREE.Mesh(essen.geo('espresso', 3, this.stufe('espresso')), essen.mat); this.tasse.position.set(KAFFEE.x, KAFFEE.y, KAFFEE.z); gruppe.add(this.tasse);
-    this.strahl = zu([-1, 1].map((s) => rohr(0.0025, 0.002, 0.15, '#4a2712', KAFFEE.x + s * 0.011, 1.065, KAFFEE.z, 6)), essen.mat, gruppe); this.strahl.visible = false; this.stelle();
+    this.strahl = zu([-1, 1].map((s) => rohr(0.0025, 0.002, 0.15, '#4a2712', KAFFEE.x + s * 0.011, 1.145, KAFFEE.z, 6)), essen.mat, gruppe); this.strahl.visible = false; this.stelle();
   }
 
   stufe(art) { return this.essen.speisen[art].stufe; }
@@ -105,11 +105,13 @@ export class Kueche {
 
 const FL = { x: -7.35, z: -6.35, a: 0.62 }; const fc = Math.cos(FL.a); const fs = Math.sin(FL.a);
 const amFluegel = (lx, lz) => [FL.x + lx * fc + lz * fs, FL.z - lx * fs + lz * fc];
+export const STUHL_Z = 4.72; const STUHL = { x: -0.7, vorn: 4.93, dreh: -0.75 }; // Bürostuhl: leer etwas abgerückt und gedreht, besetzt am Tisch
 const SITZE = [
   { x: -4.86, z: -4.55, h: 0.49, rot: Math.PI / 2, steh: [-3.7, -4.55], lehn: -0.16, art: 'sofa' },
   { x: -4.86, z: -3.45, h: 0.49, rot: Math.PI / 2, steh: [-3.7, -3.45], lehn: -0.16, art: 'sofa' },
   { x: -1.68, z: -7.04, h: 0.475, rot: -0.5, steh: [-2.05, -6.2], lehn: -0.12, art: 'sessel' },
   { x: amFluegel(0, 0.7)[0], z: amFluegel(0, 0.7)[1], h: 0.5, rot: FL.a + Math.PI, steh: amFluegel(0.72, 0.85), lehn: 0.04, art: 'klavier' },
+  { x: STUHL.x, z: STUHL.vorn, h: 0.545, rot: 0, steh: [-1.42, 4.62], lehn: 0.03, art: 'pc' },
 ];
 const SEAT_DROP = 0.85; const SETZEN = 0.85; const AUF = 0.7; const FLUG = 0.55; const AUGE = 0.86;
 const POL_L = V(0.75, -0.62, -0.2).normalize(); const POL_R = V(-0.75, -0.62, -0.2).normalize();
@@ -121,12 +123,18 @@ const HAND = { L: handLage(V(-1, 0.06, 0.05), V(0.06, -0.12, 1)), R: handLage(V(
 
 export class Wohnen {
   constructor({ M, gruppe, haltung, tpCam, ort }) {
-    this.haltung = haltung; this.tpCam = tpCam; this.ort = ort; this.S = null; this.innen = true; this.focus = V(); this.fade = 0; this.teleported = false; this.speed = 1; this.ton = null; this.onPlus = null; this.fernsehen = () => false;
+    this.haltung = haltung; this.tpCam = tpCam; this.ort = ort; this.S = null; this.innen = true; this.focus = V(); this.fade = 0; this.teleported = false; this.speed = 1; this.ton = null; this.onPlus = null; this.fernsehen = () => false; this.onPc = null;
     // Klaviatur: ein Netz, gedrückte Tasten senken ihre Ecken
     const teile = []; this.bereich = []; let n = 0;
     for (let i = 0; i < TASTEN; i++) { const s = schwarz(i + TON0); const g = s ? kiste(0.0125, 0.02, 0.095, '#0c0d10', tasteX[i], OBEN + 0.004, 0.122) : kiste(BREIT - 0.0012, 0.022, 0.15, '#f4f1e8', tasteX[i], OBEN - 0.011, 0.152); this.bereich.push([n, g.attributes.position.count]); n += g.attributes.position.count; teile.push(g); }
     const g = mergeGeometries(teile); g.attributes.position.setUsage(THREE.DynamicDrawUsage); this.ruhe = g.attributes.position.array.slice(); this.tief = new Float32Array(TASTEN); this.geo = g;
     const m = new THREE.Mesh(g, M.gloss); m.position.set(FL.x, 0, FL.z); m.rotation.y = FL.a; m.receiveShadow = true; gruppe.add(m);
+    // Bürostuhl: dreht und rollt beim Hinsetzen mit
+    const st = this.stuhl = new THREE.Group(); st.position.set(STUHL.x, 0, STUHL_Z); st.rotation.y = STUHL.dreh; gruppe.add(st);
+    const teil = (l, mat) => { const n = new THREE.Mesh(mergeGeometries(l.map((x) => (x.index ? x.toNonIndexed() : x))), mat); n.castShadow = n.receiveShadow = true; st.add(n); };
+    const lehne = kiste(0.48, 0.64, 0.07, '#2b2e33', 0, 0.32, 0, 0.034).rotateX(-0.1).translate(0, 0.64, -0.245);
+    teil([kiste(0.54, 0.095, 0.5, '#2b2e33', 0, 0.51, 0, 0.045), lehne, ...[0, 1, 2, 3, 4].map((k) => kiste(0.05, 0.05, 0.03, '#17181b', 0.27, 0.027, 0, 0.012).rotateY(-k * 1.2566))], M.int);
+    teil([rohr(0.03, 0.03, 0.38, '#aeb4b9', 0, 0.27, 0, 10), kiste(0.05, 0.24, 0.02, '#aeb4b9', 0, 0.56, -0.265), kiste(0.05, 0.02, 0.2, '#aeb4b9', 0, 0.452, -0.17), ...[0, 1, 2, 3, 4].map((k) => kiste(0.29, 0.028, 0.045, '#aeb4b9', 0.145, 0.07, 0).rotateY(-k * 1.2566))], M.steel);
     this.haende = { L: { x: -0.2, tx: -0.2, tz: 0, z: 0, druck: 0 }, R: { x: 0.2, tx: 0.2, tz: 0, z: 0, druck: 0 } };
     this.gehalten = new Map(); // Ton → { bis, finger }
     this.lied = null; this.oktave = 0; this.brett = null;
@@ -141,7 +149,12 @@ export class Wohnen {
 
   get klavier() { return this.S?.sitz.art === 'klavier'; }
 
-  get titel() { return this.klavier ? ['Flügel', 'Tippe auf die Tasten'] : [this.S?.sitz.art === 'sessel' ? 'Sessel' : 'Sofa', 'Wischen: umsehen']; }
+  get pc() { return this.S?.sitz.art === 'pc'; }
+
+  /** Stuhl an den Tisch (k = 1) oder abgerückt */
+  rolle(k) { this.stuhl.position.z = STUHL_Z + (STUHL.vorn - STUHL_Z) * k; this.stuhl.rotation.y = STUHL.dreh * (1 - k); }
+
+  get titel() { return this.pc ? ['Computer', 'Wischen: umsehen'] : this.klavier ? ['Flügel', 'Tippe auf die Tasten'] : [this.S?.sitz.art === 'sessel' ? 'Sessel' : 'Sofa', 'Wischen: umsehen']; }
 
   get ich() { return !!this.S && this.innen && this.S.phase === 'sitz'; }
 
@@ -150,9 +163,9 @@ export class Wohnen {
   get koerper() { return true; }
 
   /** Beschriftung des zweiten Knopfs */
-  get plusText() { return this.klavier ? (this.lied ? 'STOPP' : 'STÜCK') : 'FERNSEHER'; }
+  get plusText() { return this.pc ? 'COMPUTER' : this.klavier ? (this.lied ? 'STOPP' : 'STÜCK') : 'FERNSEHER'; }
 
-  plus() { if (this.S?.phase !== 'sitz') return; if (this.klavier) this.spiele(!this.lied); else this.onPlus?.(); }
+  plus() { if (this.S?.phase !== 'sitz') return; if (this.klavier) this.spiele(!this.lied); else if (this.pc) this.onPc?.(); else this.onPlus?.(); }
 
   start(k, player) {
     const sitz = SITZE[k]; this.S = { sitz, phase: 'setzen', t: 0, von: player.position.clone(), h0: player.heading, k: 0 }; this.innen = !this.klavier; this.lied = null; this.gehalten.clear();
@@ -164,7 +177,7 @@ export class Wohnen {
 
   stellung() { const T = this.tpCam; T.initialized = false; T.currentDist = T.distance; if (this.klavier) { T.yaw = this.blick() - 0.95; T.pitch = 0.5; } else { T.yaw = this.blick() + 2.5; T.pitch = 0.14; } }
 
-  ansicht() { if (this.S?.phase !== 'sitz') return; this.innen = !this.innen; if (this.innen) { this.S.k = 1; this.tpCam.yaw = this.blick(); this.tpCam.pitch = this.klavier ? 1.1 : 0.08; } else this.stellung(); }
+  ansicht() { if (this.S?.phase !== 'sitz') return; this.innen = !this.innen; if (this.innen) { this.S.k = 1; this.tpCam.yaw = this.blick(); this.tpCam.pitch = this.klavier ? 1.1 : this.pc ? 0.2 : 0.08; } else this.stellung(); }
 
   sitzPunkt(out) { const s = this.S.sitz; return out.set(this.ort.x + s.x, this.ort.y + s.h - SEAT_DROP, this.ort.z + s.z); }
 
@@ -178,7 +191,8 @@ export class Wohnen {
   }
 
   pose(player, dt, w) {
-    this.haltung.pose(player, 'chair', dt, w); const { rig } = player; const { sitz } = this.S; rig.upper.rotation.x = sitz.lehn * w; rig.head.rotation.x = (this.klavier ? 0.32 : 0.08) * w;
+    this.haltung.pose(player, 'chair', dt, w); const { rig } = player; const { sitz } = this.S; rig.upper.rotation.x = sitz.lehn * w; rig.head.rotation.x = (this.klavier ? 0.32 : this.pc ? 0.14 : 0.08) * w;
+    if (this.pc) { this.rolle(w); this.tippe(dt, player, ss(w * 2 - 1)); }
     if (this.klavier) this.finger(dt, player, ss(w * 2 - 1));
   }
 
@@ -186,9 +200,9 @@ export class Wohnen {
     const S = this.S; if (!S) return true; S.t += dt; const p = player.position; const { rot } = S.sitz; const rad = (h) => { player.heading = h; player.object.rotation.set(0, h, 0); };
     if (S.phase === 'setzen') {
       const k = ss(S.t / SETZEN); this.sitzPunkt(_v); p.lerpVectors(S.von, _v, k); p.y += Math.sin(Math.PI * k) * 0.1; rad(dreh(S.h0, rot, Math.min(1, k * 1.7))); this.pose(player, dt, k);
-      if (S.t >= SETZEN) { S.phase = 'sitz'; S.k = 0; S.cam = this.tpCam.camera.position.clone(); if (this.innen) { this.tpCam.yaw = dreh(this.tpCam.yaw, this.blick(), 1); this.tpCam.pitch = 0.08; } else this.stellung(); this.zeige(true); }
+      if (S.t >= SETZEN) { S.phase = 'sitz'; S.k = 0; S.cam = this.tpCam.camera.position.clone(); if (this.innen) { this.tpCam.yaw = dreh(this.tpCam.yaw, this.blick(), 1); this.tpCam.pitch = this.pc ? 0.2 : 0.08; } else this.stellung(); this.zeige(true); }
     } else if (S.phase === 'sitz') {
-      this.sitzPunkt(p); rad(rot); if (S.k < 1) S.k = Math.min(1, S.k + dt / FLUG); this.pose(player, dt, 1); this.beschrifte();
+      this.sitzPunkt(p); rad(rot); if (S.k < 1) { S.k = Math.min(1, S.k + dt / FLUG); if (S.k >= 1 && this.pc && this.innen) this.onPc?.(); } this.pose(player, dt, 1); this.beschrifte();
       if (druck) { S.phase = 'auf'; S.t = 0; this.teleported = true; this.zeige(false); this.spiele(false); this.tpCam.yaw = this.blick(); this.tpCam.pitch = 0.16; }
     } else {
       const k = ss(S.t / AUF); this.sitzPunkt(_v); p.lerpVectors(_v, this.stehPunkt(_d), k); this.pose(player, dt, 1 - k); if (S.t >= AUF) { this.abort(player); return true; }
@@ -202,8 +216,20 @@ export class Wohnen {
   skip() { return false; }
 
   abort(player) {
-    if (!this.S) return; this.stehPunkt(player.position); this.spiele(false); this.zeige(false); this.S = null; this.gehalten.clear(); this.tief.fill(0); this.geo.attributes.position.array.set(this.ruhe); this.geo.attributes.position.needsUpdate = true;
+    if (!this.S) return; this.stehPunkt(player.position); this.rolle(0); this.spiele(false); this.zeige(false); this.S = null; this.gehalten.clear(); this.tief.fill(0); this.geo.attributes.position.array.set(this.ruhe); this.geo.attributes.position.needsUpdate = true;
     this.haltung.loese(player); player.rig.head.rotation.x = 0; player.fig?.ohneKopf(false); player.velocity.set(0, 0, 0); player.onGround = true; this.tpCam.initialized = false;
+  }
+
+  // ---- Computer
+
+  /** Linke Hand auf der Tastatur, rechte auf der Maus */
+  tippe(dt, player, w) {
+    if (w <= 0) return; const { rig } = player; const U = rig.upper; U.updateWorldMatrix(true, false); _q2.copy(U.quaternion).invert(); this.uhr = (this.uhr || 0) + dt; const t = this.uhr; const ruhig = Math.sin(t * 0.9) > 0.2 ? 1 : 0;
+    for (const s of ['L', 'R']) {
+      const G = rig[`arm${s}`].grip; if (!G) continue; const tipp = ruhig * Math.abs(Math.sin(t * 11)) * 0.006;
+      if (s === 'L') _v.set(-0.63 + ruhig * Math.sin(t * 2.3) * 0.03, 0.93 + tipp, 5.33); else _v.set(-1.09 + Math.sin(t * 1.3) * 0.02, 0.922, 5.375 + Math.sin(t * 1.7) * 0.012);
+      _v.add(this.ort); G.p.lerp(U.worldToLocal(_v), w); _q.copy(HAND[s]).premultiply(_q2); G.q.slerp(_q, w); G.pole = s === 'L' ? POL_L : POL_R; G.faust = 0.3 * w; G.w = Math.max(G.w, w);
+    }
   }
 
   // ---- Klavier

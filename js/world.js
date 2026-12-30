@@ -500,7 +500,7 @@ export async function buildWorld(scene, renderer, weiter = async () => {}) {
   // Portal der eigenen Wohnung am Hochhaus (apartment.js)
   const homeLight = new THREE.MeshStandardMaterial({ color: 0xf4f1e6, emissive: 0xffe6bc, emissiveIntensity: 0, roughness: 0.5 });
   nightLights.windows.push(homeLight);
-  const home = buildEntrance({ put, propMat, lightMat: homeLight, colliders, renderer, nightLights, site: homeSite });
+  const home = buildEntrance({ put, propMat, lightMat: homeLight, colliders, renderer, nightLights, site: homeSite, hoehe: outer.city.H });
   // alles, was an den Straßen der Stadt steht
   const street = streetSide({ lanes: outer.city.lanes, H: outer.city.H, houses: outer.city.houses, home, zoneOf: zoneAt });
   treeSpots.push(...street.trees);

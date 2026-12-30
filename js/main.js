@@ -73,7 +73,7 @@ import { abbruch, breathe, fuelle, geladen, merke, schritt } from './ladebalken.
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.88.0 · Gondelbahn überarbeitet';
+const VERSION = '0.88.1 · Computer in der Wohnung';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}${abbruch ? ` · Neustart nach Abbruch bei ${Math.round(abbruch.p * 100)} %` : ''}`;
 
@@ -682,6 +682,7 @@ const phone = new Phone({
   canOpen: canUsePhone, onOpen: pauseGame, onClose: resumeGame,
   openMap: () => bigMap.open(), openCars: () => garageMenu.open(),
 });
+apartment.onPc = () => phone.open('home', null, true); // Computer am Schreibtisch
 photo.onPhoto = (p) => { phone.addPhoto(p); if (apartment.inside) apartment.hang(); };
 apartment.photos = () => phone.photos; // die neuesten drei hängen in der Wohnung
 stats.on((ev) => { if (ev.type === 'award') { phone.award(ev.award); player.happy(6); } });

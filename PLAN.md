@@ -80,7 +80,7 @@ Entschieden: gemischte Farben, Stärke deutlich, nachts etwas öfter Regen. Die 
 
 Autos und Passanten stehen schon als Paket 9 und 10 im Plan.
 
-**Ohne festen Platz:** Skifahren (wartet auf Screenshots vom iPad), Ruckeln auf der Bergstraße, Handy-Browser mit Auto- und Apartmentseite, nur die Umgebung im Speicher halten (erst wenn das Laden wieder Probleme macht oder die Karte stark wächst).
+**Ohne festen Platz:** Skifahren (wartet auf Screenshots vom iPad), Ruckeln auf der Bergstraße, Internet am Computer in der Wohnung (seit 0.88.1 benutzbar): Autos, Boote, Flugzeuge, Apartments kaufen, nur die Umgebung im Speicher halten (erst wenn das Laden wieder Probleme macht oder die Karte stark wächst).
 
 Einzelheiten zu den Punkten 4 und 6 bis 11 stehen in der README unter „Geplant“. Reihenfolge und Inhalt lassen sich jederzeit ändern.
 
