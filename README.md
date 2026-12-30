@@ -206,6 +206,9 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Ruckel-Protokoll (0.94.1)**:
+  - Menü → Grafik → Ruckel-Protokoll: **Starten**, normal spielen, **Kopieren**. Ist aus, bis man es startet
+  - Merkt sich bei jedem Ruckler Ort, Situation, Einstellungen, Dauer und womit das Bild beschäftigt war; solange es läuft, steht oben klein „● Protokoll“
 - **Tiefgarage (0.94.0)**:
   - Neben dem Hauseingang der eigenen Wohnung führt eine kurze Rampe zu einem **Rolltor mit Ampel und Leuchtschild**. Für eigene Autos geht es auf und die Ampel wird grün, dann wird es schwarz und man steht zu Fuß in der Garage neben dem Auto. Für fremde Autos bleibt es zu
   - **Sechs Stellplätze** mit den eigenen Autos (Lack, Umbauten und Schäden wie zuletzt). Einsteigen und Gas geben: Man steht mit dem Auto draußen vor der Einfahrt. War noch ein anderes eigenes Auto draußen, kommt es dafür in die Garage
@@ -989,6 +992,7 @@ js/shopfronts.js    Werkstätten von außen: Fassaden, Schilder, Rolltor-Bilder,
 js/halls.js         Werkstatt-Hallen: Aufbau in Schritten, Licht, Hebebühne, Umbau-Szene, Untertitel
 js/tiefgarage.js     Tiefgarage: Rolltor und Ampel, Hinein- und Hinausfahren, Stellplätze, Aufzug
 js/tiefgaragenraum.js Tiefgarage: Bau und Einrichtung des Raums, Licht
+js/protokoll.js     Ruckel-Protokoll zum Kopieren (nur wenn gestartet)
 js/wahltafel.js      Kleine Auswahltafel unten im Bild (Aufzug, Stellplätze)
 js/hallrooms.js     Die drei Hallen (Stadt, Flugplatz, Tankstelle): Raum, Lampen, Einrichtung
 js/hallprops.js     Werkstatt-Einrichtung als Bausteine (Werkzeugwand, Reifenregal, Motorständer, Kompressor …)

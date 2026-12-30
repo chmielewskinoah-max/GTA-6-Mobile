@@ -48,6 +48,7 @@ import { Halls } from './halls.js';
 import { Tiefgarage } from './tiefgarage.js';
 import { TuningMenu } from './tuningui.js';
 import { Fader } from './fader.js';
+import { Protokoll } from './protokoll.js';
 import { Ambience } from './ambience.js';
 import { LiftKlang } from './liftklang.js';
 import { Nature } from './nature.js';
@@ -75,7 +76,7 @@ import { abbruch, breathe, fuelle, geladen, merke, schritt } from './ladebalken.
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.94.0 · Tiefgarage';
+const VERSION = '0.94.1 · Ruckel-Protokoll';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}${abbruch ? ` · Neustart nach Abbruch bei ${Math.round(abbruch.p * 100)} %` : ''}`;
 
@@ -486,6 +487,33 @@ settings.watch('minimapSize', (v) => minimap.setSize(v));
 const fpsMeter = new FpsMeter();
 fpsMeter.info = () => (gfx.autoPct < 100 ? ` · Auflösung ${gfx.autoPct} %` : '');
 settings.watch('fpsCounter', (v) => fpsMeter.setMode(v));
+// Ruckel-Protokoll (Menü → Grafik), aus, bis man es startet
+const protokoll = new Protokoll({
+  renderer,
+  ctx: {
+    pos: () => player.position,
+    lage() {
+      const p = player.position;
+      const st = carCtl.state;
+      const v = st === 'drive' ? carCtl.car?.speed : st === 'ride' ? carCtl.ride?.speed : st === 'fly' ? carCtl.plane?.speed : 0;
+      const art = { foot: player.swimming ? 'schwimmt' : 'zu Fuß', drive: `Auto (${traffic.types[carCtl.car?.type]?.name || '?'})`, ride: 'Schneefahrzeug', fly: 'Flugzeug', ski: 'Ski', lift: 'Lift/Mitfahrt' }[st] || st;
+      return {
+        ort: world.rooms.inside?.name || stats.place().name || '–', x: Math.round(p.x), z: Math.round(p.z),
+        blick: ['S', 'SO', 'O', 'NO', 'N', 'NW', 'W', 'SW'][Math.round(((tpCam.yaw + Math.PI) / (Math.PI / 4)) % 8 + 8) % 8],
+        art, tempo: Math.round(Math.abs(v || 0) * 2.7) || 0, uhr: dayNight.clock, wetter: weather.icon || 'trocken',
+        blende: fader.active, stufe: gfx.autoPct,
+      };
+    },
+  },
+  ziel: () => (settings.get('frameCap') === '30' ? 30 : 60),
+  kopfzeilen: () => [
+    `Version ${VERSION}`,
+    `Gerät: ${navigator.userAgent}`,
+    `Bildschirm ${window.innerWidth}×${window.innerHeight} @${window.devicePixelRatio}`,
+    `Einstellungen: ${['gfxPreset', 'renderScale', 'frameCap', 'autoScale', 'antialias', 'shadows', 'detail', 'groundCover', 'effects', 'viewDistance', 'nachtlicht', 'wasser', 'verdeckt', 'trafficDensity', 'npcDensity'].map((k) => `${k}=${settings.get(k)}`).join(', ')}`,
+  ],
+});
+{ const r = fpsMeter.reset.bind(fpsMeter); fpsMeter.reset = () => { r(); protokoll.reset(); }; }
 // Erkundung (für die große Karte; bleibt beim Neuladen erhalten)
 const explore = new Exploration();
 // Statistik und Erfolge, Handy-Nachrichten (phone.js kommt nach den Menüs), Schmuck und Feuerwerk nach Datum
@@ -576,6 +604,7 @@ const canOpenMap = () => overlay.classList.contains('hidden') && !survival.dead 
   mmEl.addEventListener('pointercancel', () => { down = null; });
 }
 const menu = new Menu(settings, {
+  protokoll,
   onOpen() {
     paused = true;
     engineAudio.setPaused(true);
@@ -882,11 +911,13 @@ function frame(now) {
   if (gfx.skip(now)) return;
   const realDt = Math.min(clock.getDelta(), 0.05);
   // pausiert: nichts berechnen und nichts zeichnen (das letzte Bild bleibt stehen)
+  if (paused || photo.isOpen || studio.isOpen) protokoll.reset();
   if (photo.isOpen) { player.fig?.ohneKopf(false); photo.frame(realDt); return; } // (das Spiel steht, nur die Kamera bewegt sich)
   if (studio.isOpen) { player.fig?.ohneKopf(false); studio.frame(realDt); return; } // (Handy-App „Charakter“)
   if (paused) return;
   gfx.takt(now);
   const frameStart = performance.now();
+  protokoll.beginn();
   // beim Tod kurz Zeitlupe
   const dt = realDt * survival.timeScale * guns.timeScale; // (Waffenrad offen: Zeitlupe)
   const input = survival.filter(controls.read());
@@ -912,6 +943,7 @@ function frame(now) {
     if (player.hoch) player.lassLos();
   }
   survival.update(dt, realDt);
+  protokoll.marke('Figur');
   // Einbrechen / Einsteigen / Fahren (im Auto steuert der Joystick das Auto)
   carCtl.update(dt, input);
   updateSkiResume(dt);
@@ -925,7 +957,9 @@ function frame(now) {
   const busy = carCtl.state !== 'foot';
   // auf Ski: Autos bremsen für einen wie für Fußgänger (Zusammenstöße rechnet skiing.js selbst)
   traffic.playerOnSkis = carCtl.state === 'ski';
+  protokoll.marke('Fahrzeug/Räume');
   traffic.update(dt, player, npcs, camera, busy);
+  protokoll.marke('Verkehr');
   plowBanks();
   // Heuballen: rollen/fliegen (Autos stoßen sie in traffic.update an, die Figur schiebt sie)
   bales.update(dt, player, carCtl.state === 'foot' && !survival.ragdolled && !survival.dead);
@@ -998,6 +1032,7 @@ function frame(now) {
   }
   shop.postCamera(dt);
   tuningMenu.update();
+  protokoll.marke('Kamera');
   apartment.update(dt);
   nature.update(dt);
   weather.update(dt);
@@ -1020,7 +1055,9 @@ function frame(now) {
   // Waffe: Zielen, Feuern, Haltung (nach der Kamera: geschossen wird dorthin, wo sie hinschaut)
   guns.update(dt, input);
   essen.update(dt, carCtl.state === 'foot' && !survival.ragdolled && !survival.dead);
+  protokoll.marke('Umgebung');
   npcs.update(dt, player, camera, busy && carCtl.state !== 'ski');
+  protokoll.marke('Passanten');
   combat.update(dt);
   garageMenu.update(dt);
   // Debug: feste Kamera (für Tests/Screenshots)
@@ -1029,7 +1066,9 @@ function frame(now) {
     camera.position.copy(fc.pos);
     camera.lookAt(fc.target);
   }
+  protokoll.marke('Kampf/Menü');
   world.update(dt, camera.position);
+  protokoll.marke('Welt laden');
   breakables.update(dt);
   world.signals.update(dt);
   fx.night = dayNight.night ?? 0;
@@ -1073,8 +1112,11 @@ function frame(now) {
   }
   if (weather.icon !== lastWx) { lastWx = weather.icon; clockEl.dataset.wx = lastWx; }
 
+  protokoll.marke('Licht/Karte');
   drawScene();
+  protokoll.marke('Zeichnen');
   fpsMeter.frame(frameStart);
+  protokoll.bild();
 }
 
 // ---------- Aufwärmen (hinter dem Ladebildschirm) ----------
@@ -1136,4 +1178,4 @@ overlay.classList.add('ready');
 overlay.addEventListener('pointerdown', startGame, { once: true });
 
 // für Debugging / Tests
-window.__game = { tiefgarage, liftKlang, essen, drehkran, hafenLeben, stegLeben, liftLeben, fernrohr, drawScene, studio, player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, boarding, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, halls, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls, skiFx, skiScore, updateSkiResume, skiLocker, skiMenu, strapOn, inSkiArea, fader, apartment, outfits, ambience, nature, dots, daily, airTraffic, scenes, weather, stats, messages, phone, photo, festive, preparePoints };
+window.__game = { protokoll, tiefgarage, liftKlang, essen, drehkran, hafenLeben, stegLeben, liftLeben, fernrohr, drawScene, studio, player, tpCam, world, controls, renderer, npcs, traffic, carCtl, rides, planes, planeCam, boarding, flightUI, dayNight, menu, settings, scene, camera, fx, survival, breakables, bales, setRoomLight, audio: engineAudio, garage, garageMenu, thumbs, minimap, bigMap, shop, tuningMenu, explore, halls, fpsMeter, gfx, arsenal, combat, playerTarget, plowBanks, navi, guns, gunMenu, skiing, skiControls, skiFx, skiScore, updateSkiResume, skiLocker, skiMenu, strapOn, inSkiArea, fader, apartment, outfits, ambience, nature, dots, daily, airTraffic, scenes, weather, stats, messages, phone, photo, festive, preparePoints };

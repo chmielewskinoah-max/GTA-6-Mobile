@@ -41,7 +41,7 @@ const el = (tag, cls, text) => {
 };
 
 export class Menu {
-  constructor(settings, { onOpen, onClose }) {
+  constructor(settings, { onOpen, onClose, protokoll }) {
     this.settings = settings;
     this.onOpen = onOpen;
     this.onClose = onClose;
@@ -83,9 +83,47 @@ export class Menu {
       this.list.appendChild(page);
       return { id: t.id, b, page };
     });
+    if (protokoll) this.protokollFeld(protokoll, this.tabs.find((t) => t.id === 'gfx').page);
     this.show('start');
     // Voreinstellungen u. Ä. hängen von anderen Werten ab – bei jeder Änderung neu markieren
     settings.onAny(() => { for (const r of this.refreshers) r(); });
+  }
+
+  /** Ruckel-Protokoll: starten/anhalten, als Text kopieren, leeren (protokoll.js) */
+  protokollFeld(P, page) {
+    const box = el('div', 'protokoll');
+    const status = el('div', 'protokoll-status');
+    const knoepfe = el('div', 'protokoll-knoepfe');
+    const lauf = el('button');
+    const kopie = el('button', '', 'Kopieren');
+    const weg = el('button', '', 'Löschen');
+    const feld = document.createElement('textarea');
+    feld.readOnly = true;
+    feld.hidden = true;
+    const zeigen = (hinweis) => {
+      lauf.textContent = P.an ? 'Pausieren' : P.d.sek ? 'Weiter aufzeichnen' : 'Starten';
+      status.textContent = hinweis || `Status: ${P.status}`;
+    };
+    lauf.addEventListener('click', () => { feld.hidden = true; P.schalte(!P.an); zeigen(); });
+    weg.addEventListener('click', () => { feld.hidden = true; P.loeschen(); zeigen(); });
+    kopie.addEventListener('click', async () => {
+      const text = P.text();
+      try {
+        await navigator.clipboard.writeText(text);
+        zeigen('Kopiert – jetzt im Chat einfügen.');
+      } catch {
+        // ohne Zwischenablage: Text zum Markieren anzeigen
+        feld.value = text;
+        feld.hidden = false;
+        feld.select();
+        zeigen('Bitte den Text unten markieren und kopieren.');
+      }
+    });
+    knoepfe.append(lauf, kopie, weg);
+    box.append(status, knoepfe, feld);
+    page.append(el('div', 'menu-section', 'Ruckel-Protokoll'), box);
+    this.protokollZeigen = zeigen;
+    zeigen();
   }
 
   /** Reiter wechseln: nur dessen Einstellungen sind sichtbar. */
@@ -248,6 +286,7 @@ export class Menu {
   }
 
   open() {
+    this.protokollZeigen?.();
     if (this.isOpen) return;
     this.isOpen = true;
     this.panel.classList.remove('hidden');

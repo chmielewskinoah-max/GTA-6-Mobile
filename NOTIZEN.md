@@ -1387,6 +1387,12 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - **Später:** Luxus-Apartment mit eigener, edlerer Garage; Raum und Logik sind dafür schon getrennt
 - Gemessen: Garage mit sechs Autos 81 Zeichenaufrufe und 0,44 Mio. Dreiecke, Straße davor 151 und 0,36 Mio.
 
+## 0.94.1: Ruckel-Protokoll (`js/protokoll.js`)
+
+- Anlass: Der Nutzer hat auf dem iPad (Ultra, weite Sicht) Einbrüche von 60 auf 15–20 FPS und Hänger bis 2 s. Vereinbart: erst messen, dann mit ihm entscheiden. Grafik soll gleich bleiben, vor allem die Spiegelungen bei Nacht
+- Ruckler: ein Bild > 120 ms oder 0,5 s unter 65 % der Ziel-Bildrate. „Spielcode“ ist die Zeit im eigenen Bild; der Rest bis zum längsten Bild ist Warten auf Grafikchip, Browser oder Nachladen außerhalb
+- Abschnitte über `protokoll.marke(name)` in `frame()`
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.
