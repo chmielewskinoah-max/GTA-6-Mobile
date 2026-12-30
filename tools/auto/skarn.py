@@ -156,28 +156,32 @@ T.schnitt([(0.18,-.1),(0.13,0.52),(-0.80,0.50),(-0.86,0.47),(-0.90,-.1)], 'z', D
 T.schnitt([(-.1,1.20),(0.50,1.20),(0.545,1.22),(0.525,1.45),(0.49,1.475),(-.1,1.482)], 'x', HS, lambda c, n: -2.1 < c.x < -0.9 and n.x < -0.05 and c.z > 1.1)
 
 # ---- Bug: dunkles Visier mit schmalen Lampen, darunter breiter Kühler, senkrechte Luftschlitze außen
-VIS = T.neu(KLAVIER, -0.016, KLAVIER); LED = T.neu(LAMPE, 0.000, LAMPE); RAHM = T.neu(DUNKEL, 0.012, DUNKEL); GR = T.neu(SCHWARZ, -0.085, KUNST)
-LIP = T.neu(KUNST, 0.008, KUNST); SCHL = T.neu(SCHWARZ, -0.05, KUNST)
+VIS = T.neu(KLAVIER, -0.016, KLAVIER); LED = T.neu(LAMPE, 0.000, LAMPE); RAHM = T.neu(KLAVIER, 0.006, KLAVIER); GR = T.neu(SCHWARZ, -0.085, KUNST)
+SPANGE = T.neu(STAHLM, 0.022, STAHLM); UF = T.neu(SCHWARZ, -0.080, KUNST); QB = T.neu(KLAVIER, -0.008, KUNST); LIP = T.neu(KUNST, 0.008, KUNST)
 lampe = lambda c, n: c.x > 1.80 and n.x > .03
-# Kühler: flaches, eckiges Band über die ganze Breite, unten in der Mitte hochgezogen
-for poly in ([(-.1,0.536),(0.896,0.536),(0.902,0.548),(0.852,0.722),(-.1,0.722)], [(0.408,0.536),(0.533,0.398),(0.822,0.406),(0.896,0.536)]): T.schnitt(poly, 'x', RAHM, lampe)
-GPOLY = [(-.1,0.558),(0.418,0.558),(0.543,0.420),(0.812,0.427),(0.880,0.548),(0.838,0.702),(-.1,0.702)]
-for poly in ([(-.1,0.558),(0.877,0.558),(0.838,0.702),(-.1,0.702)], [(0.418,0.558),(0.543,0.420),(0.812,0.427),(0.880,0.548),(0.877,0.558)]): T.schnitt(poly, 'x', GR, lampe, (RAHM,))
-# Scheinwerfer: dunkles Gehäuse, darin das Y (Stiel nach innen, Gabel nach außen)
-T.schnitt([(0.598,0.790),(0.640,0.762),(0.885,0.738),(0.945,0.752),(0.952,0.885),(0.900,0.900),(0.600,0.842)], 'x', VIS, lampe)
+# Kühler: eckiges Band über die ganze Breite, unten in der Mitte hochgezogen; kräftige Metallspange als Unterkante
+GPOLY = [(-.1,0.575),(0.440,0.575),(0.622,0.428),(0.855,0.428),(0.893,0.560),(0.850,0.715),(0.400,0.738),(-.1,0.738)]
+for poly in ([(-.1,0.575),(0.889,0.575),(0.850,0.715),(0.400,0.738),(-.1,0.738)], [(0.440,0.575),(0.622,0.428),(0.855,0.428),(0.893,0.560),(0.889,0.575)]): T.schnitt(poly, 'x', GR, lampe)
+T.linie([(-0.05,0.562),(0.434,0.562),(0.616,0.415),(0.864,0.415),(0.905,0.556)], 'x', SPANGE, 0.026, lampe, (0,))
+T.linie([(0.903,0.560),(0.858,0.724),(0.400,0.747),(-0.05,0.747)], 'x', RAHM, 0.018, lampe, (0,))
+# Unterer Einlass mit Querträger fürs Kennzeichen
+T.schnitt([(-.1,0.262),(0.500,0.262),(0.548,0.345),(0.548,0.372),(0.395,0.500),(-.1,0.500)], 'x', UF, lambda c, n: c.x > 1.93 and n.x > .1)
+T.schnitt([(-.1,0.402),(0.468,0.402),(0.372,0.489),(-.1,0.489)], 'x', QB, vorne, (UF,))
+# Scheinwerfer: Keil mit spitzem inneren Ende, darin das Y (Stiel waagerecht, Gabel nach außen)
+T.schnitt([(0.570,0.813),(0.660,0.770),(0.890,0.742),(0.945,0.755),(0.952,0.893),(0.900,0.907),(0.660,0.858)], 'x', VIS, lampe)
 def ypsilon(i, innen, knoten, oben, unten_, wo, auf, d0=0.012, d1=0.022):
     def balken(a, b, da, db):
         a, b = Vector(a), Vector(b); n = (b-a).normalized(); n = Vector((-n.y, n.x))
         T.schnitt([tuple(a-n*da/2), tuple(b-n*db/2), tuple(b+n*db/2), tuple(a+n*da/2)], 'x', i, wo, auf)
     balken(innen, knoten, d0, d1); balken(knoten, oben, d1, d0*1.3); balken(knoten, unten_, d1, d0*1.3)
     k = Vector(knoten); T.schnitt([tuple(k+Vector((math.cos(w), math.sin(w)))*d1*0.52) for w in [2*math.pi*q/10 for q in range(10)]], 'x', i, wo, auf)
-ypsilon(LED, (0.618,0.820), (0.835,0.812), (0.940,0.884), (0.938,0.762), lampe, (VIS,))
-T.schnitt([(-.1,0.262),(0.425,0.262),(0.445,0.338),(-.1,0.338)], 'x', SCHL, lambda c, n: c.x > 1.93 and n.x > .1)
+ypsilon(LED, (0.600,0.816), (0.838,0.816), (0.936,0.890), (0.936,0.764), lampe, (VIS,), 0.013, 0.017)
 T.schnitt([(-.1,0.20),(1.1,0.20),(1.1,0.360),(-.1,0.360)], 'x', LIP, lambda c, n: c.x > 1.93, (0,))
 # Haube: zwei Kanten, Luftauslässe, Fugen
 FU = T.neu(SCHWARZ, -0.010, SCHWARZ); AUSL = T.neu(SCHWARZ, -0.03, KUNST)
 T.schnitt([(1.62,0.33),(1.80,0.36),(1.76,0.45),(1.50,0.42)], 'z', AUSL, lambda c, n: n.z > .5 and c.z > .8)
-T.linie([(1.02,0.80),(1.30,0.775),(1.60,0.745),(1.90,0.715),(2.10,0.700),(2.26,0.685),(2.325,0.62),(2.345,0.45),(2.358,0.25),(2.360,0.0)], 'z', FU, wo=lambda c, n: n.z > .4 and c.z > .75)
+T.linie([(1.02,0.80),(1.30,0.775),(1.60,0.745),(1.90,0.722),(2.10,0.712),(2.28,0.700),(2.42,0.690)], 'z', FU, wo=lambda c, n: n.z > .12 and c.z > .86)
+T.linie([(-0.02,0.853),(0.300,0.853),(0.590,0.824)], 'x', FU, wo=vorne)
 # Türen, Tankklappe
 T.linie([(1.00,1.03),(0.98,0.90),(0.95,0.62),(0.90,0.45),(0.83,0.395),(-0.02,0.390),(-0.06,0.392)], 'y', FU, wo=seitlich, auf=(0,BAND))
 T.linie([(-0.06,0.38),(-0.06,0.60),(-0.07,0.90),(-0.075,1.05)], 'y', FU, wo=seitlich)
@@ -188,22 +192,23 @@ SCHW = T.neu(KUNST, 0.004, KUNST)
 T.schnitt([(-1.05,0.2),(1.05,0.2),(1.05,0.352),(-1.05,0.352)], 'y', SCHW, lambda c, n: c.y > 0.7)
 
 # ---- Heck: durchgehendes Leuchtband, schwarzer Einsatz, Diffusor
-HB = T.neu(KLAVIER, -0.012, KLAVIER); HL = T.neu(ROT, 0.002, ROT); HR = T.neu(ROTD, -0.006, ROTD); DIF = T.neu(KUNST, 0.008, KUNST); KZ = T.neu(LACK, -0.012, KUNST); HS2 = T.neu(CARBON, -0.035, CARBON); SL = T.neu(SCHWARZ, -0.045, KUNST)
+HB = T.neu(KLAVIER, -0.012, KLAVIER); HL = T.neu(ROT, 0.002, ROT); HR = T.neu(ROTD, -0.005, ROTD); DIF = T.neu(KUNST, 0.008, KUNST); KZ = T.neu(KLAVIER, -0.004, KUNST); HS2 = T.neu(CARBON, -0.035, CARBON); SL = T.neu(SCHWARZ, -0.045, KUNST)
 auch = lambda c, n: c.x < -1.90 and n.x < 0.05
-T.schnitt([(0.560,0.862),(0.900,0.835),(0.955,0.848),(0.955,0.980),(0.900,0.992),(0.500,0.975)], 'x', HB, auch)
-ypsilon(HL, (0.528,0.944), (0.800,0.918), (0.944,0.974), (0.944,0.852), auch, (HB,), 0.012, 0.022)
-for k in range(4):
-    y = 0.592+0.054*k; o = 0.930-0.0955*(y-0.528)
-    T.schnitt([(y,0.876-0.004*k),(y+0.040,0.873-0.004*k),(y+0.034,o-0.014),(y-0.006,o-0.010)], 'x', HR, auch, (HB,))
-T.schnitt([(-.1,0.625),(0.265,0.625),(0.285,0.645),(0.285,0.765),(-.1,0.765)], 'x', KZ, hinten)
+for poly in ([(0.350,0.893),(0.800,0.886),(0.800,0.954),(0.350,0.947)], [(0.800,0.886),(0.900,0.836),(0.955,0.848),(0.955,0.988),(0.900,0.996),(0.800,0.954)]): T.schnitt(poly, 'x', HB, auch)
+ypsilon(HL, (0.385,0.920), (0.846,0.920), (0.930,0.978), (0.938,0.856), auch, (HB,), 0.013, 0.017)
+T.schnitt([(0.372,0.903),(0.785,0.903),(0.785,0.937),(0.372,0.937)], 'x', HR, auch, (HB,))
+T.schnitt([(-.1,0.565),(0.640,0.565),(0.640,0.590),(0.470,0.785),(-.1,0.785)], 'x', KZ, hinten)       # schwarzes Feld ums Kennzeichen, bündig
 T.schnitt([(0.850,0.60),(0.925,0.585),(0.925,0.755),(0.872,0.745)], 'x', SL, auch)
 T.schnitt([(-.1,0.20),(0.465,0.20),(0.430,0.490),(-.1,0.490)], 'x', HS2, lambda c, n: c.x < -1.93 and n.x < -.1)
 T.schnitt([(-.1,0.20),(1.2,0.20),(1.2,0.50),(0.78,0.525),(0.60,0.565),(-.1,0.565)], 'x', DIF, lambda c, n: c.x < -1.93)
-MULDE = T.neu(SCHWARZ, -0.022, SCHWARZ)          # Vertiefung unter dem beweglichen Heckspoiler
-mu = lambda y: -2.165+0.085*(y/0.66)**2
+# Klappe im Heckdeckel: vorn gerade Drehachse, hinten folgt sie der Heckkante
+KX, KW = -2.150, 0.640
+kv = lambda y: KX + 0.020*(y/KW)**2
+kh = lambda y: -2.318 + 0.055*(y/KW)**2
+MULDE = T.neu(SCHWARZ, -0.030, SCHWARZ)
 for k in range(8):
-    a, b = -0.08*(k == 0)+0.078*k, 0.078*(k+1); T.schnitt([(mu(a), a), (mu(b), b), (mu(b)-0.105+0.03*(b/0.66)**2, b), (mu(a)-0.105+0.03*(a/0.66)**2, a)], 'z', MULDE, lambda c, n: n.z > .4 and c.z > 1.0)
-T.linie([(0.0,0.575),(0.56,0.575),(0.66,0.60),(0.79,0.76),(0.80,0.842)], 'x', FU, wo=hinten); T.linie([(0.82,0.988),(0.80,1.08)], 'x', FU, wo=hinten)
+    a, b = -0.08*(k == 0)+0.0804*k, 0.0804*(k+1); T.schnitt([(kv(a)+0.0025, a), (kv(b)+0.0025, b), (kh(b)-0.0025, b), (kh(a)-0.0025, a)], 'z', MULDE, lambda c, n: n.z > .3 and c.z > 1.0)
+T.linie([(0.660,0.560),(0.665,0.620),(0.785,0.790),(0.793,0.890)], 'x', FU, wo=auch); T.linie([(0.793,0.885),(0.793,0.955)], 'x', FU, wo=auch, auf=(HB,HL,HR)); T.linie([(0.793,0.950),(0.790,1.085)], 'x', FU, wo=auch)
 T.fertig()
 
 # ---------------------------------------------------------------- Anbauteile
@@ -213,26 +218,33 @@ for s in (1, -1):
     V_ = lambda y, z, ab=0: T.vorn(s*y, z, ab)
     # Scheinwerfer: zwei rechteckige Projektoren unter dem Stiel
     for k in range(2):
-        y = 0.712+0.078*k; z = 0.7805-0.004*k; p = V_(y, z, -0.020)
-        kasten(*p, 0.030, 0.066, 0.034, DUNKEL, 0.005); kasten(p[0]+0.013, p[1], p[2], 0.012, 0.055, 0.024, LINSE, 0.007)
+        y = 0.722+0.074*k; z = 0.784-0.003*k; p = V_(y, z, -0.020)
+        kasten(*p, 0.030, 0.062, 0.030, DUNKEL, 0.005); kasten(p[0]+0.013, p[1], p[2], 0.012, 0.051, 0.020, LINSE, 0.007)
     # Kühler: Rautengitter hinten, zwei kräftige Querstreben vorn, Carbonlamellen in den äußeren Einlässen
     def drin(y, z):
         k = False
         for (y0, z0), (y1, z1) in zip(GPOLY, GPOLY[1:]+GPOLY[:1]):
             if (z0 > z) != (z1 > z) and y < (y1-y0)*(z-z0)/(z1-z0)+y0: k = not k
         return k
+    TX = lambda z: 0.440+0.62*(z-0.575)            # Trennsteg zwischen Mittelgitter und Seiteneinlass
     for ri in (1, -1):
-        for k in range(-14, 34):
+        for k in range(-14, 30):
             lauf = []
-            for q in range(23):
-                z = 0.410+0.0135*q; y = 0.045*k + ri*1.55*(z-0.56) + 0.0
-                if y > -0.001 and drin(y, z): lauf.append((y, z))
+            for q in range(25):
+                z = 0.570+0.0072*q; y = 0.045*k + ri*1.55*(z-0.56)
+                if y > -0.001 and drin(y, z) and y < TX(z): lauf.append((y, z))
                 else:
                     if len(lauf) > 1: zug(lambda y, z: V_(y, z, -0.050), lauf, 0.0042, KUNST, 5)
                     lauf = []
             if len(lauf) > 1: zug(lambda y, z: V_(y, z, -0.050), lauf, 0.0042, KUNST, 5)
-    for dz in (0.012, -0.012): zug(lambda y, z: V_(y, z, -0.012), lin((0,0.630+dz),(0.855,0.626+dz),26), 0.0090, DUNKEL, 8)
-    for z, a, b in ((0.545,0.450,0.868),(0.487,0.500,0.842)): zug(lambda y, z: V_(y, z, -0.018), lin((a,z),(b,z+0.004),14), 0.0085, CARBON, 8)
+    zug(lambda y, z: V_(y, z, -0.022), lin((TX(0.572),0.572),(TX(0.738),0.738),8), 0.013, KLAVIER, 8)
+    for dz in (0.012, -0.012): zug(lambda y, z: V_(y, z, -0.012), lin((0,0.656+dz),(TX(0.656+dz)-0.008,0.656+dz),16), 0.0085, DUNKEL, 8)
+    # Seiteneinlass: drei Lamellen, innen schräg nach unten abgeknickt (gleicher Winkel wie die Gabel der Lichter)
+    for z, a, b in ((0.668,0.520,0.850),(0.592,0.492,0.870),(0.516,0.548,0.868)):
+        st = lin((a,z-0.050),(a+0.052,z),4)+lin((a+0.052,z),(b,z),12)[1:]
+        zug(lambda y, z: V_(y, z, -0.030), st, 0.0125, CARBON, 8); zug(lambda y, z: V_(y, z+0.010, -0.021), st, 0.0036, STAHLM, 6)
+    # Lamellen im unteren Einlass, dunkel im Hintergrund
+    for z, b in ((0.300,0.505),(0.350,0.535)): zug(lambda y, z: V_(y, z, -0.040), lin((0,z),(b,z),14), 0.010, KUNST, 8)
     # Schwellerleiste, Griffe, Spiegel
     zug(lambda x, z: T.seite(x, z, 0.006, s), lin((-0.95,0.356),(0.95,0.356),30), 0.0055, BRONZE)
     zug(lambda x, z: T.seite(x, z, 0.002, s), [(x, z+(0.012 if x < -0.9 else 0)) for x, z in bandpoly[10:]], 0.0055, DUNKEL)
@@ -284,7 +296,7 @@ for s in (1, -1):
     # zwei schräge Streben zwischen Stoßfänger und Frontsplitter
     P = []
     for t, vor in ((0, 0.012), (0.5, 0.034), (1, 0.066)):
-        y = 0.492-0.038*t; z = 0.352-0.140*t; x = T.vorn(y, max(z, 0.262))[0]; P += [(x-0.06, y, z), (x+vor, y, z)]
+        y = 0.572-0.050*t; z = 0.378-0.166*t; x = T.vorn(y, max(z, 0.262))[0]; P += [(x-0.06, y, z), (x+vor, y, z)]
     E = [(x, s*(y+d), z) for d in (-.007, .007) for x, y, z in P]
     netz('strebe', E, [(0,1,3,2),(2,3,5,4),(6,8,9,7),(8,10,11,9),(0,6,7,1),(1,7,9,3),(3,9,11,5),(4,5,11,10),(0,2,8,6),(2,4,10,8)], CARBON, 20)
     # Dachspoiler-Enden, Dachleisten
@@ -323,7 +335,8 @@ haut_z = lambda x, y: T.oben(x, y)[2]
 # Fester Dachspoiler aus Carbon mit Seitenteilen und zwei Haltern
 DX, DT, DW, DV = -0.93, 0.31, 0.555, 0.075
 dz = lambda x, y, u, t: haut_z(DX+DV*t*t, y) + 0.004 - 0.030*u + 0.040*u*u
-brett(DX, DT, DW, DV, dz, lambda x, y, u, t: dz(x, y, u, t) - 0.003 - 0.022*min(1, u*4)*(1-0.35*u), CARBONM, 'dachspoiler')
+def fall(t): t = abs(t); return max(0, min(1, (t-0.46)/0.12))*(1-0.30*max(0, min(1, (t-0.70)/0.30)))      # Kontur von hinten: Mitte dünn, außen tief
+brett(DX, DT, DW, DV, dz, lambda x, y, u, t: max(haut_z(x, y)+0.004, dz(x, y, u, t) - 0.003 - 0.022*min(1, u*4)*(1-0.25*u) - 0.075*fall(t)*max(0, (u-0.45)/0.55)), CARBONM, 'dachspoiler', n=60, nu=12)
 for s in (1, -1):
     def wange(y, x0, x1, d, dach, pfeil=0.0):       # senkrechte Platte zwischen Haut und Flügel
         E = []; F = []; n = 14
@@ -334,24 +347,36 @@ for s in (1, -1):
         for i in range(n): a = i*4; F += [(a,a+4,a+5,a+1),(a+2,a+3,a+7,a+6),(a+1,a+5,a+7,a+3),(a,a+2,a+6,a+4)]
         F += [(0,1,3,2),(n*4,n*4+2,n*4+3,n*4+1)]; netz('wange', E, F, CARBONM, 30)
     wange(DW+0.004, DX+DV+0.02, DX+DV-DT*0.80, 0.016, 0.003, 0.030); wange(0.26, DX-0.09, DX-0.225, 0.018, -0.010, 0.012)
-rohr([(DX+DV*(y/DW)**2-DT+0.001, y, dz(0, y, 1, y/DW)-0.0095) for y in [-0.30+0.05*k for k in range(13)]], 0.0055, ROT)
-# Beweglicher Heckspoiler in Wagenfarbe: eingefahren liegt er bündig auf dem Heckdeckel, ab 100 km/h fährt er hoch
-HX, HT, HW, HV = -2.135, 0.185, 0.66, 0.085
-def fahren(p):
-    w = math.radians(13)*SPOILER; x, y, z = p; px, pz = HX-0.06, haut_z(HX-0.06, 0)
-    dx, dz_ = x-px, z-pz; return (px+dx*math.cos(w)+dz_*math.sin(w)-0.030*SPOILER, y, pz-dx*math.sin(w)+dz_*math.cos(w)+0.085*SPOILER)
-brett(HX, HT, HW, HV, lambda x, y, u, t: haut_z(x, y)+0.004+0.012*min(1, u*5)+0.026*u*u*(1-0.6*abs(t)**6), lambda x, y, u, t: haut_z(x, y)+0.001 if u < .8 else haut_z(HX+HV*t*t-0.8*HT, y)+0.001-0.030*(u-.8)*1.0, LACK, 'heckspoiler', form=fahren)
-if SPOILER:
-    for s in (1, -1):
-        for dx in (0.0, -0.045): a = (HX-0.055+dx, s*0.36, haut_z(HX-0.055, 0.36)-0.02); b = fahren((HX-0.050+dx, s*0.36, haut_z(HX-0.055, 0.36)+0.008)); rohr([a, b], 0.009, DUNKEL)
+rohr([(DX+DV*(y/DW)**2-DT+0.001, y, dz(0, y, 1, y/DW)-0.0095) for y in [-0.24+0.04*k for k in range(13)]], 0.0055, ROT)
+# Beweglicher Heckspoiler in Wagenfarbe: eingefahren bündig und unsichtbar im Heckdeckel. Ab 100 km/h dreht er sich
+# um seine Vorderkante, nur die Hinterkante hebt sich leicht.
+PX, PZ, WINKEL = KX+0.004, haut_z(KX+0.004, 0.0)-0.006, math.radians(21)
+def klappen(p):
+    w = WINKEL*SPOILER; dx, dz_ = p[0]-PX, p[2]-PZ
+    return (PX+dx*math.cos(w)+dz_*math.sin(w), p[1], PZ-dx*math.sin(w)+dz_*math.cos(w))
+E = []; F = []; N = []; nk, nu = 48, 14
+for oben_ in (1, 0):
+    for k in range(nk+1):
+        y = -KW+2*KW*k/nk
+        for j in range(nu+1):
+            x = kv(y)+(kh(y)-kv(y))*j/nu; q = Vector((x, y, haut_z(x, y))); no = T.normale(Vector((x, abs(y), q.z))); no.y *= 1 if y >= 0 else -1
+            a = Vector(klappen(q if oben_ else q-Vector((0, 0, 0.013)))); b = Vector(klappen(q+no))-Vector(klappen(q)); E.append(tuple(a)); N.append(tuple(b if oben_ else -b))
+m_ = nu+1; o_ = (nk+1)*m_
+O = [(k*m_+j, k*m_+j+1, k*m_+m_+j+1, k*m_+m_+j) for k in range(nk) for j in range(nu)]
+v1 = Vector(E[O[0][1]])-Vector(E[O[0][0]]); v2 = Vector(E[O[0][3]])-Vector(E[O[0][0]]); O = O if v1.cross(v2).z > 0 else [f[::-1] for f in O]
+netz('heckspoiler', E[:o_], O, LACK, normalen=N[:o_]); netz('heckspoiler_unten', E[o_:], [f[::-1] for f in O], KUNST, normalen=N[o_:])
+rand = [k*m_ for k in range(nk+1)] + [nk*m_+j for j in range(1, nu+1)] + [k*m_+nu for k in range(nk-1, -1, -1)] + [j for j in range(nu-1, 0, -1)]
+netz('heckspoiler_rand', E, [(a, b, b+o_, a+o_) for a, b in zip(rand, rand[1:]+rand[:1])], LACK, 30)
+if SPOILER:       # zwei schlanke Stellzylinder
+    for s in (1, -1): q = (kh(0.36)+0.055, s*0.36, haut_z(kh(0.36)+0.055, 0.36)); rohr([(q[0]+0.030, q[1], q[2]-0.026), klappen((q[0], q[1], q[2]-0.012))], 0.007, STAHL)
 # Kennzeichen, Zeichen (offener Bronzering mit Punkt), Schriftzug-Stege
-kasten(T.vorn(0,0.47)[0]+0.006, 0, 0.462, 0.010, 0.46, 0.10, mat('schild', (0.6,0.6,0.58), 0, 0.5), 0.003)
-kasten(T.hinten(0,0.70)[0]-0.001, 0, 0.695, 0.010, 0.46, 0.11, bpy.data.materials['schild'], 0.003)
+kasten(T.vorn(0,0.45)[0]+0.002, 0, 0.446, 0.010, 0.46, 0.10, mat('schild', (0.6,0.6,0.58), 0, 0.5), 0.003)
+kasten(T.hinten(0,0.70)[0]-0.003, 0, 0.690, 0.010, 0.46, 0.11, bpy.data.materials['schild'], 0.003)
 def zeichen(c, n, up, r):
     c = Vector(c); n = Vector(n).normalized(); u = Vector(up); u = (u-n*u.dot(n)).normalized(); v = n.cross(u)
     rohr([tuple(c+(u*math.cos(w)+v*math.sin(w))*r) for w in [math.radians(35+290*k/40) for k in range(41)]], r*0.13, BRONZE)
     dreh(tuple(c-n*0.002), tuple(n), [(0,r*0.30),(0.006,r*0.26),(0.007,0)], BRONZE, 24)
-q = T.vorn(0,0.630,0.006); dreh(q, (1,0,0), [(-0.05,0.060),(0,0.060),(0.004,0.055),(0.004,0)], KLAVIER, 40); zeichen((q[0]+0.009,0,0.630), (1,0,0), (0,0,1), 0.042)
+q = T.vorn(0,0.656,0.006); dreh(q, (1,0,0), [(-0.05,0.060),(0,0.060),(0.004,0.055),(0.004,0)], KLAVIER, 40); zeichen((q[0]+0.009,0,0.656), (1,0,0), (0,0,1), 0.042)
 q = T.hinten(0,0.880); q_ = T.normale(Vector(q)); zeichen(tuple(Vector(q)+q_*0.005), q_, (0,0,1), 0.040)
 # Wischer
 for a, b in (((1.21,0.10),(1.12,0.62)), ((1.225,-0.52),(1.20,0.02))):
@@ -368,11 +393,11 @@ def strecken():
             for v in o.data.vertices: v.co.z = hz(v.co.z); v.co.x = lx(v.co.x)
 def rad(x, s):
     c = (x, s*0.902, RAD); a = (0, s, 0)
-    dreh(c, a, [(-0.13,0.275),(-0.142,0.30),(-0.143,0.345),(-0.128,RAD-0.016),(-0.095,RAD-0.003),(-0.05,RAD),(0.05,RAD),(0.095,RAD-0.003),(0.126,RAD-0.016),(0.142,0.345),(0.140,0.30),(0.128,0.284)], GUMMI, 72, 'reifen')
+    dreh(c, a, [(-0.13,0.295),(-0.142,0.318),(-0.143,0.352),(-0.128,RAD-0.016),(-0.095,RAD-0.003),(-0.05,RAD),(0.05,RAD),(0.095,RAD-0.003),(0.126,RAD-0.016),(0.142,0.352),(0.140,0.320),(0.128,0.304)], GUMMI, 72, 'reifen')
     for t in (-0.07, -0.024, 0.024, 0.07): dreh(c, a, [(t-0.005, RAD-0.0005-abs(t)*0.015),(t-0.005, RAD+0.0006),(t+0.005, RAD+0.0006),(t+0.005, RAD-0.0005)], SCHWARZ, 72)
-    dreh(c, a, [(0.126,0.287),(0.136,0.284),(0.138,0.279),(0.130,0.272),(0.10,0.268),(0.02,0.262),(-0.12,0.258)], BRONZE, 72, 'felgenrand')
+    dreh(c, a, [(0.126,0.307),(0.137,0.305),(0.140,0.300),(0.137,0.294),(0.120,0.290),(0.02,0.282),(-0.12,0.278)], BRONZE, 72, 'felgenrand')
     dreh(c, a, [(-0.026,0.200),(-0.012,0.200),(-0.012,0.105),(0.000,0.095),(0.000,0.0)], STAHL, 56, 'scheibe')
-    dreh(c, a, [(-0.075,0.258),(-0.075,0.0)], SCHWARZ, 40)
+    dreh(c, a, [(-0.075,0.278),(-0.075,0.0)], SCHWARZ, 40)
     M = Vector(c); aus = Vector(a)
     # Bremssattel
     for w0 in (math.radians(150 if s*x > 0 else 30),):
@@ -387,7 +412,7 @@ def rad(x, s):
     for k in range(10):
         for seite_ in (-1, 1):
             w = 2*math.pi*k/10 + math.pi/2; E = []; F = []
-            R = [(0.045,0.0072,0.0078,0.060),(0.090,0.0070,0.0076,0.062),(0.135,0.0072,0.0076,0.071),(0.158,0.0105,0.0076,0.079),(0.185,0.0175,0.0076,0.091),(0.225,0.0290,0.0080,0.112),(0.255,0.0375,0.0095,0.127),(0.273,0.0425,0.0125,0.133)]
+            R = [(0.045,0.0078,0.0082,0.046),(0.072,0.0078,0.0082,0.052),(0.094,0.0078,0.0080,0.074),(0.116,0.0078,0.0080,0.099),(0.136,0.0080,0.0080,0.116),(0.150,0.0095,0.0082,0.1235),(0.170,0.0150,0.0084,0.128),(0.215,0.0268,0.0088,0.131),(0.262,0.0392,0.0096,0.1325),(0.294,0.0475,0.0110,0.133)]
             for r, off, b, d in R:
                 ww = w + seite_*off/r; e = Vector((math.cos(ww), 0, math.sin(ww))); q = Vector((-math.sin(ww), 0, math.cos(ww)))
                 for y_, t in ((-1,-0.040),(-0.95,-0.004),(-0.6,0),(0.6,0),(0.95,-0.004),(1,-0.040)): E.append(tuple(M+e*r+q*(y_*b)+aus*(d+t)))
@@ -396,8 +421,8 @@ def rad(x, s):
             netz('speiche', E, F, BRONZE, 28)
     for k in range(5):
         w = 2*math.pi*(k+.5)/5+math.pi/2; m_ = (x+0.058*math.cos(w), c[1], RAD+0.058*math.sin(w))
-        dreh(m_, a, [(0.045,0.0095),(0.066,0.0095),(0.070,0.006),(0.070,0.0)], DUNKEL, 6)
-    dreh(c, a, [(0.0,0.080),(0.049,0.078),(0.057,0.070),(0.058,0.0)], BRONZE, 48); dreh(c, a, [(0.050,0.034),(0.070,0.033),(0.074,0.028),(0.075,0.0)], KLAVIER, 32)
+        dreh(m_, a, [(0.030,0.0085),(0.054,0.0085),(0.058,0.0055),(0.058,0.0)], DUNKEL, 6)
+    dreh(c, a, [(-0.02,0.080),(0.036,0.078),(0.044,0.070),(0.045,0.0)], BRONZE, 48); dreh(c, a, [(0.036,0.034),(0.058,0.033),(0.062,0.028),(0.063,0.0)], KLAVIER, 32)
     # Radhaus
     n = 26; E = []; F = []
     for i in range(n+1):
@@ -439,6 +464,7 @@ buehne(AUS, SAMPLES, ANSICHTEN, {
     'hinten':((-11.0, 0.0, 1.25), (0.0, 0, 0.80), 115, (900, 720)),
     'dach':  ((-3.4, 3.0, 2.6), (-1.35, 0.2, 1.45), 85, (1200, 800)),
     'spoiler': ((-5.4, 2.9, 2.35), (-2.0, 0.15, 1.20), 85, (1200, 800)),
+    'radschraeg': ((3.6, 2.6, 1.25), (1.55, 0.95, 0.42), 105, (1000, 800)),
     'rohre': ((-4.6, 1.7, 0.75), (-2.45, 0.42, 0.52), 90, (1200, 800)),
     'splitter': ((5.2, 2.6, 0.75), (2.2, 0.15, 0.45), 85, (1200, 800)),
     'oben':  ((2.4, 5.6, 5.6), (0.0, 0, 0.6), 62, (1400, 800)),
