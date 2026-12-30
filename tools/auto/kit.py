@@ -27,6 +27,33 @@ def mat(name, farbe, metall=0.0, rau=0.5, alpha=1.0, emit=None, staerke=1.0, coa
     if emit: b.inputs['Emission Color'].default_value = (*emit,1); b.inputs['Emission Strength'].default_value = staerke
     return m
 
+def rechner(m):
+    N = m.node_tree.nodes; L = m.node_tree.links
+    def rechne(op, a, c=0.0):
+        n = N.new('ShaderNodeMath'); n.operation = op
+        for i, v in enumerate((a, c)):
+            if isinstance(v, (int, float)): n.inputs[i].default_value = v
+            else: L.new(v, n.inputs[i])
+        return n.outputs[0]
+    return N, L, rechne
+
+def leuchte(name, farbe, kern, rand, rippe=0.0):
+    """Lichtleiter: in der Mitte hell, zum Rand hin weicher, mit feinen Rippen (Abstand rippe in m)"""
+    m = mat(name, tuple(0.5*c+0.1 for c in farbe), 0.0, 0.18, emit=farbe); N, L, f = rechner(m)
+    lw = N.new('ShaderNodeLayerWeight'); lw.inputs['Blend'].default_value = 0.5
+    st = f('ADD', f('MULTIPLY', f('POWER', f('SUBTRACT', 1.0, lw.outputs['Facing']), 5.0), kern), rand)
+    if rippe:
+        geo = N.new('ShaderNodeNewGeometry'); sep = N.new('ShaderNodeSeparateXYZ'); L.new(geo.outputs['Position'], sep.inputs[0])
+        st = f('MULTIPLY', st, f('ADD', 0.84, f('MULTIPLY', 0.16, f('SINE', f('MULTIPLY', sep.outputs[1], 2*math.pi/rippe)))))
+    L.new(st, N['Principled BSDF'].inputs['Emission Strength']); return m
+
+def abdeckglas(name, farbe):
+    """dünnes Lampenglas: durchsichtig, spiegelt nach außen hin stärker"""
+    m = bpy.data.materials.new(name); m.use_nodes = True; N = m.node_tree.nodes; L = m.node_tree.links
+    t = N.new('ShaderNodeBsdfTransparent'); t.inputs[0].default_value = (*farbe, 1); g = N.new('ShaderNodeBsdfGlossy'); g.inputs['Roughness'].default_value = 0.03
+    fr = N.new('ShaderNodeFresnel'); fr.inputs['IOR'].default_value = 1.42; x = N.new('ShaderNodeMixShader')
+    L.new(fr.outputs[0], x.inputs[0]); L.new(t.outputs[0], x.inputs[1]); L.new(g.outputs[0], x.inputs[2]); L.new(x.outputs[0], N['Material Output'].inputs['Surface']); return m
+
 def carbon(name, masche=0.007):
     """Köpergewebe: schräg versetzte Streifen, wirkt auf waagerechten und senkrechten Flächen gleich"""
     m = mat(name, (0.01,0.01,0.01), 0.25, 0.30, coat=1.0); nt = m.node_tree; N = nt.nodes; L = nt.links; b = N['Principled BSDF']
@@ -112,7 +139,7 @@ class Haut:
                     if m: q.y = 0
                     neu.append(v.co.lerp(q, w))
                 for (v, w, m), c in zip(W, neu): v.co = c
-        s.bm.normal_update(); s.lay = s.bm.faces.layers.int.new('reg'); s.reg = {0: (grund, 0, None)}
+        s.bm.normal_update(); s.lay = s.bm.faces.layers.int.new('reg'); s.reg = {0: (grund, 0, None)}; s.deckel = {}
         s.kopie = s.bm.copy(); s.kopie.faces.ensure_lookup_table(); s.kopie.verts.ensure_lookup_table(); s.baum = BVHTree.FromBMesh(s.kopie)
         c = sum((f.normal.y*f.calc_area() for f in s.bm.faces)); s.vz = 1 if c > 0 else -1
     def neu(s, m, tiefe=0, wand=None): i = len(s.reg); s.reg[i] = (m, tiefe, wand); return i
@@ -134,6 +161,14 @@ class Haut:
             menge = {g for g in r['geom'] if isinstance(g, bmesh.types.BMFace)} | {f for f in cand if f.is_valid}
             cand = [f for f in menge if (f.calc_center_median()-co).dot(no) > 0]
         for f in cand: f[s.lay] = i
+    def ebene(s, co, no, von, nach, wo=None):
+        """schneidet Bereich 'von' entlang einer freien Ebene; alles auf der Seite von no wird zu 'nach'"""
+        co = Vector(co); no = Vector(no).normalized()
+        cand = [f for f in s.bm.faces if f[s.lay] == von and (wo is None or wo(f.calc_center_median(), f.normal*s.vz))]
+        geom = list({*cand, *(e for f in cand for e in f.edges), *(v for f in cand for v in f.verts)})
+        r = bmesh.ops.bisect_plane(s.bm, geom=geom, plane_co=co, plane_no=no, dist=2e-6)
+        for f in {g for g in r['geom'] if isinstance(g, bmesh.types.BMFace)} | {f for f in cand if f.is_valid}:
+            if f[s.lay] == von and (f.calc_center_median()-co).dot(no) > 0: f[s.lay] = nach
     def linie(s, pts, achse, i, breit=0.006, wo=None, auf=(0,)):
         for p, q in zip(pts, pts[1:]):
             d = Vector((q[0]-p[0], q[1]-p[1])); l = d.length
@@ -169,6 +204,8 @@ class Haut:
                         r.append(idx[v])
                     F.append(r if sg*s.vz > 0 else r[::-1])
                 if m: netz(f'haut{i}', E, F, m, normalen=N)
+                if i in s.deckel:           # Abdeckglas bündig in der Außenhaut
+                    netz(f'glas{i}', [(v.co.x, v.co.y*sg, v.co.z) for v in idx], F, s.deckel[i], normalen=N)
                 if wand and tiefe:
                     E = []; F = []; menge = set(fs)
                     for e in {e for f in fs for e in f.edges}:

@@ -17,19 +17,19 @@ def hzi(z):
     a, b = 0.0, 3.0
     for _ in range(40): m = (a+b)/2; a, b = (m, b) if hz(m) < z else (a, m)
     return a
-FLACH = 0.735                     # Fenster und Dach (alles über der Gürtellinie) niedriger
+FLACH = 0.815                     # Fenster und Dach (alles über der Gürtellinie) niedriger
 def gz(z): return z if z < 1.04 else 1.04+(z-1.04)*FLACH
 def gx(x, z): return x + (0.10*glatt(1.04, 1.48, z) if x > 0.1 else 0)      # Frontscheibe oben weiter vorn, damit sie nicht zu flach liegt
 # ---------------------------------------------------------------- Form: Kurven über die Länge
 unten = [(H,0.36),(-2.1,0.27),(-1.6,0.235),(1.6,0.235),(2.2,0.24),(V,0.25)]
-y4 = [(H,0.975),(-2.0,1.008),(-1.45,1.028),(-0.75,0.975),(0.1,0.955),(0.8,0.965),(1.45,1.018),(2.0,1.000),(V,0.970)]      # Schulterlinie
-z4 = [(H,0.90),(-1.5,0.905),(-0.6,0.845),(0.4,0.815),(1.5,0.850),(V,0.83)]
-y5 = [(H,0.895),(-2.0,0.918),(-1.45,0.930),(-0.6,0.912),(0.4,0.908),(1.1,0.898),(1.5,0.895),(2.0,0.885),(V,0.865)]        # Gürtellinie / Kotflügelkamm
-z5 = [(H,1.045),(-2.0,1.075),(-1.45,1.085),(-0.6,1.035),(0.4,1.005),(1.1,1.000),(1.5,1.015),(2.0,1.005),(V,0.948)]
+y4 = [(H,0.975),(-2.0,1.008),(-1.45,1.022),(-0.75,1.003),(0.1,0.995),(0.8,1.000),(1.45,1.016),(2.0,1.000),(V,0.970)]      # Schulterlinie
+z4 = [(H,0.885),(-1.5,0.888),(-0.6,0.876),(0.4,0.862),(1.5,0.846),(V,0.828)]      # Schulter und Gürtellinie laufen gerade und steigen nach hinten leicht an
+y5 = [(H,0.895),(-2.0,0.918),(-1.45,0.930),(-0.6,0.922),(0.4,0.916),(1.1,0.904),(1.5,0.895),(2.0,0.885),(V,0.865)]        # Gürtellinie / Kotflügelkamm
+z5 = [(H,1.045),(-2.0,1.066),(-1.45,1.068),(-0.6,1.051),(0.4,1.031),(1.1,1.016),(1.5,1.009),(2.0,0.996),(V,0.948)]
 y6 = [(H,0.765),(-2.0,0.812),(-1.45,0.858),(-0.6,0.882),(0.4,0.880),(1.0,0.865),(1.4,0.790),(2.0,0.745),(V,0.72)]        # Fuß der Fenster / Haubenkante
-z6 = [(H,1.060),(-2.0,1.090),(-1.45,1.100),(-0.6,1.047),(0.4,1.016),(1.1,1.010),(1.4,1.000),(2.0,0.988),(V,0.930)]
+z6 = [(H,1.060),(-2.0,1.082),(-1.45,1.084),(-0.6,1.064),(0.4,1.042),(1.1,1.026),(1.4,1.012),(2.0,0.988),(V,0.930)]
 y7 = [(H,0.670),(-2.15,0.692),(-1.8,0.722),(-1.0,0.765),(-0.2,0.786),(0.4,0.792),(0.9,0.806),(1.27,0.812),(1.45,0.60),(2.0,0.48),(V,0.43)]
-zr = [(H,1.105),(-2.26,1.140),(-2.10,1.200),(-1.5,1.425),(-0.95,1.553),(-0.45,1.600),(0.0,1.606),(0.30,1.578),(0.52,1.500),(1.00,1.225),(1.24,1.088),(1.32,1.058),(1.45,1.056),(2.0,1.046),(V,0.985)]
+zr = [(H,1.105),(-2.26,1.136),(-2.10,1.156),(-1.99,1.200),(-1.55,1.430),(-1.22,1.548),(-0.85,1.592),(-0.45,1.607),(0.0,1.606),(0.30,1.578),(0.52,1.500),(1.00,1.225),(1.24,1.088),(1.32,1.058),(1.45,1.056),(2.0,1.046),(V,0.985)]
 zr = [(gx(x, z), gz(z)) if -2.42 < x < 1.35 else (x, z) for x, z in zr]
 def d7(x): return 0.050*glatt(1.30, 0.75, x)*glatt(-2.35, -1.6, x) + 0.012 - 0.005*glatt(1.25, 1.5, x)
 
@@ -63,6 +63,7 @@ def biege(x, y, z):
     n = abs(y)/0.95
     b = glatt(1.55, V, x); h = glatt(-1.5, H, x)
     x2 = x - b*(0.19*n**3.4 + 0.035*glatt(0.86, 1.02, z) - 0.015*glatt(0.45, 0.30, z))
+    x2 += glatt(1.85, V, x)*0.062*max(-0.3, min(1, (0.86-z)/0.60))                    # Front steht unten weiter vor als oben
     x2 += h*(0.13*n**3.6 - 0.030*math.exp(-((z-0.72)/0.13)**2)*(1-0.5*n**2) + 0.05*glatt(0.42, 0.30, z) + 0.035*glatt(1.0, 1.10, z))
     x2 -= 0.13*n**2*glatt(0.05, 0.9, x)*glatt(1.75, 1.35, x)*glatt(0.98, 1.05, z)
     x2 += 0.10*n**2*glatt(-0.9, -1.6, x)*(1-h)*glatt(1.05, 1.15, z)
@@ -109,8 +110,6 @@ STAHL  = mat('stahl', (0.33,0.33,0.34), 1.0, 0.30)
 DUNKEL = mat('dunkelmetall', (0.05,0.05,0.055), 0.9, 0.35)
 GLAS   = mat('glas', (0.05,0.07,0.07), 0.0, 0.02, 0.45)
 GLASD  = mat('glasdunkel', (0.012,0.016,0.017), 0.0, 0.02, 0.86)
-LAMPE  = mat('lampe', (0.8,0.85,0.9), 0, 0.2, emit=(0.85,0.93,1.0), staerke=5.0)
-LINSE  = mat('linse', (0.55,0.6,0.65), 0.9, 0.06)
 ROT    = mat('rot', (0.5,0.006,0.006), 0, 0.2, emit=(1.0,0.012,0.010), staerke=1.7)
 ROTD   = mat('rotdunkel', (0.09,0.003,0.004), 0, 0.12)
 ORANGE = mat('orange', (0.5,0.14,0.005), 0.1, 0.25)
@@ -118,6 +117,10 @@ LEDER  = mat('leder', (0.10,0.050,0.026), 0, 0.5)
 ARMA   = mat('arma', (0.014,0.013,0.013), 0, 0.6)
 STAHLM = mat('stahlmatt', (0.23,0.23,0.24), 0.95, 0.42)
 CARBON = carbon('carbon')
+CHROM  = mat('chrom', (0.62,0.63,0.65), 1.0, 0.12)
+LED    = leuchte('led', (0.72,0.86,1.0), 3.2, 0.42, 0.0110)
+RLED   = leuchte('rled', (1.0,0.030,0.015), 2.6, 0.34, 0.0110)
+STRAHLER = leuchte('strahler', (1.0,0.95,0.86), 11.0, 0.6)
 CARBONM = carbon('carbonmatt'); q_ = CARBONM.node_tree.nodes['Principled BSDF']; q_.inputs['Coat Weight'].default_value = 0.12; q_.inputs['Roughness'].default_value = 0.55; q_.inputs['Metallic'].default_value = 0
 TITAN  = mat('titan', (0.62,0.57,0.52), 1.0, 0.30)
 TITANB = mat('titanblau', (0.20,0.27,0.62), 1.0, 0.28)
@@ -138,10 +141,9 @@ for a in ACHSEN:
 UNTEN = T.neu(KUNST); T.schnitt([(-3,-1),(3,-1),(3,1.1),(-3,1.1)], 'z', UNTEN, lambda c, n: n.z < -0.75 and c.z < 0.42)
 
 # Fenster: ein schwarzes Band, darin die Scheiben mit Säulen
-f_unten = lambda x: kurve(z6, x)+0.020
 BAND = T.neu(KLAVIER, -0.002, SCHWARZ); SG = T.neu(GLAS, -0.007, SCHWARZ); SGD = T.neu(GLASD, -0.007, SCHWARZ)
-dach = [(1.02,1.045),(0.86,1.140),(0.66,1.262),(0.44,1.385),(0.20,1.468),(-0.05,1.500),(-0.35,1.500),(-0.68,1.468),(-1.02,1.392),(-1.34,1.285),(-1.62,1.168)]
-bandpoly = [(gx(x, z+0.05), gz(z)) for x, z in dach + [(-1.66,1.128),(-0.9,1.080),(-0.4,1.052)]] + [(0.3,1.036),(0.97,1.030)]
+dach = [(1.02,1.056),(0.86,1.140),(0.66,1.262),(0.44,1.385),(0.20,1.468),(-0.05,1.500),(-0.35,1.503),(-0.68,1.484),(-1.02,1.432),(-1.34,1.332),(-1.64,1.190)]
+bandpoly = [(gx(x, z+0.05), gz(z)) for x, z in dach] + [(x, 1.047+(0.97-x)*0.0235+0.0004*(x+1.68)*(x-0.97)) for x in (-1.68,-0.9,-0.4,0.3,0.97)]
 gross = lambda c, n: c.z > 1.0 and n.y > 0.3
 T.schnitt(bandpoly, 'y', BAND, gross)
 innenrand = lambda P, d: [((x-cx)*(1-d/abs(0.6 if abs(x-cx) < .6 else x-cx))+cx, (z-cz)*(1-d/0.15)+cz) for x, z in P for cx, cz in ((-0.3, 1.19),)]
@@ -163,10 +165,10 @@ wf = lambda c, n: 0.2 < c.x < 1.5 and n.x > 0.25 and c.z > 1.0
 T.schnitt([(-.1,gz(1.078)),(0.764,gz(1.078)),(0.778,gz(1.10)),(0.724,gz(1.522)),(0.706,gz(1.540)),(-.1,gz(1.552))], 'x', SW, wf)
 T.schnitt([(-.1,gz(1.105)),(0.740,gz(1.105)),(0.694,gz(1.496)),(0.668,gz(1.514)),(-.1,gz(1.528))], 'x', FS, wf, (SW,))
 T.schnitt([(0.26,-.1),(0.21,0.635),(-0.80,0.62),(-0.86,0.585),(-0.90,-.1)], 'z', DG, lambda c, n: c.z > 1.30 and n.z > .5)
-T.schnitt([(-.1,gz(1.20)),(0.570,gz(1.20)),(0.615,gz(1.22)),(0.636,gz(1.445)),(0.600,gz(1.472)),(-.1,gz(1.482))], 'x', HS, lambda c, n: -2.1 < c.x < -0.9 and n.x < -0.05 and c.z > 1.1)
+T.schnitt([(-.1,gz(1.212)),(0.570,gz(1.212)),(0.615,gz(1.235)),(0.636,gz(1.462)),(0.600,gz(1.490)),(-.1,gz(1.500))], 'x', HS, lambda c, n: -2.1 < c.x < -0.9 and n.x < -0.05 and c.z > 1.1)
 
 # ---- Bug: dunkles Visier mit schmalen Lampen, darunter breiter Kühler, senkrechte Luftschlitze außen
-VIS = T.neu(KLAVIER, -0.016, KLAVIER); LED = T.neu(LAMPE, 0.000, LAMPE); RAHM = T.neu(KLAVIER, 0.006, KLAVIER); GR = T.neu(SCHWARZ, -0.085, KUNST)
+VIS = T.neu(KLAVIER, -0.050, KLAVIER); T.deckel[VIS] = abdeckglas('lampenglas', (0.96,0.97,0.98)); RAHM = T.neu(KLAVIER, 0.006, KLAVIER); GR = T.neu(SCHWARZ, -0.085, KUNST)
 SPANGE = T.neu(STAHLM, 0.022, STAHLM); UF = T.neu(SCHWARZ, -0.080, KUNST); QB = T.neu(KLAVIER, -0.008, KUNST); LIP = T.neu(KUNST, 0.008, KUNST)
 lampe = lambda c, n: c.x > 1.80 and n.x > .03
 # Kühler: eckiges Band über die ganze Breite, unten in der Mitte hochgezogen; kräftige Metallspange als Unterkante
@@ -178,14 +180,10 @@ T.linie([(0.903,0.560),(0.858,0.724),(0.400,0.747),(-0.05,0.747)], 'x', RAHM, 0.
 T.schnitt([(-.1,0.262),(0.500,0.262),(0.548,0.345),(0.548,0.372),(0.395,0.500),(-.1,0.500)], 'x', UF, lambda c, n: c.x > 1.93 and n.x > .1)
 T.schnitt([(-.1,0.402),(0.468,0.402),(0.372,0.489),(-.1,0.489)], 'x', QB, vorne, (UF,))
 # Scheinwerfer: flacher Keil, Oberkante läuft schräg zur inneren Spitze, darin das Y (Stiel waagerecht, Gabel nach außen)
-T.schnitt([(0.553,0.841),(0.592,0.795),(0.940,0.803),(0.953,0.830),(0.950,0.916),(0.938,0.918)], 'x', VIS, lampe)
-def ypsilon(i, innen, knoten, oben, unten_, wo, auf, d0=0.012, d1=0.022):
-    def balken(a, b, da, db):
-        a, b = Vector(a), Vector(b); n = (b-a).normalized(); n = Vector((-n.y, n.x))
-        T.schnitt([tuple(a-n*da/2), tuple(b-n*db/2), tuple(b+n*db/2), tuple(a+n*da/2)], 'x', i, wo, auf)
-    balken(innen, knoten, d0, d1); balken(knoten, oben, d1, d0*1.3); balken(knoten, unten_, d1, d0*1.3)
-    k = Vector(knoten); T.schnitt([tuple(k+Vector((math.cos(w), math.sin(w)))*d1*0.52) for w in [2*math.pi*q/10 for q in range(10)]], 'x', i, wo, auf)
-ypsilon(LED, (0.594,0.833), (0.822,0.833), (0.931,0.902), (0.915,0.813), lampe, (VIS,), 0.012, 0.015)
+T.schnitt([(0.553,0.841),(0.592,0.795),(1.05,0.799),(1.05,0.940)], 'x', VIS, lambda c, n: c.x > 1.90 and n.x > -.05)
+def kante(p, q, blick, von):        # gerade Außenkante: Ebene durch zwei Punkte, in Blickrichtung ausgerichtet
+    p, q = Vector(p), Vector(q); no = (q-p).cross(Vector(blick)); no = no if no.y > 0 else -no; T.ebene(p, no, von, 0)
+kante(T.seite(2.035,0.915), T.seite(2.215,0.799), (0.75,0.65,0.14), VIS)
 T.schnitt([(-.1,0.20),(1.1,0.20),(1.1,0.360),(-.1,0.360)], 'x', LIP, lambda c, n: c.x > 1.93, (0,))
 # Haube: zwei Kanten, Luftauslässe, Fugen
 FU = T.neu(SCHWARZ, -0.010, SCHWARZ); AUSL = T.neu(SCHWARZ, -0.03, KUNST)
@@ -201,12 +199,11 @@ T.linie([(-1.60+0.075*math.cos(2*math.pi*k/28), 0.985+0.060*math.sin(2*math.pi*k
 SCHW = T.neu(KUNST, 0.004, KUNST)
 T.schnitt([(-1.05,0.2),(1.05,0.2),(1.05,0.352),(-1.05,0.352)], 'y', SCHW, lambda c, n: c.y > 0.7)
 
-# ---- Heck: durchgehendes Leuchtband, schwarzer Einsatz, Diffusor
-HB = T.neu(KLAVIER, -0.012, KLAVIER); HL = T.neu(ROT, 0.002, ROT); HR = T.neu(ROTD, -0.005, ROTD); DIF = T.neu(KUNST, 0.008, KUNST); KZ = T.neu(KLAVIER, -0.004, KUNST); HS2 = T.neu(CARBON, -0.035, CARBON); SL = T.neu(SCHWARZ, -0.045, KUNST)
+# ---- Heck: Rückleuchten, schwarzer Einsatz, Diffusor
+HB = T.neu(KLAVIER, -0.034, KLAVIER); T.deckel[HB] = abdeckglas('ruecklichtglas', (0.80,0.30,0.28)); DIF = T.neu(KUNST, 0.008, KUNST); KZ = T.neu(KLAVIER, -0.004, KUNST); HS2 = T.neu(CARBON, -0.035, CARBON); SL = T.neu(SCHWARZ, -0.045, KUNST)
 auch = lambda c, n: c.x < -1.90 and n.x < 0.05
-for poly in ([(0.350,0.893),(0.800,0.886),(0.800,0.954),(0.350,0.947)], [(0.800,0.886),(0.900,0.836),(0.955,0.848),(0.955,0.988),(0.900,0.996),(0.800,0.954)]): T.schnitt(poly, 'x', HB, auch)
-ypsilon(HL, (0.385,0.920), (0.846,0.920), (0.930,0.978), (0.938,0.856), auch, (HB,), 0.013, 0.017)
-T.schnitt([(0.372,0.903),(0.785,0.903),(0.785,0.937),(0.372,0.937)], 'x', HR, auch, (HB,))
+for poly in ([(0.350,0.893),(0.800,0.886),(0.800,0.954),(0.350,0.947)], [(0.800,0.886),(0.900,0.836),(1.05,0.836),(1.05,1.020),(0.930,0.998),(0.800,0.954)]): T.schnitt(poly, 'x', HB, lambda c, n: c.x < -1.85 and n.x < 0.08)
+kante(T.seite(-2.035,0.996), T.seite(-2.215,0.836), (-0.75,0.65,0.14), HB)
 T.schnitt([(-.1,0.565),(0.640,0.565),(0.640,0.590),(0.470,0.785),(-.1,0.785)], 'x', KZ, hinten)       # schwarzes Feld ums Kennzeichen, bündig
 T.schnitt([(0.850,0.60),(0.925,0.585),(0.925,0.755),(0.872,0.745)], 'x', SL, auch)
 T.schnitt([(-.1,0.20),(0.465,0.20),(0.430,0.490),(-.1,0.490)], 'x', HS2, lambda c, n: c.x < -1.93 and n.x < -.1)
@@ -218,7 +215,7 @@ kh = lambda y: -2.318 + 0.055*(y/KW)**2
 MULDE = T.neu(SCHWARZ, -0.030, SCHWARZ)
 for k in range(8):
     a, b = -0.08*(k == 0)+0.0804*k, 0.0804*(k+1); T.schnitt([(kv(a)+0.0025, a), (kv(b)+0.0025, b), (kh(b)-0.0025, b), (kh(a)-0.0025, a)], 'z', MULDE, lambda c, n: n.z > .3 and c.z > 1.0)
-T.linie([(0.660,0.560),(0.665,0.620),(0.785,0.790),(0.793,0.890)], 'x', FU, wo=auch); T.linie([(0.793,0.885),(0.793,0.955)], 'x', FU, wo=auch, auf=(HB,HL,HR)); T.linie([(0.793,0.950),(0.790,1.085)], 'x', FU, wo=auch)
+T.linie([(0.660,0.560),(0.665,0.620),(0.785,0.790),(0.793,0.890)], 'x', FU, wo=auch); T.linie([(0.793,0.885),(0.793,0.955)], 'x', FU, wo=auch, auf=(HB,)); T.linie([(0.793,0.950),(0.790,1.085)], 'x', FU, wo=auch)
 T.fertig()
 
 # ---------------------------------------------------------------- Anbauteile
@@ -226,10 +223,43 @@ def zug(f, pts, r, m, seg=8): rohr([f(*p) for p in pts], r, m, seg=seg)
 def lin(a, b, n): return [tuple(p+(q-p)*k/n for p, q in zip(a, b)) for k in range(n+1)]
 for s in (1, -1):
     V_ = lambda y, z, ab=0: T.vorn(s*y, z, ab)
-    # Scheinwerfer: zwei rechteckige Projektoren unter dem Stiel
-    for k in range(2):
-        y = 0.700+0.078*k; z = 0.8115; p = V_(y, z, -0.019)
-        kasten(*p, 0.030, 0.064, 0.0185, DUNKEL, 0.004); kasten(p[0]+0.013, p[1], p[2], 0.012, 0.054, 0.0115, LINSE, 0.005)
+    # Leuchten: Lichtleiter in verchromter Rinne, Rippen im Gehäuse, darüber das Abdeckglas aus der Außenhaut
+    H_ = lambda y, z, ab=0: T.hinten(s*y, z, ab)
+    def leiste(f, vx, pts, profil, m, name):      # Profil (Breite, Tiefe unter der Haut) entlang einer Linie
+        E = []; F = []; P = [Vector(p) for p in pts]; n = len(P); k = len(profil)
+        for i, p in enumerate(P):
+            d0 = (p-P[i-1]).normalized() if i else (P[1]-p).normalized(); d1 = (P[i+1]-p).normalized() if i < n-1 else d0
+            d = (d0+d1).normalized(); q = Vector((-d.y, d.x)); g = 1/max(0.6, d.dot(d1))
+            for h, ab in profil: o = p+q*h*g; E.append((f(o.x, o.y)[0]-vx*ab, s*o.x, o.y))
+        for i in range(n-1):
+            for j in range(k-1): F.append((i*k+j, i*k+j+1, i*k+k+j+1, i*k+k+j))
+        F += [tuple(range(k)), tuple(range((n-1)*k, n*k))]; return netz(name, E, F, m, 40)
+    def rinne(w): return [(-w-.0060,.036),(-w-.0050,.0135),(-w-.0025,.0115),(-w,.019),(w,.019),(w+.0025,.0115),(w+.0050,.0135),(w+.0060,.036)]
+    def leiter(w): return [(-w+.0004,.0185),(-w*.86,.0125),(-w*.5,.0090),(0,.0078),(w*.5,.0090),(w*.86,.0125),(w-.0004,.0185)]
+    def ypsilon(f, vx, m, innen, knoten, oben, unten_, w, luecke=None):
+        weg = lin(innen, knoten, 14)+lin(knoten, oben, 8)[1:]
+        teile = [weg] if not luecke else [lin(innen, (luecke-0.007, innen[1]), 14), lin((luecke+0.007, innen[1]), knoten, 3)+lin(knoten, oben, 8)[1:]]
+        for t in teile: leiste(f, vx, t, rinne(w), CHROM, 'rinne'); leiste(f, vx, t, leiter(w), m, 'lichtleiter')
+        a = Vector(knoten); b = Vector(unten_); d = (b-a).normalized()
+        leiste(f, vx, lin(tuple(a+d*0.020), tuple(b), 7), rinne(w), CHROM, 'rinne'); leiste(f, vx, lin(tuple(a+d*0.002), tuple(b), 8), leiter(w), m, 'lichtleiter')
+    ypsilon(V_, 1, LED, (0.603,0.8235), (0.826,0.8235), (0.926,0.8955), (0.912,0.8090), 0.0058)
+    ypsilon(H_, -1, RLED, (0.372,0.920), (0.846,0.920), (0.924,0.9775), (0.930,0.8580), 0.0062, 0.793)
+    # zwei helle Strahler über dem Strich des Y: Chromring, Reflektor, gewölbte Linse
+    def rund(c, a, prof, m, name, seg=36):        # die Höhe wird später gestreckt, deshalb hier gestaucht: bleibt kreisrund
+        o = dreh(c, a, prof, m, seg, name)
+        for v in o.data.vertices: v.co.z = c[2]+(v.co.z-c[2])/(1+HOCH)
+    for y, z, R in ((0.712,0.8525,0.0180),(0.779,0.8585,0.0212)):
+        c = V_(y, z, -0.016); a = Vector((1, s*0.26, 0.0)).normalized()
+        rund(c, a, [(-0.034,R+0.0012),(0.002,R+0.0012),(0.0036,R),(0.002,R-0.0016),(-0.004,R*0.80),(-0.012,R*0.60)], CHROM, 'strahlerring')
+        rund(c, a, [(-0.013,R*0.62),(-0.0125,R*0.52)], SCHWARZ, 'linsenrand')
+        rund(c, a, [(-0.0125,R*0.54),(-0.0080,R*0.50),(-0.0045,R*0.38),(-0.0025,R*0.22),(-0.0020,0.0)], STRAHLER, 'linse')
+    # Rippen im Gehäuse (Reflektor)
+    for k in range(22):
+        y = 0.612+0.0145*k; zo = 0.841+0.2*(y-0.553)-0.004; zu = 0.7985
+        if y < 0.925: leiste(V_, 1, lin((y,zu),(y+0.004,zo),4), [(-.0014,.049),(-.0010,.040),(.0010,.040),(.0014,.049)], DUNKEL, 'rippe')
+    for k in range(38):
+        y = 0.366+0.0145*k
+        if abs(y-0.793) > 0.012: g = max(0, (y-0.80)/0.13); leiste(H_, -1, lin((y,0.892-0.048*min(1,g)),(y,0.948+0.036*min(1,g)),4), [(-.0020,.033),(-.0012,.024),(.0012,.024),(.0020,.033)], ROTD, 'rippe')
     def klinge(pts, hoch, tief, ab, m, kante=None):      # flache Lamelle entlang einer Linie auf der Front
         E = []; F = []; K = []; n = len(pts); P = [Vector(p) for p in pts]
         for i, p in enumerate(P):
@@ -259,8 +289,8 @@ for s in (1, -1):
     for z, b in ((0.300,0.505),(0.350,0.535)): zug(lambda y, z: V_(y, z, -0.040), lin((0,z),(b,z),14), 0.010, KUNST, 8)
     # Schwellerleiste, Griffe, Spiegel
     zug(lambda x, z: T.seite(x, z, 0.006, s), lin((-0.95,0.356),(0.95,0.356),30), 0.0055, BRONZE)
-    zug(lambda x, z: T.seite(x, z, 0.002, s), [(x, z+(0.012 if x < -0.9 else 0)) for x, z in bandpoly[10:]], 0.0055, DUNKEL)
-    for x, z in ((0.10,0.892),(-0.90,0.925)):
+    zug(lambda x, z: T.seite(x, z, 0.002, s), bandpoly[11:], 0.0055, DUNKEL)
+    for x, z in ((0.10,0.905),(-0.90,0.920)):
         p = T.seite(x, z, 0.004, s); kasten(p[0], p[1], p[2], 0.185, 0.018, 0.026, LACK, 0.008, (s*0.30, 0.0, 0)); kasten(p[0], p[1]-s*0.004, p[2]-0.017, 0.16, 0.012, 0.012, SCHWARZ, 0.003)
     p = T.seite(0.80, 1.03, 0.0, s)
     rohr([(0.80, p[1]-s*0.03, 1.035), (0.79, p[1]+s*0.06, 1.062), (0.775, p[1]+s*0.11, 1.09)], 0.016, KUNST)
@@ -345,7 +375,7 @@ def brett(x0, tiefe_, w, vor, oben_, unten_, m, name, n=36, nu=8, form=None):
     F += [tuple(range(nr)), tuple(range(n*nr, (n+1)*nr))]; return netz(name, E, F, m, 35)
 haut_z = lambda x, y: T.oben(x, y)[2]
 # Fester Dachspoiler aus Carbon mit Seitenteilen und zwei Haltern
-DX, DT, DW, DV = -0.93, 0.31, 0.680, 0.075
+DX, DT, DW, DV = -1.00, 0.31, 0.680, 0.075
 dz = lambda x, y, u, t: haut_z(DX+DV*t*t, y) + 0.004 - 0.030*u + 0.040*u*u
 def fall(t): t = abs(t); return max(0, min(1, (t-0.46)/0.12))*(1-0.30*max(0, min(1, (t-0.70)/0.30)))      # Kontur von hinten: Mitte dünn, außen tief
 brett(DX, DT, DW, DV, dz, lambda x, y, u, t: max(haut_z(x, y)+0.004, dz(x, y, u, t) - 0.003 - 0.022*min(1, u*4)*(1-0.25*u) - 0.075*fall(t)*max(0, (u-0.45)/0.55)), CARBONM, 'dachspoiler', n=60, nu=12)
@@ -382,7 +412,7 @@ netz('heckspoiler_rand', E, [(a, b, b+o_, a+o_) for a, b in zip(rand, rand[1:]+r
 if SPOILER:       # zwei schlanke Stellzylinder
     for s in (1, -1): q = (kh(0.36)+0.055, s*0.36, haut_z(kh(0.36)+0.055, 0.36)); rohr([(q[0]+0.030, q[1], q[2]-0.026), klappen((q[0], q[1], q[2]-0.012))], 0.007, STAHL)
 # Kennzeichen, Zeichen (offener Bronzering mit Punkt), Schriftzug-Stege
-kasten(T.vorn(0,0.45)[0]+0.002, 0, 0.446, 0.010, 0.412, 0.076, mat('schild', (0.6,0.6,0.58), 0, 0.5), 0.003); kasten(T.vorn(0,0.45)[0]-0.003, 0, 0.445, 0.012, 0.424, 0.088, KUNST, 0.004)
+kasten(T.vorn(0,0.45)[0]+0.002, 0, 0.446, 0.010, 0.412, 0.076, mat('schild', (0.6,0.6,0.58), 0, 0.5), 0.003, (0,-0.10,0)); kasten(T.vorn(0,0.45)[0]-0.003, 0, 0.445, 0.012, 0.424, 0.088, KUNST, 0.004, (0,-0.10,0))
 kasten(T.hinten(0,0.70)[0]-0.003, 0, 0.690, 0.010, 0.46, 0.11, bpy.data.materials['schild'], 0.003)
 def zeichen(c, n, up, r):
     c = Vector(c); n = Vector(n).normalized(); u = Vector(up); u = (u-n*u.dot(n)).normalized(); v = n.cross(u)
@@ -458,7 +488,7 @@ for x, ys in ((0.02, (0.39,-0.39)), (-0.88, (0.40,-0.40))):
         for dy in (-0.215, 0.215): kasten(x+0.10, y+dy, 0.66, 0.46, 0.085, 0.16, ARMA, 0.04)
         kasten(x-0.19, y, 0.93, 0.13, 0.36, 0.60, LEDER, 0.055, (0,-0.24,0))
         for dy in (-0.20, 0.20): kasten(x-0.15, y+dy, 0.90, 0.17, 0.09, 0.48, ARMA, 0.042, (0,-0.24,0))
-        kasten(x-0.285, y, 1.245 if x > -0.5 else 1.205, 0.10, 0.25, 0.14 if x > -0.5 else 0.10, LEDER, 0.045, (0,-0.15,0))
+        kasten(x-0.285, y, 1.265 if x > -0.5 else 1.205, 0.10, 0.25, 0.14 if x > -0.5 else 0.10, LEDER, 0.045, (0,-0.15,0))
 C = Vector((0.52, 0.39, 0.93)); a = Vector((-1, 0, 0.42)).normalized(); u = a.orthogonal().normalized(); v = a.cross(u)
 rohr([tuple(C+(u*math.cos(t)+v*math.sin(t))*0.185) for t in [2*math.pi*k/40 for k in range(41)]], 0.016, ARMA, zu=False)
 for w in (0.0, 1.57, -1.57, 3.14): rohr([tuple(C-a*0.02), tuple(C+(u*math.cos(w)+v*math.sin(w))*0.18)], 0.012, DUNKEL)
@@ -481,6 +511,10 @@ buehne(AUS, SAMPLES, ANSICHTEN, {
     'splitter': ((5.2, 2.6, 0.75), (2.2, 0.15, 0.45), 85, (1200, 800)),
     'oben':  ((2.4, 5.6, 5.6), (0.0, 0, 0.6), 62, (1400, 800)),
     'rad':   ((2.9, 3.6, 0.8), (1.55, 0.9, 0.44), 95, (900, 700)),
+    'fenster': ((-1.2, 9.0, 1.45), (-1.05, 0, 1.18), 150, (1000, 500)),
+    'lampenah': ((4.6, 2.6, 1.15), (2.25, 0.74, 0.885), 190, (1500, 750)),
+    'hecknah': ((-4.6, 2.6, 1.35), (-2.24, 0.68, 0.965), 165, (1500, 750)),
+    'lampefront': ((8.0, 1.6, 1.05), (2.2, 0.72, 0.90), 260, (1000, 500)),
     'lampe': ((4.6, 2.6, 1.15), (2.1, 0.45, 0.68), 90, (1200, 800)),
     'hecklicht': ((-4.6, 2.6, 1.35), (-2.1, 0.45, 0.72), 90, (1200, 800)),
 })
