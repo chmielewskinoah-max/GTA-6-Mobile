@@ -10,7 +10,7 @@ AUS = sys.argv[1]; SAMPLES = int(sys.argv[2]) if len(sys.argv) > 2 else 30
 ANSICHTEN = sys.argv[3].split(',') if len(sys.argv) > 3 else ['vorn', 'seite', 'heck']
 
 H, V = -2.42, 2.44
-FELGE = int(os.environ.get('FELGE', 0))            # 0 = Zehn Speichen mit Gabelung, 1 Fünfstern, 2 Turbine, 3 Kreuzspeiche, 4 Klinge, 5 Aero
+FELGE = int(os.environ.get('FELGE', 0))            # 0 = Zehn Speichen mit Gabelung, 1 Fünfstern, 2 Turbine, 3 Kreuzspeiche, 4 Klinge, 5 Aero, 6 Vielspeiche
 FORM = int(os.environ.get('FORM', 1))               # 1 = flaches Coupé mit Heckdeckel, 2 = Coupé-SUV (Schräge läuft bis ans Heck), 3 = SUV mit steilem Heck
 SPOILER = float(os.environ.get('SPOILER', 0))      # 0 = unterer Heckspoiler eingefahren, 1 = ausgefahren (ab 100 km/h)
 ACHSEN = (1.47, -1.47); RAD = 0.410; BOGEN = 0.462
@@ -551,7 +551,7 @@ def rad(x, s):
         F += [tuple(range(k_)), tuple(range((len(R)-1)*k_, len(R)*k_))] if n < 4 else []; netz(name, E, F, m, 28)       # breite Platten bleiben am Ende offen (steckt im Rand)
     zwischen = lambda P, n: [tuple(a+(b-a)*k/n for a, b in zip(P[i], P[i+1])) for i in range(len(P)-1) for k in range(n)] + [P[-1]]
     U = 2*math.pi
-    if FELGE in (2, 5): dreh(c, a, [(0.110,0.294),(0.1365,0.294),(0.1375,0.291),(0.1375,0.281),(0.1360,0.278),(0.110,0.278)], BRONZE, 72, 'felgenring')
+    if FELGE in (2, 5, 6): dreh(c, a, [(0.110,0.294),(0.1365,0.294),(0.1375,0.291),(0.1375,0.281),(0.1360,0.278),(0.110,0.278)], BRONZE, 72, 'felgenring')
     if FELGE == 1:          # Fünfstern: fünf kräftige, tief gewölbte Speichen mit dunkler Mittelnut
         for k in range(5):
             arm(U*k/5, [(0.040,0,0.0230,0.047),(0.075,0,0.0330,0.058),(0.110,0,0.0310,0.080),(0.150,0,0.0290,0.102),(0.200,0,0.0290,0.121),(0.245,0,0.0320,0.130),(0.275,0,0.0390,0.133),(0.297,0,0.0520,0.133)], BRONZE, 2, dick=0.050)
@@ -576,6 +576,9 @@ def rad(x, s):
             f_ = lambda r, spalt: r*U/10-spalt
             arm(U*k/5, [(r, 0, f_(r, 0.0035+0.018*max(0, (r-0.09)/0.2)), d) for r, d in ((0.050,0.056),(0.090,0.076),(0.140,0.098),(0.200,0.116),(0.260,0.128),(0.297,0.133))], BRONZE, 14, dick=0.020, name='platte')
             arm(U*k/5, [(r, 0, max(0.004, f_(r, 0.034+0.018*max(0, (r-0.09)/0.2))), d+0.0012) for r, d in ((0.112,0.0857),(0.140,0.098),(0.200,0.116),(0.255,0.1270))], CARBON, 14, dick=0.004, name='einlage')
+    elif FELGE == 6:        # Vielspeiche: dreißig einzelne, schnurgerade Speichen von der Nabe bis zum Rand
+        dreh(c, a, [(0.030,0.086),(0.058,0.086),(0.0635,0.083),(0.0645,0.079),(0.0635,0.074),(0.050,0.071),(0.030,0.070)], BRONZE, 60, 'nabenring')
+        for k in range(30): arm(U*k/30, [(0.078,0,0.0040,0.0610),(0.180,0,0.0044,0.0955),(0.288,0,0.0052,0.1320)], BRONZE, dick=0.020)
     if FELGE == 0:
         # Zehn Speichen, die sich ab der Mitte in zwei Arme teilen
         for k in range(10):
