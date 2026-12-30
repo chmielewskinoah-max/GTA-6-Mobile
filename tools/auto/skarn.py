@@ -10,6 +10,7 @@ AUS = sys.argv[1]; SAMPLES = int(sys.argv[2]) if len(sys.argv) > 2 else 30
 ANSICHTEN = sys.argv[3].split(',') if len(sys.argv) > 3 else ['vorn', 'seite', 'heck']
 
 H, V = -2.42, 2.44
+FELGE = int(os.environ.get('FELGE', 0))            # 0 = Zehn Speichen mit Gabelung, 1 Fünfstern, 2 Turbine, 3 Kreuzspeiche, 4 Klinge, 5 Aero
 FORM = int(os.environ.get('FORM', 1))               # 1 = flaches Coupé mit Heckdeckel, 2 = Coupé-SUV (Schräge läuft bis ans Heck), 3 = SUV mit steilem Heck
 SPOILER = float(os.environ.get('SPOILER', 0))      # 0 = unterer Heckspoiler eingefahren, 1 = ausgefahren (ab 100 km/h)
 ACHSEN = (1.47, -1.47); RAD = 0.410; BOGEN = 0.462
@@ -541,17 +542,52 @@ def rad(x, s):
         for i in range(12):
             for j in range(5): F.append((i*5+j, i*5+(j+1)%5, i*5+5+(j+1)%5, i*5+5+j))
         F += [tuple(range(5)), tuple(range(60, 65))]; netz('sattel', E, F, BRONZE, 30)
-    # Zehn Speichen, die sich ab der Mitte in zwei Arme teilen
-    for k in range(10):
-        for seite_ in (-1, 1):
-            w = 2*math.pi*k/10 + math.pi/2; E = []; F = []
-            R = [(0.045,0.0078,0.0082,0.046),(0.072,0.0078,0.0082,0.052),(0.094,0.0078,0.0080,0.074),(0.116,0.0078,0.0080,0.099),(0.136,0.0080,0.0080,0.116),(0.150,0.0095,0.0082,0.1235),(0.170,0.0150,0.0084,0.128),(0.215,0.0268,0.0088,0.131),(0.262,0.0392,0.0096,0.1325),(0.294,0.0475,0.0110,0.133)]
-            for r, off, b, d in R:
-                ww = w + seite_*off/r; e = Vector((math.cos(ww), 0, math.sin(ww))); q = Vector((-math.sin(ww), 0, math.cos(ww)))
-                for y_, t in ((-1,-0.040),(-0.95,-0.004),(-0.6,0),(0.6,0),(0.95,-0.004),(1,-0.040)): E.append(tuple(M+e*r+q*(y_*b)+aus*(d+t)))
-            for i in range(len(R)-1):
-                for j in range(5): F.append((i*6+j, i*6+j+1, i*6+7+j, i*6+6+j))
-            netz('speiche', E, F, BRONZE, 28)
+    def arm(w, R, m, n=1, kipp=0, dick=0.040, name='speiche'):       # Speiche: R = (Radius, Winkelversatz, halbe Breite, Tiefe); folgt dem Kreisbogen
+        q_ = [(-1,-dick),(-0.96,-0.004)] + [(-0.86+1.72*k/(n+1), 0) for k in range(n+2)] + [(0.96,-0.004),(1,-dick)]; E = []; F = []; k_ = len(q_)
+        for r, off, b, d in R:
+            for y_, t in q_: v = s*(w+off+y_*b/r); E.append(tuple(M+Vector((math.sin(v), 0, math.cos(v)))*r+aus*(d+t-kipp*(y_+1)/2)))
+        for i in range(len(R)-1):
+            for j in range(k_-1): F.append((i*k_+j, i*k_+j+1, i*k_+k_+1+j, i*k_+k_+j))
+        F += [tuple(range(k_)), tuple(range((len(R)-1)*k_, len(R)*k_))] if n < 4 else []; netz(name, E, F, m, 28)       # breite Platten bleiben am Ende offen (steckt im Rand)
+    zwischen = lambda P, n: [tuple(a+(b-a)*k/n for a, b in zip(P[i], P[i+1])) for i in range(len(P)-1) for k in range(n)] + [P[-1]]
+    U = 2*math.pi
+    if FELGE in (2, 5): dreh(c, a, [(0.110,0.294),(0.1365,0.294),(0.1375,0.291),(0.1375,0.281),(0.1360,0.278),(0.110,0.278)], BRONZE, 72, 'felgenring')
+    if FELGE == 1:          # Fünfstern: fünf kräftige, tief gewölbte Speichen mit dunkler Mittelnut
+        for k in range(5):
+            arm(U*k/5, [(0.040,0,0.0230,0.047),(0.075,0,0.0330,0.058),(0.110,0,0.0310,0.080),(0.150,0,0.0290,0.102),(0.200,0,0.0290,0.121),(0.245,0,0.0320,0.130),(0.275,0,0.0390,0.133),(0.297,0,0.0520,0.133)], BRONZE, 2, dick=0.050)
+            arm(U*k/5, [(0.092,0,0.0030,0.0690),(0.110,0,0.0085,0.0808),(0.150,0,0.0090,0.1028),(0.200,0,0.0100,0.1218),(0.245,0,0.0120,0.1308),(0.268,0,0.0140,0.1332)], KLAVIER, dick=0.006)
+    elif FELGE == 2:        # Turbine: vierzehn geschwungene Schaufeln, drehen auf beiden Seiten nach vorn
+        for k in range(14): arm(U*k/14, zwischen([(0.045,0,0.0085,0.050),(0.090,0.06,0.0120,0.080),(0.140,0.17,0.0155,0.106),(0.190,0.31,0.0190,0.122),(0.240,0.46,0.0225,0.131),(0.297,0.62,0.0270,0.134)], 4), BRONZE, 1, kipp=0.024, dick=0.018)
+    elif FELGE == 3:        # Kreuzspeiche: feines Geflecht, verschraubter Rand
+        for k in range(12):
+            for v in (-1, 1): arm(U*k/12, zwischen([(0.052,0,0.0060,0.054+0.0005*v),(0.105,v*0.10,0.0060,0.088+0.0005*v),(0.165,v*0.235,0.0060,0.112+0.0005*v),(0.230,v*0.36,0.0064,0.127+0.0005*v),(0.297,v*0.47,0.0075,0.1330+0.0005*v)], 3), BRONZE, dick=0.026)
+        dreh(c, a, [(0.112,0.307),(0.1385,0.306),(0.1395,0.300),(0.1375,0.276),(0.112,0.272)], KLAVIER, 72, 'felgenring')
+        for k in range(24): w = U*(k+.5)/24; dreh((c[0]+0.288*math.sin(w), c[1], c[2]+0.288*math.cos(w)), a, [(0.136,0.0052),(0.1425,0.0050),(0.1435,0.0)], BRONZE, 6, 'schraube')
+    elif FELGE == 4:        # Klinge: schwarze, kantige Y-Speichen mit Bronzekanten, passend zu den Y-Leuchten
+        for k in range(5):
+            w = U*k/5
+            arm(w, [(0.040,0,0.0210,0.047),(0.080,0,0.0250,0.066),(0.150,0,0.0290,0.104),(0.172,0,0.0330,0.110)], KLAVIER, 1, dick=0.045)
+            for v in (-1, 1):
+                arm(w, zwischen([(0.145,v*0.095,0.0145,0.1025),(0.180,v*0.115,0.0140,0.1155),(0.235,v*0.225,0.0150,0.1290),(0.297,v*0.330,0.0190,0.1335)], 3), KLAVIER, 1, dick=0.045)
+                arm(w, zwischen([(0.082,v*0.262,0.0024,0.0700),(0.145,v*0.172,0.0026,0.1032),(0.180,v*0.180,0.0027,0.1167),(0.235,v*0.277,0.0029,0.1301),(0.292,v*0.382,0.0032,0.1345)], 3), BRONZE, dick=0.010, name='kante')
+            arm(w+U/10, [(0.050,0,0.0075,0.050),(0.120,0,0.0065,0.084),(0.200,0,0.0065,0.116),(0.297,0,0.0095,0.132)], BRONZE, dick=0.030)
+    elif FELGE == 5:        # Aero: fast geschlossene Scheibe aus fünf Platten mit Carboneinlage und schmalen Schlitzen
+        for k in range(5):
+            f_ = lambda r, spalt: r*U/10-spalt
+            arm(U*k/5, [(r, 0, f_(r, 0.0035+0.018*max(0, (r-0.09)/0.2)), d) for r, d in ((0.050,0.056),(0.090,0.076),(0.140,0.098),(0.200,0.116),(0.260,0.128),(0.297,0.133))], BRONZE, 14, dick=0.020, name='platte')
+            arm(U*k/5, [(r, 0, max(0.004, f_(r, 0.034+0.018*max(0, (r-0.09)/0.2))), d+0.0012) for r, d in ((0.112,0.0857),(0.140,0.098),(0.200,0.116),(0.255,0.1270))], CARBON, 14, dick=0.004, name='einlage')
+    if FELGE == 0:
+        # Zehn Speichen, die sich ab der Mitte in zwei Arme teilen
+        for k in range(10):
+            for seite_ in (-1, 1):
+                w = 2*math.pi*k/10 + math.pi/2; E = []; F = []
+                R = [(0.045,0.0078,0.0082,0.046),(0.072,0.0078,0.0082,0.052),(0.094,0.0078,0.0080,0.074),(0.116,0.0078,0.0080,0.099),(0.136,0.0080,0.0080,0.116),(0.150,0.0095,0.0082,0.1235),(0.170,0.0150,0.0084,0.128),(0.215,0.0268,0.0088,0.131),(0.262,0.0392,0.0096,0.1325),(0.294,0.0475,0.0110,0.133)]
+                for r, off, b, d in R:
+                    ww = w + seite_*off/r; e = Vector((math.cos(ww), 0, math.sin(ww))); q = Vector((-math.sin(ww), 0, math.cos(ww)))
+                    for y_, t in ((-1,-0.040),(-0.95,-0.004),(-0.6,0),(0.6,0),(0.95,-0.004),(1,-0.040)): E.append(tuple(M+e*r+q*(y_*b)+aus*(d+t)))
+                for i in range(len(R)-1):
+                    for j in range(5): F.append((i*6+j, i*6+j+1, i*6+7+j, i*6+6+j))
+                netz('speiche', E, F, BRONZE, 28)
     for k in range(5):
         w = 2*math.pi*(k+.5)/5+math.pi/2; m_ = (x+0.058*math.cos(w), c[1], RAD+0.058*math.sin(w))
         dreh(m_, a, [(0.030,0.0085),(0.054,0.0085),(0.058,0.0055),(0.058,0.0)], DUNKEL, 6)
@@ -589,6 +625,10 @@ kasten(0.50, 0, gz(1.44), 0.02, 0.22, 0.05, ARMA, 0.015)
 strecken()
 for x in ACHSEN:
     for s in (1, -1): rad(lx(x), s)
+if 'felge' in ANSICHTEN:       # Zusatzlicht für die Nahaufnahme der Felgen
+    for ort_, en, gr in (((3.6, 4.2, 2.2), 170, 1.6), ((0.2, 4.6, 1.0), 60, 1.2)):
+        l = bpy.data.lights.new('felge', 'AREA'); l.energy = en; l.size = gr; o = bpy.data.objects.new('felge', l); o.location = ort_
+        o.rotation_euler = (Vector(ort_)-Vector((1.63, 0.95, 0.42))).to_track_quat('Z', 'Y').to_euler(); bpy.context.scene.collection.objects.link(o)
 buehne(AUS, SAMPLES, ANSICHTEN, {
     'vorn':  ((6.6, 4.6, 1.75), (0.15, -0.1, 0.72), 60, (1400, 800)),
     'seite': ((0.0, 15.0, 1.25), (0.0, 0, 0.87), 95, (1400, 600)),
@@ -602,6 +642,7 @@ buehne(AUS, SAMPLES, ANSICHTEN, {
     'splitter': ((5.2, 2.6, 0.75), (2.2, 0.15, 0.45), 85, (1200, 800)),
     'oben':  ((2.4, 5.6, 5.6), (0.0, 0, 0.6), 62, (1400, 800)),
     'rad':   ((2.9, 3.6, 0.8), (1.55, 0.9, 0.44), 95, (900, 700)),
+    'felge': ((2.35, 6.0, 0.80), (1.63, 0.95, 0.455), 158, (900, 800)),
     'fenster': ((-1.2, 9.0, 1.45), (-1.05, 0, 1.18), 150, (1000, 500)),
     'lampenah': ((4.6, 2.6, 1.15), (2.25, 0.74, 0.885), 190, (1500, 750)),
     'hecknah': HECKNAH,

@@ -245,6 +245,6 @@ def buehne(AUS, SAMPLES, ANSICHTEN, SICHT):
         SZ.render.resolution_x = bw; SZ.render.resolution_y = bh; SZ.render.filepath = f'{AUS}/auto-{name}.png'
         bpy.ops.render.render(write_still=True); print('BILD', name, flush=True)
     dg = bpy.context.evaluated_depsgraph_get(); tri = 0
-    for o in auto:
+    for o in (o for o in auto if o.type != "LIGHT"):
         m_ = o.evaluated_get(dg).to_mesh(); tri += sum(len(p.vertices)-2 for p in m_.polygons)
     print('DREIECKE', tri, 'TEILE', len(auto))
