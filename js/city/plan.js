@@ -96,6 +96,9 @@ function lineDist(P, x, z) {
 const RIVER_COARSE = river.P.filter((_, i) => i % 4 === 0 || i === river.P.length - 1);
 export const riverDist = (x, z) => lineDist(RIVER_COARSE, x, z);
 export const RIVER_LINE = river.P;
+/** Mündung: die Flussmitte läuft unter Wasser weiter hinaus, bis der Meeresgrund ebenso tief ist */
+const MUND = [...RIVER_COARSE.filter((p) => p[0] > 500), [730, 249], [790, 262]];
+export const mundDist = (x, z) => lineDist(MUND, x, z);
 
 // ---------------------------------------------------------------- Höhen
 
@@ -250,8 +253,11 @@ export function carveCity(x, z, h) {
     if (r < 34) h = lerp(h, Math.min(h, lerp(SEA - 1.6, Math.max(h, SEA), smooth(12, 33, r))), smooth(-106, -122, z));
   }
   if (x > 650) {
-    const r = riverDist(x, z);
-    if (r < 13 + 11) h = Math.min(h, lerp(SEA - 3.2, Math.max(h, SEA - 3.2), smooth(13.5, 24, r)));
+    // Die Rinne öffnet sich wie ein Trichter; zum Strand hin läuft das Ufer rund und flach aus
+    const r = mundDist(x, z);
+    const w = 13.5 + 9 * smooth(660, 720, x);
+    const b = 10.5 + (z < 243 ? 24 : 14) * smooth(653, 700, x);
+    if (r < w + b) h = Math.min(h, lerp(SEA - 3.2, Math.max(h, SEA - 3.2), smooth(w, w + b, r)));
   }
   if (x > HARBOR.x0 - 14 && z > HARBOR.z0 - 10 && z < HARBOR.z1 + 16) {
     const x0 = HARBOR.x0 + 30 * smooth(HARBOR.z1 - 8, HARBOR.z1 + 6, z); // am Südufer reicht das Land weiter hinaus

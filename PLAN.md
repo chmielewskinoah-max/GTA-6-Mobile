@@ -44,9 +44,9 @@ Entschieden: gemischte Farben, Stärke deutlich, nachts etwas öfter Regen. Die 
 - Bügel an allen Leitern kürzer und niedriger, kein Gras mehr im Steg
 - Drehkran mit Leiter in der Mitte, begehbarer Kabine und begehbarem Maschinenhaus (Auflage, Luke und Fahrerstuhl nachgebessert in 0.83.1)
 - **Kommt mit der Mission:** Stromerzeuger und Motor reparieren, Kran bedienen und drehen, Lkw beladen
-- **Noch offen, sobald du Zeit hast:** zwei bis drei Punkte am Wasser; Werkstatt innen und außen gleich groß
+- **Noch offen, sobald du Zeit hast:** Werkstatt innen und außen gleich groß
 
-### 3. Neues Wasser (Version 0.81) – fertig, wartet auf deinen Test
+### 3. Neues Wasser (Version 0.81) – fertig, Übergänge und Wellen überarbeitet in 0.90.0
 
 - Strand: helles Türkis im Flachen, kräftiges Blau weiter draußen, Glitzern, kleine Wellen, Schaum am Ufer
 - Hafen: dunkles Grün-Grau, fast undurchsichtig, bei Nacht und Regen düsterer, mit weichem Übergang zum Strand (schon entschieden)

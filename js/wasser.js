@@ -13,10 +13,13 @@ import * as THREE from 'three';
 import { U } from './nachtlicht.js';
 import { alsBoden } from './nebellicht.js';
 import { W, K } from './wellen.js';
+import { mundDist } from './city/plan.js';
 
 export const PEGEL = -4;
 const KX = 556, KZ = -1000, KW = 112, KH = 480, KR = 4; // Karte: Ursprung, Punkte, Raster in m
-const NETZ = { a: 176, r: 92, R: 4600 };                // Netz rund um die Kamera: Strahlen, Ringe, Reichweite
+// Netz rund um die Kamera: ineinander liegende Rechtecke aus festen Punkten. Jede Stufe ist doppelt so groß und grob.
+// Die Punkte sitzen in der Welt fest (sonst wabern die Kämme beim Fahren) und liegen quer zum Strand dichter.
+const NETZ = { nx: 40, nz: 16, dx: 0.6, dz: 1.6, stufen: 6, R: 5000 };
 const RN = 256; const RW = 64;                           // Ringe: Punkte und Breite des Felds in m
 const TAKT = 6.4;                                        // s zwischen zwei Brandungswellen
 // Dünung: Richtung (Grad, 180 = auf den Strand zu), Wellenlänge, Höhe, Startphase
@@ -113,7 +116,11 @@ export function strand(mat) {
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
       if ( uWZ.w > 0.5 && uWS.w < 0.5 ) { // so tief, dass man ihn nicht sieht (oder so fern, dass das Wasser ihn deckt)
         vec3 p = cameraPosition - ( vec4( vViewPosition, 0.0 ) * viewMatrix ).xyz; float t = uWZ.z - p.y;
-        if ( t > 1.2 && p.x > - 172.0 ) { vec3 a, i; wFarbe( wKarte( p.xz ), a, i ); float l = length( vViewPosition ); if ( l * ( cameraPosition.y - uWZ.z ) > 290.0 * ( cameraPosition.y - p.y ) || dot( exp( - a * t / clamp( ( cameraPosition.y - p.y ) / l, 0.45, 1.0 ) ), vec3( 0.25, 0.4, 0.35 ) ) < 0.015 ) { gl_FragColor = vec4( i, 1.0 ); return; } }
+        if ( t > 1.2 && p.x > - 172.0 ) { vec3 a, i; wFarbe( wKarte( p.xz ), a, i ); float l = length( vViewPosition ); if ( l * ( cameraPosition.y - uWZ.z ) > 290.0 * ( cameraPosition.y - p.y ) || dot( exp( - a * t / clamp( ( cameraPosition.y - p.y ) / l, 0.45, 1.0 ) ), vec3( 0.25, 0.4, 0.35 ) ) < 0.015 ) {
+          gl_FragColor = vec4( i * uWE, 1.0 ); // so hell wie das Wasser davor, sonst sieht man an steilen Ufern einen dunklen Streifen
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+          return; } }
       }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       vec4 wNass = vec4( 0.0 ); // Wasserstand hier, Schaumrest, Film
@@ -155,7 +162,7 @@ const EIGEN = {
   uW1: { value: null }, uW2: { value: null }, uW3: { value: null }, uW4: { value: null }, uWSch: SCH, uWH: { value: new THREE.Color() }, // Himmelslicht
   uWD: { value: DUENUNG.map(() => new THREE.Vector4()) }, // Dünung: k, Phase, Höhe
   uWF: { value: new THREE.Vector4(1, 0, 0, 0) },   // Kräuselung, Schaumkämme, Boote in der Nähe, Nacht
-  uWG: { value: new THREE.Vector4(0, 0, 1, 100) }, // Netz: Mitte, innerer Abstand, Wachstum
+  uWG: { value: new THREE.Vector4() }, // Netz: Mitte
   uWSo: { value: new THREE.Vector3(0, 1, 0) }, uWSk: { value: new THREE.Color() },
   uWRi: { value: null }, uWRc: { value: new THREE.Vector4(0, 0, 1 / RW, 0) }, // Ringe: Bild, Ecke, 1 / Breite, an
   uWBo: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, // Kielwasser: Ort und Fahrt der nächsten Boote
@@ -166,18 +173,19 @@ const FORM = `
 uniform sampler2D uW1, uW2, uW3, uW4; uniform vec4 uWF; uniform vec4 uWD[5]; // Wellenkacheln: 58, 21, 4,7 und 10,3 m
 const mat2 WR1 = mat2( 0.891, 0.454, -0.454, 0.891 ); const mat2 WR3 = mat2( 0.788, -0.616, 0.616, 0.788 );
 // Brecher vor dem Strand. s = Abstand zur Wasserlinie. Höhe, Steigung nach s, Schaum am Kamm, Schaumteppich dahinter
+// Eine Welle ist nicht überall gleich hoch: Sie besteht aus Stücken von 40 bis 120 m, dazwischen läuft sie fast flach
+float wStueck( float z, float n ) { return mix( 0.26, 1.0, smoothstep( 0.12, 0.62, 0.5 + 0.5 * sin( z * 0.041 + n * 2.9 + 1.5 * sin( z * 0.013 + n * 1.3 ) ) ) ) * ( 0.88 + 0.12 * sin( z * 0.113 + n * 4.1 ) ); }
 vec4 wBrecher( float s, float z ) {
   if ( s > 118.0 || s < - 12.0 ) return vec4( 0.0 );
-  float f = uWS.x + wVers( z ) + 4.0 * log( 1.0 + max( s, - 10.0 ) / 36.0 );
-  float n = floor( f ), p = f - n; float a1 = wGr( n ), a2 = wGr( n + 1.0 ); float dp = 4.0 / ( 36.0 + max( s, - 10.0 ) );
-  float hs = 0.75 + 0.25 * sin( z * 0.061 + n * 2.4 ); a1 *= hs; a2 *= 0.75 + 0.25 * sin( z * 0.061 + ( n + 1.0 ) * 2.4 );
+  float f = uWS.x + wVers( z ) + 4.0 * log( 1.0 + max( s, - 10.0 ) / 36.0 ) + 0.26 * sin( z * 0.027 + s * 0.030 + 2.0 ) * smoothstep( 4.0, 30.0, s ); // die Kämme laufen leicht schräg zueinander
+  float n = floor( f ), p = f - n; float a1 = wGr( n ) * wStueck( z, n ), a2 = wGr( n + 1.0 ) * wStueck( z, n + 1.0 ); float dp = 4.0 / ( 36.0 + max( s, - 10.0 ) );
   float env = uWS.y * smoothstep( 118.0, 42.0, s ) * mix( 0.42, 1.0, smoothstep( 48.0, 15.0, s ) ) * mix( 0.12, 1.0, smoothstep( 1.0, 13.0, s ) );
   float vo = pow( p, 11.0 ), hi = exp( - p * 4.6 ) * ( 1.0 - p );
   // Bruchstelle: mal weiter draußen, mal erst kurz vor dem Ufer – so reißt die weiße Linie auf
-  float bs = 10.0 * sin( z * 0.043 + n * 1.9 ) + 5.0 * sin( z * 0.117 + n * 5.3 ) + 2.5 * sin( z * 0.31 + n );
+  float bs = 13.0 * sin( z * 0.043 + n * 1.9 ) + 6.0 * sin( z * 0.117 + n * 5.3 ) + 3.0 * sin( z * 0.31 + n ); float zr = 0.5 + 0.3 * sin( z * 0.23 + n * 3.7 ) + 0.2 * sin( z * 0.61 + n * 1.7 ); // Schaum mal breit, mal schmal
   float br = smoothstep( 21.0 + 24.0 * uWS.y, 8.0 + 14.0 * uWS.y, s - bs * smoothstep( 4.0, 16.0, s ) ) * smoothstep( - 2.0, 1.0, s );
-  float ka = max( smoothstep( 0.80, 0.97, p ) * a2, exp( - p * 9.0 ) * a1 );
-  return vec4( env * ( a2 * vo + a1 * hi - 0.17 ), env * dp * ( a2 * 11.0 * pow( p, 10.0 ) - a1 * exp( - p * 4.6 ) * ( 5.6 - 4.6 * p ) ), br * ka, br * exp( - p * 2.1 ) * a1 );
+  float ka = max( smoothstep( 0.80, 0.97, p ) * a2, exp( - p * ( 15.0 - 9.0 * zr ) ) * a1 );
+  return vec4( env * ( a2 * vo + a1 * hi - 0.17 ), env * dp * ( a2 * 11.0 * pow( p, 10.0 ) - a1 * exp( - p * 4.6 ) * ( 5.6 - 4.6 * p ) ), br * ka, br * exp( - p * ( 2.7 - 1.5 * zr ) ) * sqrt( a1 ) );
 }
 `;
 
@@ -194,8 +202,19 @@ function material(stufe, netz, spiegel) {
       .replace('#include <begin_vertex>', `vec3 transformed = position; vWQ = vec3( position.xz, 0.0 ); vWD = vec2( 0.0 );
         #ifdef NETZ
         {
-          float r = uWG.z * ( pow( uWG.w, position.y ) - 1.0 ); float ab = max( r * ${(6.283 / NETZ.a).toFixed(4)}, ( r + uWG.z ) * log( uWG.w ) / ${NETZ.r.toFixed(1)} ); // Abstand der Netzpunkte
-          vec2 q = uWG.xy + position.xz * r; q.x = max( q.x, 559.0 );
+          const vec2 WN = vec2( ${NETZ.nx}.0, ${NETZ.nz}.0 ); const vec2 WD0 = vec2( ${NETZ.dx}, ${NETZ.dz} );
+          float st = min( position.y, ${NETZ.stufen - 1}.0 ); vec2 D = WD0 * exp2( st ); vec2 ij = position.xz;
+          vec2 mi = floor( uWG.xy / ( 2.0 * D ) + 0.5 ) * 2.0 * D; // Mitte der Stufe, rastet auf dem gröberen Raster ein
+          vec2 q = mi + ij * D;
+          // zum Rand hin gleitet jeder zweite Punkt auf das Raster der nächsten Stufe
+          vec2 ra = abs( q - uWG.xy ) / ( WN * D ); float mo = position.y > ${NETZ.stufen - 1}.5 ? 1.0 : smoothstep( 0.62, 0.92, max( ra.x, ra.y ) );
+          q -= mod( ij, 2.0 ) * D * mo;
+          if ( st > 0.5 ) { // was unter der feineren Stufe läge, an ihren Rand schieben
+            vec2 mf = floor( uWG.xy / D + 0.5 ) * D; vec2 hf = WN * D * 0.5; vec2 e = q - mf; vec2 t = ( hf - abs( e ) ) / D; vec2 sg = vec2( e.x < 0.0 ? - 1.0 : 1.0, e.y < 0.0 ? - 1.0 : 1.0 ); vec2 br = 1.5 + ( mf - mi ) / D * sg; // so breit ist der Streifen hier
+            if ( t.x > 0.01 && t.y > 0.01 ) q += sg * D * ( t.x < max( br.x, 1.5 ) && t.y < max( br.y, 1.5 ) ? t : t.x < br.x ? vec2( t.x, 0.0 ) : vec2( 0.0, t.y ) );
+          }
+          if ( position.y > ${NETZ.stufen - 1}.5 ) q = uWG.xy + ( q - uWG.xy ) * ${(NETZ.R / (NETZ.nz * NETZ.dz * 2 ** (NETZ.stufen - 1))).toFixed(2)};
+          float ab = D.x * ( 1.0 + mo ); float r = distance( q, uWG.xy ); q.x = max( q.x, 559.0 );
           float h = 0.0; vec2 v = vec2( 0.0 );
           #if WQ > 1
             vec2 u = ( q - uWB.xy ) * uWB.zw; vec4 k = textureLod( uWK, u, 0.0 ); k.g *= smoothstep( 0.0, 0.03, u.x );
@@ -205,7 +224,7 @@ function material(stufe, netz, spiegel) {
               for ( int i = 0; i < 5; i ++ ) { vec4 d = uWD[ i ]; float kk = length( d.xy ); float a = d.w * k.g * tief * ( 1.0 - smoothstep( 0.9, 2.2, ab * kk ) ); float t = dot( d.xy, q ) - d.z; float si = sin( t ), co = cos( t ); h += a * si; v += d.xy / kk * ( a * 0.9 * co ); vWD += d.xy * ( a * co / ( 1.0 - 0.9 * a * kk * si ) ); }
               float nah = 1.0 - smoothstep( 0.8, 2.4, ab );
               if ( nah > 0.0 ) h += ( textureLod( uW1, WR1 * q / 58.0, 0.0 ).r - 0.5 ) * ${(2 * W.hoehe * (58 / W.laenge)).toFixed(3)} * 0.5 * uWF.x * nah * k.g * tief + ( textureLod( uW2, q / 21.0, 0.0 ).r - 0.5 ) * ${(2 * W.hoehe * (21 / W.laenge)).toFixed(3)} * 0.8 * uWF.x * nah * k.g * tief;
-              if ( s < 118.0 ) { vec4 L = wLauf( q.y ); h = mix( L.x, h + wBrecher( s, q.y ).x, smoothstep( 0.0, 9.0, s ) ) * k.g; h = max( h, k.r + 0.035 - uWZ.z ); }
+              if ( s < 118.0 ) { vec4 L = wLauf( q.y ); h = mix( L.x, h + wBrecher( s, q.y ).x * ( 1.0 - smoothstep( 0.14, 0.42, ab * 4.0 / ( 36.0 + max( s, 0.0 ) ) ) ), smoothstep( 0.0, 9.0, s ) ) * k.g; h = max( h, k.r + 0.035 - uWZ.z ); }
             }
           #endif
           vWQ = vec3( q, h ); transformed = vec3( q.x + v.x, uWZ.z + h, q.y + v.y );
@@ -318,7 +337,7 @@ function material(stufe, netz, spiegel) {
         #if WQ > 1
         if ( wk.g > 0.003 || wri > 0.01 ) {
           vec2 fq = vec2( vWP.z, vWP.x + wl.x * 9.0 * smoothstep( 16.0, 0.0, ws ) );
-          decke = max( wb.z * 1.05, wb.w * 0.62 ) + smoothstep( 9.0, 0.0, ws ) * 0.34 * ( 1.0 - wl.y * 0.6 ) * step( ws, 118.0 );
+          decke = max( wb.z * ( 0.78 + 0.32 * ( 1.0 - smoothstep( 35.0, 110.0, wd ) ) * sin( vWP.z * 1.9 + 2.0 * sin( vWP.z * 0.7 ) + vWP.x * 0.8 ) * sin( vWP.x * 1.3 + vWP.z * 0.37 ) ), wb.w * 0.72 ) + smoothstep( 9.0, 0.0, ws ) * 0.34 * ( 1.0 - wl.y * 0.6 ) * step( ws, 118.0 );
           decke = max( decke, smoothstep( 0.075, 0.01, dicke ) * ( wl.y < 0.36 ? 0.95 : 0.5 ) * step( ws, 12.0 ) );
           float km = max( w2.a, w1.a * 0.9 ) * uWF.y * wk.g * smoothstep( 30.0, 80.0, ws );
           decke = wk.g > 0.003 ? decke : 0.0; decke = clamp( max( max( decke, km ), wri ), 0.0, 1.0 );
@@ -361,6 +380,44 @@ const STUFEN = { low: 1, on: 2, ultra: 3 };
 const mische = (a, b, t) => a + (b - a) * t;
 const weich = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
+/** Netzpunkte: ganzzahlige Lage in der Stufe (x, z), Stufe in y. Der Shader legt sie in die Welt. */
+function meeresnetz() {
+  const { nx, nz, stufen } = NETZ; const pos = []; const idx = []; const N = new Map();
+  const p = (i, j, l) => { const k = `${i},${j},${l}`; let n = N.get(k); if (n === undefined) { n = pos.length / 3; N.set(k, n); pos.push(i, l, j); } return n; };
+  // Diagonalen wechseln ab, damit es keine Vorzugsrichtung gibt (an den Ecken der feineren Stufe zeigen sie zur Ecke)
+  const feld = (i, j, l) => { const a = p(i, j, l), b = p(i, j + 1, l), c = p(i + 1, j + 1, l), d = p(i + 1, j, l); const ecke = l && Math.abs(Math.abs(i + 0.5) - nx / 2) < 4 && Math.abs(Math.abs(j + 0.5) - nz / 2) < 4; if (ecke ? (i < 0) !== (j < 0) : (i + j) & 1) idx.push(a, b, d, b, c, d); else idx.push(a, b, c, a, c, d); };
+  for (let l = 0; l < stufen; l++) for (let j = -nz; j < nz; j++) for (let i = -nx; i < nx; i++) {
+    // Loch für die feinere Stufe, eine Reihe kleiner als sie: der Rest zieht sich im Shader an deren Rand zusammen
+    if (l && i >= -nx / 2 + 1 && i < nx / 2 - 1 && j >= -nz / 2 + 1 && j < nz / 2 - 1) continue; feld(i, j, l);
+  }
+  // Saum bis zum Horizont
+  const a = stufen - 1; const rand = []; for (let i = -nx; i < nx; i++) rand.push([i, -nz]); for (let j = -nz; j < nz; j++) rand.push([nx, j]); for (let i = nx; i > -nx; i--) rand.push([i, nz]); for (let j = nz; j > -nz; j--) rand.push([-nx, j]);
+  rand.forEach((q, k) => { const w = rand[(k + 1) % rand.length]; const o = p(q[0], q[1], a), u = p(w[0], w[1], a), v = p(w[0], w[1], a + 1), x = p(q[0], q[1], a + 1); idx.push(o, u, v, o, v, x); });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); return g;
+}
+
+/** Weiche, unregelmäßige Verschiebung (etwa −1…1), damit Übergänge keine geraden Kanten haben */
+const schlieren = (x, z) => 0.42 * Math.sin(x * 0.021 + 1.7 * Math.sin(z * 0.013 + 0.6)) + 0.33 * Math.sin(z * 0.034 - x * 0.017 + 2.2) + 0.25 * Math.sin(x * 0.052 + z * 0.041 + 1.4 * Math.sin(x * 0.019));
+
+/**
+ * Wie Meer, Hafen und Fluss an einer Stelle ineinander übergehen: [Tiefe, Seegang, Trübung, Flusswasser].
+ * Die Trübung nimmt vom Hafen nach außen über gut 200 m ab, der Fluss fächert sich vor der Mündung auf.
+ */
+function mischung(x, z, boden) {
+  const n = schlieren(x, z); const r = z > 120 && z < 400 ? mundDist(x, z) : 999;
+  // im gemauerten Fluss steht im Gelände noch die Höhe der Straße
+  let tief = x < 650 && r < 21 ? Math.min(boden, -7) : boden;
+  // weit draußen wirkt das Meer tiefer und damit blauer (der Boden selbst bleibt, wie er ist)
+  tief -= 13 * weich(-10.5, -12, tief) * weich(760, 985, x + 26 * n);
+  const ost = Math.max(0, x - 692); const nord = Math.max(0, 262 - z); const sued = Math.max(0, z - 506);
+  const trueb = Math.pow(1 - weich(0, 235, Math.max(0, Math.hypot(ost, nord * 1.9, sued * 1.5) + 42 * n * weich(0, 60, ost + nord + sued))), 1.7);
+  const aus = Math.max(0, x - 650); const breit = 15 + aus * 0.34; // Flussfahne: wird nach außen breiter und dünner
+  const fluss = (1 - weich(breit * (x < 650 ? 1.35 : 0.55), breit * (x < 650 ? 2.1 : 1.55), r + (5 + aus * 0.09) * n * weich(0, 40, aus))) * Math.pow(1 - weich(0, 185, aus + 30 * n * weich(0, 50, aus)), 1.35);
+  const ruhig = 1 - weich(0, 165, Math.hypot(Math.max(0, x - 700), Math.max(0, 250 - z) * 2.1, sued * 2.7)); const rinne = (1 - weich(16, 38 + aus * 0.2, r)) * (1 - weich(690, 800, x));
+  return [Math.max(-26, tief), Math.max(0, 1 - Math.max(ruhig, rinne) * 0.985 - 0.015 * rinne), trueb, fluss];
+}
+
 export class Wasser {
   /** hoehe(x, z) = Boden, flach = Netz für Fluss und See (ruhiges Wasser westlich von x = 560) */
   constructor({ renderer, scene, hoehe, flach }) {
@@ -371,13 +428,7 @@ export class Wasser {
     this.bereit = Promise.all([DATEN.wellen.then((d) => { this.wellen.image.data = d; this.wellen.needsUpdate = true; this.roh = d; }), DATEN.licht.then((d) => { WU.uWL.value.image.data = d; WU.uWL.value.needsUpdate = true; })]);
     const s = new THREE.TextureLoader().load('./img/schaum.webp'); s.wrapS = s.wrapT = THREE.RepeatWrapping; s.anisotropy = 4; s.colorSpace = THREE.NoColorSpace; SCH.value = s;
     WU.uWK.value = this.karte(hoehe); this.felder(flach);
-    // Netz rund um die Kamera: Richtung in x/z, Abstand 0…1 in y (der Shader zieht es auseinander)
-    const pos = []; const idx = []; const { a, r } = NETZ;
-    for (let j = 0; j <= r; j++) for (let i = 0; i <= a; i++) { const w = ((i + (j & 1) * 0.5) / a) * Math.PI * 2; pos.push(Math.sin(w), j / r, Math.cos(w)); }
-    for (let j = 0; j < r; j++) for (let i = 0; i < a; i++) { const o = j * (a + 1) + i; idx.push(o, o + a + 1, o + 1, o + 1, o + a + 1, o + a + 2); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length).fill(0).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
-    this.meer = this.netz(g); this.fluss = this.netz(flach);
+    this.meer = this.netz(meeresnetz()); this.fluss = this.netz(flach);
     // Hintergrund unter Wasser: überall dasselbe Blaugrün statt Himmel
     this.tiefe = new THREE.Mesh(new THREE.SphereGeometry(500, 12, 8), new THREE.MeshBasicMaterial({ side: THREE.BackSide, depthWrite: false, fog: false })); this.tiefe.renderOrder = -2; this.tiefe.frustumCulled = false; this.tiefe.visible = false; scene.add(this.tiefe);
     this.setStufe('on');
@@ -398,10 +449,8 @@ export class Wasser {
     }
     for (let j = 0; j < KH; j++) for (let i = 0; i < KW; i++) {
       const x = KX + i * KR; const z = KZ + j * KR; const o = (j * KW + i) * 4;
-      // Hafen: hinter der Seebrücke nach Süden bis zum Südufer, nach Osten offen
-      const sued = weich(212, 252, z) * (1 - weich(508, 560, z)); const hafen = sued * (1 - weich(705, 850, x));
-      const fluss = weich(218, 236, z) * (1 - weich(250, 264, z)) * (1 - weich(690, 740, x));
-      D[o] = Math.max(-16, g[j * KW + i]); D[o + 1] = Math.max(0, 1 - sued * (1 - weich(700, 860, x)) * 0.985 - 0.985 * fluss); D[o + 2] = hafen * (1 - fluss); D[o + 3] = fluss; for (let k = 0; k < 4; k++) d[o + k] = h16(D[o + k]);
+      const [tief, see, trueb, fluss] = mischung(x, z, g[j * KW + i]);
+      D[o] = tief; D[o + 1] = see; D[o + 2] = trueb * (1 - fluss); D[o + 3] = fluss; for (let k = 0; k < 4; k++) d[o + k] = h16(D[o + k]);
     }
     const t = new THREE.DataTexture(d, KW, KH, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
   }
@@ -448,8 +497,8 @@ export class Wasser {
       const S = WU.uWS.value; const gr = (n) => { const a = Math.abs(Math.sin(n * 1.71 + 0.3)) * 91.37; return 0.55 + 0.45 * (a - Math.floor(a)); }; const vers = 0.3 * Math.sin(z * 0.031 + 1.3) + 0.17 * Math.sin(z * 0.083 + 4.1) + 0.05 * Math.sin(z * 0.21 + 0.7);
       let f = S.x + vers; let n = Math.floor(f); let p = f - n; const zunge = 1 + 0.17 * Math.sin(z * 0.47 + n * 2.1) + 0.1 * Math.sin(z * 1.13 + n * 4.7) + 0.05 * Math.sin(z * 2.6 + n);
       const lauf = S.z * gr(n) * zunge * weich(0, 0.32, p) * (1 - weich(0.3, 0.98, p));
-      const m = Math.max(s, -10); f += 4 * Math.log(1 + m / 36); n = Math.floor(f); p = f - n;
-      const a1 = gr(n) * (0.75 + 0.25 * Math.sin(z * 0.061 + n * 2.4)); const a2 = gr(n + 1) * (0.75 + 0.25 * Math.sin(z * 0.061 + (n + 1) * 2.4));
+      const m = Math.max(s, -10); f += 4 * Math.log(1 + m / 36) + 0.26 * Math.sin(z * 0.027 + s * 0.03 + 2) * weich(4, 30, s); n = Math.floor(f); p = f - n;
+      const st = (n) => mische(0.26, 1, weich(0.12, 0.62, 0.5 + 0.5 * Math.sin(z * 0.041 + n * 2.9 + 1.5 * Math.sin(z * 0.013 + n * 1.3)))) * (0.88 + 0.12 * Math.sin(z * 0.113 + n * 4.1)); const a1 = gr(n) * st(n); const a2 = gr(n + 1) * st(n + 1);
       const env = S.y * (1 - weich(42, 118, s)) * mische(0.42, 1, 1 - weich(15, 48, s)) * mische(0.12, 1, weich(1, 13, s));
       h = mische(lauf, h + env * (a2 * Math.pow(p, 11) + a1 * Math.exp(-p * 4.6) * (1 - p) - 0.17), weich(0, 9, s)); h = Math.max(h, boden + 0.035 - PEGEL);
     }
@@ -504,8 +553,7 @@ export class Wasser {
     this.kacheln.rechnen(this.schicht);
     if (this.ringe && this.stufe !== 'low') this.ringe.rechnen(this.dt, this.mitte || P); else EIGEN.uWRc.value.w = 0;
     this.dt = 0;
-    const r0 = Math.max(1.2, Math.abs(cam.position.y - PEGEL) * 0.35);
-    EIGEN.uWG.value.set(cam.position.x, cam.position.z, r0, NETZ.R / r0 + 1);
+    EIGEN.uWG.value.set(cam.position.x, cam.position.z, 0, 0);
     if (u) { this.tiefe.position.copy(cam.position); const E = WU.uWE.value; const t = weich(2.5, 7.9, PEGEL - this.hoehe(cam.position.x, cam.position.z)); this.tiefe.material.color.setRGB(mische(0.004, 0.003, t) * E.r, mische(0.105, 0.048, t) * E.g, mische(0.12, 0.098, t) * E.b).multiplyScalar(1.1); if (this.scene.fog) { this.nebel = this.scene.fog.density; this.scene.fog.density = 0.0001; } }
     if (this.stufe === 'ultra' && !u) this.spiegel.bild(this, cam);
   }

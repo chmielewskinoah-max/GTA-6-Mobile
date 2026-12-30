@@ -203,6 +203,10 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Wasser aus einem Guss (0.90.0)**:
+  - **Weiche Übergänge**: Hafen, Fluss, Strand und offenes Meer gehen unregelmäßig ineinander über. Das dunkle Rechteck vor dem Hafen, die grüne Zunge vor der Mündung und die harten Kanten an den letzten Brücken sind weg. Die Strandecke an der Mündung ist rund statt rechtwinklig
+  - **Ruhige Wellen beim Fahren**: Die Wellen verformen sich nicht mehr, wenn man am Wasser entlangfährt, und der Schaum flimmert nicht mehr
+  - **Natürlichere Brandung**: Die Wellen brechen in Stücken, laufen leicht schräg zueinander und hinterlassen mal mehr, mal weniger Schaum
 - **Lifte mit Leben (0.89.0)**:
   - **Einsteigen und Aussteigen mit Animation** an allen drei Liften: In die Gondel geht die Figur zur Tür, hält sich am Rahmen fest, bückt sich hinein, dreht sich und setzt sich; hinaus andersherum. Am Sessellift stellt sie sich in die Spur, schaut über die Schulter und setzt sich, sobald der Sessel da ist, und hält dann den Bügel. Am Schlepplift greift sie den Bügel und wird sanft angezogen. Alles auch mit Ski an den Füßen
   - **Rolltreppen fahren**: vom Eingang der Talstation aus rechts hinauf, links hinunter, mit echten Stufen; stehen, gehen, sprinten und dagegen anlaufen geht. Grüne und rote Leuchten zeigen die Richtung

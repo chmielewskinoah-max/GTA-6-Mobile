@@ -1340,6 +1340,15 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
   - Höchstens zwei Antriebe klingen gleichzeitig (`motoren`). Tonhöhe folgt `L.mul` und `L.run`; nachts laufen sie mit dem Lift aus.
   - Ausreichend Anteil zwischen 250 und 800 Hz lassen, tiefer hört man am iPad fast nichts.
 
+## 0.90.0: Wasser aus einem Guss
+
+- **Wasserkarte** (`karte()` in `wasser.js`): `mischung(x, z, boden)` liefert Tiefe, Seegang, Hafen-Trübung und Flusswasser. `schlieren()` verschiebt die Grenzen unregelmäßig. Der Fluss liegt in der Stadt immer auf mindestens −7, sonst fehlt dort die Oberfläche (türkise Stellen, harte Kanten an den Brücken).
+- **Mündung**: `mundDist` und die trichterförmige Rinne in `carveCity` (`plan.js`) runden die Strandecke ab.
+- **Netz** (`meeresnetz()`): sechs ineinanderliegende Stufen, fest am Weltraster eingerastet, 13 857 Punkte. Jede Stufe morpht am Außenrand auf die nächstgröbere. Ein Netz, das stufenlos mit der Kamera wandert, lässt Wellenkämme beim Fahren flackern – nicht wieder einführen. Gemessen (nur Netz 1 m verschoben): vorher 0,69 % geänderte Bildpunkte, jetzt höchstens 0,06 %.
+- **Brandung** (`wBrecher`): `wStueck` macht aus jeder Welle Stücke von 40 bis 120 m, die Phase läuft leicht schräg. **Höhe und Phase stehen genauso in JS (`welle`) – beide zusammen ändern**, sonst schweben Boote und Schwimmer.
+- Der versteckte Meeresboden bekommt dieselbe Helligkeit (`uWE`) und Farbumrechnung wie das Wasser, sonst zeigt sich an steilen Ufern ein dunkler Streifen.
+- Bildzeit im Software-Zeichner wie 0.89.0 (Unterschiede innerhalb der Schwankung), etwa 13 000 Dreiecke weniger.
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.
