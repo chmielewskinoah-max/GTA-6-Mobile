@@ -91,4 +91,7 @@ Einzelheiten zu den Punkten 4 und 6 bis 11 stehen in der README unter „Geplant
 - **Paket 3:** Stadtwasser ist `city.waterMat`, Teich und Bach `waterMat` in `outskirts.js`; Tiefe kommt aus dem Höhenfeld. Schwimmhöhe und Boote müssen zu den Wellen passen
 - **Paket 5 (Ausgehstraße):** Schilder als Leuchtquellen beim Nachtlicht anmelden (`nachtlicht.lampe`), dann färben sie Boden, Wände und Personen und spiegeln sich auf nasser Straße
 - **Paket 9 (Autos):** `bpy` ist über pip verfügbar und erprobt (`werkzeug/licht/`, `werkzeug/figur/`)
+  - Vorgezogen, Modelle fertig bzw. in Abstimmung (`tools/auto/`, noch nicht im Spiel): **Harlan Dustcrown** (rostiges V8-Coupé: weiches, schwammiges Fahrwerk, gemütlich) und **Torvane Skarn** (Sport-SUV: schnell, straff, viel Grip). Beide beim Händler und ab und zu im Verkehr; der Vulcano bleibt.
+  - Skarn: Der untere Heckspoiler (Objekt `heckspoiler`, Funktion `fahren`) fährt im Spiel ab 100 km/h hoch und darunter wieder ein. Der Dachspoiler ist fest.
+  - Beide Modelle haben 110.000 bis 210.000 Dreiecke und müssen fürs Spiel stark vereinfacht werden (Rost, Carbon und Fugen als Textur).
 - **Radio, eigene Dateien:** auf dem Gerät speichern (IndexedDB), nichts hochladen; iOS kann solchen Speicher bei langer Nichtbenutzung leeren

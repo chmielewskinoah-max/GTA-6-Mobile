@@ -27,6 +27,22 @@ def mat(name, farbe, metall=0.0, rau=0.5, alpha=1.0, emit=None, staerke=1.0, coa
     if emit: b.inputs['Emission Color'].default_value = (*emit,1); b.inputs['Emission Strength'].default_value = staerke
     return m
 
+def carbon(name, masche=0.007):
+    """Köpergewebe: schräg versetzte Streifen, wirkt auf waagerechten und senkrechten Flächen gleich"""
+    m = mat(name, (0.01,0.01,0.01), 0.25, 0.30, coat=1.0); nt = m.node_tree; N = nt.nodes; L = nt.links; b = N['Principled BSDF']
+    geo = N.new('ShaderNodeNewGeometry'); sep = N.new('ShaderNodeSeparateXYZ'); L.new(geo.outputs['Position'], sep.inputs[0])
+    def rechne(op, a, c=0.0):
+        n = N.new('ShaderNodeMath'); n.operation = op
+        for i, v in enumerate((a, c)):
+            if isinstance(v, (int, float)): n.inputs[i].default_value = v
+            else: L.new(v, n.inputs[i])
+        return n.outputs[0]
+    z = [rechne('FLOOR', rechne('DIVIDE', o, masche)) for o in sep.outputs]
+    f = rechne('LESS_THAN', rechne('FLOORED_MODULO', rechne('ADD', rechne('ADD', z[0], z[1]), z[2]), 4.0), 1.5)
+    mi = N.new('ShaderNodeMix'); mi.data_type = 'RGBA'; L.new(f, mi.inputs['Factor'])
+    mi.inputs[6].default_value = (0.006,0.006,0.007,1); mi.inputs[7].default_value = (0.045,0.046,0.050,1); L.new(mi.outputs[2], b.inputs['Base Color'])
+    return m
+
 def netz(name, ecken, flaechen, m, weich=35, normalen=None):
     me = bpy.data.meshes.new(name); me.from_pydata(ecken, [], flaechen); me.update()
     o = bpy.data.objects.new(name, me); SZ.collection.objects.link(o); me.materials.append(m)
