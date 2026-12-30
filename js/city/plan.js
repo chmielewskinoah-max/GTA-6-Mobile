@@ -239,6 +239,51 @@ function lageZu(P, x, z) {
   return _lage;
 }
 
+// ---------------------------------------------------------------- Strandpromenade: Holzweg und Dünen
+
+const PROM = lines.find((l) => l.id === 'promenade');
+const PROM_KANTE = PROM.hw + PROM.walk; // Straßenmitte bis Außenkante Gehweg
+export const HOLZWEG = { z0: -232, z1: 116, w: 3.4, luecke: [-65.4, -46.6] }; // Lücke: Rampe der Seebrücke
+/** Holzstege quer über den Sand (z) */
+export const STRANDSTEGE = [-322, -268, -178, -120, -14, 82, 150];
+/** Abstand von der Gehwegkante aufs Meer zu; lage.x/z = nächster Punkt der Straßenmitte */
+export function promSeite(x, z, out = null) {
+  const L = lageZu(PROM.P, x, z);
+  if (out) { out.x = L.x; out.z = L.z; }
+  return -L.d - PROM_KANTE;
+}
+/** Punkt s Meter vor der Gehwegkante bei z (Holzweg folgt der Straße) */
+export function promPunkt(z, s) {
+  const P = PROM.P;
+  let i = 0;
+  while (i + 2 < P.length && P[i + 1][1] < z) i++;
+  const n = (k) => { const a = P[Math.max(0, k - 1)]; const b = P[Math.min(P.length - 1, k + 1)]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]; };
+  const t = (z - P[i][1]) / (P[i + 1][1] - P[i][1]);
+  const a = n(i); const b = n(i + 1);
+  const nx = lerp(a[0], b[0], t); const nz = lerp(a[1], b[1], t); const l = Math.hypot(nx, nz);
+  return [lerp(P[i][0], P[i + 1][0], t) + (nx / l) * (PROM_KANTE + s), z + (nz / l) * (PROM_KANTE + s)];
+}
+export const aufHolzweg = (z) => z >= HOLZWEG.z0 && z <= HOLZWEG.z1 && !(z > HOLZWEG.luecke[0] && z < HOLZWEG.luecke[1]);
+const _pr = { x: 0, z: 0 };
+/** Geländehöhe zwischen Promenade und Strand. base = Höhe ohne Straßen */
+export function strandHoehe(x, z, h, base) {
+  if (x < 596 || x > 690 || z < -400 || z > 196) return h;
+  const s = promSeite(x, z, _pr);
+  if (s < -2 || s > 40) return h;
+  const w = HOLZWEG.w;
+  const k = smooth(HOLZWEG.z0 - 8, HOLZWEG.z0, z) * (1 - smooth(HOLZWEG.z1, HOLZWEG.z1 + 8, z));
+  if (k > 0) h = lerp(h, base(_pr.x, _pr.z), k * (1 - smooth(w + 1, w + 7, s)));
+  // Dünen im Norden, eine kleine Reihe vor der Flussmündung
+  const d = smooth(-238, -252, z) * smooth(-400, -384, z) + smooth(122, 134, z) * (1 - smooth(178, 192, z));
+  if (d > 0 && s > 0) {
+    const n = Math.sin(x * 0.17 + z * 0.09) + Math.sin(x * 0.07 - z * 0.12 + 2) + 0.6 * Math.sin(x * 0.29 + z * 0.23 + 1);
+    let weg = 1;
+    for (const q of STRANDSTEGE) weg = Math.min(weg, smooth(1.4, 5.5, Math.abs(z - q)));
+    h += d * weg * (0.72 + 0.36 * n) * smooth(1, 7, s) * (1 - smooth(15, 27, s));
+  }
+  return h;
+}
+
 /** Wasser graben: Parksee, Flussmündung vor der Promenade, Hafenbecken. */
 export function carveCity(x, z, h) {
   if (x < -170) return h;

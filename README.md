@@ -203,6 +203,13 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Ein Strand zum Verweilen (0.91.0)**:
+  - Drei Abschnitte: Dünen und Ruhe zum Berg hin, in der Mitte der Beachclub „Salzwind“, an der Seebrücke der belebte Teil mit der Strandbar „Kokolores“
+  - Neuer Sand mit Fußspuren, Windrippeln und weichen Farbflecken; unten am Wasser sind die Spuren weggespült
+  - Holzweg an der Promenade mit Tauen, Bänken und Duschen, dazu sieben Holzstege über den Sand
+  - Neu gebaut: Liegen, Schirme, Tagesbetten, Rettungstürme (Rampe, begehbar), Volleyballfelder mit echtem Netz, Bars mit Schilfdach, Lounge mit Lichterkette
+  - Kleinkram: Handtücher, Taschen, Kühlboxen, Sandburgen, Bälle, Muscheln, Tang, Treibholz, Dünengras im Wind
+  - Palmen mit dickerem Fuß, Kokosnüssen und verschieden hängenden Blättern; Stämme im Schatten nicht mehr schwarz
 - **Wasser aus einem Guss (0.90.0)**:
   - **Weiche Übergänge**: Hafen, Fluss, Strand und offenes Meer gehen unregelmäßig ineinander über. Das dunkle Rechteck vor dem Hafen, die grüne Zunge vor der Mündung und die harten Kanten an den letzten Brücken sind weg. Die Strandecke an der Mündung ist rund statt rechtwinklig
   - **Ruhige Wellen beim Fahren**: Die Wellen verformen sich nicht mehr, wenn man am Wasser entlangfährt, und der Schaum flimmert nicht mehr
@@ -828,6 +835,8 @@ js/city/stegplan.js, seebruecke.js  Seebrücke: Lageplan mit Höhen, Bau (Bohlen
 js/city/harbor.js   Hafen: Kaimauer und Hallen; ruft Boden, Ufer, Kräne, Terminal, Schiff, Fischereihafen und Leuchtturm auf
 js/city/hafenplan.js  Lageplan: Bodenbelag, Schiffsplatz, Verschiebung des Containerpiers, Tor
 js/city/hafenboden.js  Fahrspuren, Pfeile, Parkplätze, Kranschienen, Rinnen, Flicken
+js/city/strand.js, strandplan.js  Strand: Dünen, Beachclub, belebter Teil; Höhen von Holzweg und Stegen
+js/sand.js, strandgras.js  Sandoberfläche (Relief, Fußspuren), Büschel des Dünengrases
 js/city/suedufer.js  Ränder zum Land: Asphaltkante, Steine, Dünengras, Lattenzaun, Strandgut, Grünstreifen
 js/city/altkran.js  Alter Drehkran auf dem Mittelpier: Portal, Turm mit Treppe, Galerie, Mittelleiter, Drehkranz, Ausleger
 js/city/kranaufbau.js  Maschinenhaus und Fahrerkabine des Drehkrans, innen und außen

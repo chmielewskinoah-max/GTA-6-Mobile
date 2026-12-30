@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { WORLD, CITY_EDGE, AIRFIELD, BUMPS, FARMLAND, GORGE, POND, ALPS } from './layout.js';
-import { landHeight, levelled, carveCity, coastX, lakeDist, riverDist, whatAt, SEA } from './city/plan.js';
+import { landHeight, levelled, carveCity, strandHoehe, coastX, lakeDist, riverDist, whatAt, SEA } from './city/plan.js';
 import { levelPlots } from './city/plots.js';
 
 // Gelände: Höhenfunktion (Hügel, Schlucht, Teich, Flugplatz-Ebene, Skigebiet, Berge am Kartenrand),
@@ -121,7 +121,7 @@ export function baseHeight(x, z) {
 
 /** Fertige Höhe im Stadtgebiet: Straßen quer eben, Wasser ausgegraben. */
 const streetLevel = (x, z) => levelled(x, z, baseHeight);
-export const cityHeight = (x, z) => carveCity(x, z, levelPlots(x, z, streetLevel(x, z), streetLevel));
+export const cityHeight = (x, z) => strandHoehe(x, z, carveCity(x, z, levelPlots(x, z, streetLevel(x, z), streetLevel)), baseHeight);
 
 function inland(x, z) {
   const dCity = cityDistance(x, z);

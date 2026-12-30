@@ -263,6 +263,9 @@ const bogenschild = (g, w, h, oben, unten) => {
   g.font = 'italic 600 30px Georgia, "Times New Roman", serif'; g.fillStyle = '#f0cf86'; g.fillText(unten, w / 2, h * 0.79, w - 90);
   for (const s of [-1, 1]) { g.fillStyle = '#e8c878'; g.beginPath(); for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2 - Math.PI / 2; const r = i % 2 ? 9 : 22; g.lineTo(w / 2 + s * (w / 2 - 44) + Math.cos(a) * r, h * 0.79 + Math.sin(a) * r); } g.fill(); }
 };
+// Strand: Namen der beiden Bars, Turmschilder
+for (const [n, t, u, c] of [['bar0', 'SALZWIND', 'Beachclub', '#2f6f68'], ['bar1', 'KOKOLORES', 'Strandbar', '#b5472f']]) add(n, 420, 112, (g, w, h) => { g.fillStyle = '#e8dcc0'; g.beginPath(); g.roundRect(2, 2, w - 4, h - 4, 14); g.fill(); g.strokeStyle = c; g.lineWidth = 5; g.beginPath(); g.roundRect(9, 9, w - 18, h - 18, 9); g.stroke(); text(g, t, w / 2, 48, 54, c, w - 50); text(g, u, w / 2, 88, 23, '#5a4a36', w - 60, 600); });
+add('turm', 240, 74, (g, w, h) => { g.fillStyle = '#f4efe2'; g.fillRect(0, 0, w, h); text(g, 'STRANDWACHE', w / 2, h / 2 + 2, 34, '#b32d22', w - 18); });
 add('bogen', 720, 156, (g, w, h) => bogenschild(g, w, h, 'SEEBRÜCKE', 'Riesenrad  ·  Buden  ·  Café am Meer'));
 add('bogen2', 720, 156, (g, w, h) => bogenschild(g, w, h, 'AUF WIEDERSEHEN', 'Bis bald an der Strandpromenade'));
 // Riesenrad: Schild am Eingang, Kasse, Preistafel, Warnung

@@ -54,6 +54,24 @@ export function gruenKit(kit, T) {
   return { busch, beet, kai };
 }
 
+/** Dünenzaun: verwitterte Latten am Draht entlang der Punkte P */
+export function zaunKit(kit, T, y) {
+  const { B, colliders, rnd, tone } = kit; const nah = { key: 'hDH' }; const LATTE = rgb('#a3927a');
+  return (P) => {
+    for (let k = 0; k + 1 < P.length; k++) {
+      const [ax, az] = P[k]; const [bx, bz] = P[k + 1]; const l = Math.hypot(bx - ax, bz - az); const ux = (bx - ax) / l; const uz = (bz - az) / l; const n = Math.round(l / 0.24);
+      for (let i = 0; i <= n; i++) {
+        const s = (l * i) / n; const x = ax + ux * s; const z = az + uz * s; const h = y(x, z); B.at(x, z); const pf = i % 10 === 0; const kipp = rnd(-0.05, 0.05); const hh = pf ? 1.15 : rnd(0.78, 0.98);
+        if (!pf && rnd(0, 1) < 0.07) continue; // hier fehlt eine Latte
+        T.balken('holz', [x, h - 0.2, z], [x + ux * kipp * hh, h + hh, z + uz * kipp * hh], pf ? 0.09 : 0.045, pf ? 0.09 : 0.018, tone(LATTE, rnd(0.75, 1.1)), pf ? undefined : nah);
+      }
+      for (const o of [0.28, 0.68]) T.pipe('stahl', [ax, y(ax, az) + o, az], [bx, y(bx, bz) + o, bz], 0.008, 3, FARBE.eisen, nah);
+      const m = [(ax + bx) / 2, (az + bz) / 2]; const h = y(m[0], m[1]);
+      colliders.push(polyCollider([[ax - uz * 0.08, az + ux * 0.08], [bx - uz * 0.08, bz + ux * 0.08], [bx + uz * 0.08, bz - ux * 0.08], [ax + uz * 0.08, az - ux * 0.08]], h - 1, h + 0.8, { cam: false }));
+    }
+  };
+}
+
 export function buildShore(kit, T, Y) {
   const { B, H, rnd, pick, tone, colliders, live, out, bag } = kit;
   const y = aufDreiecken(H);                                     // Gelände, wie es gezeichnet wird
@@ -114,20 +132,7 @@ export function buildShore(kit, T, Y) {
   }
 
   // ---------------------------------------------------------- Dünenzaun: verwitterte Latten am Draht, links und rechts vom Weg
-  const LATTE = rgb('#a3927a');
-  const lattenzaun = (P) => {
-    for (let k = 0; k + 1 < P.length; k++) {
-      const [ax, az] = P[k]; const [bx, bz] = P[k + 1]; const l = Math.hypot(bx - ax, bz - az); const ux = (bx - ax) / l; const uz = (bz - az) / l; const n = Math.round(l / 0.24);
-      for (let i = 0; i <= n; i++) {
-        const s = (l * i) / n; const x = ax + ux * s; const z = az + uz * s; const h = y(x, z); B.at(x, z); const pf = i % 10 === 0; const kipp = rnd(-0.05, 0.05); const hh = pf ? 1.15 : rnd(0.78, 0.98);
-        if (!pf && rnd(0, 1) < 0.07) continue; // hier fehlt eine Latte
-        T.balken('holz', [x, h - 0.2, z], [x + ux * kipp * hh, h + hh, z + uz * kipp * hh], pf ? 0.09 : 0.045, pf ? 0.09 : 0.018, tone(LATTE, rnd(0.75, 1.1)), pf ? undefined : nah);
-      }
-      for (const o of [0.28, 0.68]) T.pipe('stahl', [ax, y(ax, az) + o, az], [bx, y(bx, bz) + o, bz], 0.008, 3, FARBE.eisen, nah);
-      const m = [(ax + bx) / 2, (az + bz) / 2]; const h = y(m[0], m[1]);
-      colliders.push(polyCollider([[ax - uz * 0.08, az + ux * 0.08], [bx - uz * 0.08, bz + ux * 0.08], [bx + uz * 0.08, bz - ux * 0.08], [ax + uz * 0.08, az - ux * 0.08]], h - 1, h + 0.8, { cam: false }));
-    }
-  };
+  const lattenzaun = zaunKit(kit, T, y);
   lattenzaun([[546.0, 526.5], [546.4, 532.5], [549.0, 539], [552.0, 545.5], [555.6, 551.5]]);
   lattenzaun([[555.0, 526.5], [555.4, 531.5], [558.0, 537.6], [561.0, 543.6], [564.6, 549.4]]);
 

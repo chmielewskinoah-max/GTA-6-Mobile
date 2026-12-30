@@ -1349,6 +1349,15 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - Der versteckte Meeresboden bekommt dieselbe Helligkeit (`uWE`) und Farbumrechnung wie das Wasser, sonst zeigt sich an steilen Ufern ein dunkler Streifen.
 - Bildzeit im Software-Zeichner wie 0.89.0 (Unterschiede innerhalb der Schwankung), etwa 13 000 Dreiecke weniger.
 
+## 0.91.0: Ein Strand zum Verweilen
+
+- `js/city/strand.js` ersetzt den Strandblock aus `coast.js`. Eigene Zufallsfolge (`mulberry32(9107)`); `coast.js` verbraucht weiter 584 Zahlen aus `kit.rnd`, damit Hafen und Boote gleich bleiben.
+- Höhen: `strandHoehe` in `plan.js` (eben unter dem Holzweg, Dünen vor −238 und ab 122), begehbare Bretter über `bohleAt` (`strandplan.js`) in `groundHeightAt`. `promPunkt(z, s)` geht senkrecht zur Straße; wer einen Punkt genau bei z braucht, nimmt `quer` in `strand.js`.
+- Kacheln mit Nummer 20–29 gehören dem Strand: feine Teile (`hDH`) nur bis 115 m, Ausdehnung aus der Geometrie.
+- Sand (`js/sand.js`): ein Bild mit zwei Reliefs. `textureLod` mit eigener Bildstufe, denn drei `textureGrad` kosteten in der Messung 30–50 % mehr Zeit je Bild. Über 80 m nur noch Farbe, unter Wasser gar nichts.
+- Messung gegen 0.90.0 (Software-Renderer, Ultra): Strand 584/570 ms, Club 550/525, am Boden Richtung Seebrücke 611/560, Luft 513/520; Dreiecke +0 bis +6 %.
+- Leute am Strand kommen erst mit den neuen Passanten.
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

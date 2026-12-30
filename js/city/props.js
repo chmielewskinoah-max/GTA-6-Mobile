@@ -26,6 +26,78 @@ const bike = (x, c) => [
   box(0.1, 0.05, 0.24, '#232427', x, 0.87, -0.22), box(0.46, 0.03, 0.03, '#2b2d30', x, 0.99, 0.3),
 ];
 
+// ---------------------------------------------------------------- Strandmöbel
+
+const HOLZ1 = '#b08a5a';
+const TEAK = '#8f6a45';
+/** Flächen aus Vierecken [a, b, c, d, Farbe] (gegen den Uhrzeigersinn von der sichtbaren Seite) */
+const flaechen = (L) => {
+  const P = []; const C = []; const c = new THREE.Color();
+  for (const [a, b, d, e, hex, k = 1] of L) { c.set(hex).multiplyScalar(k); for (const p of [a, b, d, a, d, e]) { P.push(...p); C.push(c.r, c.g, c.b); } }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+  return g;
+};
+/** Schirmtuch aus Ringen [Radius, Höhe] von außen nach innen, n Bahnen abwechselnd in c und w, dazu ein Volant */
+const tuch = (n, dreh, ringe, c, w, volant, fern) => {
+  const L = []; const p = (i, [r, y], x = 0, z = 0) => { const a = ((i + dreh) / n) * Math.PI * 2; return [x + Math.cos(a) * r, y, z + Math.sin(a) * r]; };
+  for (let i = 0; i < n; i++) {
+    const f = i % 2 ? w : c;
+    for (let k = 0; k + 1 < ringe.length; k++) {
+      const A = p(i, ringe[k]); const B = p(i + 1, ringe[k]); const D = p(i + 1, ringe[k + 1]); const E = p(i, ringe[k + 1]);
+      L.push([B, A, E, D, f]); if (!fern || !k) L.push([A, B, D, E, f, 1.5].map((v) => (Array.isArray(v) ? [v[0], v[1] - 0.012, v[2]] : v)));
+    }
+    if (fern) continue;
+    const A = p(i, ringe[0]); const B = p(i + 1, ringe[0]); const m = [(A[0] + B[0]) / 2, A[1], (A[2] + B[2]) / 2]; const t = (q, d) => [q[0] * 1.012, q[1] - d, q[2] * 1.012];
+    for (const [u, v, du, dv] of [[A, m, volant * 0.55, volant], [m, B, volant, volant * 0.55]]) { L.push([t(v, dv), t(u, du), u, v, f, 0.95], [t(u, du), t(v, dv), v, u, f, 1.1]); }
+  }
+  return flaechen(L);
+};
+function rundschirm(x, z, r, h, c, w, fern = false) {
+  const n = fern ? 8 : 10;
+  const T = tuch(n, 0, fern ? [[r, h - 0.42], [0, h]] : [[r, h - 0.42], [r * 0.6, h - 0.15], [0, h]], c, w, 0.17, fern).translate(x, 0, z);
+  if (fern) return [T, box(0.05, h, 0.05, '#e8dfcc', x, 0, z)];
+  return [T, cyl(0.022, 0.028, h, 6, '#e9e0cd', x, 0, z), ball(0.05, '#e9e0cd', x, h + 0.04, z, 0), cyl(0.045, 0.045, 0.09, 6, '#8d8a83', x, 1.12, z), cyl(0.2, 0.3, 0.1, 8, '#cdbb91', x, -0.03, z)];
+}
+function eckschirm(x, z, r, h, fern = false) {
+  const R = r * Math.SQRT2; const c = '#f3eee2'; const w = '#ece5d5';
+  const T = tuch(4, 0.5, fern ? [[R, h - 0.34], [0, h]] : [[R, h - 0.34], [R * 0.45, h - 0.1], [0, h]], c, w, 0.2, fern).translate(x, 0, z);
+  if (fern) return [T, box(0.06, h, 0.06, TEAK, x, 0, z)];
+  const st = [0.5, 1.5, 2.5, 3.5].map((i) => { const a = (i / 4) * Math.PI * 2; return rod([x, h - 0.12, z], [x + Math.cos(a) * R * 0.97, h - 0.37, z + Math.sin(a) * R * 0.97], 0.016, TEAK); });
+  return [T, ...st, cyl(0.03, 0.034, h + 0.08, 7, TEAK, x, 0, z), box(0.62, 0.07, 0.62, '#d9d4c8', x, -0.01, z)];
+}
+/** Liege: Holzrahmen mit Latten, geneigte Lehne, Auflage mit Streifen und Kissen */
+function liege(x, holz, stoff, streifen, fern = false) {
+  const lehne = (g) => g.rotateX(0.72).translate(x, 0.35, -0.22); const L = (w, h, d, hex, a, y, z) => paintGeo(lehne(new THREE.BoxGeometry(w, h, d).translate(a, y, z)), hex);
+  if (fern) return [box(0.64, 0.09, 1.2, stoff, x, 0.3, 0.38), L(0.64, 0.09, 0.8, stoff, 0, 0.04, -0.4), box(0.6, 0.3, 0.06, holz, x, 0, 0.86), box(0.6, 0.3, 0.06, holz, x, 0, -0.1)];
+  return [
+    ...[-0.32, 0.32].flatMap((a) => [box(0.05, 0.07, 1.3, holz, x + a, 0.27, 0.36), L(0.05, 0.06, 0.86, holz, a, 0, -0.43), box(0.055, 0.29, 0.055, holz, x + a, 0, 0.88), box(0.055, 0.29, 0.055, holz, x + a, 0, -0.12)]),
+    ...[0.94, 0.72, -0.2].map((z) => box(0.62, 0.025, 0.08, holz, x, 0.3, z)), L(0.62, 0.025, 0.08, holz, 0, 0.01, -0.82), rod([x - 0.3, 0.3, -0.52], [x - 0.3, 0.62, -0.62], 0.014, holz), rod([x + 0.3, 0.3, -0.52], [x + 0.3, 0.62, -0.62], 0.014, holz),
+    box(0.56, 0.08, 1.12, stoff, x, 0.335, 0.36), L(0.56, 0.08, 0.76, stoff, 0, 0.055, -0.42),
+    ...[-0.14, 0.14].flatMap((a) => [box(0.07, 0.006, 1.125, streifen, x + a, 0.413, 0.36), L(0.07, 0.006, 0.765, streifen, a, 0.098, -0.42)]),
+    L(0.44, 0.09, 0.2, streifen, 0, 0.13, -0.66),
+  ];
+}
+/** Hocker zwischen den Liegen mit Glas und Buch */
+const kistchen = (x, z, holz = HOLZ1) => [box(0.4, 0.03, 0.36, holz, x, 0.32, z), ...[-0.15, 0.15].map((a) => box(0.04, 0.32, 0.3, holz, x + a, 0, z)), cyl(0.034, 0.026, 0.12, 6, '#f0a23c', x + 0.08, 0.35, z + 0.05), box(0.13, 0.025, 0.19, '#3f6f8f', x - 0.08, 0.35, z - 0.02)];
+/** Himmelbett am Beachclub: Podest, vier Pfosten, Stoffdach, an den Ecken geraffte Vorhänge */
+function tagesbett(fern = false) {
+  const G = [box(2.1, 0.3, 2.1, TEAK, 0, 0.02), box(1.94, 0.2, 1.94, '#f6f2ea', 0, 0.32)]; const h = 2.25; const e = 1.0;
+  const y = (u, v) => h + 0.02 - 0.13 * (1 - u * u) * (1 - v * v); const n = fern ? 1 : 4; const D = [];
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const q = (a, b) => { const u = (a / n) * 2 - 1; const v = (b / n) * 2 - 1; return [u * e, y(u, v), v * e]; }; const a = q(i, j); const b = q(i + 1, j); const c = q(i + 1, j + 1); const d = q(i, j + 1); D.push([a, d, c, b, '#f8f5ee'], [a, b, c, d, '#d9d2c2', 1.7]); }
+  G.push(flaechen(D));
+  for (const s of [-1, 1]) for (const t of [-1, 1]) {
+    G.push(box(0.08, h, 0.08, TEAK, s * e, 0, t * e));
+    if (!fern) G.push(cyl(0.07, 0.15, 0.95, 6, '#f7f3ea', s * (e - 0.1), 1.24, t * (e - 0.1)), cyl(0.17, 0.07, 0.86, 6, '#efe9dc', s * (e - 0.1), 0.38, t * (e - 0.1)), cyl(0.078, 0.078, 0.05, 6, '#b9a98c', s * (e - 0.1), 1.215, t * (e - 0.1)));
+  }
+  for (const s of [-1, 1]) G.push(box(0.07, 0.07, 2.0, TEAK, s * e, h - 0.08, 0), box(2.0, 0.07, 0.07, TEAK, 0, h - 0.08, s * e));
+  if (!fern) {
+    const K = (x, z, r, c) => paintGeo(new THREE.BoxGeometry(0.56, 0.38, 0.17, 2, 2, 1).rotateX(-0.5).rotateY(r).translate(x, 0.68, z), c);
+    G.push(K(-0.55, -0.72, 0.1, '#2f8f83'), K(0.05, -0.74, -0.05, '#f1e9d6'), K(0.6, -0.7, -0.15, '#d9a441'), box(0.5, 0.05, 1.6, '#cdbb9b', 0.55, 0.515, 0.1), box(0.44, 0.06, 0.3, '#ffffff', -0.5, 0.52, 0.55));
+  }
+  return G;
+}
+
 export const CITY_PROPS = {
   kuebel: { // Blumenkübel
     def: { thr: 4, mass: 90, h: 0.95, hl: 0.65, hw: 0.32 },
@@ -84,18 +156,18 @@ export const CITY_PROPS = {
       ]);
     },
   },
-  // Strandliegen mit Schirm (drei Farben), Blick = +z
-  ...Object.fromEntries(['#d1493a', '#2f7fb5', '#e9b53c'].map((c, n) => [`liege${n}`, {
+  // Strand: zwei Liegen mit rundem Schirm (vier Farben), Beachclub: Liegen mit eckigem Schirm und Tagesbetten; Blick = +z
+  ...Object.fromEntries([['#c9402f', '#f4ead6'], ['#2b7bb0', '#f2eee2'], ['#e6b23a', '#f6efdc'], ['#2f8f83', '#f3ecda']].map(([c, w], n) => [`liege${n}`, {
     def: { thr: 1.5, mass: 14, h: 2.3, hl: 1.1, hw: 0.9 },
-    geo: () => {
-      const bed = (x) => [
-        box(0.62, 0.06, 1.25, '#f3efe4', x, 0.32, 0.35), paintGeo(new THREE.BoxGeometry(0.62, 0.06, 0.75).rotateX(0.75).translate(x, 0.6, -0.52), '#f3efe4'), paintGeo(new THREE.BoxGeometry(0.5, 0.05, 1.2).translate(x, 0.385, 0.35), c),
-        ...[[-0.26, -0.2], [0.26, -0.2], [-0.26, 0.9], [0.26, 0.9]].map(([a, b]) => box(0.05, 0.34, 0.05, '#c9b48a', x + a, 0, b)),
-      ];
-      const cone = (s, col, y) => paintGeo(new THREE.ConeGeometry(1.35, 0.5, 8, 1, true).scale(s, 1, 1).translate(0, y, -0.3), col);
-      return mergeGeometries([cyl(0.03, 0.03, 2.3, 6, '#efe9da', 0, 0, -0.3), cone(1, c, 2.2), cone(-1, '#a99f8a', 2.19), ball(0.06, '#efe9da', 0, 2.47, -0.3, 0), ...bed(-0.72), ...bed(0.72)]);
-    },
+    geo: () => mergeGeometries([...rundschirm(0, -0.3, 1.42, 2.42, c, w), ...liege(-0.76, HOLZ1, w, c), ...liege(0.76, HOLZ1, w, c), ...kistchen(0, 0.42)]),
+    fern: () => mergeGeometries([...rundschirm(0, -0.3, 1.42, 2.42, c, w, true), ...liege(-0.76, HOLZ1, w, c, true), ...liege(0.76, HOLZ1, w, c, true)]),
   }])),
+  clubliege: {
+    def: { thr: 1.5, mass: 22, h: 2.4, hl: 1.2, hw: 0.95 },
+    geo: () => mergeGeometries([...eckschirm(0, -0.35, 1.45, 2.5), ...liege(-0.85, TEAK, '#f5f1e8', '#b9a98c'), ...liege(0.85, TEAK, '#f5f1e8', '#b9a98c'), ...kistchen(0, 0.3, TEAK)]),
+    fern: () => mergeGeometries([...eckschirm(0, -0.35, 1.45, 2.5, true), ...liege(-0.85, TEAK, '#f5f1e8', '#b9a98c', true), ...liege(0.85, TEAK, '#f5f1e8', '#b9a98c', true)]),
+  },
+  tagesbett: { def: { thr: 2.5, mass: 70, h: 2.3, hl: 1.1, hw: 1.1 }, geo: () => mergeGeometries(tagesbett()), fern: () => mergeGeometries(tagesbett(true)) },
   roller: { // Leih-Roller
     def: { thr: 2, mass: 18, h: 1.15, hl: 0.12, hw: 0.5, metal: true },
     geo: () => mergeGeometries([

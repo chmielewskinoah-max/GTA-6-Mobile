@@ -28,13 +28,16 @@ import { SightsLive } from './city/sightslive.js';
 import { LADDERS, Leitern } from './leitern.js';
 import { insidePoly, overPoly, pushOutOfPoly, rayPoly } from './polybox.js';
 import { cityHeight } from './terrain.js';
-import { covered, nearCity, coastX, zoneAt } from './city/plan.js';
+import { covered, nearCity, coastX, zoneAt, promSeite } from './city/plan.js';
 import { buildCity, cityGround } from './city/build.js';
 import { PLOTS } from './city/plots.js';
 import { HOME_AT, SLABS } from './city/streets.js';
 import { streetSide } from './city/street.js';
 import { CITY_PROPS, lanternGeometry, pierLantern } from './city/props.js';
 import { stegAt } from './city/stegplan.js';
+import { bohleAt } from './city/strandplan.js';
+import { halmGeometrie } from './strandgras.js';
+import { sandig } from './sand.js';
 
 // Setzt die Welt zusammen: Stadt (js/city/), rundherum Gelände mit Hügeln, Straßen und
 // dem Umland (terrain.js, roads.js, outskirts.js), dazu Werkstatt, Laternen und Stadtmöbel.
@@ -109,7 +112,7 @@ function palmGeometry(TS = 12, RS = 8, FL = 10, FW = 2) {
   const c = new THREE.Vector3();
   for (let i = 0; i <= TS; i++) {
     curve.getPointAt(i / TS, c);
-    const taper = 1.3 - 0.5 * (i / TS);
+    const taper = 1.3 - 0.5 * (i / TS) + 0.55 * Math.max(0, 1 - (i / TS) * 9); // unten verdickt
     for (let j = 0; j <= RS; j++) {
       const k = i * (RS + 1) + j;
       pos.setXYZ(k, c.x + (pos.getX(k) - c.x) * taper, c.y + (pos.getY(k) - c.y) * taper, c.z + (pos.getZ(k) - c.z) * taper);
@@ -120,25 +123,28 @@ function palmGeometry(TS = 12, RS = 8, FL = 10, FW = 2) {
 
   const top = curve.getPoint(1);
   const fronds = [];
-  const n = 10;
+  const n = 11;
   for (let f = 0; f < n; f++) {
-    const len = 3.3;
+    const art = f % 3; // aufrecht, waagerecht, hängend
+    const len = [3.1, 3.5, 3.0][art];
     const g = new THREE.PlaneGeometry(1.4, len, FW, FL);
     g.rotateX(-Math.PI / 2);
     g.translate(0, 0, len / 2);
-    const droop = 0.18 + (f % 3) * 0.05;
+    const [auf, droop] = [[0.95, 0.24], [0.6, 0.235], [0.12, 0.2]][art];
     const p = g.attributes.position;
     for (let k = 0; k < p.count; k++) {
       const x = p.getX(k);
       const s = p.getZ(k);
-      p.setY(k, 0.6 * s - droop * s * s - Math.abs(x) * 0.35);
+      p.setY(k, auf * s - droop * s * s - Math.abs(x) * 0.35);
     }
     g.computeVertexNormals();
     g.rotateY((f / n) * Math.PI * 2 + (f % 2) * 0.2);
     g.translate(top.x, top.y, top.z);
     fronds.push(g);
   }
-  return { trunk, fronds: mergeGeometries(fronds) };
+  // Kokosnüsse unter der Krone (nur im vollen Modell)
+  const nuss = TS < 8 ? [] : [0.3, 1.5, 2.5, 3.9, 5.1].map((a, i) => new THREE.SphereGeometry(0.15, 7, 5).translate(top.x + Math.cos(a) * 0.24, top.y - 0.12 - (i % 2) * 0.13, top.z + Math.sin(a) * 0.24));
+  return { trunk: nuss.length ? mergeGeometries([trunk, ...nuss]) : trunk, fronds: mergeGeometries(fronds) };
 }
 
 function bushyCrownGeometry(detail = 2) {
@@ -365,7 +371,9 @@ export async function buildWorld(scene, renderer, weiter = async () => {}) {
       if (x > 300) {
         // Strand: heller Sand, zum Wasser hin nass und dunkler
         const d = x - coastX(z);
-        const s = smooth(-66 + 8 * vnoise(x / 9, z / 9), -52, d) * (1 - smooth(3.5, 6, h)) * (1 - smooth(-560, -640, z) * 0.0);
+        let s = smooth(-66 + 8 * vnoise(x / 9, z / 9), -52, d);
+        if (x > 596 && x < 640 && z > -392 && z < 200) s = Math.max(s, smooth(-392, -340, z) * (1 - smooth(186, 200, z)) * smooth(-2, 1, promSeite(x, z))); // Sand bis an die Promenade
+        s *= (1 - smooth(3.5, 6, h)) * (1 - smooth(-560, -640, z) * 0.0);
         if (s > 0) tc.lerp(sc.set('#e6d3a3').lerp(MUD, 0.45 * smooth(-3.0, -4.2, h)).lerp(sc2.set('#4f5c4e'), smooth(-4.05, -4.9, h)), s);
       }
       if (x > 496 && x < 616 && z > 440 && z < 566) {
@@ -391,7 +399,7 @@ export async function buildWorld(scene, renderer, weiter = async () => {}) {
         diffuseColor *= mix( texture2D( map, vMapUv ), tFar, 0.3 + 0.55 * smoothstep( 30.0, 220.0, length( vViewPosition ) ) );`);
     };
     terrainMat.customProgramCacheKey = () => 'terrain2';
-    strand(terrainMat);
+    sandig(strand(terrainMat));
     const terrain = new Terrain(scene, terrainMat, {
       heightFn,
       colorFn,
@@ -480,13 +488,13 @@ export async function buildWorld(scene, renderer, weiter = async () => {}) {
       const m = new THREE.Mesh(geo, b.material);
       m.receiveShadow = true;
       m.name = b.key;
-      const raum = b.key.startsWith('hDH') ? { 5: 95, 6: 75, 7: 50 }[b.cj] : 0; // feine Teile in Räumen (Fischhalle, Buden, Café): kurze Sicht
+      const raum = b.key.startsWith('hDH') ? { 5: 95, 6: 75, 7: 50 }[b.cj] || (b.cj >= 20 && b.cj < 30 ? 115 : 0) : 0; // feine Teile in Räumen (Fischhalle, Buden, Café): kurze Sicht
       m.castShadow = !FLAT.test(b.key) && !(raum && raum < 90); // Buden und Café: Kleinkram ohne Schatten
       if (b.key.startsWith('hHN')) (nightLights.masts ||= []).push(m);
       m.matrixAutoUpdate = false;
       scene.add(m);
       const o = { m, x0: b.ci * b.cell, z0: b.cj * b.cell, x1: (b.ci + 1) * b.cell, z1: (b.cj + 1) * b.cell, far: b.key.startsWith('hD') ? raum || 170 : /^h[SL]/.test(b.key) ? 260 : Infinity }; // feine Hausteile nur in der Nähe
-      if (o.far < Infinity) { // echte Ausdehnung: der Hafen teilt seine Teile anders ein als in Kacheln
+      if (o.far < Infinity || (b.cj >= 20 && b.key.startsWith('h'))) { // echte Ausdehnung: Hafen und Strand teilen ihre Teile anders ein als in Kacheln
         geo.computeBoundingBox();
         const q = geo.boundingBox;
         o.x0 = q.min.x; o.x1 = q.max.x; o.z0 = q.min.z; o.z1 = q.max.z;
@@ -559,14 +567,36 @@ export async function buildWorld(scene, renderer, weiter = async () => {}) {
   const frondMat = new THREE.MeshStandardMaterial({
     map: TX.frondTexture(renderer), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85,
   });
-  sway(frondMat, { height: 7, amp: 0.26, flutter: 0.05, center: [0.9, 7, 0] });
+  /** Aufhellung im Schatten durch hellen Boden und Himmel (nur bei Tag); gras: Halme überall von oben beleuchtet */
+  const aufhellen = (mat, k, gras = false) => {
+    const alt = mat.onBeforeCompile; const key = mat.customProgramCacheKey();
+    mat.onBeforeCompile = (sh) => {
+      alt(sh); sh.uniforms.uAvg = nightLights.city.avg;
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uAvg;').replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += diffuseColor.rgb * uAvg.z * vec3( ${k.map((v) => v.toFixed(3)).join(', ')} );`);
+      if (gras) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize( vNormal );');
+    };
+    mat.customProgramCacheKey = () => `${key}hell${k}${gras}`;
+    return mat;
+  };
+  aufhellen(sway(frondMat, { height: 7, amp: 0.26, flutter: 0.05, center: [0.9, 7, 0] }), [0.16, 0.17, 0.1]);
   const palmPool = instPools.add({
     n: palmSpots.length, cy: 4.2, r: 5.6, lod: 75, lod2: 200,
     parts: [
-      { hi: palm.trunk, lo: palmLo.trunk, xs: palmXs.trunk, mat: sway(new THREE.MeshStandardMaterial({ map: TX.palmBarkTexture(renderer), roughness: 0.95 }), { height: 7, amp: 0.26, flutter: 0 }), shadow: true },
+      { hi: palm.trunk, lo: palmLo.trunk, xs: palmXs.trunk, mat: aufhellen(sway(new THREE.MeshStandardMaterial({ map: TX.palmBarkTexture(renderer), color: '#ffe9cf', roughness: 0.95 }), { height: 7, amp: 0.26, flutter: 0 }), [0.42, 0.35, 0.26]), shadow: true },
       { hi: palm.fronds, lo: palmLo.fronds, xs: palmXs.fronds, mat: frondMat, shadow: true, colored: true },
     ],
   });
+  // Dünengras am Strand (strand.js)
+  const halme = outer.city.houses.live.halme || [];
+  if (halme.length) {
+    const pool = instPools.add({
+      n: halme.length, cy: 0.45, r: 0.95, lod: 34, lod2: 80, far: 190,
+      parts: [{ hi: halmGeometrie(20), lo: halmGeometrie(9, 1.5), xs: halmGeometrie(5, 2.6), mat: aufhellen(sway(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 1 }), { height: 0.95, amp: 0.16, flutter: 0.02 }), [0.1, 0.1, 0.06], true), shadow: false, colored: true }],
+    });
+    halme.forEach(([x, y, z, s, rot, hell], i) => {
+      dummy.position.set(x, y, z); dummy.rotation.y = rot; dummy.scale.setScalar(s); dummy.updateMatrix(); pool.setMatrixAt(i, dummy.matrix); pool.setColorAt(i, leafColor.setRGB(hell, hell, hell * 0.96));
+    });
+  }
   palmSpots.forEach(([x, z, s = 0.8 + rand() * 0.45, py = CURB], i) => {
     dummy.position.set(x, py, z);
     dummy.rotation.y = rand() * Math.PI * 2;
@@ -691,7 +721,7 @@ export async function buildWorld(scene, renderer, weiter = async () => {}) {
     const UP = new THREE.Vector3(0, 1, 0);
     for (const [name, o] of Object.entries(CITY_PROPS)) {
       DEF[name] = o.def;
-      brk.kind(name, (pieces[name] = o.geo()));
+      brk.kind(name, (pieces[name] = o.geo()), o.fern ? { fern: o.fern() } : {});
     }
     for (const [type, x, z, rot, y] of street.props) {
       q.setFromAxisAngle(UP, rot);
@@ -803,6 +833,8 @@ export async function buildWorld(scene, renderer, weiter = async () => {}) {
     if (deck !== null && deck > h && y >= deck - 1.5) return deck;
     const steg = stegAt(x, z); // Seebrücke
     if (steg !== null && steg > h && y >= steg - 1.5) return steg;
+    const bohle = bohleAt(terrain.heightAtFn, x, z); // Holzweg und Stege am Strand
+    if (bohle !== null) return Math.max(bohle, h);
     const v = outer.plan.villas.deckAt(x, z, y); // Terrassen am Villenhügel
     if (v !== null && v > h) return v;
     const steig = net.steigAt(x, z); // Panoramastraße: Fahrbahn und Gehweg am Hang

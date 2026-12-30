@@ -25,6 +25,15 @@ const LACK = [2.3, 2.5, 2.9];    // weiß gestrichenes Holz (auf dem Holzbild)
 const PFAHL = [0.92, 0.82, 0.68];
 const NASS = [0.42, 0.45, 0.33];
 
+/** Glühbirne: Oktaeder, leuchtet nachts */
+export const birneKit = (B, live) => (x, y, z, r = 0.06, c = BIRNE) => {
+  live.gluehen.push([x, y, z, r * 13, [c[0] * 0.9, c[1] * 0.9, c[2] * 0.9]]); // Lichtschein (glimmer.js)
+  const n = [0, 1, 0]; const N = [n, n, n, n]; // Normale nach oben: auch von unten hell
+  const p = (k, h) => { const a = (k / 6) * TAU; return [x + Math.cos(a) * r * 0.87, y + h * r * 0.55, z + Math.sin(a) * r * 0.87]; }; const o = [x, y + r, z]; const u = [x, y - r * 1.15, z];
+  for (let k = 0; k < 6; k++) B.smooth('hG', [p(k + 1, -1), p(k, -1), p(k, 1), p(k + 1, 1)], N, c);
+  for (let k = 0; k < 6; k += 2) { B.smooth('hG', [o, p(k + 2, 1), p(k + 1, 1), p(k, 1)], N, c); B.smooth('hG', [u, p(k, -1), p(k + 1, -1), p(k + 2, -1)], N, c); }
+};
+
 export function buildSeebruecke(kit) {
   const { B, H, colliders, tone, live, place } = kit;
   const Z = PIER.z; const Y = PIER.y; const NAH = { key: 'hDH' };
@@ -38,14 +47,7 @@ export function buildSeebruecke(kit) {
   const hit = (x0, x1, v0, v1, y0, y1, e = {}) => colliders.push({ minX: Math.min(x0, x1), maxX: Math.max(x0, x1), minZ: Z + Math.min(v0, v1), maxZ: Z + Math.max(v0, v1), minY: y0, maxY: y1, cam: false, ...e });
   const h = (x, v) => stegHoehe(x, Z + v);
   const sand = (x, v) => H(x, Z + v);
-  /** Glühbirne: Oktaeder, leuchtet nachts */
-  const birne = (x, y, z, r = 0.06, c = BIRNE) => {
-    live.gluehen.push([x, y, z, r * 13, [c[0] * 0.9, c[1] * 0.9, c[2] * 0.9]]); // Lichtschein (glimmer.js)
-    const n = [0, 1, 0]; const N = [n, n, n, n]; // Normale nach oben: auch von unten hell
-    const p = (k, h) => { const a = (k / 6) * TAU; return [x + Math.cos(a) * r * 0.87, y + h * r * 0.55, z + Math.sin(a) * r * 0.87]; }; const o = [x, y + r, z]; const u = [x, y - r * 1.15, z];
-    for (let k = 0; k < 6; k++) B.smooth('hG', [p(k + 1, -1), p(k, -1), p(k, 1), p(k + 1, 1)], N, c);
-    for (let k = 0; k < 6; k += 2) { B.smooth('hG', [o, p(k + 2, 1), p(k + 1, 1), p(k, 1)], N, c); B.smooth('hG', [u, p(k, -1), p(k + 1, -1), p(k + 2, -1)], N, c); }
-  };
+  const birne = birneKit(B, live);
 
   /** Pfahl: Rundholz mit senkrechter Maserung */
   const pfahl = (x, z, r0, r1, y0, y1, c, n = 8) => {

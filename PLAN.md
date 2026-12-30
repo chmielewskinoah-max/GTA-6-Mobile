@@ -75,8 +75,8 @@ Entschieden: gemischte Farben, Stärke deutlich, nachts etwas öfter Regen. Die 
 | Paket | Vorschlag für den Platz | Rückfragen vorher |
 |---|---|---|
 | **Autoradio:** mehrere Sender, eigener Sender mit eigenen Dateien, Zufall, Überspringen, Aus, merkt sich den Zustand | vor oder nach Paket 6 | Welche Musikrichtungen? Auch in Lkw, Booten und Flugzeugen? |
-| **Strand überarbeiten** | nach Paket 5 | Was stört am meisten: Sand, Liegen und Schirme, Strandbars, zu leer? |
-| **Bäume überarbeiten** | zusammen mit dem Strand (Palmen) | Realistischer oder weiter leicht stilisiert? Überall oder zuerst in der Stadt? |
+| **Strand überarbeiten** – fertig in 0.91.0 | – | Offen: Leute am Strand, sobald die neuen Passanten da sind |
+| **Bäume überarbeiten** | Palmen fertig in 0.91.0, übrige Bäume offen | Realistischer oder weiter leicht stilisiert? Überall oder zuerst in der Stadt? |
 
 Autos und Passanten stehen schon als Paket 9 und 10 im Plan.
 
