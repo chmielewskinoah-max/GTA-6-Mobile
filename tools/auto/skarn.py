@@ -202,8 +202,17 @@ T.schnitt([(-1.05,0.2),(1.05,0.2),(1.05,0.352),(-1.05,0.352)], 'y', SCHW, lambda
 # ---- Heck: Rückleuchten, schwarzer Einsatz, Diffusor
 HB = T.neu(KLAVIER, -0.034, KLAVIER); T.deckel[HB] = abdeckglas('ruecklichtglas', (0.80,0.30,0.28)); DIF = T.neu(KUNST, 0.008, KUNST); KZ = T.neu(KLAVIER, -0.004, KUNST); HS2 = T.neu(CARBON, -0.035, CARBON); SL = T.neu(SCHWARZ, -0.045, KUNST)
 auch = lambda c, n: c.x < -1.90 and n.x < 0.05
-for poly in ([(0.350,0.893),(0.800,0.886),(0.800,0.954),(0.350,0.947)], [(0.800,0.886),(0.900,0.836),(1.05,0.836),(1.05,1.020),(0.930,0.998),(0.800,0.954)]): T.schnitt(poly, 'x', HB, lambda c, n: c.x < -1.85 and n.x < 0.08)
-kante(T.seite(-2.035,0.996), T.seite(-2.215,0.836), (-0.75,0.65,0.14), HB)
+for poly in ([(0.350,0.893),(0.800,0.886),(0.800,0.954),(0.350,0.947)], [(0.800,0.886),(0.900,0.836),(1.05,0.836),(1.05,1.020),(0.930,0.998),(0.800,0.954)]): T.schnitt(poly, 'x', HB, lambda c, n: c.x < -1.65 and n.x < 0.35)
+HECKNAH = ((-4.6, 2.6, 1.35), (-2.24, 0.68, 0.965), 165, (1500, 750))
+def bildpunkt(sicht, px, py):       # Kamerastandort und Punkt auf der Haut, der in dieser Ansicht bei (px, py) liegt
+    o, z, f, (b, h) = sicht; o = Vector(o); d = (Vector(z)-o).normalized(); re = d.cross(Vector((0,0,1))).normalized(); ob = re.cross(d)
+    q = o + (d + re*((px-b/2)*36/b/f) + ob*((h/2-py)*36/b/f))*2.0
+    um = lambda v: Vector((v.x+0.08, v.y, (v.z+0.075)/1.15))          # Streckung vom Schluss zurückrechnen
+    o, q = um(o), um(q); return o, T.baum.ray_cast(o, (q-o).normalized())[0]
+innen_ = bildpunkt(HECKNAH, 560, 430)[1]; kam_, spitze = bildpunkt(HECKNAH, 80, 345)
+for px, py in ((372, 196), (358, 628)):       # zwei gerade Kanten, die sich außen in einer Spitze treffen
+    e = bildpunkt(HECKNAH, px, py)[1]; no = (e-spitze).cross(kam_-spitze); no = -no if no.dot(innen_-spitze) > 0 else no
+    T.ebene(spitze, no, HB, 0)
 T.schnitt([(-.1,0.565),(0.640,0.565),(0.640,0.590),(0.470,0.785),(-.1,0.785)], 'x', KZ, hinten)       # schwarzes Feld ums Kennzeichen, bündig
 T.schnitt([(0.850,0.60),(0.925,0.585),(0.925,0.755),(0.872,0.745)], 'x', SL, auch)
 T.schnitt([(-.1,0.20),(0.465,0.20),(0.430,0.490),(-.1,0.490)], 'x', HS2, lambda c, n: c.x < -1.93 and n.x < -.1)
@@ -237,11 +246,26 @@ for s in (1, -1):
     def rinne(w): return [(-w-.0060,.036),(-w-.0050,.0135),(-w-.0025,.0115),(-w,.019),(w,.019),(w+.0025,.0115),(w+.0050,.0135),(w+.0060,.036)]
     def leiter(w): return [(-w+.0004,.0185),(-w*.86,.0125),(-w*.5,.0090),(0,.0078),(w*.5,.0090),(w*.86,.0125),(w-.0004,.0185)]
     def ypsilon(f, vx, m, innen, knoten, oben, unten_, w, luecke=None):
-        weg = lin(innen, knoten, 14)+lin(knoten, oben, 8)[1:]
-        teile = [weg] if not luecke else [lin(innen, (luecke-0.007, innen[1]), 14), lin((luecke+0.007, innen[1]), knoten, 3)+lin(knoten, oben, 8)[1:]]
-        for t in teile: leiste(f, vx, t, rinne(w), CHROM, 'rinne'); leiste(f, vx, t, leiter(w), m, 'lichtleiter')
-        a = Vector(knoten); b = Vector(unten_); d = (b-a).normalized()
-        leiste(f, vx, lin(tuple(a+d*0.020), tuple(b), 7), rinne(w), CHROM, 'rinne'); leiste(f, vx, lin(tuple(a+d*0.002), tuple(b), 8), leiter(w), m, 'lichtleiter')
+        if luecke:
+            t = lin(innen, (luecke-0.007, innen[1]), 14); leiste(f, vx, t, rinne(w), CHROM, 'rinne'); leiste(f, vx, t, leiter(w), m, 'lichtleiter')
+            innen = (luecke+0.007, innen[1])
+        K = Vector(knoten); A = sorted((Vector(e)-K for e in (innen, oben, unten_)), key=lambda v: math.atan2(v.y, v.x))
+        hr = [(0,.019),(w,.019),(w+.0025,.0115),(w+.0050,.0135),(w+.0060,.036)]
+        hl = [(0,.0078),(w*.2,.0078),(w*.5,.0090),(w*.86,.0125),(w-.0004,.0185)]
+        for i in range(3):
+            a, b = A[i], A[(i+1) % 3]; u, v = a.normalized(), b.normalized(); g = v*-1+u
+            q = Vector((-g.y, g.x)).normalized(); mass = 1/max(0.2, q.dot(Vector((-u.y, u.x))))       # Gehrung am Knoten
+            frei = lambda l: [0.033+(l-0.033)*k/10 for k in range(11)]
+            for prof, stoff, name in ((hr, CHROM, 'rinne'), (hl, m, 'lichtleiter')):
+                E = []; F = []; n = len(prof)
+                R = [(K+v*t, Vector((v.y, -v.x))) for t in frei(b.length)[::-1]] + [(K, q*mass)] + [(K+u*t, Vector((-u.y, u.x))) for t in frei(a.length)]
+                for p, o in R:
+                    for h, ab in prof: c = p+o*h; E.append((f(c.x, c.y)[0]-vx*ab, s*c.x, c.y))
+                for k in range(len(R)-1):
+                    for j in range(n-1): F.append((k*n+j, k*n+j+1, k*n+n+j+1, k*n+n+j))
+                for k in (0, len(R)-1):          # Enden gerade verschließen
+                    c = R[k][0]; E.append((f(c.x, c.y)[0]-vx*prof[-1][1], s*c.x, c.y)); F.append(tuple(range(k*n, k*n+n))+(len(E)-1,))
+                netz(name, E, F, stoff, 40)
     ypsilon(V_, 1, LED, (0.603,0.8235), (0.826,0.8235), (0.926,0.8955), (0.912,0.8090), 0.0058)
     ypsilon(H_, -1, RLED, (0.372,0.920), (0.846,0.920), (0.924,0.9775), (0.930,0.8580), 0.0062, 0.793)
     # zwei helle Strahler über dem Strich des Y: Chromring, Reflektor, gewölbte Linse
@@ -292,23 +316,29 @@ for s in (1, -1):
     zug(lambda x, z: T.seite(x, z, 0.002, s), bandpoly[11:], 0.0055, DUNKEL)
     for x, z in ((0.10,0.905),(-0.90,0.920)):
         p = T.seite(x, z, 0.004, s); kasten(p[0], p[1], p[2], 0.185, 0.018, 0.026, LACK, 0.008, (s*0.30, 0.0, 0)); kasten(p[0], p[1]-s*0.004, p[2]-0.017, 0.16, 0.012, 0.012, SCHWARZ, 0.003)
-    p = T.seite(0.80, 1.03, 0.0, s)
-    rohr([(0.80, p[1]-s*0.03, 1.035), (0.79, p[1]+s*0.06, 1.062), (0.775, p[1]+s*0.11, 1.09)], 0.016, KUNST)
-    def spiegel(z0, z1, m, e):
-        E = []; F = []
-        for i in range(9):
-            t = i/8; hh = 0.066*(1-0.35*t**3); tt = 0.082*(1-0.45*t**2)
-            for k in range(20):
-                w = 2*math.pi*k/20; c, d = math.cos(w), math.sin(w)
-                zz = math.copysign(abs(d)**0.7, d)*hh; xx = math.copysign(abs(c)**0.7, c)*tt*(1.0 if c > 0 else 0.35)
-                E.append((0.775+xx-0.04*t, p[1]+s*(0.045+0.185*t), 1.125+min(z1, max(z0, zz))+0.012*t))
-        for i in range(8):
-            for k in range(20): F.append((i*20+k, i*20+(k+1)%20, i*20+20+(k+1)%20, i*20+20+k))
-        F += [tuple(range(20)), tuple(range(160, 180))]
-        netz('spiegel', E, F, m, 40)
-    spiegel(-0.018, 1, LACK, 0); spiegel(-1, -0.018, KLAVIER, 0)
-    kasten(0.744, p[1]+s*0.135, 1.128, 0.006, 0.145, 0.085, SPIEGEL, 0.003, (0,0,s*0.18))
-    zug(lambda y, z: (0.846-0.04*(y-0.05)/0.18, p[1]+s*y, z), lin((0.07,1.104),(0.20,1.110),6), 0.004, ORANGE)
+    p = T.seite(0.80, 1.03, 0.0, s); MY, MZ, MW, MH, MX = abs(p[1])+0.060, 1.022, 0.235, 0.158, 0.735
+    def runden(P, n=2, c=0.16):
+        for _ in range(n): P = [q for a, b in zip(P, P[1:]+P[:1]) for q in ((a[0]+(b[0]-a[0])*c, a[1]+(b[1]-a[1])*c), (b[0]-(b[0]-a[0])*c, b[1]-(b[1]-a[1])*c))]
+        return P
+    def ort(u, v, dx): return (MX+dx-0.045*max(0, u)**2, s*(MY+MW*u), MZ+MH*v)
+    def schale(P, mitte, m, name, prof, c=0.16):       # kantige Form, nach vorn abgerundet
+        P = runden(P, 2, c); n = len(P); E = [ort(mitte[0]+(u-mitte[0])*g, mitte[1]+(v-mitte[1])*g, dx) for dx, g in prof for u, v in P]
+        F = [(k*n+i, k*n+(i+1) % n, k*n+n+(i+1) % n, k*n+n+i) for k in range(len(prof)-1) for i in range(n)]
+        F += [tuple(range(n)), tuple(range((len(prof)-1)*n, len(prof)*n))]; netz(name, E, F, m, 32)
+    VORN = [(0,0.97),(0.012,1.0),(0.070,0.985),(0.100,0.945),(0.117,0.87),(0.127,0.74),(0.132,0.50),(0.134,0.2)]
+    schale([(-0.02,0.395),(0.03,0.93),(0.10,1.00),(0.46,0.985),(0.70,0.90),(1.00,0.52),(0.985,0.43)], (0.45,0.42), LACK, 'spiegelkappe', VORN)
+    schale([(0.00,0.385),(0.975,0.420),(0.915,0.190),(0.10,0.120)], (0.45,0.30), KLAVIER, 'spiegelunterteil', [(dx*0.96, g) for dx, g in VORN], 0.10)
+    schale([(0.115,0.095),(0.895,0.165),(0.840,0.045),(0.190,-0.030)], (0.45,0.07), KUNST, 'spiegelfuss', [(0.012+dx*0.86, g) for dx, g in VORN], 0.10)
+    schale([(0.06,0.46),(0.93,0.48),(0.84,0.09),(0.21,0.02)], (0.45,0.30), KUNST, 'spiegelkern', [(0.004+dx*0.90, g*0.985) for dx, g in VORN], 0.10)
+    schale([(0.05,0.24),(0.08,0.90),(0.46,0.92),(0.68,0.84),(0.93,0.50),(0.87,0.27)], (0.45,0.5), SPIEGEL, 'spiegelglas', [(-0.004,0.97),(0.004,1.0)])
+    zug(lambda u, v: ort(u, v, 0.1235), lin((0.50,0.148),(0.80,0.172),8), 0.0035, ORANGE)
+    # flacher schwarzer Arm von der Tür in das Unterteil
+    E = []; F = []; A_ = ((-0.035, 1.030, 0.085, 0.020), (0.030, 1.043, 0.078, 0.017), (0.062+MW*0.12, MZ+MH*0.25, 0.072, 0.0155))
+    for dy, z, ch, ho in A_:
+        for k in range(16): w = 2*math.pi*k/16; c_, s_ = math.cos(w), math.sin(w); E.append((MX+0.062+math.copysign(abs(c_)**0.6, c_)*ch/2, s*(abs(p[1])+dy), z+math.copysign(abs(s_)**0.6, s_)*ho))
+    for i in range(2):
+        for k in range(16): F.append((i*16+k, i*16+(k+1) % 16, i*16+16+(k+1) % 16, i*16+16+k))
+    netz('spiegelarm', E, F+[tuple(range(16)), tuple(range(32, 48))], KUNST, 40)
     # Endrohre: zwei je Seite, Carbonblende außen, angelassenes Titanrohr innen
     for y in (0.568, 0.704):
         q = T.hinten(y, 0.42)[0]; c = (q, s*y, 0.418); a = (-1, 0, 0)
@@ -513,7 +543,9 @@ buehne(AUS, SAMPLES, ANSICHTEN, {
     'rad':   ((2.9, 3.6, 0.8), (1.55, 0.9, 0.44), 95, (900, 700)),
     'fenster': ((-1.2, 9.0, 1.45), (-1.05, 0, 1.18), 150, (1000, 500)),
     'lampenah': ((4.6, 2.6, 1.15), (2.25, 0.74, 0.885), 190, (1500, 750)),
-    'hecknah': ((-4.6, 2.6, 1.35), (-2.24, 0.68, 0.965), 165, (1500, 750)),
+    'hecknah': HECKNAH,
+    'spiegel': ((3.6, 2.3, 1.35), (0.86, 0.99, 1.17), 210, (1000, 750)),
+    'spiegelvorn': ((9.0, 1.02, 1.15), (0.86, 1.02, 1.15), 520, (1000, 750)),
     'lampefront': ((8.0, 1.6, 1.05), (2.2, 0.72, 0.90), 260, (1000, 500)),
     'lampe': ((4.6, 2.6, 1.15), (2.1, 0.45, 0.68), 90, (1200, 800)),
     'hecklicht': ((-4.6, 2.6, 1.35), (-2.1, 0.45, 0.72), 90, (1200, 800)),
