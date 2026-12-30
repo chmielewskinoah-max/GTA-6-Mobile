@@ -140,6 +140,7 @@ def rostmat(name, grund, metall, rau, menge, muster=1.0):
 LACK   = rostmat('lack', (0.010,0.010,0.012), 0.25, 0.42, 0.0)
 CHROM  = rostmat('chrom', (0.55,0.56,0.57), 1.0, 0.18, -0.075, 1.7)
 STAHL  = rostmat('stahl', (0.045,0.045,0.048), 0.5, 0.5, 0.03, 2.0)
+FELGE  = rostmat('felge', (0.24,0.24,0.25), 0.85, 0.34, -0.05, 2.2)
 VINYL  = mat('vinyl', (0.012,0.011,0.010), 0, 0.75)
 SCHWARZ= mat('schwarz', (0.004,0.004,0.004), 0, 0.85)
 GUMMI  = mat('gummi', (0.012,0.012,0.012), 0, 0.8)
@@ -241,7 +242,7 @@ def dreh(mitte, achse, profilpts, m, seg=40, name='dreh', zonen=0.0):
     return netz(name, E, F, m, zonen)
 
 # ---------------------------------------------------------------- Kabine (Coupé mit breiter C-Säule)
-XW, XDV, XDH, XH = 0.98, 0.34, -0.92, -1.62      # Scheibenfuß, Dach vorn, Dach hinten, Heckscheibenfuß
+XW, XDV, XDH, XH = 0.98, 0.34, -1.02, -1.64      # Scheibenfuß, Dach vorn, Dach hinten, Heckscheibenfuß
 ZD = 1.345
 def guertel(x): return (seite_y(x, kurve(schulter,x)-0.02) - 0.115, oben_z(x, seite_y(x, kurve(schulter,x)-0.02)-0.115))
 dach_z = [(XDH,1.305),(-0.55,ZD),(0.0,1.338),(XDV,1.295)]
@@ -260,42 +261,56 @@ def kabine():
         x = XDH + (XDV-XDH)*u; w, zk = dachkante(x); y = (v*2-1)
         return (x, y*w, zk + 0.035*(1-y*y) + (kurve(dach_z,x)-zk-0.035)*(1-y*y)*0.0)
     flaeche(dach, 24, 24, VINYL, 0.0, 0.03, 'dach')
-    def scheibe(x0, z0f, xo, rund):
+    def bauch(v): return math.sin(math.pi*v)
+    def scheibe(x0, xo, rund):
         def f(u, v):
             y = u*2-1
             wu, zu = guertel(x0); wo, zo = dachkante(xo)
-            unten_p = (x0 + rund*(1-y*y), y*wu, zu + 0.022*(1-y*y))
-            oben_p = (xo + rund*0.35*(1-y*y), y*wo, zo + 0.035*(1-y*y))
-            p = lerp3(unten_p, oben_p, v)
-            return (p[0] + 0.03*math.sin(math.pi*v)*(1 if rund>0 else -1), p[1], p[2])
+            p = lerp3((x0 + rund*(1-y*y), y*wu, zu + 0.022*(1-y*y)), (xo + rund*0.35*(1-y*y), y*wo, zo + 0.035*(1-y*y)), v)
+            return (p[0] + 0.03*bauch(v)*(1 if rund > 0 else -1), p[1] + y*0.022*bauch(v), p[2])
         return f
-    front = scheibe(XW, 0, XDV, 0.10); heck = scheibe(XH, 0, XDH, -0.09)
-    flaeche(front, 24, 10, GLAS, 0.0, name='frontscheibe'); flaeche(heck, 20, 10, GLAS, 0.0, name='heckscheibe')
-    for f in (front, heck):
-        for v in (0.0, 1.0): rohr([f(u/24, v) for u in range(25)], 0.016, CHROM)
-        for u in (0.0, 1.0): rohr([f(u, v/10) for v in range(11)], 0.026, LACK)
+    front = scheibe(XW, XDV, 0.10); heck = scheibe(XH, XDH, -0.09)
+    def stueck(f, u0, u1, v0, v1, m, name, zonen=0.0):
+        flaeche(lambda u, v: f(u0+(u1-u0)*u, v0+(v1-v0)*v), 24, 12, m, zonen, 0, name)
+    def rahmen(f, u0, u1, v0, v1, dick):
+        P = [f(u0+(u1-u0)*k/24, v0) for k in range(25)] + [f(u1, v0+(v1-v0)*k/12) for k in range(1, 13)] \
+          + [f(u1+(u0-u1)*k/24, v1) for k in range(1, 25)] + [f(u0, v1+(v0-v1)*k/12) for k in range(1, 13)]
+        rohr(P, dick, CHROM, zu=False, zonen=-0.2)
+    # Frontscheibe zwischen lackierten A-Säulen, Heckscheibe in einer Fläche aus Dachbezug
+    F0, F1 = 0.045, 0.955; G = (0.115, 0.885, 0.07, 0.90)
+    stueck(front, F0, F1, 0, 1, GLAS, 'frontscheibe'); rahmen(front, F0, F1, 0.0, 1.0, 0.012)
+    for u0, u1 in ((0, F0), (F1, 1)): stueck(front, u0, u1, 0, 1, LACK, 'asaeule', -0.6)
+    stueck(heck, G[0], G[1], G[2], G[3], GLAS, 'heckscheibe'); rahmen(heck, *G, 0.013)
+    for u0, u1, v0, v1 in ((0,G[0],0,1), (G[1],1,0,1), (G[0],G[1],0,G[2]), (G[0],G[1],G[3],1)): stueck(heck, u0, u1, v0, v1, VINYL, 'heckrahmen')
+    rohr([heck(k/30, 0.0) for k in range(31)], 0.013, CHROM, zonen=-0.2)
     for s in (1, -1):
         def punkt(xg, xd, v, raus=0.0):
-            wu, zu = guertel(xg); wo, zo = dachkante(xd)
-            return (xg+(xd-xg)*v, s*(wu+(wo-wu)*v + raus + 0.022*math.sin(math.pi*v)), zu+(zo-zu)*v)
-        def feld(a0, a1, b0, b1, m, nam, raus=0.0, dicke=0, zonen=0.0):
-            flaeche(lambda u, v: punkt(a0+(a1-a0)*u, b0+(b1-b0)*u, v, raus), 14, 8, m, zonen, dicke, nam)
-        feld(-0.55, XW-0.03, -0.50, XDV-0.015, GLAS, 'seitenglas')
-        feld(-1.02, -0.63, -0.86, -0.57, GLAS, 'hinterglas')
-        feld(-0.63, -0.55, -0.57, -0.50, LACK, 'bsaeule', 0.004, zonen=None)
-        # breite, schräge C-Säule
-        feld(XH, -1.02, XDH, -0.86, VINYL, 'csaeule', 0.003)
-        for xg, xd in ((XW, XDV), (XH, XDH), (-1.02, -0.86), (-0.63, -0.57), (-0.55, -0.50)):
-            rohr([punkt(xg, xd, v/8, 0.008) for v in range(9)], 0.011 if xg not in (XW, XH) else 0.020, CHROM if xg not in (XH,) else LACK)
-        rohr([punkt(XH+(XW-XH)*u/30, XDH+(XDV-XDH)*u/30, 1.0, 0.006) for u in range(31)], 0.019, CHROM)     # Regenrinne
-        rohr([punkt(XH+(XW-XH)*u/30, XDH+(XDV-XDH)*u/30, 0.0, 0.012) for u in range(31)], 0.014, CHROM)     # Fensterschacht
-        # Zierzeichen auf der C-Säule: Raute im Ring (eigenes Zeichen)
-        c = punkt(-1.25, -0.95, 0.47, 0.016)
-        def raute(c, h, b, d):
-            netz('raute', [(c[0]+b, c[1], c[2]), (c[0], c[1], c[2]+h), (c[0]-b, c[1], c[2]), (c[0], c[1], c[2]-h), (c[0], c[1]+s*d, c[2])],
-                 [(0,1,4),(1,2,4),(2,3,4),(3,0,4)], CHROM, 0.0, 10)
-        raute(c, 0.048, 0.026, 0.012)
-        rohr([(c[0]+0.062*math.cos(2*math.pi*k/36), c[1], c[2]+0.062*math.sin(2*math.pi*k/36)) for k in range(37)], 0.005, CHROM, zu=False)
+            wu, zu = guertel(xg); wo, zo = dachkante(xd); t = (xg-XH)/(XW-XH)
+            vor = 0.03*bauch(v)*(glatt(0.8, 1, t) - glatt(0.25, 0, t))      # Ecken schließen bündig an die Scheiben an
+            return (xg+(xd-xg)*v + vor, s*(wu+(wo-wu)*v + raus + 0.022*bauch(v)), zu+(zo-zu)*v)
+        def feld(a0, a1, b0, b1, m, nam, raus=0.0, zonen=0.0):
+            flaeche(lambda u, v: punkt(a0+(a1-a0)*u, b0+(b1-b0)*u, v, raus), 14, 12, m, zonen, 0, nam)
+        AG, AD = XW-0.085, XDV-0.05; QG, QD = -1.03, -0.82
+        feld(AG, XW, AD, XDV, LACK, 'asaeule', 0, -0.6)
+        feld(-0.535, AG, -0.485, AD, GLAS, 'seitenglas')
+        feld(-0.645, -0.535, -0.585, -0.485, LACK, 'bsaeule', 0.004, -0.6)
+        feld(QG, -0.645, QD, -0.585, GLAS, 'hinterglas')
+        feld(XH, QG, XDH, QD, VINYL, 'csaeule', 0.0)
+        rohr([punkt(XW, XDV, v/12, -0.007) for v in range(13)], 0.009, LACK, zonen=-0.6)      # runde Kante der A-Säule
+        rohr([punkt(XH, XDH, v/12, -0.012) for v in range(13)], 0.015, VINYL, zonen=0.0)      # runde Kante der C-Säule
+        rohr([punkt(XH, xd, 1.0, -0.018) for xd in (XDH, -0.95, -0.88, QD)], 0.022, VINYL, zonen=0.0)
+        for xg, xd in ((AG, AD), (-0.535, -0.485), (-0.645, -0.585), (QG, QD)):
+            rohr([punkt(xg, xd, v/12, 0.004) for v in range(13)], 0.010, CHROM, zonen=-0.2)
+        rohr([punkt(XH, QD+(XDV-QD)*u/30, 1.0, 0.004) for u in range(31)], 0.015, CHROM, zonen=-0.2)      # Regenrinne
+        rohr([punkt(XH+(XW-XH)*u/30, XDH, 0.0, 0.010) for u in range(31)], 0.014, CHROM, zonen=-0.2)     # Fensterschacht
+        # Zeichen auf der C-Säule: Raute im Ring, liegt in der Ebene der Säule
+        eb = lambda g, v: Vector(punkt(-1.335+g, -0.92+g*0.33, 0.40+v, 0.0))
+        c0 = eb(0, 0); ex = (eb(0.05, 0)-eb(-0.05, 0)).normalized(); ev = eb(0, 0.05)-eb(0, -0.05)
+        n = ex.cross(ev).normalized(); n = n if n.y*s > 0 else -n
+        ey = n.cross(ex).normalized(); ey = ey if ey.z > 0 else -ey
+        q = lambda a, b, d: tuple(c0 + ex*a + ey*b + n*d)
+        netz('raute', [q(0.021,0,0.003), q(0,0.037,0.003), q(-0.021,0,0.003), q(0,-0.037,0.003), q(0,0,0.010)], [(0,1,4),(1,2,4),(2,3,4),(3,0,4)], CHROM, -0.3, 10)
+        rohr([q(0.050*math.cos(2*math.pi*k/36), 0.050*math.sin(2*math.pi*k/36), 0.003) for k in range(37)], 0.0045, CHROM, zu=False, zonen=-0.3)
     # Scheibenwischer
     for y0 in (-0.42, 0.12):
         p = [front((y0+1)/2 + k*0.016, 0.02 + k*0.013) for k in range(20)]
@@ -333,12 +348,23 @@ def rad(x, s):
     for t in (-0.052, 0.0, 0.052):    # Profilrillen
         dreh(c, a, [(t-0.005, RAD+0.0005),(t+0.005, RAD+0.0005)], SCHWARZ, 56)
     dreh(c, a, [(0.1205,0.292),(0.131,0.287),(0.1225,0.262),(0.121,0.262)], WEISS, 56)               # schmaler Weißwandring
-    dreh(c, a, [(0.09,0.222),(0.118,0.232),(0.120,0.218),(0.085,0.200),(0.060,0.190),(0.060,0.105),(0.075,0.095),(0.075,0.0)], STAHL, 56, zonen=0.55)
-    for k in range(10):
-        w = 2*math.pi*k/10; p = (x+0.150*math.cos(w), s*(0.855+0.064), RAD+0.150*math.sin(w))
-        dreh(p, a, [(0,0.027),(0.001,0.0)], SCHWARZ, 16)
-    dreh(c, a, [(0.076,0.098),(0.10,0.094),(0.128,0.075),(0.142,0.045),(0.147,0.0)], CHROM, 40, 'kappe')
-    dreh(c, a, [(0.116,0.232),(0.130,0.226),(0.132,0.214),(0.112,0.205)], CHROM, 56, 'zierring')
+    # Felge: tiefer Chromrand, dahinter Bremstrommel, davor fünf breite Speichen mit Mittelrille
+    dreh(c, a, [(0.112,0.236),(0.127,0.233),(0.131,0.224),(0.124,0.215),(0.095,0.211),(0.045,0.205),(0.030,0.196)], CHROM, 64, 'felgenrand', -0.1)
+    dreh(c, a, [(0.030,0.198),(0.022,0.150),(0.034,0.145),(0.036,0.0)], STAHL, 48, 'trommel', 0.45)
+    mitte_ = Vector(c); aus = Vector(a)
+    for k in range(5):
+        w = 2*math.pi*k/5 + math.pi/2; rr = Vector((math.cos(w), 0, math.sin(w))); q = Vector((-math.sin(w), 0, math.cos(w))); E = []; F = []
+        R = [(0.045,0.040,0.098),(0.075,0.036,0.097),(0.110,0.032,0.090),(0.150,0.032,0.080),(0.182,0.039,0.072),(0.203,0.055,0.068),(0.210,0.062,0.066)]
+        for rad_, b_, d in R:
+            for y_, t in ((-1,-0.034),(-0.86,-0.006),(-0.66,0),(-0.30,-0.001),(-0.18,-0.010),(0.18,-0.010),(0.30,-0.001),(0.66,0),(0.86,-0.006),(1,-0.034)):
+                E.append(tuple(mitte_ + rr*math.sqrt(max(0, rad_**2-(y_*b_*glatt(0.13, 0.20, rad_))**2)) + q*(y_*b_) + aus*(d+t)))
+        for i in range(len(R)-1):
+            for j in range(9): F.append((i*10+j, i*10+j+1, (i+1)*10+j+1, (i+1)*10+j))
+        netz('speiche', E, F, FELGE, 0.10, 28)
+        w += math.pi/5; m_ = (x+0.070*math.cos(w), c[1], RAD+0.070*math.sin(w))
+        dreh(m_, a, [(0.085,0.0105),(0.106,0.0105),(0.111,0.006),(0.111,0.0)], CHROM, 6, 'mutter', -0.1)
+    dreh(c, a, [(0.050,0.088),(0.088,0.086),(0.096,0.078),(0.097,0.0)], FELGE, 48, 'nabe', 0.05)
+    dreh(c, a, [(0.095,0.044),(0.116,0.042),(0.124,0.034),(0.127,0.018),(0.128,0.0)], CHROM, 40, 'kappe', -0.2)
     # Radkasten innen
     for k in range(1):
         E = []; F = []; n = 24
@@ -363,8 +389,6 @@ def fugen_und_leisten():
         for a, b in ((-2.68, ACHSEN[1]-BOGEN-0.06), (ACHSEN[1]+BOGEN+0.06, ACHSEN[0]-BOGEN-0.06), (ACHSEN[0]+BOGEN+0.06, 2.70)):
             rohr([seitlich(s, a+(b-a)*k/30, zl(a+(b-a)*k/30), 0.006) for k in range(31)], 0.017, CHROM)
         rohr([seitlich(s, -1.0+2.1*k/30, 0.30, 0.004) for k in range(31)], 0.022, CHROM, zonen=-0.35)       # Schwellerleiste
-        for a in ACHSEN:             # Radlaufzier
-            rohr([seitlich(s, a-(BOGEN+0.008)*math.cos(t), RAD+(BOGEN+0.008)*math.sin(t), 0.004) for t in [0.12+(math.pi-0.24)*k/36 for k in range(37)]], 0.010, CHROM)
         # Türgriff, Schloss, Spiegel
         p = seitlich(s, -0.38, 0.755, 0.012); kasten(*p, 0.17, 0.028, 0.035, CHROM, 0.012)
         dreh(seitlich(s, -0.53, 0.72, 0.0), (0,s,0), [(0,0.016),(0.008,0.014),(0.009,0)], CHROM, 16)
@@ -376,8 +400,8 @@ def fugen_und_leisten():
         kasten(*seitlich(s, -2.50, 0.71, 0.004), 0.13, 0.02, 0.045, ROT, 0.008)
         # Haubenfuge und Kofferfuge
         rohr([(x, s*kurve(breite,x)*0.70, oben_z(x, kurve(breite,x)*0.70)+0.001) for x in [1.03+1.70*k/30 for k in range(31)]], 0.0055, SCHWARZ)
-        rohr([(x, s*kurve(breite,x)*0.70, oben_z(x, kurve(breite,x)*0.70)+0.001) for x in [-2.72+1.06*k/20 for k in range(21)]], 0.0055, SCHWARZ)
-    for x in (1.03, 2.73, -1.66, -2.72):
+        rohr([(x, s*kurve(breite,x)*0.70, oben_z(x, kurve(breite,x)*0.70)+0.001) for x in [-2.72+0.90*k/20 for k in range(21)]], 0.0055, SCHWARZ)
+    for x in (1.03, 2.73, -1.82, -2.72):
         w = kurve(breite,x)*0.70
         rohr([(x, -w+2*w*k/30, oben_z(x, -w+2*w*k/30)+0.001) for k in range(31)], 0.0055, SCHWARZ)
     # Lüftungsschlitze vor der Scheibe
@@ -484,6 +508,9 @@ SICHT = {
     'front': ((11.0, 0.0, 1.25), (0.0, 0, 0.68), 105, (900, 640)),
     'hinten':((-11.0, 0.0, 1.25), (0.0, 0, 0.68), 105, (900, 640)),
     'innen': ((-0.35, 2.9, 2.35), (0.15, 0, 0.75), 55, (1000, 700)),
+    'rad':   ((3.1, 3.6, 0.75), (1.68, 0.9, 0.40), 95, (900, 700)),
+    'saeule':((-3.6, 4.2, 1.95), (-1.05, 0.6, 1.02), 85, (1200, 700)),
+    'avorn': ((3.4, 3.9, 1.75), (0.65, 0.5, 1.05), 85, (1200, 700)),
     'oben':  ((2.2, 6.0, 6.8), (0.0, 0, 0.4), 62, (1400, 800)),
 }
 for name in ANSICHTEN:
