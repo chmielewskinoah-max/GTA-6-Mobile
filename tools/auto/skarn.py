@@ -1,4 +1,4 @@
-# Eigenes Fahrzeug "Torvane Skarn" (erfunden): Sport-SUV mit Coupé-Dach, dunkelgrün metallic, bronzene Räder.
+# Eigenes Fahrzeug "Frencini Skarn" (erfunden): Sport-SUV mit Coupé-Dach, dunkelgrün metallic, bronzene Räder.
 # Aufruf: python skarn.py <ausgabeordner> [samples] [ansichten]   (braucht das Paket bpy)
 # Umgebungsvariablen: FORM=1|2|3 (flaches Coupé, Coupé-SUV, SUV), SPOILER=1 (Heckklappe ausgefahren)
 # Achsen: +x vorne, +y links, +z oben, Maße in Metern.
@@ -496,7 +496,21 @@ def anbau(f, z, h, mass, ab=0.0012):          # Platte liegt auf der Sehne über
     a, b, m = Vector(f(0, z-h)), Vector(f(0, z+h)), Vector(f(0, z)); t = (b-a).normalized(); n = Vector((t.z, 0, -t.x)); n = n if n.x*m.x > 0 else -n
     stier(m+n*ab, n, mass)
 anbau(T.vorn, 0.806, 0.036, 0.000245)
-anbau(T.hinten, 0.898, 0.075, 0.00048, 0.0050)
+# Schriftzug "Frencini" am Heck (Umriss in frencini.json, Breite 1), folgt der Wölbung der Heckklappe
+import json
+def schriftzug(teile, z0, breite, dicke, fase, dazu, ab, m, name):
+    k = bpy.data.curves.new(name, 'CURVE'); k.dimensions = '2D'; k.fill_mode = 'BOTH'; k.extrude = dicke/2; k.bevel_depth = fase; k.bevel_resolution = 2; k.offset = dazu
+    for teil in teile:
+        for ring in teil:
+            sp = k.splines.new('POLY'); sp.points.add(len(ring)-1); sp.use_cyclic_u = True
+            for q, (a, b) in zip(sp.points, ring): q.co = (a*breite, b*breite, 0, 1)
+    o = bpy.data.objects.new(name, k); SZ.collection.objects.link(o); me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(o)
+    E = []
+    for v in me.vertices: z = z0+v.co.y/(1+HOCH); q = T.hinten(-v.co.x, z); E.append((q[0]-(v.co.z+dicke/2+fase+ab), -v.co.x, z))
+    netz(name, E, [tuple(p.vertices) for p in me.polygons], m, 40)
+NAME = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'frencini.json')))
+schriftzug(NAME['grund'], 0.900, 0.335, 0.0030, 0.0003, 0, -0.0010, KLAVIER, 'schriftgrund')
+schriftzug(NAME['schrift'], 0.900, 0.335, 0.0050, 0.0010, -0.0006, -0.0005, HBRONZE, 'schriftzug')
 # Wischer
 for a, b in (((1.21,0.10),(1.12,0.62)), ((1.225,-0.52),(1.20,0.02))):
     rohr([T.oben(*p, 0.012) for p in lin(a, b, 10)], 0.006, SCHWARZ)
@@ -592,6 +606,7 @@ buehne(AUS, SAMPLES, ANSICHTEN, {
     'lampenah': ((4.6, 2.6, 1.15), (2.25, 0.74, 0.885), 190, (1500, 750)),
     'hecknah': HECKNAH,
     'spiegel': ((3.6, 2.3, 1.35), (0.86, 0.99, 1.17), 210, (1000, 750)),
+    'schrift': ((-8.0, 0.0, 1.12), (-2.4, 0.0, 0.945), 200, (1400, 640)),
     'nase': ((6.5, 0.0, 1.05), (2.4, 0.0, 0.87), 330, (1000, 800)),
     'zeichen': ((4.4, 1.1, 1.25), (2.42, 0.0, 0.86), 330, (1000, 800)),
     'heckzeichen': ((-6.5, 0.8, 1.35), (-2.4, 0.0, 0.95), 210, (1000, 800)),
