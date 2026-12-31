@@ -491,18 +491,59 @@ haut_z = lambda x, y: T.oben(x, y)[2]
 DX, DT, DW, DV = {1: (-1.00, 0.31, 0.680, 0.075), 2: (lxi(-1.245), 0.31, 0.685, 0.075), 3: (-1.90, 0.33, 0.690, 0.075)}[FORM]
 dz = lambda x, y, u, t: haut_z(DX+DV*t*t, y) + 0.004 - (0.055 if GT else 0.030)*u + 0.040*u*u
 def fall(t): t = abs(t); return max(0, min(1, (t-0.46)/0.12))*(1-0.30*max(0, min(1, (t-0.70)/0.30)))      # Kontur von hinten: Mitte dünn, außen tief
-brett(DX, DT, DW, DV, dz, lambda x, y, u, t: max(haut_z(x, y)+0.004, dz(x, y, u, t) - 0.003 - 0.022*min(1, u*4)*(1-0.25*u) - 0.075*fall(t)*max(0, (u-0.45)/0.55)), CARBONM, 'dachspoiler', n=60, nu=12)
-for s in (1, -1):
-    def wange(y, x0, x1, d, dach, pfeil=0.0):       # senkrechte Platte zwischen Haut und Flügel
-        E = []; F = []; n = 14
-        for i in range(n+1):
-            x = x0+(x1-x0)*i/n; u = max(0, min(1, (DX+DV*(y/DW)**2-x)/DT)); u_ = min(u, 0.985)
-            o = dz(x, min(y, DW), u_, min(1, y/DW)) + dach; g = min(o, haut_z(x, y) - 0.006 + max(0, (i/n-0.55)/0.45)**2*pfeil)
-            for q in (-d/2, d/2): E += [(x, s*(y+q), g), (x, s*(y+q), o)]
-        for i in range(n): a = i*4; F += [(a,a+4,a+5,a+1),(a+2,a+3,a+7,a+6),(a+1,a+5,a+7,a+3),(a,a+2,a+6,a+4)]
-        F += [(0,1,3,2),(n*4,n*4+2,n*4+3,n*4+1)]; netz('wange', E, F, CARBONM, 30)
-    wange(DW+0.004, DX+DV+0.02, DX+DV-DT*(0.80 if FORM == 1 else 0.66), 0.016, 0.003, 0.030); wange(0.26, DX-0.09, DX-0.225, 0.018, -0.010, 0.012)
-rohr([(DX+DV*(y/DW)**2-DT+0.001, y, dz(0, y, 1, y/DW)-0.0095) for y in [-0.24+0.04*k for k in range(13)]], 0.0055, ROT)
+def luftfluegel():
+    """GT: durchströmter Dachflügel (alle Maße fertig). Umgedrehtes Tragflächenprofil, Hinterkante höher als die Vorderkante;
+    vorn steht er auf drei Füßchen über der Dachkante, seitlich läuft er in die Karosserie, hinten ist der Kanal offen und wird immer weiter."""
+    hf = lambda x, y: hz(haut_z(lxi(x), abs(y))); fertig = lambda E: [(lxi(x), y, hzi(z)) for x, y, z in E]
+    XV, TIEF, W, R = -1.352, 0.215, 0.690, 0.034             # Vorderkante Mitte, Flügeltiefe, halbe Breite, Bogen außen
+    kante = hf(XV, 0); fallen = kante-hf(XV, 0.55); z0 = kante+0.030
+    vorn_ = lambda y: XV+0.040*(y/W)**2; hinten_ = lambda y: XV-TIEF+0.030*glatt(0.30, 0.62, abs(y))      # Hinterkante außen etwas kürzer
+    mitte = lambda y, u: z0-0.92*fallen*(y/0.55)**2+0.010*u+0.050*(u*u-u)      # Wölbung nach unten, hinten 1 cm höher
+    dicke = lambda u: 0.0078*(1.55*math.sqrt(max(0, u))*(1-u)**0.9+0.10+0.10*(1-u))
+    US = [0.5-0.5*math.cos(math.pi*k/12) for k in range(13)]; profil = [(u, 1) for u in US]+[(u, -1) for u in US[::-1]]; nr = len(profil)
+    reihen = []
+    halb = [('f', (W-R)*k/16) for k in range(17)] + [('b', math.pi/2*k/8) for k in range(1, 9)] + [('s', k/7) for k in range(1, 8)]
+    for sg, liste in ((-1, halb[:0:-1]), (1, halb)):
+        for art, v in liste:
+            r = []
+            for u, seite_ in profil:
+                if art == 'f': y = v; x = vorn_(y)+(hinten_(y)-vorn_(y))*u; r.append((x, sg*y, mitte(y, u)+seite_*dicke(u)))
+                else:
+                    a = v if art == 'b' else math.pi/2; yb = W-R; x0 = vorn_(yb); x1 = hinten_(yb); x = x0+(x1-x0)*u; q = R+seite_*dicke(u)
+                    y = yb+q*math.sin(a); z = mitte(yb, u)-R+q*math.cos(a)
+                    if art == 's':                    # Seitenteil: läuft nach unten in die Dachkante, hinten schräg angeschnitten
+                        xu = x0+0.012-0.125*u; x = x+(xu-x)*(1-(1-v)**2.4); z = z+(hf(xu, min(y, W-0.006))-0.012-z)*v
+                    r.append((x, sg*y, z))
+            reihen.append(r)
+    n = len(reihen); E = [p for r in reihen for p in r]; F = [(k*nr+j_, k*nr+(j_+1) % nr, (k+1)*nr+(j_+1) % nr, (k+1)*nr+j_) for k in range(n-1) for j_ in range(nr)]
+    netz('dachspoiler', fertig(E), F+[tuple(range(nr)), tuple(range((n-1)*nr, n*nr))], CARBONM, 40)
+    for yf in (-0.36, 0.0, 0.36):                      # drei Füßchen: schlanke Stege auf kleinen Sockeln, nach hinten geneigt
+        xs_ = vorn_(yf)+0.028; hoehe = 10; E = []; F = []; form = [(math.cos(2*math.pi*k/16), math.sin(2*math.pi*k/16)) for k in range(16)]
+        for i_ in range(hoehe+1):
+            v = i_/hoehe; xm = xs_+(vorn_(yf)-0.055-xs_)*v**0.85; la = 0.034+0.012*abs(2*v-1)**3; br = 0.0045+0.0035*abs(2*v-1)**4
+            for a, b in form:
+                x = xm+la*a; u = max(0, min(1, (vorn_(yf)-x)/(vorn_(yf)-hinten_(yf)))); y = yf+br*b
+                E.append((x, y, hf(x, y)-0.004+(mitte(yf, u)-hf(x, y)+0.004)*v))
+        for i_ in range(hoehe): F += [(i_*16+k, i_*16+(k+1) % 16, i_*16+16+(k+1) % 16, i_*16+16+k) for k in range(16)]
+        netz('wange', fertig(E), F, CARBONM, 40)
+        E = [(xs_+la*a, yf+br*b, hf(xs_+la*a, yf+br*b)+h_) for h_, la, br in ((-0.003,0.054,0.0140),(0.0025,0.053,0.0132),(0.0042,0.048,0.0100)) for a, b in form]
+        netz('wange', fertig(E), [(i_*16+k, i_*16+(k+1) % 16, i_*16+16+(k+1) % 16, i_*16+16+k) for i_ in range(2) for k in range(16)]+[tuple(range(32, 48))], SCHWARZ, 40)
+    rohr(fertig([(hinten_(y)-0.0005, y, mitte(y, 1)) for y in [-0.21+0.035*k for k in range(13)]]), 0.0034, ROT)      # drittes Bremslicht in der Hinterkante
+    print('Fluegel: Spalt vorn %.1f cm, hinten %.1f cm, Hinterkante %.2f m' % ((mitte(0, 0)-dicke(0.02)-hf(XV, 0))*100, (mitte(0, 1)-hf(XV-TIEF, 0))*100, mitte(0, 1)))
+if GT: luftfluegel()
+else:
+    brett(DX, DT, DW, DV, dz, lambda x, y, u, t: max(haut_z(x, y)+0.004, dz(x, y, u, t) - 0.003 - 0.022*min(1, u*4)*(1-0.25*u) - 0.075*fall(t)*max(0, (u-0.45)/0.55)), CARBONM, 'dachspoiler', n=60, nu=12)
+    for s in (1, -1):
+        def wange(y, x0, x1, d, dach, pfeil=0.0):       # senkrechte Platte zwischen Haut und Flügel
+            E = []; F = []; n = 14
+            for i in range(n+1):
+                x = x0+(x1-x0)*i/n; u = max(0, min(1, (DX+DV*(y/DW)**2-x)/DT)); u_ = min(u, 0.985)
+                o = dz(x, min(y, DW), u_, min(1, y/DW)) + dach; g = min(o, haut_z(x, y) - 0.006 + max(0, (i/n-0.55)/0.45)**2*pfeil)
+                for q in (-d/2, d/2): E += [(x, s*(y+q), g), (x, s*(y+q), o)]
+            for i in range(n): a = i*4; F += [(a,a+4,a+5,a+1),(a+2,a+3,a+7,a+6),(a+1,a+5,a+7,a+3),(a,a+2,a+6,a+4)]
+            F += [(0,1,3,2),(n*4,n*4+2,n*4+3,n*4+1)]; netz('wange', E, F, CARBONM, 30)
+        wange(DW+0.004, DX+DV+0.02, DX+DV-DT*(0.80 if FORM == 1 else 0.66), 0.016, 0.003, 0.030); wange(0.26, DX-0.09, DX-0.225, 0.018, -0.010, 0.012)
+    rohr([(DX+DV*(y/DW)**2-DT+0.001, y, dz(0, y, 1, y/DW)-0.0095) for y in [-0.24+0.04*k for k in range(13)]], 0.0055, ROT)
 # Beweglicher Heckspoiler in Wagenfarbe: eingefahren bündig und unsichtbar im Heckdeckel. Ab 100 km/h dreht er sich
 # um seine Vorderkante, nur die Hinterkante hebt sich leicht.
 PX, PZ, WINKEL = KX+0.004, haut_z(KX+0.004, 0.0)-0.006, math.radians(21)
@@ -747,6 +788,7 @@ buehne(AUS, SAMPLES, ANSICHTEN, {
     'oben':  ((2.4, 5.6, 5.6), (0.0, 0, 0.6), 62, (1400, 800)),
     'rad':   ((2.9, 3.6, 0.8), (1.55, 0.9, 0.44), 95, (900, 700)),
     'felge': ((2.35, 6.0, 0.80), (1.63, 0.95, 0.455), 158, (900, 800)),
+    'fluegel': ((-4.6, 2.1, 2.05), (-1.40, 0.0, 1.50), 110, (1300, 800)), 'fluegelvorn': ((2.6, 2.4, 2.75), (-1.38, 0.12, 1.55), 150, (1300, 800)), 'fluegelseite': ((-1.45, 7.0, 1.72), (-1.45, 0, 1.50), 190, (1300, 800)),
     'hinterrad': ((-1.05, 6.0, 0.62), (lx(-1.47), 0.95, 0.47), 175, (1200, 800)),
     'bremse': ((1.85, 5.2, 0.62), (1.52, 0.95, 0.50), 330, (1100, 850)),
     'fenster': ((-1.2, 9.0, 1.45), (-1.05, 0, 1.18), 150, (1000, 500)),
