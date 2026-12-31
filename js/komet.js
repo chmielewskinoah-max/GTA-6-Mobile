@@ -3,18 +3,13 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ladeGlb, gruppen } from './glb.js';
 import { Radsatz, felgenAuswahl } from './raeder.js';
 
-// Marke Kessburg (erfunden, Emblem: Komet mit drei Schweifen). Komet RS: Heckmotor-Coupé mit Sechszylinder-Boxer und Heckantrieb.
+// Marke Perihel (erfunden, Wappen: galoppierendes Pferd, tools/auto/perihel_wappen.py): Heckmotor-Coupé mit Sechszylinder-Boxer und Heckantrieb in zwei Fassungen.
+// Komet GT mit Schwanenhals-Flügel; Komet GT RS mit großem Flügel, Carbon und Luftöffnungen (tools/auto/komet_rs.py: Lack und Anbauteile, der Rest kommt vom GT).
 // Das Grundmodell kommt vom Nutzer; Front, Leuchten, Heck und Zeichen sind neu gebaut (tools/auto/komet_glb.py → glb_packen.mjs).
 
-const D = await ladeGlb('modelle/komet.glb');
+const [D, R] = await Promise.all([ladeGlb('modelle/komet.glb'), ladeGlb('modelle/komet-rs.glb')]);
 
-const FLUEGEL = [
-  { name: 'Schwanenhals-Flügel (Serie)', price: 0 },
-  { name: 'Ohne Flügel', price: 1500 },
-  { name: 'Carbonflügel', price: 6000 },
-  { name: 'Hoher Rennflügel', price: 9500 },
-];
-const CARBON = new THREE.Color('#292933');
+const CARBON = new THREE.Color(0.0056, 0.006, 0.0075); // dunkler als bei den anderen Marken (Wunsch)
 
 /** Fertiger Fahrzeugtyp für traffic.js. fremd: Felgen anderer Marken als Nachrüstung [{ name, price, geo }]. */
 export function kometTypen(fremd = []) {
@@ -41,34 +36,12 @@ export function kometTypen(fremd = []) {
   const wheels = [];
   for (const s of [1, -1]) for (const [m, front] of [[V, true], [H, false]]) wheels.push({ x: s * m.mitte[0], z: m.mitte[2], r: m.r, w: m.b, front });
 
-  const rumpf = gruppen([o('karosserie')]);
+  const rumpf = gruppen([o('karosserie'), o('wappen')]);
   const fluegel = gruppen([o('fluegel')]);
-  const mit = (stufe) => {
-    if (stufe === 1) return rumpf;
-    const paint = fluegel.paint.clone();
-    const trim = fluegel.trim.clone();
-    if (stufe === 3) {
-      // höher und breiter: am Fuß bleibt er, wo er ist
-      trim.computeBoundingBox();
-      const y0 = trim.boundingBox.min.y;
-      for (const g of [paint, trim]) {
-        const p = g.attributes.position;
-        for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * 1.1, y0 + (p.getY(i) - y0) * 1.55, p.getZ(i) - (p.getY(i) - y0) * 0.2);
-        g.computeVertexNormals();
-      }
-    }
-    if (stufe === 2) {
-      const n = paint.attributes.position.count;
-      const c = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) CARBON.toArray(c, i * 3);
-      paint.setAttribute('color', new THREE.BufferAttribute(c, 3));
-      return { ...rumpf, trim: mergeGeometries([rumpf.trim, trim, paint]) };
-    }
-    return { ...rumpf, paint: mergeGeometries([rumpf.paint, paint]), trim: mergeGeometries([rumpf.trim, trim]) };
-  };
+  const plus = (a, b) => ({ ...a, ...Object.fromEntries(Object.entries(b).map(([k, g]) => [k, a[k] ? mergeGeometries([a[k], g]) : g])) });
 
   const typ = {
-    name: 'Kessburg Komet RS', brand: 'Kessburg', model: 'Komet RS', length: 4.78, width: 1.98, mass: 1435,
+    name: 'Perihel Komet GT', brand: 'Perihel', model: 'Komet GT', length: 4.78, width: 1.98, mass: 1435,
     seat: { x: 0.33, y: 0.27, z: 0.0 }, door: { x: 1.7, z: 0.25 }, windowPos: { x: 0.8, y: 0.98, z: 0.15 },
     lamps: { hx: 0.72, hy: 0.7, hz: 1.78, tx: 0.55, ty: 0.78, tz: -2.2 },
     engine: 'rear', wheelR: V.r, base: V.mitte[2] - H.mitte[2], wheels,
@@ -79,16 +52,32 @@ export function kometTypen(fremd = []) {
     perf: { Pw: 292, aT: 10.4, vmax: 320, brake: 18.2 },
     motor: { cyl: 6, idle: 950, red: 9000, launch: 5200, gears: 7, sub: 0.24, rasp: 0.8, bright: 1.15, box: 'dct' },
     handling: { grip: 27.5, maxSteer: 0.61, steerRate: 17, yawResp: 23, driftYaw: 2.2, driftHold: 0.8, driftLose: 2.3, slideGrip: 1.3, power: 0.22, roll: 0.0035 },
-    hi: mit(0), lo: gruppen([ferne]),
+    hi: plus(rumpf, fluegel), lo: gruppen([ferne]),
     stoffe: { trim: 'frencini' }, radsatz, reifen: 'sport', serie: 0, felgen, felgeVerkehr: 1, wheelStyle: { color: '#3e3f43' },
-    spoiler: FLUEGEL,
+    spoiler: [{ name: 'Schwanenhals-Flügel (Serie)', price: 0 }], spoilerFest: true, // jede Fassung hat nur ihren eigenen Flügel, die Werkstatt bietet keinen an
     selten: 0.6,
   };
-  const formen = new Map();
-  typ.mitSpoiler = (stufe) => {
-    if (!stufe) return typ;
-    if (!formen.has(stufe)) formen.set(stufe, Object.assign(Object.create(typ), { hi: mit(stufe), dmgInfo: null }));
-    return formen.get(stufe);
+  if (!R) return [typ];
+
+  // GT RS: Lack und Anbauteile aus der eigenen Datei, Schweller und Frontlippe werden Carbon
+  const teile = gruppen([R.scenes[0]]);
+  const trim = rumpf.trim.clone();
+  const p = trim.attributes.position;
+  const c = trim.attributes.color;
+  for (let i = 0; i < p.count; i++) {
+    const [x, y, z] = [Math.abs(p.getX(i)), p.getY(i), p.getZ(i)];
+    if ((x > 0.6 && y < 0.2 && Math.abs(z) < 0.86) || (y < 0.13 && z > 1.55)) c.setXYZ(i, CARBON.r, CARBON.g, CARBON.b);
+  }
+  const rs = {
+    ...typ, name: 'Perihel Komet GT RS', model: 'Komet GT RS', mass: 1450,
+    palette: ['#4b545d', '#4b545d', '#dcd9c2', '#4d5238', '#e8e8e4', '#1b4a9c', '#c8102e', '#141518'],
+    // Mehr Leistung und viel mehr Abtrieb: klebt in Kurven, dafür bremst der große Flügel das Höchsttempo
+    perf: { Pw: 312, aT: 11.2, vmax: 300, brake: 20.4 },
+    motor: { ...typ.motor, rasp: 0.88, bright: 1.2 },
+    handling: { ...typ.handling, grip: 32, yawResp: 25, driftHold: 0.74, driftLose: 2.6, slideGrip: 1.36, roll: 0.0028 },
+    hi: { ...rumpf, paint: teile.paint, trim: mergeGeometries([trim, teile.trim]) }, lo: gruppen([R.scenes[1]]),
+    spoiler: [{ name: 'Zweistufiger RS-Flügel (Serie)', price: 0 }],
+    selten: 0.3,
   };
-  return [typ];
+  return [typ, rs];
 }

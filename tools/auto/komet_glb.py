@@ -1,6 +1,6 @@
-# Kessburg Komet: am Rechner umgeformtes Blender-Modell (einmaliger Schritt, nicht im Repo) → GLB für das Spiel: nach Werkstoffen zusammenfassen, verkleinern, Verdecktes weg, Emblem, Räder.
-# Aufruf: python -I komet_glb.py <B.blend> <roh.glb>   danach: node glb_packen.mjs <roh.glb> modelle/komet.glb
-# Aufbau wie bei fbx_glb.py: Szene 0 = karosserie, fluegel, rad_vl/vr/hl/hr (felge, kappe, sattel); Szene 1 = ferne. Achsen: x links, y oben, z vorn, Meter.
+# Perihel Komet: am Rechner umgeformtes Blender-Modell (einmaliger Schritt, nicht im Repo) → GLB für das Spiel: nach Werkstoffen zusammenfassen, verkleinern, Verdecktes weg, Emblem, Räder.
+# Aufruf: python -I komet_glb.py <B.blend> <roh.glb> <wappen.json aus perihel_wappen.py>   danach: python -I komet_lampe.py <roh.glb> <mit_lampe.glb>, dann node glb_packen.mjs <mit_lampe.glb> modelle/komet.glb
+# Aufbau wie bei fbx_glb.py: Szene 0 = karosserie, fluegel, wappen, rad_vl/vr/hl/hr (felge, kappe, sattel); Szene 1 = ferne. Achsen: x links, y oben, z vorn, Meter.
 import sys, os, json, struct, math, warnings; warnings.filterwarnings('ignore')
 import bpy, numpy as np
 from mathutils import Vector
@@ -10,7 +10,7 @@ from klein import teil
 QUELLE, ZIEL = sys.argv[1:3]
 bpy.ops.wm.open_mainfile(filepath=QUELLE); SK = 0.785
 FARBE = {'lack': (22,52,120), 'glas': (43,56,51), 'klar': (255,255,255), 'klavier': (16,13,12), 'schwarz': (9,9,9), 'kunststoff': (23,23,24), 'innen': (19,19,20), 'sitz': (50,48,46), 'chrom': (200,201,203), 'metall': (140,140,142), 'dunkelmetall': (75,75,78),
-         'felge': (62,63,67), 'schale': (50,51,54), 'sattel': (176,14,18), 'rueck': (72,6,9), 'emblem': (17,44,96), 'licht_weiss': (242,248,255), 'licht_ring': (214,230,250), 'licht_rot': (196,10,12), 'licht_p0': (118,4,7), 'licht_p1': (88,3,5), 'licht_p2': (60,2,4), 'licht_p3': (92,3,6)}
+         'felge': (62,63,67), 'schale': (50,51,54), 'sattel': (176,14,18), 'rueck': (72,6,9), 'gold': (206,160,82), 'weinrot': (124,10,24), 'licht_weiss': (242,248,255), 'licht_ring': (214,230,250), 'licht_rot': (196,10,12), 'licht_p0': (118,4,7), 'licht_p1': (88,3,5), 'licht_p2': (60,2,4), 'licht_p3': (92,3,6)}
 ZU = {'lackneu': 'lack', 'glasdunkel': 'glas', 'schwarz': 'klavier', 'matt': 'kunststoff', 'schale': 'schale', 'chrom': 'chrom', 'wabe': 'schwarz', 'chip': 'licht_weiss', 'halo': 'licht_ring', 'klar': 'klar', 'rotglas': 'rueck', 'rotkern': 'licht_rot', 'Refletor': 'rueck',
       'Hexagono G': 'schwarz', 'Acrylic Opaque Black Dirty': 'kunststoff', 'Acrylic Opaque Black Dirty0': 'kunststoff', 'Base': 'kunststoff', 'Glass Mirror': 'chrom', 'DRL': 'klavier'}
 WEG = ('Roda', 'Cubo', 'Pinça', 'Circle', 'boden', 'Limitador', 'Trava', 'Porta - Ved', 'Intercooler', 'Fundo', 'Borracha', 'Cola')   # Räder kommen einzeln dran, der Rest steckt unsichtbar innen
@@ -49,9 +49,11 @@ def glanz(P, P0, N0):
     return P, N
 unbekannt = {}
 alle = list(bpy.data.objects); fluegel = []; teile = {}; MULDE = []
+LAMPE_ALT = ('schale', 'lamellen', 'chipbett', 'zier', 'chips', 'gehaeuse', 'chromring', 'wabenbett', 'wabenrand', 'leds', 'linsenglas')   # altes Innenleben der Scheinwerfer: das neue baut komet_lampe.py
 FEIN = ('lamellen', 'wabenrand', 'zier', 'chromring', 'chipbett', 'schale', 'wabenbett', 'gehaeuse', 'rahmen', 'fin', 'spl')   # nicht verkleinern
 for o in alle:
     if o.type != 'MESH' or o.name.startswith(WEG): continue
+    if o.name.startswith(LAMPE_ALT): continue
     P, N, m = lies(o); namen = [s.material.name if s.material else '' for s in o.material_slots] or ['']
     for k in np.unique(m):
         n = namen[min(k, len(namen)-1)]; w = m == k; p, q = P[w], N[w]
@@ -137,28 +139,19 @@ for k in list(nah):
     P, N = nah[k]; s = np.array([sichtbar(t) for t in P]); nah[k] = P[s], N[s]
 print('sichtbar', {k: len(p) for k, (p, _) in nah.items()}, sum(len(p) for p, _ in nah.values()))
 
-# ---------------------------------------------------------------- Emblem: Komet (Kugel mit drei Schweifen auf blauem Schild), Haube und Heckblende, dazu die Naben
+# ---------------------------------------------------------------- Emblem: Perihel-Wappen (perihel_wappen.py), Haube und Heckblende, dazu die Naben
 def flach(P): P = np.array(P, float); n = np.cross(P[:,1]-P[:,0], P[:,2]-P[:,0]); n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12); return P, np.repeat(n[:, None], 3, 1)
-def emblem(q, r, nk=20):
-    """q(u, v, t) → Punkt; liefert {werkstoff: Dreiecke}"""
-    T = {'chrom': [], 'emblem': []}; band = lambda L, a, b, c, d: L.extend([(a, b, c), (a, c, d)]); w = [2*math.pi*i/nk for i in range(nk+1)]; k = lambda f, a, t: q(r*f*math.cos(a), r*f*math.sin(a), t)
-    for a, b in zip(w, w[1:]):
-        for (f1, t1), (f2, t2) in [((1, -.004), (1, .003)), ((1, .003), (.86, .0045)), ((.86, .0045), (.82, .002))]: band(T['chrom'], k(f1, a, t1), k(f1, b, t1), k(f2, b, t2), k(f2, a, t2))
-        T['emblem'].append((k(.82, a, .002), k(.82, b, .002), q(0, 0, .002)))
-    # Kern unten links, Schweife nach oben rechts
-    s = math.sqrt(.5); e = lambda l, b, t: q(r*(l*s-b*s), r*(l*s+b*s), t)
-    for i in range(10):
-        a, b = 2*math.pi*i/10, 2*math.pi*(i+1)/10; T['chrom'].append((e(-.34+.2*math.cos(a), .2*math.sin(a), .003), e(-.34+.2*math.cos(b), .2*math.sin(b), .003), e(-.34, 0, .0055)))
-    for b0, l1, d in ((0, .72, .075), (.19, .5, .05), (-.19, .5, .05)): T['chrom'].append((e(-.1, b0-d, .0035), e(l1, b0*1.25, .003), e(-.1, b0+d, .0035)))
-    return {st: flach(L) for st, L in T.items()}
+WAPPEN = json.load(open(sys.argv[3]))
+def emblem(q, r, art='gross'):
+    """q(u, v, t) → Punkt; r = halbe Schildhöhe; liefert {werkstoff: (Dreiecke, Normalen)}"""
+    o = q(0, 0, 0); B = np.array([q(1, 0, 0)-o, q(0, 1, 0)-o, q(0, 0, 1)-o]); return {st: (o+np.array(P)*r@B, np.array(N)@B) for st, (P, N) in WAPPEN[art].items()}
 HUELLE = BVHTree.FromPolygons(Q.reshape(-1, 3).tolist(), np.arange(len(Q)*3).reshape(-1, 3).tolist())
 def aussen(ort, richtung, r):
     d = Vector(richtung).normalized(); H = [HUELLE.ray_cast(Vector(ort)-d*2+Vector((x, y, 0)), d, 5) for x, y in ((0, 0), (r*.6, 0), (-r*.6, 0), (0, r*.4), (0, -r*.4))]; H = [h for h in H if h[0] is not None]
     n = np.mean([np.array(h[1])*(-1 if h[1].dot(d) > 0 else 1) for h in H], 0); n[0] = 0; n /= np.linalg.norm(n); o = np.array(H[0][0]); o[0] = 0; s = np.cross([0, 1, 0], n); s /= np.linalg.norm(s); h = np.cross(n, s)
     print('Emblem', np.round(o, 3), np.round(n, 2)); return lambda u, v, t: o+s*u+h*v+n*(t+.0015)
 fern = {k: kleiner(*nah[k], z) for k, z in FERN.items() if k in nah}
-for q in (aussen((0, 0.62, 2.0), (0, -0.75, -0.66), .036), aussen((0, 0.735, -2.0), (0, 0, 1), .034)):
-    for st, (P, N) in emblem(q, .036).items(): nah[st] = tuple(np.concatenate([a, b]) for a, b in zip(nah[st], (P, N))) if st in nah else (P, N)
+ZEICHEN = [(st, P, N) for q in (aussen((0, 0.62, 2.0), (0, -0.75, -0.66), .036), aussen((0, 0.735, -2.0), (0, 0, 1), .034)) for st, (P, N) in emblem(q, .04).items()]   # eigener Knoten: feinere Rundung beim Packen
 FL = {}
 for st, p, q in fluegel: FL.setdefault(st, []).append((p, q))
 FL = {st: kleiner(*(np.concatenate([t[i] for t in L]) for i in (0, 1)), {'lack': 420, 'kunststoff': 700}.get(st, 200)) for st, L in FL.items()}; f = [kleiner(P, N, 110) for P, N in FL.values()]; fern['kunststoff'] = tuple(np.concatenate([fern['kunststoff'][i]]+[t[i] for t in f]) for i in (0, 1))
@@ -187,7 +180,7 @@ for i in range(36):   # Lochbild der Scheibe
 FELGE.append(('schwarz', *flach(L)))
 # Nabenkappe mit Emblem: sitzt außen in der Felgenmitte, dreht sich nicht
 rk = .036; m = np.hypot(P[..., 1], P[..., 2]).max(1) < .06; xk = float(P[m][..., 0].max()) if m.any() else .03; print('Nabe x', round(xk, 3)); xk += .004
-KAPPE = [ringe([(-.03, rk*1.12), (0, rk*1.12), (.003, rk*1.0)], 20, 'felge', xk)]+[(st, *t) for st, t in emblem(lambda u, v, t: np.array([xk+t+.001, v, -u]), rk, 16).items()]
+KAPPE = [ringe([(-.03, rk*1.12), (0, rk*1.12), (.003, rk*1.0)], 20, 'felge', xk)]+[(st, *t) for st, t in emblem(lambda u, v, t: np.array([xk+t+.001, v, -u]), rk*.94, 'klein').items()]
 SATTEL = {}
 for ort, n, z in (('vl', 'Pinça', 620), ('hl', sattel_h.name, 520)): P, N, _ = lies(nm(n)); SATTEL[ort] = [('sattel', *kleiner(P-mitte[ort], N, z))]; b = SATTEL[ort][0][1].reshape(-1, 3); print('Sattel', ort, np.round(b.min(0), 3), np.round(b.max(0), 3))
 
@@ -205,12 +198,12 @@ def netz(name, L):
     prim = []
     for s, P, N in L:
         if not len(P): continue
-        a = np.concatenate([P.reshape(-1, 3), N.reshape(-1, 3)], 1).astype(np.float32); _, i, j = np.unique(np.concatenate([np.round(a[:, :3], 4), np.round(a[:, 3:], 3)], 1), axis=0, return_index=True, return_inverse=True); n = a[i, 3:]; n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-6)
+        a = np.concatenate([P.reshape(-1, 3), N.reshape(-1, 3)], 1).astype(np.float32); _, i, j = np.unique(np.concatenate([np.round(a[:, :3], 6 if name in ('wappen', 'kappe') else 4), np.round(a[:, 3:], 3)], 1), axis=0, return_index=True, return_inverse=True); n = a[i, 3:]; n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-6)
         prim.append({'attributes': {'POSITION': daten(a[i, :3], 'VEC3', 34962, True), 'NORMAL': daten(n, 'VEC3', 34962)}, 'indices': daten(j.reshape(-1).astype(np.uint32), 'SCALAR', 34963), 'material': material(s)})
     meshes.append({'name': name, 'primitives': prim}); print(f'  {name}', sum(len(P) for _, P, _ in L)); return len(meshes)-1
 def knoten(name, **k): nodes.append({'name': name, **k}); return len(nodes)-1
 liste = lambda d: [(s, P, N) for s, (P, N) in d.items()]
-auto = [knoten('karosserie', mesh=netz('karosserie', liste(nah))), knoten('fluegel', mesh=netz('fluegel', liste(FL)))]; mf, mk = netz('felge', FELGE), netz('kappe', KAPPE); ms = {o: netz(f'sattel_{o[0]}', SATTEL[o]) for o in SATTEL}
+auto = [knoten('karosserie', mesh=netz('karosserie', liste(nah))), knoten('fluegel', mesh=netz('fluegel', liste(FL))), knoten('wappen', mesh=netz('wappen', ZEICHEN))]; mf, mk = netz('felge', FELGE), netz('kappe', KAPPE); ms = {o: netz(f'sattel_{o[0]}', SATTEL[o]) for o in SATTEL}
 for ort in ('vl', 'hl'): auto.append(knoten(f'rad_{ort}', translation=info['raeder'][ort]['mitte'], children=[knoten(f'{n}_{ort}', mesh=m) for n, m in (('felge', mf), ('kappe', mk), ('sattel', ms[ort]))]))
 ferne = [knoten('ferne', mesh=netz('ferne', liste(fern)))]
 def mat_(s):

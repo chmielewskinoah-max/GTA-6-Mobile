@@ -406,7 +406,7 @@ export class TuningMenu {
 
   lookHtml() {
     const v = this.vehicle;
-    let html = `<div class="sh-chips">${LOOK_TABS.map((L) => `<button data-look="${L.key}" class="${L.key === this.look ? 'on' : ''}">${L.name}</button>`).join('')}</div>`;
+    let html = `<div class="sh-chips">${LOOK_TABS.filter((L) => L.key !== 'spoiler' || !this.traffic.types[this.car.type].spoilerFest).map((L) => `<button data-look="${L.key}" class="${L.key === this.look ? 'on' : ''}">${L.name}</button>`).join('')}</div>`;
     const have = normUp(v.up);
     const opt = (part, value, label, price, extra = '') => {
       const isHave = (part === 'color' ? v.color : have[part]) === value;

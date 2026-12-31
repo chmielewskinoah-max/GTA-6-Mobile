@@ -378,7 +378,7 @@ class DamageVisual {
     this.car = c;
     const t = mgr.traffic.types[c.type];
     this.t = t;
-    // Nerevo, Kolbrand, Kessburg: jeder Heckflügel gehört zur Karosserie. Andere mit Serienflügel: der muss für den neuen weichen
+    // Nerevo, Kolbrand, Perihel: jeder Heckflügel gehört zur Karosserie. Andere mit Serienflügel: der muss für den neuen weichen
     const form = t.mitSpoiler?.(c.look?.spoiler) || (c.look?.spoiler && t.ohneFluegel?.()) || t;
     this.info = analyseType(form);
     this.group = new THREE.Group();

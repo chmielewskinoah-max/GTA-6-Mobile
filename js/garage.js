@@ -21,7 +21,8 @@ export const PRICES = {
   'Vossberg Sprint RS': 120000,
   'Ardenza Vulcano': 180000,
   'Kolbrand Turmalin': 215000,
-  'Kessburg Komet RS': 235000,
+  'Perihel Komet GT': 235000,
+  'Perihel Komet GT RS': 340000,
   'Valtora Fiamma': 240000,
   'Frencini Astado': 265000,
   'Frencini Astado GT': 285000,
@@ -159,11 +160,13 @@ export class Garage {
       out.vehicles = [];
       for (const v of Array.isArray(d.vehicles) ? d.vehicles : []) {
         if (!v || typeof v !== 'object') continue;
+        if (v.model === 'Kessburg Komet RS') v.model = 'Perihel Komet GT'; // seit 0.101.0 unter neuem Namen
         if (!v.purchased || !PRICES[v.model] || seen.has(v.model)) { out.archived.push(v); continue; }
         seen.add(v.model);
         if (!['garage', 'out', 'destroyed', 'claim'].includes(v.status)) v.status = 'garage';
         if (typeof v.color !== 'string') v.color = '#ffffff';
         v.up = normUp(v.up); // Werkstatt-Upgrades (tuning.js)
+        if (v.model.startsWith('Perihel')) v.up.spoiler = 0; // fester Flügel, nachgerüstete aus 0.100.0 fallen weg
         kennzeichen(v, v.model === 'Harlan Dustcrown');
         v.id ||= uid();
         out.vehicles.push(v);

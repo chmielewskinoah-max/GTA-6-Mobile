@@ -1481,6 +1481,16 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - Material `klar` → Glasgruppe mit `aKlar` = 1 (`js/glb.js`, `js/klarglas.js`). Diese Dreiecke gehören in `damage.js` zu keiner Scheibe (Kennung 9) und splittern nicht
 - In den Leuchten muss die Umlaufrichtung nach außen zeigen (Material ist einseitig)
 
+## 0.101.0: Perihel Komet GT und GT RS
+
+- Marke Kessburg heißt jetzt Perihel. `garage.js` benennt beim Laden `Kessburg Komet RS` in `Perihel Komet GT` um und setzt bei Perihel `up.spoiler` auf 0
+- Fester Flügel: `spoilerFest: true` am Fahrzeugtyp blendet in `tuningui.js` den Reiter „Spoiler“ aus
+- GT RS = Innenraum, Glas, Leuchten, Räder und Wappen des GT; Lack, Carbon, Flügel und Finnen kommen aus `modelle/komet-rs.glb`. Schweller und Frontlippe färbt `komet.js` nach Lage in Carbon um
+- Wappen: `perihel_relief.py` (Höhenfeld des Pferdes, eigene Zeichnung) → `perihel_bild.py` (großes Bild) und `perihel_wappen.py` (Dreiecke, Normalen aus dem Höhenfeld; braucht triangle, contourpy, shapely und die Schrift Cinzel, OFL). `gross` 1.168 Dreiecke für Haube und Heck, `klein` 350 für die Naben
+- Das Wappen ist ein eigener Knoten `wappen`: `glb_packen.mjs` rundet je Mesh, in der Karosserie wären es 0,3 mm und das Relief wäre kaputt
+- Vom Nutzer abgenommen: vier waagerechte Projektoren je Lampe, flachere Kuppel, runde Schale darunter (`komet_lampe.py`), matter Flügel mit RS an den Seiten, dunkles Carbon
+- Reihenfolge beim Bauen: `perihel_wappen.py` → `komet_glb.py` → `komet_lampe.py` (GT) und `komet_rs.py` (aus der GLB vor `komet_lampe.py`) → je `glb_packen.mjs`
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

@@ -1086,7 +1086,7 @@ export function carMaterials() {
     wheel: reifenStoff(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.45 })),
     // Scheinwerfer / Rücklichter: unbeleuchtet, Helligkeit steuert der Tag-Nacht-Zyklus
     lights: new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xcccccc }),
-    // Frencini, Nerevo, Kolbrand und Kessburg: Anbauteile und Räder (Carbon, Klavierlack, Metall – je nach Eckenfarbe)
+    // Frencini, Nerevo, Kolbrand und Perihel: Anbauteile und Räder (Carbon, Klavierlack, Metall – je nach Eckenfarbe)
     frencini: teileStoff(),
     frenciniRad: radStoff(),
     // Harlan: alter Lack und Chrom mit Rost
