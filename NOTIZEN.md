@@ -1397,7 +1397,7 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 
 - `tools/auto/sportentwurf.py <ausgabe> <1-5>`: 1 Keil, 2 Gran Turismo, 3 Hypercar, 4 Retro, 5 Rennstrecke. Grobe Formstudien, ein Entwurf wird nach Wahl des Nutzers ausgearbeitet (Detailgrad wie Frencini Astado / Harlan Dustcrown)
 
-## Orvanti Zaffiro: Hypercar, vierte Fassung wartet auf Rückmeldung (noch nicht im Spiel)
+## Orvanti Zaffiro: Hypercar, Form vom Nutzer bestätigt, Einbau ERST nach Startsignal
 
 - Ausarbeitung von Entwurf 3. Marke auf Wunsch gewechselt (war Frencini): **Orvanti**, Emblem = Falke im Sturzflug, eigene kantige Buchstaben. Entwürfe 1 und 2 bleiben für später vorgemerkt
 - Wünsche des Nutzers umgesetzt: Schlitz hinter dem Vorderrad (und der gleiche an der Heckecke) weg, Lufteinlass in der Haube weg, Flügel tiefer und flacher angestellt, neue Felgen
@@ -1410,7 +1410,7 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - `tools/auto/raeder.py <ausgabe> [samples] [designs]`: Räder mit Bremse, sieben Felgen (1 Kralle, 2 Doppel-Y, 3 Fünfstern, 4 Rennspeiche, 5 Geflecht, 6 Aero-Carbon, 7 Doppel-Y fein = Standard). Umrisse mit `shapely` (per pip in die Blender-Umgebung)
 - `tools/auto/marke.py`: Embleme und Schriftzüge von Frencini und Orvanti (der Astado in `skarn.py` hat noch die eigene Fassung); `kit.studio`: dunkles Fotostudio
 - Falle: Die Scheibenwölbung verschiebt Punkte nach x. Sie darf nur auf die Kanzel wirken, sonst wandert der Kotflügel in den Radausschnitt
-- Nach dem OK: Export wie beim Astado (`export.py`, `klein.py`, `packen.py`), Händler, Verkehr, Fahrwerte, Klang, Vorschaubild, Schaden
+- Nach dem Startsignal: Export wie beim Astado (`export.py`, `klein.py`, `packen.py`), Händler, Verkehr, Fahrwerte, Klang, Vorschaubild, Schaden
 
 ## Bekannte Probleme
 
