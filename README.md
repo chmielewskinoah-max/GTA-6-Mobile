@@ -58,6 +58,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 - Tag-Nacht-Zyklus (24 h = 10 min, abschaltbar, 4 Tageszeiten wählbar): Wolkenhimmel, pink-lila Sonnenuntergang, Sterne, beleuchtete Fenster, Laternen und echte Scheinwerfer bei Nacht (Lichtkegel beleuchtet Straße und Umgebung, Rücklichter, Bremslichter)
 - Autos: parkende Wagen am Straßenrand und fließender Verkehr (Rechtsverkehr, Abbiegen an Kreuzungen, Bremsen vor Hindernissen); angerempelte Autos fahren nach ein paar Sekunden weiter
 - **Tiefgarage unter der Wohnung** (seit 0.94.0): sechs Stellplätze für die eigenen Autos, Einfahrt mit Rolltor, Aufzug zu Straße und Wohnung
+- **Kolbrand Turmalin** (seit 0.97.0): Mittelmotor-Coupé der erfundenen Marke Kolbrand (Emblem: geschliffener Stein) mit V10 und Allradantrieb, Netzspeichen-Felgen und Carbonflügel. Für $215.000 beim Händler, dazu im Verkehr und am Straßenrand. In der Werkstatt sechs Felgen und vier Heckvarianten
 - **Nerevo Abisso** (seit 0.96.0): Hypercar der erfundenen Marke Nerevo (Emblem: Manta von oben) mit Mittelmotor-V12, Kreuz-Leuchtband am Heck, Dreirohr-Auspuff und viel Carbon. Beim Händler ($1.650.000) und sehr selten im Verkehr, meist in Nachtblau. Klebt in schnellen Kurven besser als jedes andere Auto. In der Werkstatt **sieben eigene Felgen** (Kralle, Doppel-Y, Fünfstern, Rennspeiche, Geflecht, Aero-Carbon, Doppel-Y fein) und **vier Heckflügel** (Kreuz, Schwinge, Bürzel, Ringflügel)
 - **Reifen je nach Fahrzeugart** (seit 0.95.0): eigenes Profil und eigene Seitenwand für Sportwagen, SUV, Ami-Schlitten, Lkw und Stapler; Geländewagen und Alltagsautos sind schon vorbereitet
 - **Harlan Dustcrown** (seit 0.93.0): altes, langes Ami-Coupé einer erfundenen Marke mit V8, Weißwandreifen, viel Chrom, Vinyldach und echtem Rost. Mit $18.000 das günstigste Auto beim Händler und ab und zu im Verkehr, in mehreren verblichenen Farben. Gemütlich und schwammig: wankt in Kurven, nickt beim Bremsen und schwingt nach; Dreigang-Automatik, keine Launch Control. In der Werkstatt voll umbaubar, der Rost bleibt auch unter neuem Lack
@@ -208,6 +209,9 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Kolbrand Turmalin (0.97.0)**:
+  - Neues Coupé beim Händler, im Verkehr und am Straßenrand, mit sechs Felgen und vier Heckvarianten für die Werkstatt
+  - Das Modell stammt aus einer FBX-Datei: 72.290 → 33.714 Dreiecke, als GLB 267 KB statt 14,8 MB
 - **Nerevo Abisso und neuer Astado GT (0.96.0)**:
   - Neues Hypercar **Nerevo Abisso** beim Händler, im Verkehr und am Straßenrand, mit sieben Felgen und vier Heckflügeln für die Werkstatt
   - Der **Frencini Astado GT** hat die neue Form: 42 cm kürzer, gerader Dachspoiler, kleines hinteres Fenster, tiefer Auspuff. Wer schon einen GT besitzt, hat automatisch den neuen. Der flache Astado bleibt
@@ -945,8 +949,11 @@ js/reifen.js        Reifen für alle Fahrzeuge: sieben Arten mit eigenem Profil 
 js/harlan.js        Harlan Dustcrown: Modell, Rost-Shader für Lack und Chrom, Fahrwerte
 js/raeder.js        Räder der Frencini und Nerevo: Werkstoff, Felge mit Reifen, stehende Nabenkappe, Bremssattel, Instanzen
 js/frencini.js      Frencini Astado und Astado GT: Modelldatei laden, Fahrwerte, sieben Felgen, Heckspoiler
+js/kolbrand.js      Kolbrand Turmalin: Teile aus der GLB, Fahrwerte, Felgen, Heckflügel
+js/glb.js           Lädt Automodelle als GLB (Meshopt) und sortiert sie nach Lack, Scheiben, Anbauteilen, Leuchten
 js/nerevo.js        Nerevo Abisso: Modelldatei laden, Fahrwerte, sieben Felgen, vier Heckflügel
 modelle/frencini.ocm  Karosserien und Räder der beiden Frencini (gepackt, erzeugt mit tools/auto/export.py und packen.py)
+modelle/turmalin.glb  Kolbrand Turmalin mit einzelnen Rädern (tools/auto/fbx_glb.py und glb_packen.mjs)
 modelle/nerevo.ocm    Karosserie, vier Heckflügel und Räder des Nerevo Abisso (tools/auto/export_nerevo.py und packen.py)
 modelle/dustcrown.ocm Karosserie und Rad des Harlan Dustcrown (tools/auto/export_dust.py und packen.py)
 js/traffic.js       Parkende Autos + Verkehr, Detailstufen, Kreuzungslogik, Fahrphysik

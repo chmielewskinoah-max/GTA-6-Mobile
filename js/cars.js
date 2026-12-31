@@ -6,7 +6,8 @@ import {
   tab, Surface, vSamples, zSamples, Parts, surfaceMesh, cap, patchZ, patchV, patchEllipse, stripe,
 } from './carkit.js';
 import { frenciniTypen } from './frencini.js';
-import { nerevoTypen } from './nerevo.js';
+import { nerevoTypen, nerevoFelgen } from './nerevo.js';
+import { kolbrandTypen } from './kolbrand.js';
 import { teileStoff, radStoff } from './raeder.js';
 import { reifenRing, reifenStoff, mitReifen } from './reifen.js';
 import { harlanTypen, altLack, altTeile } from './harlan.js';
@@ -1066,7 +1067,7 @@ export function driverGeometries() {
 }
 
 export function buildCarTypes() {
-  return [...MODELS.map((d) => buildType(d)), ...frenciniTypen(), ...harlanTypen(), ...nerevoTypen()];
+  return [...MODELS.map((d) => buildType(d)), ...frenciniTypen(), ...harlanTypen(), ...nerevoTypen(), ...kolbrandTypen(nerevoFelgen([2, 3, 4, 5, 6]))];
 }
 
 export function carMaterials() {
@@ -1078,7 +1079,7 @@ export function carMaterials() {
     wheel: reifenStoff(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.45 })),
     // Scheinwerfer / Rücklichter: unbeleuchtet, Helligkeit steuert der Tag-Nacht-Zyklus
     lights: new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xcccccc }),
-    // Frencini und Nerevo: Anbauteile und Räder (Carbon, Klavierlack, Metall – je nach Eckenfarbe)
+    // Frencini, Nerevo und Kolbrand: Anbauteile und Räder (Carbon, Klavierlack, Metall – je nach Eckenfarbe)
     frencini: teileStoff(),
     frenciniRad: radStoff(),
     // Harlan: alter Lack und Chrom mit Rost

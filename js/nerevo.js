@@ -26,6 +26,13 @@ const NACHTBLAU = '#12305f';
 const D = await ladeModelle('modelle/nerevo.ocm'); // null: ohne die Datei läuft das Spiel mit den übrigen Autos
 const teil = (name, farbe, skal) => teilAus(D, name, farbe, skal);
 
+/** Felgen als Nachrüstung für andere Marken (Radius 1, Breite 1). */
+export const nerevoFelgen = (nummern) => (D ? nummern.map((nr) => {
+  const { rad } = D.kopf.info;
+  const { name, price } = FELGEN[nr];
+  return { name, price, geo: teil(`rad${nr}`, true, [1 / rad.b[0], 1 / rad.r[0], 1 / rad.r[0]]) };
+}) : []);
+
 /** Fertiger Fahrzeugtyp für traffic.js (gleiche Felder wie buildType in cars.js). */
 export function nerevoTypen() {
   if (!D) return [];

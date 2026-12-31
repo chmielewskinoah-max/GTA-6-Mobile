@@ -52,9 +52,10 @@ export function teileStoff(rueckseite = false) {
 /** Werkstoffe der Räder: wie die Anbauteile, dazu Profil und Seitenwand der Reifen. */
 export const radStoff = (rueckseite = false) => reifenStoff(teileStoff(rueckseite), rueckseite ? 'frencini-rad-r' : 'frencini-rad');
 
-/** Alle Räder einer Marke. felgen: Geometrien ohne Reifen, kappen: Nabenkappen, kappeVon: Felge → Nummer der Kappe, ring: Sitz des Reifens. */
+/** Alle Räder einer Marke. felgen: Geometrien ohne Reifen, kappen: Nabenkappen, kappeVon: Felge → Nummer der Kappe, ring: Sitz des Reifens, farbton: Serienfarbe (Rot und Grün linear), die sich umfärben lässt. */
 export class Radsatz {
-  constructor({ felgen, kappen, kappeVon = () => 0, sattelV, sattelH, ring }) {
+  constructor({ felgen, kappen, kappeVon = () => 0, sattelV, sattelH, ring, farbton = [0.3, 0.145] }) {
+    this.farbton = farbton;
     this.felgen = felgen;
     this.kappen = kappen;
     this.kappeVon = kappeVon;
@@ -69,7 +70,7 @@ export class Radsatz {
     return (this.fertig[reifen] ||= this.felgen.map((g) => mitReifen(g, reifenRing(reifen, this.ring))));
   }
 
-  /** Rad in Wunschfarbe: nur die bronzenen Flächen werden umgefärbt. */
+  /** Rad in Wunschfarbe: nur die Flächen in Serienfarbe (meist Bronze) werden umgefärbt. */
   rad(felge, reifen, hex = null) {
     if (!hex) return this.raeder(reifen)[felge];
     const key = `${reifen}${felge}${hex}`;
@@ -78,7 +79,8 @@ export class Radsatz {
       g = this.raeder(reifen)[felge].clone();
       const c = new THREE.Color(hex);
       const a = g.attributes.color.array;
-      for (let i = 0; i < a.length; i += 3) if (Math.abs(a[i] - 0.3) < 0.02 && Math.abs(a[i + 1] - 0.145) < 0.02) c.toArray(a, i);
+      const [fr, fg] = this.farbton;
+      for (let i = 0; i < a.length; i += 3) if (Math.abs(a[i] - fr) < 0.02 && Math.abs(a[i + 1] - fg) < 0.02) c.toArray(a, i);
       this.gefaerbt.set(key, g);
     }
     return g;
@@ -110,8 +112,8 @@ export function radDrehung(q, wh, spin, steer, rollt) {
   return q.setFromEuler(_e.set(rollt ? (rechts ? -spin : spin) : 0, (wh.front ? steer : 0) + (rechts ? Math.PI : 0), 0, 'YXZ'));
 }
 
-/** Zufällige Felge für Autos im Verkehr. */
-export const zufallsFelge = (t, rand = Math.random) => (rand() * t.felgen.length) | 0;
+/** Zufällige Felge für Autos im Verkehr (felgeVerkehr: nur die ersten so vielen der Liste). */
+export const zufallsFelge = (t, rand = Math.random) => (rand() * (t.felgeVerkehr || t.felgen.length)) | 0;
 
 /** Auswahl in der Werkstatt: Stufe 0 ist immer die Serienfelge des Modells. */
 export function felgenAuswahl(liste, serie) {

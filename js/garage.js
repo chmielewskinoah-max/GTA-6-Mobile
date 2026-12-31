@@ -19,6 +19,7 @@ export const PRICES = {
   'Harlan Dustcrown': 18000,
   'Vossberg Sprint RS': 120000,
   'Ardenza Vulcano': 180000,
+  'Kolbrand Turmalin': 215000,
   'Valtora Fiamma': 240000,
   'Frencini Astado': 265000,
   'Frencini Astado GT': 285000,

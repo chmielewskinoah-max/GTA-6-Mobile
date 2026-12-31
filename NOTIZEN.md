@@ -1432,6 +1432,17 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - Bremse (gilt für beide Astados, weil das Rad ein gemeinsames Teil ist): Scheibe 50 cm, Sattel waagerecht zur Wagenmitte, länger, rot mit heller Schrift.
 - In `js/frencini.js`: `versatz: 0.205` schiebt Sitz, Tür, Fensterpunkt, Spiegel und Scheibenkante des GT nach hinten, weil die Fahrzeugmitte weiter vorn liegt. Export: `FORM=2 FELGE=6 export.py karosserie k2.npz`, Räder `FORM=1 FELGE=0..6 export.py rad r0..6.npz`, `k1.npz` = flacher Astado
 
+## 0.97.0: Kolbrand Turmalin (fremdes Modell aus einer FBX)
+
+- Quelle war eine Text-FBX (Blender liest nur binäre). `tools/auto/fbxtext.py` liest sie, `fbx_glb.py <modell.fbx> <roh.glb>` baut daraus die GLB, `glb_packen.mjs <roh.glb> <ziel.glb>` verdichtet sie (Meshopt, npm-Pakete stehen im Kopf der Datei). Die FBX selbst liegt nicht im Repo
+- **Herkunft und Lizenz unbekannt**: keine Angaben in der Datei, die Form folgt einem echten Auto. Alle Logos und Schriftzüge (Haube, Heck, Grill, Kotflügel, Naben: Liste `MARKE`) sind entfernt, Name und Emblem erfunden. Neue Fassungen aus der FBX immer über das Skript, damit keine Marke zurückkommt
+- Räder waren im Original vier eigene Gruppen mit je acht Teilen, aber ohne Drehpunkt in der Achse. In der GLB: `rad_vl/vr/hl/hr` mit Ursprung in der Radmitte, darunter `felge`, `reifen`, `kappe`, `sattel`. Alle vier teilen sich Felge und Kappe
+- Karosserie gespiegelt (war ein Rechtslenker). Rechte Räder sind um 180 Grad gedrehte linke, deshalb steckt dort der Sattel der anderen Achse (wie in `raeder.js`)
+- Kleiner gerechnet: nie sichtbare Flächen über Strahlen in 72 Richtungen gesucht (rund 7.800 weg), dann je Werkstoff `NAH` bzw. `FERN`. Normalen danach neu (`glatt`, 38 Grad): im Original teils kantig, und nur so teilen sich Dreiecke ihre Ecken (815 → 267 KB)
+- Im Spiel: `js/glb.js` lädt GLTFLoader und Meshopt-Decoder von Three.js erst bei Bedarf und macht aus Materialien Eckenfarben; Gruppe nach Materialname (`lack`, `glas`, `licht_*`, Rest Anbauteile). Reifen kommen aus `reifen.js`, die der GLB sind nur zum Ansehen da
+- `Radsatz({ farbton })`: Serienfarbe der Felge, die sich in der Werkstatt umfärben lässt (sonst Bronze). `felgeVerkehr: 1`: im Verkehr nur die Serienfelge. Fünf Felgen des Nerevo als Nachrüstung (`nerevoFelgen`), in Silber
+- Heckflügel ist ein eigener Knoten: Stufe 1 ohne, 2 lackiert, 3 höher und breiter (`mit()` in `kolbrand.js`)
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.
