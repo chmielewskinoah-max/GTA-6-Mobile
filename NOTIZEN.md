@@ -1472,6 +1472,15 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - Umfärben (`Radsatz.rad`): neben der Serienfarbe wird jetzt auch ihr dunkler Ton (× `SCHATTEN` = 0,45) mitgefärbt, für tief liegende Flächen
 - Neue Felgen immer hinten an `FELGEN` anhängen: `up.rims` in Spielständen ist der Platz in der Liste. `normUp` begrenzt ihn mit `MAX_RIM` (stand auf 6 und hätte die achte Felge nach dem Kauf verworfen, jetzt 15)
 
+## 0.100.0: Kessburg Komet RS
+
+- Quelle: vom Nutzer bei CGTrader geladene FBX eines echten Sportwagens („Royalty Free“ laut Nutzer). Die FBX liegt nicht im Repo. Marken, Schriftzüge und „4.0“-Prägung sind entfernt, Name und Emblem erfunden. Die Form ist trotzdem nah am echten Auto
+- Vom Nutzer abgenommen: Flügel nah am Original (Schwanenhals), runde Scheinwerfer als gewölbte Klarglaskuppel mit LED-Waben und LED-Ring, **ein** dunkelroter gerippter Streifen hinten
+- Umformen (Lampen, Kuppeln, Heckband, Flügel) war ein einmaliger Schritt in Blender; das Formskript liegt nicht im Repo. `tools/auto/komet_glb.py` macht aus dem geformten Stand die GLB, danach `glb_packen.mjs`
+- Lack unter den Lampen wird Dreieck für Dreieck am Umriss der Mulde beschnitten (`ausschneiden`); ganze Flächen löschen gab schwarze Löcher. Normalen des vereinfachten Lacks kommen vom Original (`glanz`), sonst Flecken
+- Material `klar` → Glasgruppe mit `aKlar` = 1 (`js/glb.js`, `js/klarglas.js`). Diese Dreiecke gehören in `damage.js` zu keiner Scheibe (Kennung 9) und splittern nicht
+- In den Leuchten muss die Umlaufrichtung nach außen zeigen (Material ist einseitig)
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

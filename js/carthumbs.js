@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { teileStoff, radStoff } from './raeder.js';
 import { reifenStoff } from './reifen.js';
 import { altLack, altTeile } from './harlan.js';
+import { klarGlas } from './klarglas.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 // Vorschaubilder der Automodelle für das Fahrzeug-Menü (Händler, Garage).
@@ -80,7 +81,7 @@ export class CarThumbs {
     const m = this.traffic.mats;
     this.mats = {
       paint: m.paint.clone(),
-      glass: m.glass.clone(),
+      glass: klarGlas(m.glass.clone()),
       trim: m.trim.clone(),
       lights: m.lights.clone(),
       wheel: reifenStoff(m.wheel.clone()),

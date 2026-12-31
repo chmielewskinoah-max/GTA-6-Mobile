@@ -60,6 +60,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 - **Tiefgarage unter der Wohnung** (seit 0.94.0): sechs Stellplätze für die eigenen Autos, Einfahrt mit Rolltor, Aufzug zu Straße und Wohnung
 - **Kennzeichen** (seit 0.98.0): jedes Auto fährt mit eigenem Schild des erfundenen Staats „Solmara“ und eigener Nummer (hinten, der alte Dustcrown auch vorn, die Lkw am Hafen mit Truck-Schild). Neun Designs in Schwarz, Dunkelblau und Gelb; alte Autos tragen öfter alte, rostige Schilder. Nachts leuchtet die Kennzeichenlampe, bei Unfällen verbeult das Blech darunter und mit dem Teil fällt auch das Schild ab. In der Werkstatt gibt es unter „Optik → Kennzeichen“ ein anderes Design ($400) oder eigenen Text bis 8 Zeichen ($1.500)
 - **Geklaute Autos umbauen** (seit 0.98.0): Die Werkstatt baut auch fremde Autos um (Leistung, Klang, Schutz, Optik, Kennzeichen). Das Auto wird dadurch nicht deins, kommt nicht in die Garage und verschwindet samt Umbau, sobald du weit weg bist oder neu lädst
+- **Kessburg Komet RS** (seit 0.100.0): Heckmotor-Sportwagen der erfundenen Marke Kessburg (Emblem: Komet) mit runden LED-Scheinwerfern unter Klarglaskuppeln, durchgehendem Leuchtband am Heck und Schwanenhals-Flügel. Für $235.000 beim Händler, dazu im Verkehr und am Straßenrand. In der Werkstatt sechs Felgen und vier Heckvarianten
 - **Kolbrand Turmalin** (seit 0.97.0): Mittelmotor-Coupé der erfundenen Marke Kolbrand (Emblem: geschliffener Stein) mit V10 und Allradantrieb, Netzspeichen-Felgen und Carbonflügel. Für $215.000 beim Händler, dazu im Verkehr und am Straßenrand. In der Werkstatt sechs Felgen und vier Heckvarianten
 - **Nerevo Abisso** (seit 0.96.0): Hypercar der erfundenen Marke Nerevo (Emblem: Manta von oben) mit Mittelmotor-V12, Kreuz-Leuchtband am Heck, Dreirohr-Auspuff und viel Carbon. Beim Händler ($1.650.000) und sehr selten im Verkehr, meist in Nachtblau. Klebt in schnellen Kurven besser als jedes andere Auto. In der Werkstatt **sieben eigene Felgen** (Kralle, Doppel-Y, Fünfstern, Rennspeiche, Geflecht, Aero-Carbon, Doppel-Y fein) und **vier Heckflügel** (Kreuz, Schwinge, Bürzel, Ringflügel)
 - **Reifen je nach Fahrzeugart** (seit 0.95.0): eigenes Profil und eigene Seitenwand für Sportwagen, SUV, Ami-Schlitten, Lkw und Stapler; Geländewagen und Alltagsautos sind schon vorbereitet
@@ -211,6 +212,10 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Komet (0.100.0)**:
+  - Neuer Sportwagen **Kessburg Komet RS** beim Händler ($235.000), im Verkehr und am Straßenrand
+  - Runde Scheinwerfer mit Glaskuppel, LED-Waben und LED-Ring, ein dunkelrotes Leuchtband am Heck
+  - Werkstatt: sechs Felgen; Flügel: Serie, ohne, Carbon oder hoher Rennflügel
 - **Bronzewabe (0.99.0)**: Neue Felge für Frencini Astado und Astado GT ($12.000 in der Werkstatt, ab und zu auch im Verkehr): sechs silberne Wabenringe über schwarzen Lamellen, Felgenbett und Zentralkrone in Bronze oder Wunschfarbe, in der Mitte der Frencini-Stier, der beim Fahren aufrecht bleibt.
 - **Spoiler-Korrektur (0.98.1)**: Beim Nachrüsten eines Spoilers bleibt der Serienflügel nicht mehr zusätzlich am Auto (betraf Saetta, Sprint RS, Apex R, Orage und Vulcano). Alle Spoiler sitzen jetzt auf dem Blech statt teils in der Luft, die Abrisskante folgt der Heckkante. Zurück auf „Serie“ bringt den Serienflügel wieder.
 - **Kennzeichen (0.98.0)**:
@@ -963,9 +968,12 @@ js/frencini.js      Frencini Astado und Astado GT: Modelldatei laden, Fahrwerte,
 js/kolbrand.js      Kolbrand Turmalin: Teile aus der GLB, Fahrwerte, Felgen, Heckflügel
 js/kennzeichen.js   Kennzeichen: neun Designs, Nummern, Sitz an jedem Auto, ein gemeinsames Mesh für alle Schilder, Bild fürs Menü
 js/glb.js           Lädt Automodelle als GLB (Meshopt) und sortiert sie nach Lack, Scheiben, Anbauteilen, Leuchten
+js/komet.js         Kessburg Komet RS: Teile aus der GLB, Fahrwerte, Felgen, Heckflügel
+js/klarglas.js      Klares Glas für die Lampenkuppeln (Merkmal aKlar in der Glasgruppe)
 js/nerevo.js        Nerevo Abisso: Modelldatei laden, Fahrwerte, sieben Felgen, vier Heckflügel
 modelle/frencini.ocm  Karosserien und Räder der beiden Frencini (gepackt, erzeugt mit tools/auto/export.py und packen.py; Bronzewabe dazu mit felge_glb.py)
 modelle/turmalin.glb  Kolbrand Turmalin mit einzelnen Rädern (tools/auto/fbx_glb.py und glb_packen.mjs)
+modelle/komet.glb     Kessburg Komet RS mit Rädern (tools/auto/komet_glb.py und glb_packen.mjs)
 modelle/nerevo.ocm    Karosserie, vier Heckflügel und Räder des Nerevo Abisso (tools/auto/export_nerevo.py und packen.py)
 modelle/dustcrown.ocm Karosserie und Rad des Harlan Dustcrown (tools/auto/export_dust.py und packen.py)
 js/traffic.js       Parkende Autos + Verkehr, Detailstufen, Kreuzungslogik, Fahrphysik

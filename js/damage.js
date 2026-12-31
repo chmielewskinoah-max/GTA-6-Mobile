@@ -5,6 +5,7 @@ import { sitzVon } from './kennzeichen.js';
 import { wheelGeometry } from './cars.js';
 import { altLack, neuLack, altTeile, rostAttribut, vinylFarbe } from './harlan.js';
 import { klappenWinkel } from './frencini.js';
+import { klarGlas } from './klarglas.js';
 import { teileStoff, radStoff, radDrehung } from './raeder.js';
 
 // Schadensmodell für Autos.
@@ -127,7 +128,7 @@ function crackedGlass(mat) {
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  metalnessFactor = mix(metalnessFactor, 0.15, crackMask * crackEdge);');
   };
   mat.customProgramCacheKey = () => 'cracked-glass';
-  return mat;
+  return klarGlas(mat);
 }
 
 // ---------------------------------------------------------------- Einteilung der Modelle
@@ -300,7 +301,8 @@ function analyseType(t) {
       nx /= l; ny /= l; nz /= l;
       const mx = (ax + bx + cx) / 3; const my = (ay + by + cy) / 3; const mz = (az + bz + cz) / 3;
       const p = kind === 'glass' ? P.body : partOf(mx, my, mz, nx, ny, nz);
-      const e = kind === 'glass' ? paneOf(mx, my, mz, nx, ny, nz) : kind === 'lights' ? lightOf(mx, mz) : 0;
+      const kuppel = kind === 'glass' && src.attributes.aKlar && src.attributes.aKlar.array[tri] > 0.5;   // Lampenkuppel: gehört zu keiner Scheibe
+      const e = kind === 'glass' ? (kuppel ? 9 : paneOf(mx, my, mz, nx, ny, nz)) : kind === 'lights' ? lightOf(mx, mz) : 0;
       for (let k = 0; k < 3; k++) {
         part[tri + k] = p;
         extra[tri + k] = e;
@@ -376,7 +378,7 @@ class DamageVisual {
     this.car = c;
     const t = mgr.traffic.types[c.type];
     this.t = t;
-    // Nerevo, Kolbrand: jeder Heckflügel gehört zur Karosserie. Andere mit Serienflügel: der muss für den neuen weichen
+    // Nerevo, Kolbrand, Kessburg: jeder Heckflügel gehört zur Karosserie. Andere mit Serienflügel: der muss für den neuen weichen
     const form = t.mitSpoiler?.(c.look?.spoiler) || (c.look?.spoiler && t.ohneFluegel?.()) || t;
     this.info = analyseType(form);
     this.group = new THREE.Group();
@@ -418,6 +420,7 @@ class DamageVisual {
       }
       if (col) geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
       if (src.attributes.aRost) geo.setAttribute('aRost', src.attributes.aRost);
+      if (src.attributes.aKlar) geo.setAttribute('aKlar', src.attributes.aKlar);
       let crack = null;
       if (kind === 'glass') {
         crack = new Float32Array(n);
@@ -759,7 +762,7 @@ class DamageVisual {
     if (!L) return;
     const D = this.car.dmg || CLEAN;
     const ex = L.info.extra;
-    for (let i = 0; i < L.n; i++) L.crack[i] = D.pane[ex[i]];
+    for (let i = 0; i < L.n; i++) L.crack[i] = D.pane[ex[i]] || 0;
     L.geo.attributes.aCrack.needsUpdate = true;
   }
 
@@ -956,6 +959,7 @@ export class CarDamage {
     tri.setAttribute('color', new THREE.Float32BufferAttribute([1, 1, 1, 1, 1, 1, 1, 1, 1], 3));
     tri.setAttribute('aReifen', new THREE.Float32BufferAttribute(new Float32Array(9), 3));
     tri.setAttribute('aCrack', new THREE.Float32BufferAttribute([0, 0, 0], 1));
+    tri.setAttribute('aKlar', new THREE.Float32BufferAttribute([0, 0, 0], 1));
     tri.setAttribute('aRost', new THREE.Float32BufferAttribute(new Float32Array(12), 4));
     for (const k of ['paint', 'paintBurnt', 'trim', 'glass', 'wheelBurnt', 'paintPearl', 'frencini', 'frenciniRad', 'harlanLack', 'harlanTrim']) {
       const m = new THREE.Mesh(tri, this.mats[k]);

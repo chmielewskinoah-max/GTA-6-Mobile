@@ -116,6 +116,7 @@ const SITZ = {
   'Harlan Dustcrown': { y: 0.455, z: -2.965, vorn: { y: 0.43, z: 2.965 } },
   'Nerevo Abisso': { y: 0.28, z: -2.28, k: 0.8 },
   'Kolbrand Turmalin': { y: 0.585, z: -2.134, kipp: 0.1 },
+  'Kessburg Komet RS': { y: 0.55, z: -2.385 },
 };
 
 const _r = new THREE.Matrix4();

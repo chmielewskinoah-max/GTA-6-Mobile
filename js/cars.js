@@ -8,6 +8,8 @@ import {
 import { frenciniTypen } from './frencini.js';
 import { nerevoTypen, nerevoFelgen } from './nerevo.js';
 import { kolbrandTypen } from './kolbrand.js';
+import { kometTypen } from './komet.js';
+import { klarGlas } from './klarglas.js';
 import { teileStoff, radStoff } from './raeder.js';
 import { reifenRing, reifenStoff, mitReifen } from './reifen.js';
 import { harlanTypen, altLack, altTeile } from './harlan.js';
@@ -1072,19 +1074,19 @@ export function driverGeometries() {
 }
 
 export function buildCarTypes() {
-  return [...MODELS.map((d) => buildType(d)), ...frenciniTypen(), ...harlanTypen(), ...nerevoTypen(), ...kolbrandTypen(nerevoFelgen([2, 3, 4, 5, 6]))];
+  return [...MODELS.map((d) => buildType(d)), ...frenciniTypen(), ...harlanTypen(), ...nerevoTypen(), ...kolbrandTypen(nerevoFelgen([2, 3, 4, 5, 6])), ...kometTypen(nerevoFelgen([2, 3, 4, 5, 6]))];
 }
 
 export function carMaterials() {
   return {
     paint: new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.28, metalness: 0.45, clearcoat: 1, clearcoatRoughness: 0.06 }),
     // spiegelt den Himmel (wirkt wie Glas), bleibt aber durchsichtig genug, um Fahrer zu erkennen
-    glass: new THREE.MeshStandardMaterial({ color: 0x7d90a0, roughness: 0.05, metalness: 1, transparent: true, opacity: 0.68, depthWrite: false }),
+    glass: klarGlas(new THREE.MeshStandardMaterial({ color: 0x7d90a0, roughness: 0.05, metalness: 1, transparent: true, opacity: 0.68, depthWrite: false })),
     trim: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.25 }),
     wheel: reifenStoff(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.45 })),
     // Scheinwerfer / Rücklichter: unbeleuchtet, Helligkeit steuert der Tag-Nacht-Zyklus
     lights: new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xcccccc }),
-    // Frencini, Nerevo und Kolbrand: Anbauteile und Räder (Carbon, Klavierlack, Metall – je nach Eckenfarbe)
+    // Frencini, Nerevo, Kolbrand und Kessburg: Anbauteile und Räder (Carbon, Klavierlack, Metall – je nach Eckenfarbe)
     frencini: teileStoff(),
     frenciniRad: radStoff(),
     // Harlan: alter Lack und Chrom mit Rost
