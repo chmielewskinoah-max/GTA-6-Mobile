@@ -1,4 +1,4 @@
-# Heckflügel des Orvanti Zaffiro als echte Körper: Ein lackierter Rücken läuft von der Dachhutze in einer Linie nach hinten,
+# Heckflügel des Nerevo Abisso als echte Körper: Ein lackierter Rücken läuft von der Dachhutze in einer Linie nach hinten,
 # wird dort breit wie ein Rochen und geht in das Flügelblatt über. Dicke Profile, runde Nase, breite Abrisskante mit Lichtband.
 # bau(nr, T, M): T = Haut des Autos, M = Werkstoffe {lack, carbon, klavier, licht, bronze}
 from kit import *

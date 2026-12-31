@@ -1,4 +1,5 @@
-# Markenzeichen der erfundenen Marken: Frencini (Stier, Schriftzug aus frencini.json) und Orvanti (stürzender Falke, eigene kantige Buchstaben).
+# Markenzeichen der erfundenen Marken: Frencini (Stier, Schriftzug aus frencini.json) und Nerevo (Manta, kantiger Schriftzug aus logos/worte.json).
+# Der stürzende Falke und der Schriftzug Orvanti sind der alte Entwurf des Hypercars und werden nicht mehr benutzt.
 import json, os
 from kit import *
 NAME = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'frencini.json')))
@@ -45,6 +46,31 @@ def falke(c, n, mass, B, flach=1.0):
     beide([(0,-60),(10,-96),(24,-132),(6,-116),(0,-120)], 1.4, B['bronze'])
     platte([(0,-72),(13,-20),(17,50),(27,84),(20,112),(6,128),(0,152),(-6,128),(-20,112),(-27,84),(-17,50),(-13,-20)], 5.6, B['bronze'], grat=1.5)
     beide([(8,96),(21,86),(18,98),(9,106)], 7.6, B['schwarz'], rand=0)
+
+def manta(c, n, mass, B, flach=1.0, ab=20):
+    """Nerevo: Manta von oben, zwei weite Schwingen in Blaugrün, Rücken, Hörner und Schweif in Bronze (Zeichnung: logos/logos.js, marvento)"""
+    platte, beide = platten(c, n, mass, B, flach); hoch = lambda P: [(x, y-ab) for x, y in P]
+    see = lambda name, f: bpy.data.materials.get(name) or mat(name, f, 0.75, 0.24, coat=0.8)
+    HELL, MITTEL, TIEF = see('seehell', (0.055,0.400,0.415)), see('see', (0.016,0.170,0.190)), see('seetief', (0.005,0.062,0.076))
+    bz = lambda a, b, c_, d, n=9: [tuple(a[i]*(1-t)**3+3*b[i]*t*(1-t)**2+3*c_[i]*t*t*(1-t)+d[i]*t**3 for i in (0, 1)) for t in (k/n for k in range(1, n+1))]
+    o = ((48,-76), (96,-66), (160,-78), (214,-128)); r = ((214,-128), (196,-70), (170,-34), (132,-8)); m = ((132,-8), (92,-30), (46,-34), (0,-8)); u = ((132,-8), (104,14), (78,24), (60,52)); i = ((60,52), (44,34), (22,28), (0,34)); h = ((60,52), (42,66), (26,82), (17,104))
+    um = lambda k: k[::-1]
+    beide(hoch([(0,34)]+bz(*um(i))+bz(*h)+[(0,96)]), 1.6, TIEF, grat=0.8)
+    beide(hoch([(0,-8)]+bz(*um(m))+bz(*u)+bz(*i)), 2.6, MITTEL, grat=1.0)
+    beide(hoch([(0,-58),(22,-70),(48,-76)]+bz(*o)+bz(*r)+bz(*m)), 3.6, HELL, grat=1.4)
+    for x, y in ((36,6),(54,2),(72,0)): beide(hoch([(x,y),(x+7,y-1),(x+3,y+18),(x-3,y+19)]), 3.4, B['schwarz'], rand=0)
+    beide(hoch([(22,-70),(36,-112),(48,-76),(34,-62)]), 5.6, B['bronze'], rand=3)
+    platte(hoch([(0,-58),(16,-20),(12,60),(7,96),(6,140),(0,204),(-6,140),(-7,96),(-12,60),(-16,-20)]), 6.4, B['bronze'], grat=1.4)
+
+def nerevo():
+    """Schriftzug NEREVO (logos/worte.py), auf Breite 1 gebracht (Ringe wie in frencini.json)"""
+    import re
+    from shapely.geometry import Polygon
+    d = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'logos', 'worte.json')))['nerevo']['d']; f = None
+    for teil in d.split('M')[1:]:
+        z = [float(q) for q in re.findall(r'-?[\d.]+', teil)]; p = Polygon(list(zip(z[::2], z[1::2]))).buffer(0); f = p if f is None else f.symmetric_difference(p)
+    x0, y0, x1, y1 = f.bounds; g = 1/(x1-x0); ring = lambda r: [((a-(x0+x1)/2)*g, -(b-(y0+y1)/2)*g) for a, b in list(r.coords)[:-1]]
+    return [[ring(p.exterior)]+[ring(i) for i in p.interiors] for p in (f.geoms if hasattr(f, 'geoms') else [f])]
 
 def orvanti(strich=0.165, luft=0.42):
     """Schriftzug ORVANTI aus geraden, schräg gekappten Strichen, auf Breite 1 gebracht (Ringe wie in frencini.json)"""

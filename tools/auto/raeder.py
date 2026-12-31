@@ -5,7 +5,7 @@ import bpy, bmesh, sys, os, math
 if __name__ == '__main__': bpy.ops.wm.read_factory_settings(use_empty=True)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
-from marke import umrissflaeche, falke, orvanti
+from marke import umrissflaeche, manta, nerevo
 from shapely.geometry import Polygon, Point
 from shapely.ops import unary_union
 from shapely import affinity
@@ -15,7 +15,7 @@ FELGEN = {1: 'Kralle', 2: 'Doppel-Y', 3: 'Fünfstern', 4: 'Rennspeiche', 5: 'Gef
 def stoffe():
     W = dict(gummi=mat('gummi', (0.011,0.011,0.011), 0, 0.78), bronze=mat('bronze', (0.30,0.145,0.050), 1, 0.28), dunkel=mat('dunkelbronze', (0.115,0.050,0.018), 1, 0.34), hell=mat('hellbronze', (0.56,0.33,0.14), 1, 0.24),
              keramik=mat('keramik', (0.085,0.085,0.090), 0.35, 0.42), klavier=mat('klavier', (0.004,0.004,0.005), 0, 0.10, coat=0.6), schwarz=mat('schwarz', (0.003,0.003,0.003), 0, 0.85), carbon=carbon('carbon', 0.0052))
-    W['schrift'] = umrissflaeche(orvanti(), 0.112, 0.0016); return W
+    W['schrift'] = umrissflaeche(nerevo(), 0.112, 0.0016); return W
 
 # ---------------------------------------------------------------- Umrisse: Einheit = Innenradius der Felge, u nach außen, v quer
 def strich(a, b, ba, bb):
@@ -59,12 +59,29 @@ def gesicht(ort, f, flaeche, n, ganz, tiefe, dicke, fase, m, name='speiche'):
         for x, y, z in P: r = math.hypot(x, y); E.append(ort(math.atan2(y, x)+U*i/n, r, tiefe(r)+z-dicke/2))
     ob = netz(name, E, F, m[0], 26); ob.data.materials.append(m[1]); ob.data.materials.append(m[2]); ob.data.polygons.foreach_set('material_index', I*n); return ob
 
+def reifen(M, s, prof, R, f, W, seg=120):
+    """Reifen mit Profil und Seitenwand aus den Bildern des Spiels (reifen/sport-*.png aus js/reifen.js: Rot = Höhe, Grün = Helligkeit)"""
+    def stoff(teil, tiefe):
+        m = bpy.data.materials.get('gummi_'+teil)
+        if m: return m
+        m = mat('gummi_'+teil, (0.02,0.02,0.02), 0, 0.72); nt = m.node_tree; N = nt.nodes; L = nt.links; b = N['Principled BSDF']; t = N.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'reifen', f'sport-{teil}.png')); t.image.colorspace_settings.name = 'Non-Color'
+        r = N.new('ShaderNodeSeparateColor'); L.new(t.outputs[0], r.inputs[0]); g = N.new('ShaderNodeMix'); g.data_type = 'RGBA'; g.inputs[6].default_value = (0.0015,0.0015,0.0015,1); g.inputs[7].default_value = (0.036,0.035,0.034,1); L.new(r.outputs[1], g.inputs[0]); L.new(g.outputs[2], b.inputs['Base Color'])
+        u = N.new('ShaderNodeBump'); u.inputs['Distance'].default_value = tiefe; L.new(r.outputs[0], u.inputs['Height']); L.new(u.outputs[0], b.inputs['Normal']); return m
+    k = len(prof); lauf = [i for i, (t, r) in enumerate(prof) if r > R-.006]; t0, t1 = prof[lauf[0]][0], prof[lauf[-1]][0]
+    for teil, I in (('lauf', lauf), ('seite', list(range(lauf[0]+1))), ('seite', list(range(lauf[-1], k)))):
+        E = [(M.x+math.cos(U*j/seg)*prof[i][1], M.y+s*prof[i][0], M.z+math.sin(U*j/seg)*prof[i][1]) for j in range(seg) for i in I]; n = len(I); F = [(j*n+i, j*n+i+1, ((j+1)%seg)*n+i+1, ((j+1)%seg)*n+i) for j in range(seg) for i in range(n-1)]
+        o = netz('reifen', E, F, stoff(teil, 0.006 if teil == 'lauf' else 0.0022), 60); uv = o.data.uv_layers.new(name='UVMap').data; aussen = 1 if I[0] == 0 else -1; vz = -aussen*s
+        for q in o.data.polygons:
+            j0 = q.index//(n-1)
+            for l in q.loop_indices:
+                v = o.data.loops[l].vertex_index; j, i = divmod(v, n); j = j if j >= j0 else j+seg; t, r = prof[I[i]]
+                uv[l].uv = (16*j/seg, (t-t0)/(t1-t0)) if teil == 'lauf' else (vz*2*j/seg, 1-(R-r)/(R-f))
+
 def rad(c, s, R, B, design, W, vorn=True, innen=0.050):
     """c = Radmitte, s = Seite (+1 links), R = Radius, B = Breite, innen = wie tief die Mitte hinter dem Felgenrand liegt"""
     a = (0, s, 0); h = B/2; f = R*0.815; M = Vector(c); aus = Vector(a); q = f/0.297; ort = lambda w, r, t: tuple(M+Vector((math.cos(w),0,math.sin(w)))*r+aus*t)
     GUMMI, BRONZE, DBRONZE, HBRONZE, KERAMIK, KLAVIER, SCHWARZ = (W[k] for k in ('gummi','bronze','dunkel','hell','keramik','klavier','schwarz'))
-    dreh(c, a, [(-h+.004,f-.002),(-h-.010,f+.018),(-h-.006,f+.038),(-h+.012,R-.012),(-h+.038,R-.002),(-h+.07,R),(h-.07,R),(h-.038,R-.002),(h-.012,R-.012),(h+.006,f+.038),(h+.010,f+.018),(h+.002,f+.002)], GUMMI, 96, 'reifen')
-    for t in (-0.30,-0.10,0.10,0.30): dreh(c, a, [(t*B-.004,R-.0005),(t*B-.004,R+.0006),(t*B+.004,R+.0006),(t*B+.004,R-.0005)], SCHWARZ, 72, 'rille')
+    reifen(M, s, [(-h+.004,f-.002),(-h-.010,f+.018),(-h-.006,f+.038),(-h+.010,R-.013),(-h+.022,R-.0055),(-h+.040,R-.0010),(-h+.07,R),(h-.07,R),(h-.040,R-.0010),(h-.022,R-.0055),(h-.010,R-.013),(h+.006,f+.038),(h+.010,f+.018),(h+.002,f+.002)], R, f, W)
     dreh(c, a, [(h+.001,f+.006),(h+.009,f+.004),(h+.011,f-.001),(h+.008,f-.007),(h-.010,f-.012),(h-.10,f-.020),(-h,f-.024)], BRONZE, 72, 'felgenrand'); dreh(c, a, [(h+.0085,f-.0062),(h+.0092,f-.0040)], HBRONZE, 72, 'felgenkante'); dreh(c, a, [(-0.085,f-.02),(-0.085,0)], SCHWARZ, 40, 'radgrund')
     # Keramikscheibe mit Topf und Lochreihen, Sechskolbensattel
     sc = 0.2085*q; bt = -0.012
@@ -89,7 +106,7 @@ def rad(c, s, R, B, design, W, vorn=True, innen=0.050):
     if design != 6: dreh(c, a, [(-0.02,rn+.004),(na-.012,rn+.004),(na-.0035,rn+.002),(na+.0010,rn-.002),(na+.0010,0.046)], BRONZE, 48, 'nabe')
     else: dreh(c, a, [(-0.02,rn+.004),(na-.0035,rn+.004),(na+.0010,rn),(na+.0010,0.046)], BRONZE, 48, 'nabe')
     dreh(c, a, [(na-.004,0.046),(na+.016,0.043),(na+.020,0.040),(na+.020,0.034)], KLAVIER, 12, 'zentralmutter'); dreh(c, a, [(na+.018,0.0345),(na+.0205,0.0335),(na+.0210,0.030),(na+.0212,0)], KLAVIER, 40, 'nabenspiegel'); dreh(c, a, [(na+.0202,0.0360),(na+.0225,0.0350),(na+.0225,0.0325),(na+.0202,0.0315)], HBRONZE, 40, 'nabenring')
-    falke(ort(0, 0, na+.0212), a, 0.000165, W, 0.35)
+    manta(ort(0, 0, na+.0212), a, 0.000125, W, 0.35, 30)
 
 if __name__ == '__main__':
     AUS = sys.argv[1]; SAMPLES = int(sys.argv[2]) if len(sys.argv) > 2 else 16; D = [int(d) for d in sys.argv[3].split(',')] if len(sys.argv) > 3 else list(FELGEN); W = stoffe(); T_ = {}

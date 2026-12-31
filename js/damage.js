@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { lookActive, lookKey, lowerDrop, rimStyle, roofMask, spoilerGeometry, neonGroup } from './carlook.js';
 import { wheelGeometry } from './cars.js';
 import { altLack, neuLack, altTeile, rostAttribut, vinylFarbe } from './harlan.js';
-import { frenciniStoff, radFarbig, radDrehung, radGruppe, kappeZu, sattelZu, klappenWinkel } from './frencini.js';
+import { frenciniStoff, radStoff, radFarbig, radDrehung, radGruppe, kappeZu, sattelZu, klappenWinkel } from './frencini.js';
 
 // Schadensmodell für Autos.
 //
@@ -429,8 +429,8 @@ class DamageVisual {
         disp: new Float32Array(n * 3), hide: new Uint8Array(n), info: this.info.layers[kind],
       };
     }
-    const wheelGeo = t.felgen ? radFarbig(c.felge || 0, look?.rimColor) : look && (look.rims || look.rimColor) ? mgr.rimGeo(t, look) : t.wheelHi;
-    this.radMat = t.felgen ? mgr.mats.frencini : mgr.mats.wheel;
+    const wheelGeo = t.felgen ? radFarbig(c.felge || 0, look?.rimColor, t.reifen) : look && (look.rims || look.rimColor) ? mgr.rimGeo(t, look) : t.wheelHi;
+    this.radMat = t.felgen ? mgr.mats.frenciniRad : mgr.mats.wheel;
     this.wheels = t.wheels.map(() => {
       const m = new THREE.Mesh(wheelGeo, this.radMat);
       m.castShadow = true;
@@ -874,6 +874,7 @@ export class CarDamage {
       glass: crackedGlass(new THREE.MeshStandardMaterial({ color: 0x7d90a0, roughness: 0.05, metalness: 1, transparent: true, opacity: 0.68, depthWrite: false })),
       lights: traffic.lightsMat,
       frencini: frenciniStoff(true),
+      frenciniRad: radStoff(true),
       harlanLack: altLack(true),
       harlanTrim: altTeile(true),
       // Werkstatt-Lack auf dem Harlan: neuer Glanz, der Rost schlägt weiter durch
@@ -901,9 +902,10 @@ export class CarDamage {
     tri.setAttribute('position', new THREE.Float32BufferAttribute([0, -400, 0, 0, -400, 0, 0, -400, 0], 3));
     tri.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
     tri.setAttribute('color', new THREE.Float32BufferAttribute([1, 1, 1, 1, 1, 1, 1, 1, 1], 3));
+    tri.setAttribute('aReifen', new THREE.Float32BufferAttribute(new Float32Array(9), 3));
     tri.setAttribute('aCrack', new THREE.Float32BufferAttribute([0, 0, 0], 1));
     tri.setAttribute('aRost', new THREE.Float32BufferAttribute(new Float32Array(12), 4));
-    for (const k of ['paint', 'paintBurnt', 'trim', 'glass', 'wheelBurnt', 'paintPearl', 'frencini', 'harlanLack', 'harlanTrim']) {
+    for (const k of ['paint', 'paintBurnt', 'trim', 'glass', 'wheelBurnt', 'paintPearl', 'frencini', 'frenciniRad', 'harlanLack', 'harlanTrim']) {
       const m = new THREE.Mesh(tri, this.mats[k]);
       m.frustumCulled = false;
       m.castShadow = k !== 'glass';
@@ -1205,7 +1207,7 @@ export class CarDamage {
       this.fx.dust(w.x, c.y || 0, w.z, 4, 0.6);
     } else if (st === 2) {
       // Rad rollt davon
-      const mesh = t.felgen ? radGruppe(wh, i, c.felge || 0, this.mats.frencini) : new THREE.Mesh(t.wheelHi, this.mats.wheel);
+      const mesh = t.felgen ? radGruppe(wh, i, c.felge || 0, this.mats.frenciniRad, t.reifen) : new THREE.Mesh(t.wheelHi, this.mats.wheel);
       mesh.castShadow = true;
       const holder = new THREE.Group();
       if (!t.felgen) mesh.scale.set(wh.w, wh.r, wh.r);

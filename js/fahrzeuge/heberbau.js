@@ -218,8 +218,8 @@ export function heberTeile() {
   return {
     rumpf: eins(alles), fern: eins(alles, false),
     arm: eins(ausleger), armFern: eins(ausleger, false), innen: eins(innenarm), greifer: eins(greifer), greiferFern: eins(greifer, false), rohre: eins(rohre), stangen: eins(stangen),
-    vorn: eins((b) => b.beide((s) => b.rad(s * V.x, 0, 0, V.r, V.w, s, 'zwilling', FELGE, 'lack'))),
-    hinten: [1, -1].map((s) => eins((b) => b.rad(0, 0, 0, H.r, H.w, s, 'vorn', FELGE, 'lack'))),
+    vorn: eins((b) => b.beide((s) => b.rad(s * V.x, 0, 0, V.r, V.w, s, 'zwilling', FELGE, 'lack', 'bau'))),
+    hinten: [1, -1].map((s) => eins((b) => b.rad(0, 0, 0, H.r, H.w, s, 'vorn', FELGE, 'lack', 'bau'))),
   };
 }
 

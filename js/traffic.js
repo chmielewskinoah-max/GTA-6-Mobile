@@ -366,7 +366,7 @@ export class Traffic {
       t.hiCars = [];
     });
     const fz = this.types.filter((t) => t.felgen);
-    this.frencini = fz.length ? new FrenciniRaeder(fz, (geo, mat, n, schatten) => passCount(mk(geo, mat, n, schatten, true)), mats.frencini, mats.paint, HI_CAP_MAX) : null;
+    this.frencini = fz.length ? new FrenciniRaeder(fz, (geo, mat, n, schatten) => passCount(mk(geo, mat, n, schatten, true)), mats.frenciniRad, mats.paint, HI_CAP_MAX) : null;
     this.wheels = mk(wheelLoGeometry(), mats.wheel, all.length * 4, false, true);
     this.wheels.count = 0;
     this.wheelStore = matrixStore(all.length * 4);

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { at, beam, box, clean, cyl, rbox, smooth } from '../carkit.js';
+import { reifenRing, reifenStoff } from '../reifen.js';
 import { teileEcken } from '../sparsam.js';
 
 // Baukasten für Lastwagen, Gabelstapler und andere Maschinen. Ein ganzes Fahrzeug ist ein einziges Netz mit einem
@@ -22,7 +23,6 @@ let glas = null;
 export function maschinenMaterial() {
   if (mat) return mat;
   mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 });
-  mat.customProgramCacheKey = () => 'maschine';
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uLampen = LAMPEN;
     sh.vertexShader = 'attribute vec4 aStoff;\nvarying vec3 vStoff;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvStoff = aStoff.xyz;');
@@ -31,7 +31,7 @@ export function maschinenMaterial() {
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vStoff.y;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * vStoff.z * (0.12 + 2.6 * uLampen);');
   };
-  return mat;
+  return reifenStoff(mat, 'maschine'); // Profil und Seitenwand der Reifen
 }
 export function scheibenMaterial() {
   return (glas ||= new THREE.MeshStandardMaterial({ color: 0x1b262b, roughness: 0.06, metalness: 0.35, transparent: true, opacity: 0.42, depthWrite: false }));
@@ -177,24 +177,21 @@ export class Bau {
   }
 
   /**
-   * Rad auf der x-Achse. s = Außenseite (+1/−1). art: 'vorn' (Nabe steht vor), 'zwilling' (zwei Reifen, tiefe Schüssel), 'stapler'
+   * Rad auf der x-Achse. s = Außenseite (+1/−1). art: 'vorn' (Nabe steht vor), 'zwilling' (zwei Reifen, tiefe Schüssel), 'stapler'; reifen: Art aus reifen.js
    */
-  rad(x, y, z, r, w, s, art = 'vorn', felge = F.alu, stoff = 'alu') {
+  rad(x, y, z, r, w, s, art = 'vorn', felge = F.alu, stoff = 'alu', reifen = art === 'stapler' ? 'bau' : 'lkw') {
     const fein = this.fein; const n = fein ? 26 : 28; // (einfache Fassung: dreh halbiert)
-    const reifen = (cx, profil = fein) => {
-      const h = w / 2; const p = [];
-      const innen = r * 0.6;
-      p.push([innen, -h * 0.86], [r * 0.78, -h * 0.98], [r * 0.93, -h * 0.95], [r * 0.985, -h * 0.82]);
-      if (profil) for (const u of [-0.3, 0.3]) p.push([r, h * (u - 0.26)], [r, h * (u - 0.05)], [r * 0.962, h * (u - 0.04)], [r * 0.962, h * (u + 0.04)], [r, h * (u + 0.05)], [r, h * (u + 0.26)]);
-      else p.push([r, -h * 0.6], [r, h * 0.6]);
-      p.push([r * 0.985, h * 0.82], [r * 0.93, h * 0.95], [r * 0.78, h * 0.98], [innen, h * 0.86]);
-      this.dreh(p, 'x', cx, y, z, F.gummi, 'gummi', n);
-      if (profil) for (let i = 0; i < 26; i++) for (const q of [-1, 1]) { // Schulterblöcke
-        const a = ((i + (q > 0 ? 0.5 : 0)) / 26) * Math.PI * 2; this.kiste(h * 0.34, r * 0.05, r * 0.13, cx + q * h * 0.76, y + Math.sin(a) * r * 0.968, z + Math.cos(a) * r * 0.968, F.schwarz, 'gummi', -a + Math.PI / 2);
+    const ring = (cx, profil = fein) => {
+      if (profil) { // Profil und Seitenwand aus reifen.js
+        const g = reifenRing(reifen, { r, w, felge: 0.6, seg: 32 }); const u = g.attributes.aReifen;
+        this.add(g, F.gummi, 'gummi', cx, y, z); this.teile[this.teile.length - 1].setAttribute('aReifen', u);
+        return;
       }
+      const h = w / 2; const innen = r * 0.6;
+      this.dreh([[innen, -h * 0.86], [r * 0.78, -h * 0.98], [r * 0.93, -h * 0.95], [r * 0.985, -h * 0.82], [r, -h * 0.6], [r, h * 0.6], [r * 0.985, h * 0.82], [r * 0.93, h * 0.95], [r * 0.78, h * 0.98], [innen, h * 0.86]], 'x', cx, y, z, F.gummi, 'gummi', n);
     };
     const paar = art === 'zwilling';
-    if (paar) { reifen(x - s * w * 0.54, false); reifen(x + s * w * 0.54); } else reifen(x);
+    if (paar) { ring(x - s * w * 0.54, false); ring(x + s * w * 0.54); } else ring(x);
     // Felge: Schüssel, Rand, Nabe, Muttern (Achse zeigt nach außen)
     const X = (d) => x + s * ((paar ? w * 0.54 : 0) + d); const k = r * 0.61; const h = w / 2;
     const P = art === 'vorn' ? [[k, h * 0.88], [k * 0.94, h * 0.86], [k * 0.9, h * 0.5], [k * 0.7, h * 0.44], [k * 0.52, h * 0.62], [k * 0.42, h * 0.64], [0.001, h * 0.64]] : art === 'stapler' ? [[k, h * 0.9], [k * 0.92, h * 0.88], [k * 0.86, h * 0.4], [k * 0.4, h * 0.36], [0.001, h * 0.36]] : [[k, h * 0.88], [k * 0.94, h * 0.86], [k * 0.88, -h * 0.55], [k * 0.7, -h * 0.72], [0.001, -h * 0.72]];
@@ -235,6 +232,7 @@ export class Bau {
   beide(fn) { fn(1); fn(-1); return this; }
 
   fertig() {
+    if (this.teile.some((g) => g.attributes.aReifen)) for (const g of this.teile) if (!g.attributes.aReifen) g.setAttribute('aReifen', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3), 3));
     const koerper = teileEcken(mergeGeometries(this.teile), true);
     const scheiben = this.scheiben.length ? teileEcken(mergeGeometries(this.scheiben), true) : null;
     this.teile.forEach((g) => g.dispose());

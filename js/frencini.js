@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { ladeModelle, teilAus } from './ocm.js';
+import { mitReifen, ohneReifen, reifenRing, reifenStoff } from './reifen.js';
 
 // Marke Frencini: am Rechner modellierte Autos (tools/auto/skarn.py → export.py → packen.py), die als kompakte
 // Datei geladen werden. Beide Modelle teilen sich sieben Felgen; die Räder bestehen aus zwei Teilen:
-//   Rad (Reifen, Felge, gelochte Scheibe) dreht sich – Nabenkappe mit dem Stier und Bremssattel nicht.
+//   Rad (Reifen aus reifen.js, Felge, gelochte Scheibe) dreht sich – Nabenkappe mit dem Stier und Bremssattel nicht.
 // Der untere Heckspoiler ist ein eigenes Teil und stellt sich ab 100 km/h auf.
 
 const DATEI = 'modelle/frencini.ocm';
@@ -80,11 +81,18 @@ const RAD_B = 0.343;
 const RAD_R = 0.41;
 const SK = [1 / RAD_B, 1 / RAD_R, 1 / RAD_R];
 let radTeile = null;
-/** Gemeinsame Radteile: raeder[0..6], kappe, kappe6 (größer, zur Vielspeiche), sattel vorne / hinten. */
+/** Werkstoffe der Räder: wie die Anbauteile, dazu Profil und Seitenwand der Reifen. */
+export const radStoff = (rueckseite = false) => reifenStoff(frenciniStoff(rueckseite), rueckseite ? 'frencini-rad-r' : 'frencini-rad');
+/** Die sieben Räder mit den Reifen einer Fahrzeugart (Sport oder SUV). */
+const satz = {};
+export function raeder(reifen = 'sport') {
+  return (satz[reifen] ||= radsatz().raeder.map((g) => mitReifen(g, reifenRing(reifen, { felge: 0.735, w: 1.01 }))));
+}
+/** Gemeinsame Radteile: raeder[0..6] (ohne Reifen), kappe, kappe6 (größer, zur Vielspeiche), sattel vorne / hinten. */
 export function radsatz() {
   if (!radTeile && D) {
     radTeile = {
-      raeder: FELGEN.map((f) => teil(`rad${f.nr}`, true, SK)),
+      raeder: FELGEN.map((f) => ohneReifen(teil(`rad${f.nr}`, true, SK), ([r, g, b], q) => (r === 27 && g === 27 && b === 27) || q > 0.95)),
       kappe: teil('kappe', true, SK), kappe6: teil('kappe6', true, SK),
       sattelV: teil('sattelV', true, SK), sattelH: teil('sattelH', true, SK),
     };
@@ -104,12 +112,12 @@ export function radDrehung(q, wh, spin, steer, rollt) {
 
 const gefaerbt = new Map();
 /** Felge in Wunschfarbe: nur die bronzenen Flächen werden umgefärbt. */
-export function radFarbig(felge, hex) {
-  if (!hex) return radsatz().raeder[felge];
-  const key = `${felge}${hex}`;
+export function radFarbig(felge, hex, reifen) {
+  if (!hex) return raeder(reifen)[felge];
+  const key = `${reifen}${felge}${hex}`;
   let g = gefaerbt.get(key);
   if (!g) {
-    g = radsatz().raeder[felge].clone();
+    g = raeder(reifen)[felge].clone();
     const c = new THREE.Color(hex);
     const a = g.attributes.color.array;
     for (let i = 0; i < a.length; i += 3) if (Math.abs(a[i] - 0.3) < 0.02 && Math.abs(a[i + 1] - 0.145) < 0.02) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; }
@@ -151,14 +159,14 @@ export function frenciniTypen() {
   return [
     // Original: flaches Coupé mit Heckdeckel – straff, viel Haftung
     modell(1, {
-      model: 'Astado', serie: 6, mass: 2050, kabine: { rr: -1.25, re: -2.05 },
+      model: 'Astado', serie: 6, reifen: 'sport', mass: 2050, kabine: { rr: -1.25, re: -2.05 },
       perf: { Pw: 205, aT: 10.2, vmax: 325, brake: 16.5 },
       motor: { cyl: 8, idle: 800, red: 7200, launch: 4000, gears: 8, sub: 0.5, rasp: 0.6, bright: 0.85, box: 'dct' },
       handling: { grip: 25, maxSteer: 0.58, steerRate: 14, yawResp: 19, driftYaw: 1.9, driftHold: 0.9, driftLose: 2.7, slideGrip: 1.6, power: 0, roll: 0.006 },
     }),
     // GT: Coupé-SUV, die Dachlinie läuft bis ans Heck
     modell(2, {
-      model: 'Astado GT', serie: 4, mass: 2120, kabine: { rr: -1.6, re: -2.2 },
+      model: 'Astado GT', serie: 4, reifen: 'suv', mass: 2120, kabine: { rr: -1.6, re: -2.2 },
       perf: { Pw: 212, aT: 10.4, vmax: 330, brake: 16.5 },
       motor: { cyl: 8, idle: 800, red: 7200, launch: 4000, gears: 8, sub: 0.55, rasp: 0.6, bright: 0.8, box: 'dct' },
       handling: { grip: 24.5, maxSteer: 0.58, steerRate: 13.5, yawResp: 18, driftYaw: 1.9, driftHold: 0.9, driftLose: 2.7, slideGrip: 1.6, power: 0, roll: 0.007 },
@@ -183,9 +191,9 @@ export const klappenWinkel = (t, c) => { const k = c.klappe || 0; return t.klapp
 // ---------------------------------------------------------------- Vorschau / eigenes Modell
 
 /** Ein stehendes Rad als Gruppe (Vorschaubild, abgerissenes Rad). */
-export function radGruppe(wh, i, felge, stoff, spin = 0.2, steer = 0) {
+export function radGruppe(wh, i, felge, stoff, reifen, spin = 0.2, steer = 0) {
   const G = new THREE.Group();
-  for (const [geo, rollt] of [[radsatz().raeder[felge], true], [kappeZu(felge), false], [sattelZu(i), false]]) {
+  for (const [geo, rollt] of [[raeder(reifen)[felge], true], [kappeZu(felge), false], [sattelZu(i), false]]) {
     const m = new THREE.Mesh(geo, stoff);
     radDrehung(m.quaternion, wh, spin, steer, rollt);
     m.scale.set(wh.w, wh.r, wh.r);
@@ -198,13 +206,16 @@ export function radGruppe(wh, i, felge, stoff, spin = 0.2, steer = 0) {
 
 const TEILE = ['kappe', 'kappe6', 'sattelV', 'sattelH'];
 
-/** Räder und Heckspoiler aller nahen Frencini: je Felge ein Satz Instanzen, dazu Kappen, Sättel und Klappen. */
+/** Räder und Heckspoiler aller nahen Frencini: je Felge und Reifenart ein Satz Instanzen, dazu Kappen, Sättel und Klappen. */
 export class FrenciniRaeder {
   /** neu(geo, stoff, anzahl, schatten) baut ein Instanz-Netz (traffic.js) */
   constructor(typen, neu, stoff, lack, cap) {
     const R = radsatz();
     this.typen = typen;
-    this.netze = [...R.raeder.map((g) => neu(g, stoff, cap * 8, true)), ...TEILE.map((k) => neu(R[k], stoff, cap * 8, false))];
+    this.fest = TEILE.map((k) => neu(R[k], stoff, cap * 8, false));
+    this.rad = {};
+    for (const { reifen } of typen) this.rad[reifen] ||= raeder(reifen).map((g) => neu(g, stoff, cap * 4, true));
+    this.netze = [...Object.values(this.rad).flat(), ...this.fest];
     const weiss = new THREE.Color(1, 1, 1);
     this.klappen = typen.map((t) => {
       const m = neu(t.klappe.geo, lack, cap, false);
@@ -238,10 +249,10 @@ export class FrenciniRaeder {
         for (let i = 0; i < 4; i++) {
           const k = s * 4 + i;
           if (t.radAus[k]) continue;
-          lege(this.netze[f], t.radS, k * 16);
+          lege(this.rad[t.reifen][f], t.radS, k * 16);
           if (stufe < 2) continue;
-          lege(this.netze[f === 6 ? 8 : 7], t.festS, k * 16);
-          lege(this.netze[i === 0 || i === 3 ? 9 : 10], t.festS, k * 16);
+          lege(this.fest[f === 6 ? 1 : 0], t.festS, k * 16);
+          lege(this.fest[i === 0 || i === 3 ? 2 : 3], t.festS, k * 16);
         }
         if (stufe === 2) {
           const m = this.klappen[this.typen.indexOf(t)];

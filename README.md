@@ -58,6 +58,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 - Tag-Nacht-Zyklus (24 h = 10 min, abschaltbar, 4 Tageszeiten wählbar): Wolkenhimmel, pink-lila Sonnenuntergang, Sterne, beleuchtete Fenster, Laternen und echte Scheinwerfer bei Nacht (Lichtkegel beleuchtet Straße und Umgebung, Rücklichter, Bremslichter)
 - Autos: parkende Wagen am Straßenrand und fließender Verkehr (Rechtsverkehr, Abbiegen an Kreuzungen, Bremsen vor Hindernissen); angerempelte Autos fahren nach ein paar Sekunden weiter
 - **Tiefgarage unter der Wohnung** (seit 0.94.0): sechs Stellplätze für die eigenen Autos, Einfahrt mit Rolltor, Aufzug zu Straße und Wohnung
+- **Reifen je nach Fahrzeugart** (seit 0.95.0): eigenes Profil und beschriftete Seitenwand für Sportwagen, SUV, Ami-Schlitten, Lkw und Stapler; Geländewagen und Alltagsautos sind schon vorbereitet
 - **Harlan Dustcrown** (seit 0.93.0): altes, langes Ami-Coupé einer erfundenen Marke mit V8, Weißwandreifen, viel Chrom, Vinyldach und echtem Rost. Mit $18.000 das günstigste Auto beim Händler und ab und zu im Verkehr, in mehreren verblichenen Farben. Gemütlich und schwammig: wankt in Kurven, nickt beim Bremsen und schwingt nach; Dreigang-Automatik, keine Launch Control. In der Werkstatt voll umbaubar, der Rost bleibt auch unter neuem Lack
 - **Frencini Astado und Astado GT** (seit 0.92.0): zwei schnelle, straffe Sport-SUV-Coupés der erfundenen Marke Frencini (Stier-Emblem, Schriftzug am Heck), dunkelgrün metallic mit Bronzefelgen und Carbon-Teilen. Beim Händler ($265.000 / $285.000) und ab und zu im Verkehr, dort mit wechselnden Felgen. Ab 100 km/h fährt am Heck ein Spoiler aus, unter 75 km/h wieder ein. **Sieben Felgen** in der Werkstatt: Gabelspeiche, Fünfstern, Turbine, Kreuzspeiche, Klinge, Aero, Vielspeiche. Der Stier in der Nabe bleibt beim Fahren immer aufrecht
 - Sechs eigene Sportwagen (frei erfundene Marken, jedes Modell mit eigener Karosserie und eigenen Erkennungsmerkmalen): Valtora Fiamma (Mittelmotor, S-Kanal in der Haube, runde Doppel-Rückleuchten), Ardenza Saetta (V12-Keil, Y-Leuchten, großer Flügel), Vossberg Sprint RS (Heckmotor, ovale Scheinwerfer, Leuchtband, Schwanenhals-Flügel), Ashcombe Apex R (Track-Hypercar, Tropfen-Kanzel, Glas in den Türen, Carbon-Flügel), Lamarque Orage (Hypercar, Hufeisen-Grill, Mittelgrat auf der Haube, Chrom-C-Linie, zweifarbig, fester Heckflügel), Ardenza Vulcano (Sport-SUV, hohe Front mit Trapez-Grill und Y-Scheinwerfern, abfallendes Dach mit Spoiler, kantige Radlauf-Verkleidungen). Gewölbte Hauben, spiegelnde Scheiben. Leistung, Höchstgeschwindigkeit und Fahrverhalten orientieren sich an echten Fahrzeugklassen; der Modellname erscheint beim Einsteigen
@@ -206,6 +207,10 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Reifen mit Profil (0.95.0)**:
+  - Kein Fahrzeug hat mehr glatte Reifen: Rillen, Blöcke und Schrift auf der Seite, bei jeder Fahrzeugart anders
+  - Sportwagen mit drei Rillen und fast glatten Schultern, SUV mit versetzten Blöcken, Dustcrown mit weißer Schrift und Weißring, Lkw mit breiten Rippen, Stapler und Containerheber mit tiefen, schrägen Stollen
+  - Gleich viele Dreiecke und Zeichenaufrufe wie vorher
 - **Ruckel-Protokoll (0.94.1)**:
   - Menü → Grafik → Ruckel-Protokoll: **Starten**, normal spielen, **Kopieren**. Ist aus, bis man es startet
   - Merkt sich bei jedem Ruckler Ort, Situation, Einstellungen, Dauer und womit das Bild beschäftigt war; solange es läuft, steht oben klein „● Protokoll“
@@ -930,6 +935,7 @@ js/gunshopui.js     Kaufmenü im Waffenladen: Waffenliste, Werte, Kaufen, Muniti
 js/carkit.js        Baukasten für Automodelle (Flächen aus Profiltabellen, Aufsätze, Leuchten)
 js/cars.js          Automodelle (6 Sportwagen in zwei Detailstufen, Leistungs-, Fahrwerks- und Motordaten)
 js/ocm.js           Lader für die gepackten Automodelle (modelle/*.ocm)
+js/reifen.js        Reifen für alle Fahrzeuge: sieben Arten mit eigenem Profil und eigener Seitenwand
 js/harlan.js        Harlan Dustcrown: Modell, Rost-Shader für Lack und Chrom, Fahrwerte
 js/frencini.js      Frencini Astado und Astado GT: Modelldatei laden, Material, sieben Felgen, Nabenkappe, Bremssattel, Heckspoiler
 modelle/frencini.ocm  Karosserien und Räder der beiden Frencini (gepackt, erzeugt mit tools/auto/export.py und packen.py)

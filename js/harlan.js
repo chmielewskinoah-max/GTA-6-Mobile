@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ladeModelle, teilAus } from './ocm.js';
+import { mitReifen, ohneReifen, reifenRing } from './reifen.js';
 
 // Marke Harlan: Dustcrown, ein altes, langes V8-Coupé (tools/auto/dustcrown.py → export_dust.py → packen.py).
 // Der Rost ist kein Bild, sondern entsteht im Shader: Rauschen plus Zonen, an denen Blech zuerst rostet
@@ -179,7 +180,9 @@ export function harlanTypen() {
   if (!D) return [];
   const g = (n, farbe) => rostAttribut(teilAus(D, n, farbe));
   const o = (n, farbe) => teilAus(D, n, farbe);
-  const rad = teilAus(D, 'rad', true, [1 / RAD_B, 1 / RAD_R, 1 / RAD_R]);
+  // Reifen mit Weißring und weißer Schrift aus reifen.js statt des mitgelieferten
+  const GUMMI = new Set([29, 13, 196]);
+  const rad = mitReifen(ohneReifen(teilAus(D, 'rad', true, [1 / RAD_B, 1 / RAD_R, 1 / RAD_R]), ([r], q) => GUMMI.has(r) && q > 0.55), reifenRing('ami', { felge: 0.615 }));
   const wheels = [];
   for (const s of [1, -1]) for (const z of [ZF, ZR]) wheels.push({ x: s * 0.855, z, r: RAD_R, w: RAD_B, front: z > 0 });
   return [{

@@ -1393,16 +1393,27 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - Ruckler: ein Bild > 120 ms oder 0,5 s unter 65 % der Ziel-Bildrate. „Spielcode“ ist die Zeit im eigenen Bild; der Rest bis zum längsten Bild ist Warten auf Grafikchip, Browser oder Nachladen außerhalb
 - Abschnitte über `protokoll.marke(name)` in `frame()`
 
+## 0.95.0: Reifen mit Profil (`js/reifen.js`)
+
+- Sieben Arten in `REIFEN`: `sport`, `suv`, `gelaende`, `ami`, `alltag`, `lkw`, `bau`. Im Einsatz: Sport (fünf Sportwagen, Astado), SUV (Vulcano, Astado GT), Ami (Dustcrown), Lkw, Bau (Stapler, Containerheber). `gelaende` (mit echten Stollen an der Schulter) und `alltag` warten auf passende Autos. Reifenmarke „Kelvaro“ ist erfunden (Websuche: keine gefunden)
+- Aufbau: Laufflächen (128 × 256, ein Profilstück) und Seitenwände (1024 × 64, halber Umfang) werden beim Start auf eine Leinwand gemalt (rund 20 ms) und liegen in zwei Texturstapeln. Rot = Höhe, Grün = Helligkeit, Blau = weiße Farbe. `reifenStoff(material)` macht daraus Relief und Farbe, nur wo die Ecke `aReifen` (rundherum, quer, ± Bildnummer) trägt; fehlt das Attribut, ist der Wert 0 und nichts passiert
+- `reifenRing(art, { r, w, felge })` baut die Form, `mitReifen(rad, ring)` setzt sie an ein Rad. Aus den Modelldateien (`frencini.ocm`, `dustcrown.ocm`) nimmt `ohneReifen` den mitgelieferten Reifen anhand der Farbe heraus
+- Neues Auto: im Typ `wheel.reifen` (cars.js) bzw. `reifen` (Modelldatei) setzen, sonst gilt `sport`. Maschinen: letzter Wert von `Bau.rad(…)`
+- `Material.clone()` übernimmt den Zusatz nicht: nach dem Klonen erneut `reifenStoff` aufrufen (siehe `carthumbs.js`)
+- Gemessen (18 nahe Autos): 1.052.000 statt 1.055.000 Dreiecke, 198 Zeichenaufrufe wie vorher
+- Räder in der Ferne sind weiter glatt; dort sitzt die Scheibe jetzt lückenlos im Reifen
+
 ## Sportwagen: fünf Entwürfe (noch nicht im Spiel)
 
 - `tools/auto/sportentwurf.py <ausgabe> <1-5>`: 1 Keil, 2 Gran Turismo, 3 Hypercar, 4 Retro, 5 Rennstrecke. Grobe Formstudien, ein Entwurf wird nach Wahl des Nutzers ausgearbeitet (Detailgrad wie Frencini Astado / Harlan Dustcrown)
 
-## Orvanti Zaffiro: Hypercar, Form vom Nutzer bestätigt, Einbau ERST nach Startsignal
+## Nerevo Abisso (Arbeitstitel Orvanti Zaffiro): Hypercar, Form, Marke und Logo vom Nutzer bestätigt, Einbau ERST nach Startsignal
 
-- **Der Nutzer hat Nr. 2 (Manta) in die engere Wahl genommen** und wollte 3 weitere Logos und 3 weitere Namen dazu: Logo A „Klinge“ (kantig, Bronze), B „Medaillon“ (Silber auf blauer Plakette, Bronzering), C „Im Flug“ (schräg, Schweif geschwungen); Namen Nerevo, Azzurano, Ondaro (Websuche: keine gleichnamige Automarke gefunden). Frei kombinierbar, Modellnamen Abisso/Corrente/Tifone/Salina bleiben. Zeichnungen `tools/auto/logos/manta.js`, Karten `mkarten.js`. Wahl steht noch aus
-- **Neue Marke in Auswahl (5 Entwürfe, noch keiner gewählt):** 1 Varghen/Wolf (Sköll, Hati, Garm, Ylva), 2 Marvento/Manta (Abisso, Corrente, Tifone, Salina), 3 Noctara/Sonnenfinsternis (Umbra, Halo, Nadir, Vesper), 4 Valmorin/Schwingen (Tempête, Sillage, Foudre, Minuit), 5 Raiken/Samurai (Kaminari, Tsubame, Arashi, Oboro). Erster Name = dieses Auto, dann Roadster, Rennversion, Gran Turismo. Per Websuche keine gleichnamige Automarke gefunden; „Razzanti“ verworfen (zu nah an einem echten Hersteller). Zeichnungen in `tools/auto/logos/`: `logos.js` (Embleme als Platten), `worte.py` → `worte.json` (Schriftzüge als Umrisse), `karten.js` (Vorschaubilder; Autobilder und freie Schriften liegen nicht im Projekt). Nach der Wahl das Emblem wie `falke` in `marke.py` als echte Platten bauen (Haube, Lenkrad, Nabenkappen) und den Schriftzug am Heck, Bremssattel tauschen; dünne Schriften dafür kräftiger machen
+- **Entschieden: Marke Nerevo mit dem ersten Manta** (blaugrün, von oben, Bronze-Rücken). In 3D als `manta()` und Schriftzug `nerevo()` in `marke.py`: Haube, Lenkrad, Radkappen, Heck, Bremssattel. Modellname Abisso ist mein Vorschlag, dem Nutzer so genannt. Reifen in den Bildern: `tools/auto/reifen/sport-*.png`, aus `js/reifen.js` exportiert
+- **Der Nutzer hat Nr. 2 (Manta) in die engere Wahl genommen** und wollte 3 weitere Logos und 3 weitere Namen dazu: Logo A „Klinge“ (kantig, Bronze), B „Medaillon“ (Silber auf blauer Plakette, Bronzering), C „Im Flug“ (schräg, Schweif geschwungen); Namen Nerevo, Azzurano, Ondaro (Websuche: keine gleichnamige Automarke gefunden). Frei kombinierbar, Modellnamen Abisso/Corrente/Tifone/Salina bleiben. Zeichnungen `tools/auto/logos/manta.js`, Karten `mkarten.js`.
+- **Neue Marke in Auswahl (5 Entwürfe, erledigt):** 1 Varghen/Wolf (Sköll, Hati, Garm, Ylva), 2 Marvento/Manta (Abisso, Corrente, Tifone, Salina), 3 Noctara/Sonnenfinsternis (Umbra, Halo, Nadir, Vesper), 4 Valmorin/Schwingen (Tempête, Sillage, Foudre, Minuit), 5 Raiken/Samurai (Kaminari, Tsubame, Arashi, Oboro). Erster Name = dieses Auto, dann Roadster, Rennversion, Gran Turismo. Per Websuche keine gleichnamige Automarke gefunden; „Razzanti“ verworfen (zu nah an einem echten Hersteller). Zeichnungen in `tools/auto/logos/`: `logos.js` (Embleme als Platten), `worte.py` → `worte.json` (Schriftzüge als Umrisse), `karten.js` (Vorschaubilder; Autobilder und freie Schriften liegen nicht im Projekt). Nach der Wahl das Emblem wie `falke` in `marke.py` als echte Platten bauen (Haube, Lenkrad, Nabenkappen) und den Schriftzug am Heck, Bremssattel tauschen; dünne Schriften dafür kräftiger machen
 
-- Ausarbeitung von Entwurf 3. Marke auf Wunsch gewechselt (war Frencini): **Orvanti**, Emblem = Falke im Sturzflug, eigene kantige Buchstaben. Entwürfe 1 und 2 bleiben für später vorgemerkt
+- Ausarbeitung von Entwurf 3. Marke auf Wunsch gewechselt (war Frencini): zuerst **Orvanti** mit Falke, jetzt **Nerevo** mit Manta. Entwürfe 1 und 2 bleiben für später vorgemerkt
 - Wünsche des Nutzers umgesetzt: Schlitz hinter dem Vorderrad (und der gleiche an der Heckecke) weg, Lufteinlass in der Haube weg, Flügel tiefer und flacher angestellt, neue Felgen
 - Dritte Fassung: Kotflügel decken die Räder rundum ab (vorher lag das Blech vorn oben bis zu 13 cm zu weit innen; `ueber_rad` zieht es nach außen, mindestens 10 mm Überstand), blaues Nasenband nur noch etwa halb so hoch, Schlund dafür höher und in zwei Etagen, neue Felge 7, alle Spoiler neu als echte Körper
 - Vierte Fassung (nach Zeichnung des Nutzers): Querspoiler gerade statt gebogen und tiefer, Finne ragt darüber hinaus, Lichtband waagerecht und senkrecht = leuchtendes Kreuz; großer Lufteinlass vor dem Hinterrad endgültig entfernt (Seite glatt)
@@ -1411,7 +1422,7 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - `tools/auto/heckfluegel.py`: Ein lackierter Rücken läuft von der Dachhutze nach hinten, wird breit und geht in das Blatt über (4 bis 6 cm dick, unten Carbon, Lichtband in der Abrisskante)
   - 1 Kreuz (Standard, gerades Blatt von Kotflügel zu Kotflügel, Finne darüber hinaus), 2 Schwinge auf zwei Stützen, 3 Bürzel (Heckdeckel wächst hoch), 4 Ringflügel (geschlossen, zwei Ebenen)
 - `tools/auto/raeder.py <ausgabe> [samples] [designs]`: Räder mit Bremse, sieben Felgen (1 Kralle, 2 Doppel-Y, 3 Fünfstern, 4 Rennspeiche, 5 Geflecht, 6 Aero-Carbon, 7 Doppel-Y fein = Standard). Umrisse mit `shapely` (per pip in die Blender-Umgebung)
-- `tools/auto/marke.py`: Embleme und Schriftzüge von Frencini und Orvanti (der Astado in `skarn.py` hat noch die eigene Fassung); `kit.studio`: dunkles Fotostudio
+- `tools/auto/marke.py`: Embleme und Schriftzüge von Frencini und Nerevo (der Astado in `skarn.py` hat noch die eigene Fassung); `kit.studio`: dunkles Fotostudio
 - Falle: Die Scheibenwölbung verschiebt Punkte nach x. Sie darf nur auf die Kanzel wirken, sonst wandert der Kotflügel in den Radausschnitt
 - Nach dem Startsignal: Export wie beim Astado (`export.py`, `klein.py`, `packen.py`), Händler, Verkehr, Fahrwerte, Klang, Vorschaubild, Schaden
 

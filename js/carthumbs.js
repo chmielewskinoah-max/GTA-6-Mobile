@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { frenciniStoff, radGruppe } from './frencini.js';
+import { frenciniStoff, radGruppe, radStoff } from './frencini.js';
+import { reifenStoff } from './reifen.js';
 import { altLack, altTeile } from './harlan.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
@@ -82,8 +83,9 @@ export class CarThumbs {
       glass: m.glass.clone(),
       trim: m.trim.clone(),
       lights: m.lights.clone(),
-      wheel: m.wheel.clone(),
+      wheel: reifenStoff(m.wheel.clone()),
       frencini: frenciniStoff(),
+      frenciniRad: radStoff(),
       harlanLack: altLack(),
       harlanTrim: altTeile(),
     };
@@ -111,7 +113,7 @@ export class CarThumbs {
     const e = new THREE.Euler();
     t.wheels.forEach((wh, i) => {
       if (t.felgen) {
-        const r = radGruppe(wh, i, t.serie, this.mats.frencini, 0.4, 0.32);
+        const r = radGruppe(wh, i, t.serie, this.mats.frenciniRad, t.reifen, 0.4, 0.32);
         r.position.set(wh.x, wh.r, wh.z);
         this.car.add(r);
         return;

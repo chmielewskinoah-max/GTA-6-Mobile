@@ -1,4 +1,4 @@
-# Eigenes Fahrzeug "Orvanti Zaffiro" (Marke und Name erfunden): Mittelmotor-Hypercar mit Tropfenkabine, freistehenden hinteren
+# Eigenes Fahrzeug "Nerevo Abisso" (Marke und Name erfunden; Arbeitstitel war Orvanti Zaffiro): Mittelmotor-Hypercar mit Tropfenkabine, freistehenden hinteren
 # Kotflügeln, Dachhutze und Rückenfinne. Nachtblau, Sichtcarbon, bronzene Räder. Aus Entwurf 3 von sportentwurf.py.
 # Aufruf: python zaffiro.py <ausgabeordner> [samples] [ansichten] [größe 0..1]     (Ansichten spoiler1 bis spoiler4 zeigen die Flügel im Vergleich)
 # Umgebung: FELGE=1..7 (raeder.py), FLUEGEL=1..4 (heckfluegel.py)     Achsen: +x vorne, +y links, +z oben, Meter
@@ -6,7 +6,7 @@ import bpy, sys, os
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
-from marke import falke, orvanti, schriftzug
+from marke import manta, nerevo, schriftzug
 import raeder, heckfluegel
 AUS = sys.argv[1]; SAMPLES = int(sys.argv[2]) if len(sys.argv) > 2 else 16
 ANSICHTEN = sys.argv[3].split(',') if len(sys.argv) > 3 else ['vorn', 'seite', 'heck']; MASS = float(sys.argv[4]) if len(sys.argv) > 4 else 1.0
@@ -197,7 +197,7 @@ for s in (1, -1):                    # Splitterwinglets und Canards
             t = i/8; no = T.normale(Vector(p)); w = b*(1-t**2.2); o = Vector((no.x, no.y, 0)).normalized()
             for g, h in ((-0.02,0.003),(w,0.003+w*0.10),(w,-0.003+w*0.10),(-0.02,-0.003)): v = Vector(p)+o*g; E.append((v.x, s*v.y, v.z+h))
         netz('canard', E, [(i*4+j, i*4+(j+1)%4, i*4+4+(j+1)%4, i*4+4+j) for i in range(n-1) for j in range(4)]+[(0,1,2,3),(n*4-4,n*4-3,n*4-2,n*4-1)], CARBON, 30)
-p = Vector(T.oben(2.215, 0.0)); falke(p+T.normale(p)*0.0010, T.normale(p), 0.000230, STOFFE)
+p = Vector(T.oben(2.215, 0.0)); manta(p+T.normale(p)*0.0010, T.normale(p), 0.000215, STOFFE)
 
 # ---------------------------------------------------------------- Flanke
 X = reihe(FR-RV-0.075, HR+RH+0.075, 26)
@@ -253,7 +253,7 @@ for y, z in DR:
     dreh(c, a, [(0.066,R),(0.071,R-.0016),(0.071,R-.0048),(0.066,R-.0065),(0.010,R-.0070)], TITAN, 44, 'titanrohr'); dreh(c, a, [(0.010,R-.0070),(-0.06,R-.0070)], TITANG, 40, 'titanrohr'); dreh(c, a, [(-0.058,R-.0060),(-0.060,0)], SCHWARZ, 32, 'rohrgrund')
 # Schriftzug auf dem Carbonsteg über dem Gitter, Kennzeichen, Regenlicht
 def am_heck(y0, z0, ab): return lambda a, b, h: (T.hinten(-(a+y0), z0+b)[0]-ab-h, -(a+y0), z0+b)
-schriftzug(orvanti(), am_heck(0, 0.646, -0.0012), 0.250, 0.0050, HBRONZE, 'schriftzug', 0.0006, -0.0004)
+schriftzug(nerevo(), am_heck(0, 0.646, -0.0012), 0.250, 0.0050, HBRONZE, 'schriftzug', 0.0006, -0.0004)
 SCHILD = mat('schild', (0.6,0.6,0.58), 0, 0.5); xs = T.hinten(0, 0.285)[0]; kasten(xs-0.078, 0, 0.276, 0.010, 0.31, 0.072, SCHILD, 0.003, (0,0.22,0), 'schild'); kasten(xs-0.070, 0, 0.275, 0.012, 0.326, 0.086, KUNST, 0.004, (0,0.22,0), 'schildhalter')
 # Diffusor: ansteigende Carbonfläche mit sieben Finnen
 xd = T.hinten(0, 0.33)[0]; prof = [(0.92,0.108),(0.60,0.112),(0.35,0.140),(0.15,0.200),(-0.02,0.290),(-0.03,0.305),(0.10,0.330)]; Y = reihe(-0.80, 0.80, 16); k = len(prof)
@@ -303,7 +303,7 @@ for y in (0.36, -0.36):            # Schalensitze
 C = Vector((0.625, 0.36, 0.640)); a = Vector((-1,0,0.36)).normalized(); u = Vector((0,1,0)); v = a.cross(u); v = v if v.z > 0 else -v          # Lenkrad, unten abgeflacht
 kr = [tuple(C+u*(math.cos(t)*0.170)+v*(max(-0.118, math.sin(t)*0.155))) for t in (U*k/48 for k in range(49))]; rohr(kr, 0.0145, ARMA, 'lenkrad', zu=False)
 for w in (0.05, math.pi-0.05, -1.57): rohr([tuple(C-a*0.012), tuple(C+u*math.cos(w)*0.160+v*max(-0.112, math.sin(w)*0.150))], 0.0105, CARBON, 'speichelenkrad')
-dreh(tuple(C-a*0.025), tuple(a), [(0,0.050),(0.030,0.046),(0.038,0.036),(0.038,0)], KLAVIER, 28, 'pralltopf'); falke(C+a*0.0135, a, 0.00013, STOFFE, 0.3)
+dreh(tuple(C-a*0.025), tuple(a), [(0,0.050),(0.030,0.046),(0.038,0.036),(0.038,0)], KLAVIER, 28, 'pralltopf'); manta(C+a*0.0135, a, 0.00013, STOFFE, 0.3)
 kasten(0.60, 0, 1.010, 0.012, 0.18, 0.045, KLAVIER, 0.010)
 
 for x, R, B in ((FR, RV, 0.270), (HR, RH, 0.345)):
@@ -314,6 +314,6 @@ studio(AUS, SAMPLES, ANSICHTEN, {
     'front': ((11.0,0.0,0.95),(0,0,0.56),120,g_(1200,700)), 'hinten': ((-11.0,0.0,1.05),(0,0,0.58),120,g_(1200,700)), 'oben': ((3.4,-4.6,4.8),(0.0,0,0.45),60,g_(1400,850)), 'hintenoben': ((-4.6,-2.6,3.2),(-0.75,0,0.75),62,g_(1400,850)),
     'lampe': ((4.9,-2.6,1.20),(1.95,-0.52,0.50),120,g_(1400,800)), 'ruecklicht': ((-5.0,-2.4,1.20),(-2.05,-0.40,0.66),110,g_(1400,800)), 'rad': ((2.9,-4.6,0.75),(1.42,-0.92,0.38),150,g_(1100,900)), 'radh': ((-2.9,-4.6,0.85),(-1.34,-0.92,0.42),130,g_(1100,900)),
     'fuss': ((0.5,-3.2,1.35),(0.35,-0.70,0.76),190,g_(1400,800)), 'kotfluegel': ((1.0,-3.4,2.0),(1.35,-0.72,0.75),130,g_(1400,800)),
-    'innen': ((0.35,-2.7,1.75),(0.42,0.10,0.55),62,g_(1400,850)), 'flanke': ((-1.6,-5.2,1.25),(-0.55,-0.75,0.62),85,g_(1400,850)), 'auspuff': ((-4.8,-0.9,0.85),(-2.2,0,0.47),105,g_(1300,850)), 'emblem': ((5.2,-0.5,1.5),(2.215,0,0.47),330,g_(1000,800)),
+    'innen': ((0.35,-2.7,1.75),(0.42,0.10,0.55),62,g_(1400,850)), 'flanke': ((-1.6,-5.2,1.25),(-0.55,-0.75,0.62),85,g_(1400,850)), 'auspuff': ((-4.8,-0.9,0.85),(-2.2,0,0.47),105,g_(1300,850)), 'emblem': ((4.15,-0.55,2.25),(2.215,0,0.485),330,g_(1000,800)),
     **{f'spoiler{k}': ((-5.4,-3.9,1.95),(-1.20,-0.05,0.68),72,g_(1300,760)) for k in range(1, 5)}}, 1.0, zeige)
 print('TEILE', len(SZ.collection.objects))

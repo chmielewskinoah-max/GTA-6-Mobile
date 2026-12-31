@@ -5,7 +5,8 @@ import {
   clean, box, rbox, cyl, at, beam, tint, plate, sideExtrude, ellipse, mirrorX,
   tab, Surface, vSamples, zSamples, Parts, surfaceMesh, cap, patchZ, patchV, patchEllipse, stripe,
 } from './carkit.js';
-import { frenciniTypen, frenciniStoff } from './frencini.js';
+import { frenciniTypen, frenciniStoff, radStoff } from './frencini.js';
+import { reifenRing, reifenStoff, mitReifen } from './reifen.js';
 import { harlanTypen, altLack, altTeile } from './harlan.js';
 
 // Sechs eigene Sportwagen. Jedes Modell hat seine eigene Karosserieform (Querschnitte entlang z),
@@ -253,17 +254,11 @@ function buildCar(d, hi) {
  */
 export function wheelGeometry(style, hi) {
   const parts = new Parts();
-  const seg = hi ? 28 : 10;
   const rimR = style.rim ?? 0.74;
-  // Reifen als Drehkörper: Lauffläche, gewölbte Flanken, Wulst an der Felge
-  const prof = hi
-    ? [[rimR - 0.02, -0.46], [0.86, -0.5], [0.96, -0.47], [1, -0.4], [1, 0.4], [0.96, 0.47], [0.86, 0.5], [rimR - 0.02, 0.46]]
-    : [[rimR, -0.5], [1, -0.45], [1, 0.45], [rimR, 0.5]];
-  const tire = new THREE.LatheGeometry(prof.map(([r, x]) => new THREE.Vector2(r, x)), seg);
-  tire.rotateZ(-Math.PI / 2);
-  parts.add('trim:#141416', tire);
-  if (!hi) {
-    for (const s of [1, -1]) parts.add('trim:' + (style.loColor || '#55585e'), at(new THREE.CircleGeometry(rimR, 8), s * 0.46, 0, 0, 0, s * Math.PI / 2, 0));
+  if (!hi) { // Ferne: glatter Reifen als Drehkörper
+    const tire = new THREE.LatheGeometry([[rimR, -0.5], [1, -0.45], [1, 0.45], [rimR, 0.5]].map(([r, x]) => new THREE.Vector2(r, x)), 10);
+    parts.add('trim:#1c1c1e', tire.rotateZ(-Math.PI / 2));
+    for (const s of [1, -1]) parts.add('trim:' + (style.loColor || '#55585e'), at(new THREE.CircleGeometry(rimR + 0.03, 10), s * 0.47, 0, 0, 0, s * Math.PI / 2, 0));
     return mergeGeometries(parts.trim);
   }
   const col = style.color;
@@ -312,7 +307,8 @@ export function wheelGeometry(style, hi) {
       }
     }
   }
-  return mergeGeometries(parts.trim);
+  // Reifen mit Profil und Seitenwand je nach Fahrzeugart (reifen.js)
+  return mitReifen(mergeGeometries(parts.trim), reifenRing(style.reifen || 'sport', { felge: rimR }));
 }
 
 // =====================================================================================
@@ -996,7 +992,7 @@ MODELS.push({
     k.add('trim:' + BLACK, sideExtrude([[-2.585, 1.06], [-2.45, 1.11], [-2.47, 1.13], [-2.585, 1.09]], 1.36));
     k.lamps = { hx: 0.7, hy: 0.85, hz: 2.5, tx: 0.7, ty: 0.96, tz: -2.6 };
   },
-  wheel: { type: 'y', spokes: 5, color: '#2b2d31', lip: '#3b3e44', caliper: '#e0b400', rim: 0.76 },
+  wheel: { type: 'y', spokes: 5, color: '#2b2d31', lip: '#3b3e44', caliper: '#e0b400', rim: 0.76, reifen: 'suv' },
   palette: ['#e39a12', '#e39a12', '#f2c200', BLACK, '#f2f2f0', '#6b6f75', '#3f7f2f'],
   perf: { Pw: 164, aT: 9.5, vmax: 306, brake: 14.5 },
   // V8 vorne, blubbernd (ungleichmäßige Zündfolge)
@@ -1077,11 +1073,12 @@ export function carMaterials() {
     // spiegelt den Himmel (wirkt wie Glas), bleibt aber durchsichtig genug, um Fahrer zu erkennen
     glass: new THREE.MeshStandardMaterial({ color: 0x7d90a0, roughness: 0.05, metalness: 1, transparent: true, opacity: 0.68, depthWrite: false }),
     trim: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.25 }),
-    wheel: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.45 }),
+    wheel: reifenStoff(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.45 })),
     // Scheinwerfer / Rücklichter: unbeleuchtet, Helligkeit steuert der Tag-Nacht-Zyklus
     lights: new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xcccccc }),
     // Frencini: Anbauteile und Räder (Carbon, Klavierlack, Metall – je nach Eckenfarbe)
     frencini: frenciniStoff(),
+    frenciniRad: radStoff(),
     // Harlan: alter Lack und Chrom mit Rost
     harlanLack: altLack(),
     harlanTrim: altTeile(),
