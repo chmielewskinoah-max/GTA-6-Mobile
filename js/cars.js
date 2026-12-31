@@ -36,7 +36,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 // Grundaufbau eines Autos
 // =====================================================================================
 
-function buildCar(d, hi) {
+function buildCar(d, hi, ohneFluegel = false) {
   const parts = new Parts();
   const { L, W } = d;
   const zF = d.axleF;
@@ -113,7 +113,7 @@ function buildCar(d, hi) {
 
   // ----- Kontext für die modellspezifischen Details
   const k = {
-    d, hi, parts, B, G, L, W, zF, zR, arches, vy, vx, topY,
+    d, hi, parts, B, G, L, W, zF, zR, arches, vy, vx, topY, ohneFluegel,
     add: (key, g) => parts.add(key, g),
     bz: (key, o) => patchZ(parts, B, key, o),
     bv: (key, o) => patchV(parts, B, key, o),
@@ -167,6 +167,7 @@ function buildCar(d, hi) {
      * mounts: [{ x, y0, z0, type: 'post' | 'swan' }] (je Seite gespiegelt)
      */
     wing({ z, y, span, chord, t = 0.04, aoa = 0.12, key = 'trim:' + BLACK, plates = true, plateH = 0.16, mounts = [], mountKey }) {
+      if (ohneFluegel) return; // Werkstatt: macht Platz für einen anderen Spoiler (spoiler.js)
       const prof = [[0, 0], [0.12, t * 0.85], [0.45, t], [1, t * 0.25], [1, 0], [0.5, -t * 0.15], [0.12, -t * 0.25]];
       const pts = prof.map(([u, h]) => {
         const lz = chord / 2 - u * chord;
@@ -875,7 +876,7 @@ MODELS.push({
     const wz = -1.98;
     k.wing({ z: wz, y: 1.16, span: 1.96, chord: 0.38, t: 0.045, aoa: 0.1, plateH: 0.2, key: 'trim:' + ORAGE_DARK,
       mounts: [{ x: 0.74, y0: topY(wz + 0.06, 0.74) - 0.02, z0: wz + 0.06, type: 'post', depth: hi ? 0.26 : 0.2 }] });
-    if (hi) k.add('trim:' + CARBON, sideExtrude([[wz - 0.17, 1.14], [wz + 0.19, 1.14], [wz + 0.19, 1.15], [wz - 0.17, 1.15]], 1.9));
+    if (hi && !k.ohneFluegel) k.add('trim:' + CARBON, sideExtrude([[wz - 0.17, 1.14], [wz + 0.19, 1.14], [wz + 0.19, 1.15], [wz - 0.17, 1.15]], 1.9));
     k.lamps = { hx: 0.72, hy: 0.7, hz: 2.05, tx: 0.7, ty: 0.84, tz: -2.32 };
   },
   wheel: { type: 'turbine', spokes: 10, color: '#b8bcc2', lip: '#d5d8dc', caliper: '#1d3fb0' },
@@ -943,7 +944,7 @@ MODELS.push({
       // D-Säule: Fenster endet hinten spitz nach oben
       k.gv('paint', { v0: 0, v1: 0.53, zA: -2.46, zB: (v) => -1.95 + v * 0.5, n: 12, m: 6 });
     }
-    k.add('trim:' + BLACK, sideExtrude([[-1.64, 1.545], [-1.58, 1.56], [-1.9, 1.475], [-1.93, 1.44]], 1.14));
+    if (!k.ohneFluegel) k.add('trim:' + BLACK, sideExtrude([[-1.64, 1.545], [-1.58, 1.56], [-1.9, 1.475], [-1.93, 1.44]], 1.14));
     // --- Haube: erhabene Mitte (Kante über fenderCrease), zwei feine Linien
     // --- Front: schmale Y-Scheinwerfer oben an den Ecken (laufen um die Ecke)
     const hv0 = KB[3] - 0.02;
@@ -992,7 +993,7 @@ MODELS.push({
       if (hi) k.add('trim:#050505', at(box(0.11, 0.045, 0.02), x, 0.46, -2.622));
     }
     k.add('trim:#6b6e74', sideExtrude([[-2.6, 0.32], [-2.25, 0.28], [-2.56, 0.4]], 1.2));
-    k.add('trim:' + BLACK, sideExtrude([[-2.585, 1.06], [-2.45, 1.11], [-2.47, 1.13], [-2.585, 1.09]], 1.36));
+    if (!k.ohneFluegel) k.add('trim:' + BLACK, sideExtrude([[-2.585, 1.06], [-2.45, 1.11], [-2.47, 1.13], [-2.585, 1.09]], 1.36));
     k.lamps = { hx: 0.7, hy: 0.85, hz: 2.5, tx: 0.7, ty: 0.96, tz: -2.6 };
   },
   wheel: { type: 'y', spokes: 5, color: '#2b2d31', lip: '#3b3e44', caliper: '#e0b400', rim: 0.76, reifen: 'suv' },
@@ -1010,7 +1011,7 @@ function buildType(d) {
   const hiB = buildCar(d, true);
   const loB = buildCar(d, false);
   const m = hiB.meta;
-  return {
+  const typ = {
     name: `${d.brand} ${d.model}`,
     brand: d.brand,
     model: d.model,
@@ -1036,6 +1037,10 @@ function buildType(d) {
     wheelHi: wheelGeometry(d.wheel, true),
     wheelStyle: d.wheel, // Serien-Felge (Werkstatt: andere Designs / Farben, carlook.js)
   };
+  // Karosserie ohne den Serienflügel, erst gebaut, wenn jemand einen anderen Spoiler montiert
+  let kahl = null;
+  typ.ohneFluegel = () => (kahl ||= Object.assign(Object.create(typ), { hi: buildCar(d, true, true).geos, dmgInfo: null }));
+  return typ;
 }
 
 /** Einfaches Rad für ferne Autos (für alle Modelle gleich). */

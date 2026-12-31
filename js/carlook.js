@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { imNebel } from './nebellicht.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RIMS, SPOILERS, LOWERING } from './tuning.js';
+import { RIMS, LOWERING } from './tuning.js';
 
 // Sichtbare Werkstatt-Optik eines Autos (Lackart, Zweifarb-Dach, Felgen, Spoiler, Tieferlegung,
 // Scheibentönung, Neon). Gebaut wird sie im eigenen Modell des Schadensmodells (damage.js,
@@ -56,64 +55,6 @@ export function roofMask(t, orig, n) {
     if (y > y0 && z > z0 && z < z1) mask[i] = 1;
   }
   return mask;
-}
-
-// ---------------------------------------------------------------- Spoiler
-
-function colored(geo, hex) {
-  const g = geo.index ? geo.toNonIndexed() : geo;
-  g.deleteAttribute('uv');
-  const c = new THREE.Color(hex);
-  const n = g.attributes.position.count;
-  const col = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  return g;
-}
-
-function boxAt(w, h, d, x, y, z, rx = 0) {
-  const g = new THREE.BoxGeometry(w, h, d);
-  if (rx) g.rotateX(rx);
-  g.translate(x, y, z);
-  return g;
-}
-
-/**
- * Spoiler-Geometrie (Modellkoordinaten). topAt(lz) = Höhe der Karosserie an der Stelle lz.
- * Gibt { paint, trim } zurück: paint in Wagenfarbe (Farbe kommt aus col), trim in Karbon-Schwarz.
- */
-export function spoilerGeometry(t, kind, topAt, color) {
-  if (!kind || !SPOILERS[kind]) return null;
-  const W = t.width;
-  const zr = -t.length / 2;
-  const paint = [];
-  const trim = [];
-  const CARBON = '#1b1c1f';
-  if (kind === 1) {
-    // Abrisskante: flache Lippe auf der Heckkante
-    const z = zr + 0.17;
-    const y = topAt(z);
-    paint.push(boxAt(W * 0.74, 0.04, 0.17, 0, y + 0.03, z, 0.28));
-  } else if (kind === 2) {
-    // Heckflügel auf zwei Stützen
-    const z = zr + 0.3;
-    const y = topAt(z);
-    const h = 0.2;
-    for (const s of [1, -1]) trim.push(boxAt(0.035, h, 0.11, s * W * 0.27, y + h / 2, z + 0.02, -0.12));
-    paint.push(boxAt(W * 0.84, 0.03, 0.3, 0, y + h + 0.01, z, 0.12));
-    for (const s of [1, -1]) paint.push(boxAt(0.02, 0.07, 0.3, s * W * 0.42, y + h + 0.02, z, 0.12));
-  } else {
-    // GT-Flügel: hoch, breit, mit Endplatten
-    const z = zr + 0.24;
-    const y = topAt(z + 0.12);
-    const h = 0.36;
-    for (const s of [1, -1]) trim.push(boxAt(0.03, h, 0.09, s * W * 0.22, y + h / 2, z + 0.1, -0.22));
-    trim.push(boxAt(W * 0.96, 0.034, 0.36, 0, y + h + 0.02, z, 0.16));
-    trim.push(boxAt(W * 0.9, 0.012, 0.06, 0, y + h + 0.09, z - 0.14, 0.5));
-    for (const s of [1, -1]) paint.push(boxAt(0.022, 0.2, 0.42, s * W * 0.48, y + h + 0.02, z - 0.01, 0.1));
-  }
-  const merge = (arr, hex) => (arr.length ? mergeGeometries(arr.map((g) => colored(g, hex))) : null);
-  return { paint: merge(paint, '#' + color.getHexString()), trim: merge(trim, CARBON) };
 }
 
 // ---------------------------------------------------------------- Neon

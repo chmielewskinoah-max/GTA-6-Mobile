@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { lookActive, lookKey, lowerDrop, rimStyle, roofMask, spoilerGeometry, neonGroup } from './carlook.js';
+import { lookActive, lookKey, lowerDrop, rimStyle, roofMask, neonGroup } from './carlook.js';
+import { spoilerGeometry } from './spoiler.js';
 import { sitzVon } from './kennzeichen.js';
 import { wheelGeometry } from './cars.js';
 import { altLack, neuLack, altTeile, rostAttribut, vinylFarbe } from './harlan.js';
@@ -375,7 +376,9 @@ class DamageVisual {
     this.car = c;
     const t = mgr.traffic.types[c.type];
     this.t = t;
-    this.info = analyseType(t.mitSpoiler?.(c.look?.spoiler) || t); // Nerevo: jeder Heckflügel gehört zur Karosserie
+    // Nerevo, Kolbrand: jeder Heckflügel gehört zur Karosserie. Andere mit Serienflügel: der muss für den neuen weichen
+    const form = t.mitSpoiler?.(c.look?.spoiler) || (c.look?.spoiler && t.ohneFluegel?.()) || t;
+    this.info = analyseType(form);
     this.group = new THREE.Group();
     this.group.matrixAutoUpdate = false;
     this.wheelGroup = new THREE.Group();
@@ -465,7 +468,7 @@ class DamageVisual {
     // Spoiler (fährt mit der Karosserie) und Neon (unter dem Auto, ohne Seitenneigung)
     this.extra = [];
     if (look && look.spoiler && !t.mitSpoiler) {
-      const sp = spoilerGeometry(t, look.spoiler, (lz) => mgr.traffic.carTopAt(t, lz), c.color);
+      const sp = spoilerGeometry(form, look.spoiler, c.color);
       if (sp?.paint) this.addExtra(this.group, t.rost ? rostAttribut(sp.paint) : sp.paint, this.paintMat);
       if (sp?.trim) this.addExtra(this.group, sp.trim, mgr.mats.trim);
     }

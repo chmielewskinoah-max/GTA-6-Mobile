@@ -211,6 +211,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Spoiler-Korrektur (0.98.1)**: Beim Nachrüsten eines Spoilers bleibt der Serienflügel nicht mehr zusätzlich am Auto (betraf Saetta, Sprint RS, Apex R, Orage und Vulcano). Alle Spoiler sitzen jetzt auf dem Blech statt teils in der Luft, die Abrisskante folgt der Heckkante. Zurück auf „Serie“ bringt den Serienflügel wieder.
 - **Kennzeichen (0.98.0)**:
   - Alle Autos spawnen mit Kennzeichen, neun Designs, jede Nummer anders. Eigene Autos behalten ihre bisherige Nummer
   - Werkstatt, neuer Bereich „Kennzeichen“: Design wählen, eigenen Text tippen (oder würfeln), sofort am Auto zu sehen
@@ -1018,7 +1019,8 @@ js/airtraffic.js    Linienflugzeug (Landung, Rollen, Start) und Kondensstreifen
 js/dots.js          Ein gemeinsames Objekt für alle beweglichen Lichtpunkte
 js/damage.js        Schadensmodell der Autos: Beulen, lose Teile, Scheiben, Feuer, Explosion; eigenes Modell auch für getunte Autos (Werkstatt-Optik)
 js/tuning.js        Werkstatt-Daten: Leistungs- und Klangteile mit Preisen, Wirkung auf die Fahrphysik, Optik-Auswahl, Sprintzeiten, Reparaturpreis
-js/carlook.js       Werkstatt-Optik am Modell: Zweifarb-Dach, Felgen-Stile, Spoiler, Tieferlegung, Neon
+js/carlook.js       Werkstatt-Optik am Modell: Zweifarb-Dach, Felgen-Stile, Tieferlegung, Neon
+js/spoiler.js       Nachgerüstete Spoiler: tastet das Heck ab und setzt Abrisskante, Heckflügel oder GT-Flügel passend aufs Blech
 js/workshop.js      Werkstätten: Ablauf (Rolltor, Einfahrt, Blende, Halle, Ausfahrt), Kamera außen und um das Auto
 js/shopfronts.js    Werkstätten von außen: Fassaden, Schilder, Rolltor-Bilder, schlichter Raum hinter dem Tor
 js/halls.js         Werkstatt-Hallen: Aufbau in Schritten, Licht, Hebebühne, Umbau-Szene, Untertitel

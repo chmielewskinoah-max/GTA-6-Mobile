@@ -1457,6 +1457,13 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - **Zoom**: `input.zoom` < 1 heißt näher heran, also Abstand malnehmen
 - Testfalle: In den Test-Abläufen (`__step`) läuft `garage.update` nicht mit, und vor `startDrive` muss `traffic.takeOver(c)` stehen, sonst bleibt das Auto in der Halle unsichtbar
 
+## 0.98.1: Doppelte Spoiler
+
+- Gemeldet von einem Kollegen des Nutzers: Zusatzspoiler saß über dem fest eingebauten Serienflügel. `buildCar(d, hi, ohneFluegel)` lässt `k.wing` (und Dach- und Heckkante des Vulcano) weg, `typ.ohneFluegel()` baut diese Karosserie erst beim ersten Umbau; `DamageVisual` nimmt sie, sobald `look.spoiler` > 0
+- Neues Auto mit Serienflügel: Flügel nur über `k.wing` oder mit `if (!k.ohneFluegel)` bauen, oder eigene Formen über `mitSpoiler` (Nerevo, Kolbrand)
+- `js/spoiler.js` tastet das Heck von oben ab (`heck`, einmal je Modell) und setzt Heckkante, Stützen und Flügelhöhe danach. Vorher kam die Höhe aus `carTopAt`, das auch Scheibe und Serienflügel mitzählt
+- Die schmale Dachkante der beiden Astados gehört zur Karosserie und bleibt auch mit Heckflügel dran
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.
