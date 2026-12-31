@@ -1399,6 +1399,8 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 
 ## Orvanti Zaffiro: Hypercar, Form vom Nutzer bestätigt, Einbau ERST nach Startsignal
 
+- **Neue Marke in Auswahl (5 Entwürfe, noch keiner gewählt):** 1 Varghen/Wolf (Sköll, Hati, Garm, Ylva), 2 Marvento/Manta (Abisso, Corrente, Tifone, Salina), 3 Noctara/Sonnenfinsternis (Umbra, Halo, Nadir, Vesper), 4 Valmorin/Schwingen (Tempête, Sillage, Foudre, Minuit), 5 Raiken/Samurai (Kaminari, Tsubame, Arashi, Oboro). Erster Name = dieses Auto, dann Roadster, Rennversion, Gran Turismo. Per Websuche keine gleichnamige Automarke gefunden; „Razzanti“ verworfen (zu nah an einem echten Hersteller). Zeichnungen in `tools/auto/logos/`: `logos.js` (Embleme als Platten), `worte.py` → `worte.json` (Schriftzüge als Umrisse), `karten.js` (Vorschaubilder; Autobilder und freie Schriften liegen nicht im Projekt). Nach der Wahl das Emblem wie `falke` in `marke.py` als echte Platten bauen (Haube, Lenkrad, Nabenkappen) und den Schriftzug am Heck, Bremssattel tauschen; dünne Schriften dafür kräftiger machen
+
 - Ausarbeitung von Entwurf 3. Marke auf Wunsch gewechselt (war Frencini): **Orvanti**, Emblem = Falke im Sturzflug, eigene kantige Buchstaben. Entwürfe 1 und 2 bleiben für später vorgemerkt
 - Wünsche des Nutzers umgesetzt: Schlitz hinter dem Vorderrad (und der gleiche an der Heckecke) weg, Lufteinlass in der Haube weg, Flügel tiefer und flacher angestellt, neue Felgen
 - Dritte Fassung: Kotflügel decken die Räder rundum ab (vorher lag das Blech vorn oben bis zu 13 cm zu weit innen; `ueber_rad` zieht es nach außen, mindestens 10 mm Überstand), blaues Nasenband nur noch etwa halb so hoch, Schlund dafür höher und in zwei Etagen, neue Felge 7, alle Spoiler neu als echte Körper
