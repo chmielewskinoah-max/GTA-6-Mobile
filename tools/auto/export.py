@@ -42,7 +42,7 @@ G = {'__name__': '__main__', '__file__': HIER + '/skarn.py', 'schlicht': schlich
 exec(compile(q, 'skarn.py', 'exec'), G)
 
 SZ = bpy.context.scene
-MITTE = 0.045                                  # Fahrzeugmitte (Blender-x) – im Spiel liegt sie bei z = 0
+MITTE = 0.250 if FORM == 2 else 0.045           # Fahrzeugmitte (Blender-x) – im Spiel liegt sie bei z = 0
 FARBE = {'klavier': (16,13,12), 'carbon': (41,41,51), 'carbonmatt': (41,41,51), 'schwarz': (10,10,10), 'schild': (203,204,198), 'dunkelmetall': (70,70,74),
          'led': (236,244,255), 'strahler': (255,250,240), 'rled': (255,36,26), 'rot': (255,30,24), 'orange': (120,50,10)}
 LICHT = {'led', 'strahler', 'rled', 'rot'}; LACKE = {'lack'}; GLAS = {'glas', 'glasdunkel'}; WEG = {'lampenglas', 'ruecklichtglas'}
@@ -67,14 +67,19 @@ def dazu(gruppe, P, N, m):
     ZAHL[(gruppe, name, m)] = ZAHL.get((gruppe, name, m), 0)+len(P)
     b = bpy.data.materials[m]; f = FARBE.get(m) or tuple(srgb(c) for c in b.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value[:3])
     T.setdefault(gruppe, []).append((P, N, np.tile(np.array(f, np.uint8), (len(P), 1))))
+if FORM == 2:                                  # GT: feineres Ausgangsnetz (Türkanten), Anteile entsprechend kleiner
+    for tab in (FEIN, GROB):
+        for k in tab:
+            if k.startswith(('haut', 'wand')): tab[k] *= 0.68
+    FEIN['haut0'], GROB['haut0'] = 0.110, 0.0090
 def anteil(tab, name, m, sonst): return 1 if name in RUND and tab is not GROB else tab.get(f'{name}|{m}', tab.get(name, sonst))
-teile = [o for o in SZ.collection.objects if o.type == 'MESH']; X = G['lx'](1.47)
+teile = [o for o in SZ.collection.objects if o.type == 'MESH']; X, XH = G['lx'](1.47), G['lx'](-1.47)
 if WAS == 'karosserie':
     for o in teile:
         name = o.name.split('.')[0]; m = o.data.materials[0].name if o.data.materials else None
         if not m or m in WEG: continue
         c = sum((o.matrix_world @ Vector(v) for v in o.bound_box), Vector())/8
-        rad_ = any(abs(c.x-s*X) < 0.45 for s in (1, -1)) and abs(c.y) > 0.70 and c.z < 0.86 and name in {'reifen','felgenrand','felgenring','scheibe','scheibentopf','lochung','scheibenbolzen','nabenkappe','nabenspiegel','sattel','sattelschrift','sattelfenster','kolben','kolbendeckel','belag','speiche','kante','platte','einlage','schraube','emblem','dreh'}
+        rad_ = any(abs(c.x-q) < 0.45 for q in (X, XH)) and abs(c.y) > 0.70 and c.z < 0.86 and name in {'reifen','felgenrand','felgenring','scheibe','scheibentopf','lochung','scheibenbolzen','nabenkappe','nabenspiegel','sattel','sattelschrift','sattelfenster','kolben','kolbendeckel','belag','speiche','kante','platte','einlage','schraube','emblem','dreh'}
         if rad_ or (name == 'rohr' and m == 'stahl'): continue
         art = 'lack' if m in LACKE else 'glas' if m in GLAS else 'licht' if m in LICHT else 'trim'; klappe = name.startswith('heckspoiler')
         for stufe, tab, sonst in (('nah', FEIN, 1), ('fern', GROB, 0)):
@@ -93,12 +98,12 @@ else:
         c = sum((o.matrix_world @ Vector(v) for v in o.bound_box), Vector())/8
         if c.y < 0.70 or abs(c.z-0.41) > 0.45 or name.startswith('haut') or name in ('wand', 'kasten', 'radhaus', 'radhauswand', 'verbreiterung', 'wange', 'lichtleiter', 'rippe', 'rinne'): continue
         for vorn in (True, False):
-            if abs(c.x-(X if vorn else -X)) > 0.43 or (not vorn and name not in FEST): continue
+            if abs(c.x-(X if vorn else XH)) > 0.43 or (not vorn and name not in FEST): continue
             if name == 'rohr' and m != 'stahl' or name == 'dreh' and (m != 'schwarz' or c.y < 0.8): continue
             if name not in RADFEIN and name not in FEST and name not in KAPPE: continue
             a = anteil(RADFEIN, name, m, 1)
             if not a: continue
-            P, N = teil(o, a); P = P-np.array([X if vorn else -X, 0.8915, 0.41])
+            P, N = teil(o, a); P = P-np.array([X if vorn else XH, 0.8915, 0.41])
             if name == 'sattelschrift': w = N.mean(1)[:,1] > 0.5; P, N = P[w], N[w]
             if name == 'lochung' and len(P): m = 'schwarz'
             dazu(('sattelV' if vorn else 'sattelH') if name in FEST else 'kappe' if name in KAPPE else 'rad', P, N, m)

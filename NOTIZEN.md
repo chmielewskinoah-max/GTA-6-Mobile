@@ -1412,6 +1412,14 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - Falle: Die Scheibenwölbung verschiebt Punkte nach x. Sie darf nur auf die Kanzel wirken, sonst wandert der Kotflügel in den Radausschnitt
 - Nach dem Startsignal: Export wie beim Astado (`export.py`, `klein.py`, `packen.py`), Händler, Verkehr, Fahrwerte, Klang, Vorschaubild, Schaden
 
+## Frencini Astado GT: neue, kürzere Form (Entwurf, noch NICHT im Spiel – Einbau ERST nach Freigabe der Bilder)
+- Im Spiel ist weiterhin die alte, lange Form. Neu ist nur `tools/auto/skarn.py` mit `FORM=2` (Schalter `GT`), dazu `export.py` (Achsen vorn/hinten getrennt, `MITTE` 0,25, feineres Netz).
+- Form nach zwei Zeichnungen des Nutzers: Radstand 2,81 m statt 3,10 m, Länge 4,77 m statt 5,19 m, kleines hinteres Dreiecksfenster, Dach fällt nach hinten leicht ab, Heckschräge gerade, Heck unten rund, Auspuff tief mit überstehender Carbonblende und lila-blauem Titan innen, kleiner Einlass im Kotflügel, Kanten in den Türen dezent (1,8 cm tief), kein Tankdeckel.
+- `bau()` / `quer()` rechnen Punkte im fertigen Maß ins Grundmaß zurück; `lx` staucht nur zwischen Vordertür und Hinterrad und im hinteren Überhang, am Hinterrad bleibt es 1:1 (runder Radlauf).
+- Bremse (gilt für beide Astados, weil das Rad ein gemeinsames Teil ist): Scheibe 50 cm, Sattel waagerecht zur Wagenmitte, länger, rot mit heller Schrift.
+- Beim Einbau: `k2.npz` und `r0.npz` neu exportieren, dann `packen.py`; in `js/frencini.js` für den GT `length: 4.77, versatz: 0.205` (Sitz, Tür, Fensterpunkt, Lampen vorn, Spiegel und Scheibenkante um 0,205 nach hinten), `lamps.tz -2.36`, `tips [±0.636, 0.355, -2.35]`, `kabine rr -1.75, re -2.27`. Alles schon einmal im Spiel geprüft (Sitz, Lichter, Klappe, Nachtlicht passen).
+- Dabei Löcher schließen, durch die in der Nahaufnahme Licht scheint: Beim Kleinrechnen verschwinden der Boden des Einlasses (`haut26`) und Teile der Fugen (`haut18`) – beide in `FEIN` deutlich höher setzen. Der Spalt oben im Radkasten ist auch beim alten Modell da.
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

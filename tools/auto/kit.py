@@ -1,5 +1,5 @@
 # Gemeinsame Bausteine für die Fahrzeugmodelle: Kurven, Werkstoffe, Netze, Schnitte in die Außenhaut, Fotobühne.
-import bpy, bmesh, math
+import os, bpy, bmesh, math
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 SZ = bpy.context.scene
@@ -230,7 +230,7 @@ def buehne(AUS, SAMPLES, ANSICHTEN, SICHT):
     nt.links.new(ramp.outputs[0], bg.inputs['Color']); bg.inputs['Strength'].default_value = 0.9
     sun = bpy.data.lights.new('s', 'SUN'); sun.energy = 3.4; sun.angle = 0.06; sun.color = (1.0, 0.93, 0.82)
     so = bpy.data.objects.new('s', sun); SZ.collection.objects.link(so); so.rotation_euler = (math.radians(52), 0, math.radians(38))
-    for pos, en, gr in (((4.5,-3.5,3.2), 90, 3.0), ((-4.5,3.0,2.6), 70, 2.5), ((0, 6, 1.6), 50, 5.0)):
+    for pos, en, gr in (((4.5,-3.5,3.2), 90, 3.0), ((-4.5,3.0,2.6), 70, 2.5), ((0, 6, 1.6), 120, 11.0)):
         l = bpy.data.lights.new('a', 'AREA'); l.energy = en; l.size = gr
         o = bpy.data.objects.new('a', l); SZ.collection.objects.link(o); o.location = pos
         o.rotation_euler = (Vector((0,0,0.7))-Vector(pos)).to_track_quat('-Z','Y').to_euler()
@@ -242,7 +242,7 @@ def buehne(AUS, SAMPLES, ANSICHTEN, SICHT):
     for name in ANSICHTEN:
         pos, ziel, brenn, (bw, bh) = SICHT[name]
         ko.location = pos; ko.rotation_euler = (Vector(ziel)-Vector(pos)).to_track_quat('-Z','Y').to_euler(); cam.lens = brenn
-        SZ.render.resolution_x = bw; SZ.render.resolution_y = bh; SZ.render.filepath = f'{AUS}/auto-{name}.png'
+        SZ.render.resolution_x = bw; SZ.render.resolution_y = bh; SZ.render.resolution_percentage = int(os.environ.get('PROZENT', 100)); SZ.render.filepath = f'{AUS}/auto-{name}.png'
         bpy.ops.render.render(write_still=True); print('BILD', name, flush=True)
     dg = bpy.context.evaluated_depsgraph_get(); tri = 0
     for o in (o for o in auto if o.type != "LIGHT"):
@@ -263,4 +263,4 @@ def studio(AUS, SAMPLES, ANSICHTEN, SICHT, hell=1.0, vorher=None):
     for a in ANSICHTEN:
         if vorher: vorher(a)
         pos, ziel, br, (bw, bh) = SICHT[a]; ko.location = pos; ko.rotation_euler = (Vector(ziel)-Vector(pos)).to_track_quat('-Z','Y').to_euler(); cam.lens = br
-        SZ.render.resolution_x = bw; SZ.render.resolution_y = bh; SZ.render.filepath = f'{AUS}/auto-{a}.png'; bpy.ops.render.render(write_still=True); print('BILD', a, flush=True)
+        SZ.render.resolution_x = bw; SZ.render.resolution_y = bh; SZ.render.resolution_percentage = int(os.environ.get('PROZENT', 100)); SZ.render.filepath = f'{AUS}/auto-{a}.png'; bpy.ops.render.render(write_still=True); print('BILD', a, flush=True)
