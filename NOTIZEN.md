@@ -1443,6 +1443,13 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - `Radsatz({ farbton })`: Serienfarbe der Felge, die sich in der Werkstatt umfärben lässt (sonst Bronze). `felgeVerkehr: 1`: im Verkehr nur die Serienfelge. Fünf Felgen des Nerevo als Nachrüstung (`nerevoFelgen`), in Silber
 - Heckflügel ist ein eigener Knoten: Stufe 1 ohne, 2 lackiert, 3 höher und breiter (`mit()` in `kolbrand.js`)
 
+## Entwurf: US-Kennzeichen (noch nicht im Spiel)
+
+- `tools/auto/kennzeichen.py <ausgabe> <schriftordner> [nummern]` zeichnet neun Schilder (1–3 schwarz, 4–6 dunkelblau, 7–9 gelb) als Farbe, Höhe und Werkstoff. Der Nutzer wollte gelben, dunkelblauen oder schwarzen Grund mit silberner, weißer, gelber oder schwarzer Schrift
+- Staat „Solmara“ ist erfunden und ein Vorschlag, der Nutzer hat ihn noch nicht bestätigt. Keine echten Staaten oder deren Schilder nachbauen
+- Nummer in eigener Prägeschrift (`ZEICHEN`), damit später jede beliebige Nummer geht (Privatfahrzeuge haben schon eine in `garage.js`). Maß 30,5 × 15,2 cm, Verhältnis 2:1
+- Beim Einbau: Der Turmalin hat vorn eine leere Tafel im EU-Format, der Dustcrown hinten eine leere Halterung bei y 0,41
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.
