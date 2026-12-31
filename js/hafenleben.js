@@ -191,7 +191,7 @@ export class HafenLeben extends Ortsleben {
     hb.motor = { x: 0, y: Y + 2, z: hb.z, r: 62, f: 95, q: 1.9, am: 0.3, hz: 12, v: 0, on: () => hb.an };
     hb.onHupe = () => ambience.laut?.('hupe', hb.x, Y + 2, hb.z, 80);
     hb.onKlack = () => ambience.laut?.('scheppern', hb.x - hb.r, Y + hb.u, hb.z, 60, 0.7);
-    this.fahrzeuge = new Hafenfahrzeuge(scene, world.liveSpots.maschinen || []);
+    this.fahrzeuge = new Hafenfahrzeuge(scene, world.liveSpots.maschinen || [], traffic.schilder);
     // Hafenlichter an den Pierköpfen (rot und grün, blinken im Takt) und Leuchtfeuer
     this.koepfe = [[711.2, Y + 3.2, 472.9, 1, 0.12, 0.08, 0], [687.2, Y + 3.2, 328.4, 0.1, 1, 0.3, 0], [667.2, Y + 3.2, 419.2, 0.1, 1, 0.3, 1.5], [667.2, Y + 3.2, 378.8, 1, 0.12, 0.08, 1.5]];
     dots.sources.push((d) => this.lichter(d, feuer));

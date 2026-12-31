@@ -4,6 +4,7 @@ import { viewW, viewH } from './viewport.js';
 import { PRICES, REPAINT_COST, formatMoney, colorName } from './garage.js';
 import { PERF_PARTS } from './tuning.js';
 import { TACHO } from './traffic.js';
+import { maleSchild } from './kennzeichen.js';
 
 // Fahrzeug-Menü (Taste V oder Auto-Knopf oben rechts):
 //   Mein Fahrzeug – Bild, Name, Zustand, Anfordern / Zurückrufen / Einparken / Versicherung / Lackieren
@@ -274,6 +275,7 @@ export class GarageMenu {
     else if (this.tab === 'list') html = this.renderList();
     else html = this.renderDealer();
     this.el.body.innerHTML = html;
+    for (const c of this.el.body.querySelectorAll('.gm-plate')) maleSchild(c, Number(c.dataset.schild), c.dataset.text);
     this.el.body.scrollTop = scroll;
     this.thumbs.flush();
   }
@@ -335,7 +337,7 @@ export class GarageMenu {
     return `<div class="gm-mine">
       <div class="gm-hero">
         <img src="${this.thumb(v.model, color)}" alt="">
-        <div class="gm-plate">${esc(v.config?.plate || '')}</div>
+        <canvas class="gm-plate" width="240" height="120" data-schild="${v.config?.schild || 0}" data-text="${esc(v.config?.plate || '')}"></canvas>
       </div>
       <div class="gm-info">
         <div class="gm-brand">${esc(t.brand)}</div>

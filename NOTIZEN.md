@@ -1443,12 +1443,19 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - `Radsatz({ farbton })`: Serienfarbe der Felge, die sich in der Werkstatt umfärben lässt (sonst Bronze). `felgeVerkehr: 1`: im Verkehr nur die Serienfelge. Fünf Felgen des Nerevo als Nachrüstung (`nerevoFelgen`), in Silber
 - Heckflügel ist ein eigener Knoten: Stufe 1 ohne, 2 lackiert, 3 höher und breiter (`mit()` in `kolbrand.js`)
 
-## Entwurf: US-Kennzeichen (noch nicht im Spiel)
+## 0.98.0: Kennzeichen, geklaute Autos umbauen, Werkstatt-Lack
 
-- `tools/auto/kennzeichen.py <ausgabe> <schriftordner> [nummern]` zeichnet neun Schilder (1–3 schwarz, 4–6 dunkelblau, 7–9 gelb) als Farbe, Höhe und Werkstoff. Der Nutzer wollte gelben, dunkelblauen oder schwarzen Grund mit silberner, weißer, gelber oder schwarzer Schrift
-- Staat „Solmara“ ist erfunden und ein Vorschlag, der Nutzer hat ihn noch nicht bestätigt. Keine echten Staaten oder deren Schilder nachbauen
-- Nummer in eigener Prägeschrift (`ZEICHEN`), damit später jede beliebige Nummer geht (Privatfahrzeuge haben schon eine in `garage.js`). Maß 30,5 × 15,2 cm, Verhältnis 2:1
-- Beim Einbau: Der Turmalin hat vorn eine leere Tafel im EU-Format, der Dustcrown hinten eine leere Halterung bei y 0,41
+- **Entwurf**: `tools/auto/kennzeichen.py <ausgabe> <schriftordner> [nummern]` zeichnet neun Schilder (1–3 schwarz, 4–6 dunkelblau, 7–9 gelb). Staat „Solmara“ ist erfunden, der Nutzer hat alle neun übernommen. Keine echten Staaten oder deren Schilder nachbauen. Nummer in eigener Prägeschrift (`ZEICHEN`), Maß 30,5 × 15,2 cm
+- **Bilder fürs Spiel**: `kennzeichen_spiel.py img <schriftordner>` (braucht scipy) schreibt `schilder.webp` (3 × 3 Schilder ohne Nummer), `schilder-n.png` (Prägung und Abnutzung), `zeichen.png` (8 × 5 Zeichen, Prägung und Abstandsfeld)
+- **`js/kennzeichen.js`**: ein InstancedMesh für alle Schilder (ein Zeichenaufruf). Je Schild 20 Zahlen: Design, Zeichenhöhe, Licht, acht Zeichen, acht Positionen; der Shader setzt die Nummer zusammen. `c.kz = satz(design, text)`. Keine `flat`-Varyings (langsam auf iOS)
+- Schilder kommen in `traffic.cullHi` dazu: Autos bis 60 m, eigene verformte Modelle über `DamageVisual.schilder` (folgt der Delle und dem losen Teil; liegt auf der am weitesten vorstehenden Ecke auf, sonst versinkt es im Blech). Stehende Lkw über `schilder.fest`
+- Sitz je Auto in `SITZ`; neues Auto = dort eintragen. Leere Schilder in den gebauten Modellen nimmt `ohneLeerschild` beim Laden heraus (beim Turmalin wird der vordere Halter nur schwarz, dahinter ist der Grill offen)
+- Nur hinten (wie in vielen US-Staaten), der Dustcrown auch vorn
+- **Eigene Autos**: `config.plate` und `config.schild`. Alte Nummern „OC · ZC 9004“ werden beim Laden zu „ZC 9004“ mit zufälligem Design
+- **Geklaute Autos umbauen**: `garage.tempOf(car)` legt einen Datensatz an `car.temp` an, der wie ein eigenes Fahrzeug aussieht, aber nie gespeichert wird. `carOf(v)` kennt ihn, dadurch laufen alle Käufe darüber. Zurücksetzen über `traffic.resetDamage` (Verkehr despawnt) oder `traffic.vergiss` (parkende Autos ab `SEHR_WEIT` = 230 m, alle 2 s in `garage.update`). Keine Vollkasko, kein höherer Verkaufspreis
+- **Lack**: Reihenfolge Lackart → Farbe war ausdrücklicher Wunsch. Die Auswahl sammelt sich in `sel.patch` (mehrere Teile, ein Preis)
+- **Zoom**: `input.zoom` < 1 heißt näher heran, also Abstand malnehmen
+- Testfalle: In den Test-Abläufen (`__step`) läuft `garage.update` nicht mit, und vor `startDrive` muss `traffic.takeOver(c)` stehen, sonst bleibt das Auto in der Halle unsichtbar
 
 ## Bekannte Probleme
 

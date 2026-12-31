@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { lookActive, lookKey, lowerDrop, rimStyle, roofMask, spoilerGeometry, neonGroup } from './carlook.js';
+import { sitzVon } from './kennzeichen.js';
 import { wheelGeometry } from './cars.js';
 import { altLack, neuLack, altTeile, rostAttribut, vinylFarbe } from './harlan.js';
 import { klappenWinkel } from './frencini.js';
@@ -53,6 +54,7 @@ const _v = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
 const _m = new THREE.Matrix4();
 const _m2 = new THREE.Matrix4();
+const _m3 = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
 const _e = new THREE.Euler();
 const rnd = Math.random;
@@ -480,6 +482,50 @@ class DamageVisual {
     this.syncLights();
     this.burnShown = -1;
     this.syncBurn();
+  }
+
+  /** Kennzeichen: sitzt am nächsten Blech, geht mit dessen Beule, Klappe oder loser Stoßstange mit – und ist mit ihr weg. */
+  schilder(K, licht) {
+    const c = this.car;
+    if (!c.kz || c.dmg?.burn > 0.5) return;
+    const sitze = sitzVon(this.t);
+    this.schildAn ||= sitze.map((m) => this.naechstes(_v.setFromMatrixPosition(m)));
+    sitze.forEach((m, i) => {
+      const { L, v, p, um, s } = this.schildAn[i];
+      if (p && (c.dmg || CLEAN).partState[p] === 2) return;
+      _m2.copy(this.group.matrix);
+      const pv = this.pivots[p];
+      if (pv) {
+        pv.updateMatrix();
+        const kind = pv.children[0]?.position;
+        const h = this.info.hinge[p];
+        _m2.multiply(pv.matrix).multiply(_m3.makeTranslation((kind?.x || 0) - h.x, (kind?.y || 0) - h.y, (kind?.z || 0) - h.z));
+      }
+      // Schild bleibt gerade: es liegt auf der Ecke auf, die am weitesten vorsteht, statt im verbeulten Blech zu versinken
+      let z = L.disp[v * 3 + 2];
+      for (const q of um) z = s * Math.max(s * z, s * L.disp[q * 3 + 2]);
+      _m2.multiply(_m3.makeTranslation(L.disp[v * 3], L.disp[v * 3 + 1], z)).multiply(m);
+      K.setze(_m2, c.kz, licht);
+    });
+  }
+
+  /** Nächste Ecke des Blechs: { L: Lage, v: Ecke, p: Karosserieteil, um: Ecken rund ums Schild, s: Blickrichtung ±1 } */
+  naechstes(o) {
+    let best = null;
+    let d0 = Infinity;
+    for (const kind of ['paint', 'trim']) {
+      const L = this.layers[kind];
+      if (!L) continue;
+      for (let i = 0; i < L.n; i++) {
+        const d = (L.orig[i * 3] - o.x) ** 2 + (L.orig[i * 3 + 1] - o.y) ** 2 + (L.orig[i * 3 + 2] - o.z) ** 2;
+        if (d < d0) { d0 = d; best = { L, v: i, p: L.info.part[i] }; }
+      }
+    }
+    best.s = Math.sign(o.z) || 1;
+    best.um = [];
+    const { orig, n, info } = best.L;
+    for (let i = 0; i < n && best.um.length < 40; i++) if (info.part[i] === best.p && Math.abs(orig[i * 3] - o.x) < 0.3 && Math.abs(orig[i * 3 + 1] - o.y) < 0.2 && Math.abs(orig[i * 3 + 2] - o.z) < 0.14) best.um.push(i);
+    return best;
   }
 
   /** Zusatzteil (Spoiler) in Modellkoordinaten. */

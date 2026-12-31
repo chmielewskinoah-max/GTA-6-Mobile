@@ -722,7 +722,7 @@ export class CarController {
     if (eng.shifted > 0 && eng.cut > 0 && !c.air) c.squatV -= eng.box.nod * (1 + 0.6 * (c.launchK || 0));
     if (!this.demo) {
       this.audio?.update(dt, eng, c.boost || 0);
-      this.exhaust.update(dt, c, eng, c.personal && !auto ? c.pops || 0 : 0, this.audio);
+      this.exhaust.update(dt, c, eng, !auto ? c.pops || 0 : 0, this.audio);
     }
     if (this.demo) this.runDemo(dt);
     this.updateDriveUi(dead, kmh0, c);
@@ -834,7 +834,7 @@ export class CarController {
     const motor = t.motor || MOTOR_DEFAULT;
     this.engine.start(motor, (car.perfT || t.perf).vmax); // (getunte Höchstgeschwindigkeit: Gänge passen sich an)
     this.speedo.classList.toggle('turbo', !!car.turbo);
-    this.audio?.start(motor, { sys: car.personal ? car.sys : 0, turbo: car.turbo });
+    this.audio?.start(motor, { sys: car.sys || 0, turbo: car.turbo });
   }
 
   /** Werkstatt, Probehören: Motor mit dieser Auspuffanlage / Software im Stand hochdrehen. up = tuning.js-Stand. */

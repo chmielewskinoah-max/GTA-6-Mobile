@@ -19,7 +19,7 @@ const GAP_WAIT = 5;         // so lange wartet das Auto am Tor höchstens auf ei
 const APPROACH = 90;        // ab hier (m) wird die Halle im Hintergrund aufgebaut
 // Abbiegen beim Rausfahren: Radius und Abstand der Fahrspur vom Tor (m)
 const TURN = { city: { r: 4.7, a: 6.9 }, airfield: { r: 6, a: 9.4 }, gas: { r: 5.6, a: 8.6 } };
-const ORBIT = { dist: 6.6, min: 3, max: 8.5, pitch: 0.24 };
+const ORBIT = { dist: 6.6, min: 0.9, max: 8.5, pitch: 0.24 }; // min: Abstand zum Auto
 
 const UP = new THREE.Vector3(0, 1, 0);
 const _v = new THREE.Vector3();
@@ -672,7 +672,7 @@ export class Workshops {
       if (!input.lookX && !this.focus) o.yaw += dt * 0.012; // ganz leichte Bewegung
       o.yaw -= input.lookX * 1.0;
       o.pitch = THREE.MathUtils.clamp(o.pitch + input.lookY * 0.8, 0.02, 0.95);
-      if (input.zoom && input.zoom !== 1) o.dist = THREE.MathUtils.clamp(o.dist / input.zoom, ORBIT.min, ORBIT.max);
+      if (input.zoom && input.zoom !== 1) o.dist = Math.min(o.dist * input.zoom, ORBIT.max); // (zoom < 1 = näher heran)
       if (this.focus) {
         // Vorgabe beim Wechsel der Kategorie (z. B. Felgen: von der Seite) – weich anfahren
         const F = this.focus;
@@ -681,8 +681,12 @@ export class Workshops {
         o.pitch += (F.pitch - o.pitch) * k;
         o.dist += (F.dist - o.dist) * k;
         F.t -= dt;
-        if (F.t <= 0 || input.lookX || input.lookY) this.focus = null;
+        if (F.t <= 0 || input.lookX || input.lookY || (input.zoom && input.zoom !== 1)) this.focus = null;
       }
+      // nah heran, aber nicht in das Auto hinein
+      const T = this.traffic.types[this.car.type];
+      const w = o.yaw - this.car.heading;
+      o.dist = Math.max(o.dist, Math.abs(Math.cos(w)) * T.length * 0.5 + Math.abs(Math.sin(w)) * T.width * 0.5 + ORBIT.min);
     }
     C.t += dt * (this.fast ? 2 : 1);
     const pos = _v.set(0, 0, 0);
@@ -726,6 +730,7 @@ export class Workshops {
       front: { yaw: h + this.frontYaw, pitch: 0.26, dist: 6.2 },
       side: { yaw: h + 0.72, pitch: 0.08, dist: 5.1 },
       low: { yaw: h + 0.85, pitch: 0.06, dist: 6 },
+      plate: { yaw: h + Math.PI + 0.12, pitch: 0.05, dist: this.traffic.types[this.car.type].length / 2 + 2 },
       top: { yaw: h + Math.PI + 0.9, pitch: 0.6, dist: 6.6 },
     }[view];
     if (V) this.focus = { ...V, t: 1.6 };

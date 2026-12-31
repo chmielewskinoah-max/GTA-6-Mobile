@@ -1,6 +1,7 @@
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ladeModelle, teilAus } from './ocm.js';
 import { Radsatz, felgenAuswahl } from './raeder.js';
+import { ohneLeerschild } from './kennzeichen.js';
 
 // Marke Nerevo (erfunden, Emblem: Manta von oben). Abisso: Hypercar mit Mittelmotor, am Rechner modelliert
 // (tools/auto/zaffiro.py → export_nerevo.py → packen.py). Sieben Felgen und vier Heckflügel zum Wechseln in der Werkstatt.
@@ -49,7 +50,7 @@ export function nerevoTypen() {
   const ARTEN = { paint: ['lack', false], glass: ['glas', false], trim: ['trim', true], lights: ['licht', true] };
   /** Karosserie mit Heckflügel nr (1 bis 4) */
   const nah = (nr) => Object.fromEntries(Object.entries(ARTEN).map(([k, [n, farbe]]) => {
-    const L = [`nah_${n}`, `fl${nr}_nah_${n}`].filter((q) => D.kopf.teile[q]).map((q) => teil(q, farbe));
+    const L = [`nah_${n}`, `fl${nr}_nah_${n}`].filter((q) => D.kopf.teile[q]).map((q) => (k === 'trim' ? ohneLeerschild(teil(q, farbe)) : teil(q, farbe)));
     return [k, L.length > 1 ? mergeGeometries(L) : L[0]];
   }));
   const typ = {

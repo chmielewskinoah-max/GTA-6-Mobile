@@ -95,8 +95,7 @@ export function hauber(b, { lack = '#1b4f7d', streif = '#e9e2cf', polster = LEDE
   // Stoßstange: hoch, blank, mit Nebellampen und Abschlepphaken
   b.add(schale([{ z: ZF - 0.1, P: rund(2.4, 2.4, 0.34, 0.8, 0.06, 0.06, 4) }, { z: ZF + 0.12, P: rund(2.4, 2.4, 0.34, 0.8, 0.06, 0.06, 4) }, { z: ZF + 0.17, P: rund(2.3, 2.3, 0.39, 0.75, 0.05, 0.05, 4) }]), C, 'chrom');
   b.beide((s) => { b.lampe(0.2, 0.13, s * 0.82, 0.58, ZF + 0.175, 'z+', F.birne, 0.02); b.lampe(0.13, 0.06, s * 1.08, 0.58, ZF + 0.17, 'z+', F.amber, 0.02); b.weich(0.09, 0.15, 0.07, 0.02, s * 0.4, 0.5, ZF + 0.19, F.schwarz, 'matt'); });
-  b.weich(0.5, 0.13, 0.012, 0.004, 0, 0.58, ZF + 0.175, '#f0eee6', 'plastik');
-  for (let i = 0; i < 6 && b.fein; i++) b.kiste(0.045, 0.075, 0.006, -0.17 + i * 0.068, 0.58, ZF + 0.183, '#23418a', 'plastik'); // Kennzeichen
+  b.weich(0.35, 0.19, 0.012, 0.004, 0, 0.58, ZF + 0.175, F.schwarz, 'matt'); // Halter – das Kennzeichen selbst setzt hafenfahrzeuge.js
 
   // Fahrerhaus: Türen, Säulen, geteilte Scheibe, Dach
   const ZR = 2.62; const ZV = 3.92; const B0 = 1.0; const GU = 1.98; const GO = 2.72; const wo = 0.94;
@@ -181,7 +180,7 @@ export function frontlenker(b, { lack = '#eceeec', zier = '#1f6b57', polster = N
   const st = (z, w, y0, y1, r) => ({ z, P: rund(w, w, y0, y1, r, r, 4) });
   b.add(schale([st(ZF - 0.36, 2.46, 0.36, 0.92, 0.06), st(ZF - 0.02, 2.46, 0.36, 0.92, 0.08), st(ZF + 0.12, 2.36, 0.4, 0.9, 0.1), st(ZF + 0.17, 2.1, 0.46, 0.86, 0.12)]), lack, 'lack');
   b.weich(1.3, 0.2, 0.05, 0.03, 0, 0.6, ZF + 0.16, F.schwarz, 'plastik'); for (let i = 0; i < 4 && b.fein; i++) b.kiste(1.24, 0.014, 0.012, 0, 0.54 + i * 0.042, ZF + 0.19, P, 'plastik');
-  b.weich(0.54, 0.13, 0.014, 0.005, 0, 0.78, ZF + 0.176, '#f0eee6', 'plastik'); if (b.fein) for (let i = 0; i < 7; i++) b.kiste(0.045, 0.075, 0.006, -0.2 + i * 0.066, 0.78, ZF + 0.186, '#17191b', 'plastik');
+  b.weich(0.35, 0.19, 0.014, 0.005, 0, 0.78, ZF + 0.176, F.schwarz, 'matt'); // Halter fürs Kennzeichen
   b.weich(2.3, 0.16, 0.3, 0.05, 0, 0.4, ZF + 0.03, P, 'plastik');
   b.beide((s) => { // Scheinwerfer: um die Ecke gezogenes Gehäuse mit zwei Linsen, Tagfahrlicht als Winkel
     const y = 0.8; const v = (u, d = 0) => [s * (1.02 + Math.cos(0.42) * u), ZF + 0.1 - Math.sin(0.42) * u + d];
@@ -256,7 +255,7 @@ function stuetzen(b, z, y1, x = 0.86) {
 function heck(b, z, y = 0.8) {
   b.weich(2.44, 0.12, 0.1, 0.03, 0, 0.5, z + 0.1, F.grau, 'stahl'); b.weich(2.44, 0.2, 0.06, 0.02, 0, y, z, F.dunkel, 'matt');
   b.beide((s) => { b.kiste(0.08, y - 0.5, 0.08, s * 0.6, (y + 0.5) / 2, z + 0.1, F.grau, 'stahl'); for (const [d, c, st] of [[0, F.rot, 'licht'], [0.16, F.amber, 'licht'], [-0.16, F.birne, 'sanft']]) b.lampe(0.13, 0.12, s * (0.94 + d), y, z - 0.035, 'z-', c); for (let i = 0; i < 5; i++) b.kiste(0.1, 0.1, 0.006, s * (0.72 - i * 0.11), y - 0.0, z - 0.033, i % 2 ? '#f0f0ec' : '#c8202a', 'plastik'); });
-  b.weich(0.5, 0.12, 0.012, 0.005, 0, y - 0.2, z - 0.01, '#f0eee6', 'plastik');
+  b.weich(0.35, 0.18, 0.012, 0.005, 0, y - 0.2, z - 0.01, F.schwarz, 'matt');
 }
 
 /** Tankauflieger: polierter Kessel mit Bauchbinde, Laufsteg, Domdeckeln, Leiter und Armaturenkasten */

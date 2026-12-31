@@ -58,6 +58,8 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 - Tag-Nacht-Zyklus (24 h = 10 min, abschaltbar, 4 Tageszeiten wählbar): Wolkenhimmel, pink-lila Sonnenuntergang, Sterne, beleuchtete Fenster, Laternen und echte Scheinwerfer bei Nacht (Lichtkegel beleuchtet Straße und Umgebung, Rücklichter, Bremslichter)
 - Autos: parkende Wagen am Straßenrand und fließender Verkehr (Rechtsverkehr, Abbiegen an Kreuzungen, Bremsen vor Hindernissen); angerempelte Autos fahren nach ein paar Sekunden weiter
 - **Tiefgarage unter der Wohnung** (seit 0.94.0): sechs Stellplätze für die eigenen Autos, Einfahrt mit Rolltor, Aufzug zu Straße und Wohnung
+- **Kennzeichen** (seit 0.98.0): jedes Auto fährt mit eigenem Schild des erfundenen Staats „Solmara“ und eigener Nummer (hinten, der alte Dustcrown auch vorn, die Lkw am Hafen mit Truck-Schild). Neun Designs in Schwarz, Dunkelblau und Gelb; alte Autos tragen öfter alte, rostige Schilder. Nachts leuchtet die Kennzeichenlampe, bei Unfällen verbeult das Blech darunter und mit dem Teil fällt auch das Schild ab. In der Werkstatt gibt es unter „Optik → Kennzeichen“ ein anderes Design ($400) oder eigenen Text bis 8 Zeichen ($1.500)
+- **Geklaute Autos umbauen** (seit 0.98.0): Die Werkstatt baut auch fremde Autos um (Leistung, Klang, Schutz, Optik, Kennzeichen). Das Auto wird dadurch nicht deins, kommt nicht in die Garage und verschwindet samt Umbau, sobald du weit weg bist oder neu lädst
 - **Kolbrand Turmalin** (seit 0.97.0): Mittelmotor-Coupé der erfundenen Marke Kolbrand (Emblem: geschliffener Stein) mit V10 und Allradantrieb, Netzspeichen-Felgen und Carbonflügel. Für $215.000 beim Händler, dazu im Verkehr und am Straßenrand. In der Werkstatt sechs Felgen und vier Heckvarianten
 - **Nerevo Abisso** (seit 0.96.0): Hypercar der erfundenen Marke Nerevo (Emblem: Manta von oben) mit Mittelmotor-V12, Kreuz-Leuchtband am Heck, Dreirohr-Auspuff und viel Carbon. Beim Händler ($1.650.000) und sehr selten im Verkehr, meist in Nachtblau. Klebt in schnellen Kurven besser als jedes andere Auto. In der Werkstatt **sieben eigene Felgen** (Kralle, Doppel-Y, Fünfstern, Rennspeiche, Geflecht, Aero-Carbon, Doppel-Y fein) und **vier Heckflügel** (Kreuz, Schwinge, Bürzel, Ringflügel)
 - **Reifen je nach Fahrzeugart** (seit 0.95.0): eigenes Profil und eigene Seitenwand für Sportwagen, SUV, Ami-Schlitten, Lkw und Stapler; Geländewagen und Alltagsautos sind schon vorbereitet
@@ -209,6 +211,12 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Kennzeichen (0.98.0)**:
+  - Alle Autos spawnen mit Kennzeichen, neun Designs, jede Nummer anders. Eigene Autos behalten ihre bisherige Nummer
+  - Werkstatt, neuer Bereich „Kennzeichen“: Design wählen, eigenen Text tippen (oder würfeln), sofort am Auto zu sehen
+  - Geklaute Autos lassen sich umbauen, solange man in der Nähe bleibt; kaufen oder einparken kann man sie weiterhin nicht
+  - Lack neu geordnet: erst die Lackart (Glanz, Metallic, Matt, Perleffekt), dann die Farben darin. Alles ist vor dem Kauf zu sehen, auch zusammen (Lackart, Farbe und Dach; Felge und Felgenfarbe)
+  - Zoomen in der Werkstatt war vertauscht: Finger auseinander holt das Auto jetzt heran
 - **Kolbrand Turmalin (0.97.0)**:
   - Neues Coupé beim Händler, im Verkehr und am Straßenrand, mit sechs Felgen und vier Heckvarianten für die Werkstatt
   - Das Modell stammt aus einer FBX-Datei: 72.290 → 33.714 Dreiecke, als GLB 267 KB statt 14,8 MB
@@ -841,6 +849,7 @@ icons/              App-Icons (192/512 px, normal und „maskable“ für Androi
 css/style.css       HUD, Joystick, Buttons, Ladebildschirm
 css/phone.css       Handy, Einblendungen und Fotomodus
 img/                Bilder für den Ladebildschirm (Aufnahmen aus dem Spiel)
+img/schilder*.*, zeichen.png  Kennzeichen: Schilder ohne Nummer, Prägung, Prägeschrift (erzeugt mit tools/auto/kennzeichen_spiel.py)
 js/main.js          Renderer, Licht, Laden in Etappen + Aufwärmen, Game Loop
 js/viewport.js      Bildfläche in der iPad-/iPhone-App: Seite so hoch wie der Bildschirm (Umgehung des iOS-Fehlers mit dem zu kurzen Fenster), Anzeige „Bild · Bildschirm“ im Pause-Menü
 js/pwa.js           Service Worker anmelden, „App installieren“-Knopf (Android/Chrome)
@@ -950,6 +959,7 @@ js/harlan.js        Harlan Dustcrown: Modell, Rost-Shader für Lack und Chrom, F
 js/raeder.js        Räder der Frencini und Nerevo: Werkstoff, Felge mit Reifen, stehende Nabenkappe, Bremssattel, Instanzen
 js/frencini.js      Frencini Astado und Astado GT: Modelldatei laden, Fahrwerte, sieben Felgen, Heckspoiler
 js/kolbrand.js      Kolbrand Turmalin: Teile aus der GLB, Fahrwerte, Felgen, Heckflügel
+js/kennzeichen.js   Kennzeichen: neun Designs, Nummern, Sitz an jedem Auto, ein gemeinsames Mesh für alle Schilder, Bild fürs Menü
 js/glb.js           Lädt Automodelle als GLB (Meshopt) und sortiert sie nach Lack, Scheiben, Anbauteilen, Leuchten
 js/nerevo.js        Nerevo Abisso: Modelldatei laden, Fahrwerte, sieben Felgen, vier Heckflügel
 modelle/frencini.ocm  Karosserien und Räder der beiden Frencini (gepackt, erzeugt mit tools/auto/export.py und packen.py)
@@ -1021,7 +1031,7 @@ js/hallprops.js     Werkstatt-Einrichtung als Bausteine (Werkzeugwand, Reifenreg
 js/mechanic.js      Mechaniker: Aussehen, Laufen, Winken, Arbeiten mit Schlagschrauber
 js/shopvoice.js     Stimmen der Mechaniker: Sätze, Abspielen, passende Auswahl
 audio/shop-*.mp3    Gesprochene Sätze je Werkstatt (mit freier Sprachsynthese „Kokoro“ erzeugt, Apache-2.0)
-js/tuningui.js      Werkstatt-Menü: Reparatur, Leistung mit Werten, Klang mit Probehören, Optik mit Vorschau, Verkaufen, Rausfahren
+js/tuningui.js      Werkstatt-Menü: Reparatur, Leistung mit Werten, Klang mit Probehören, Optik mit Vorschau, Kennzeichen, Verkaufen, Rausfahren
 js/effects.js       Partikel (Rauch, Feuer, Funken, Wasser, Trümmer), Lichtblitze, Trümmerteile
 js/survival.js      Leben, Unfallschaden, Tod, Todesbildschirm, Wiedereinstieg (Stadt, Unfallort, Spawnpunkt), Start am Spawnpunkt
 js/spawnpoint.js    Spawnpunkt: eigener Punkt (auf der Karte gesetzt, gespeichert) oder Skidorf als Standard

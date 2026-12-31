@@ -2,13 +2,15 @@ import { TACHO } from './traffic.js';
 import { formatMoney, colorName } from './garage.js';
 import {
   PERF_PARTS, FINISHES, rimsOf, RIM_COLORS, spoilersOf, LOWERING, TINTS, NEON_COLORS,
-  PAINT_COST, ROOF_COST, RIM_COLOR_COST, NEON_COST,
+  PAINT_COST, ROOF_COST, RIM_COLOR_COST, NEON_COST, PLATE_COST, PLATE_TEXT_COST,
   normUp, perfPrice, tuneFor, turboOf, sprintTimes, repairCost, needsRepair, damageList,
 } from './tuning.js';
+import { MAX_ZEICHEN, SCHILDER, maleSchild, saubereNummer, satz, zufallsNummer } from './kennzeichen.js';
 
 // Werkstatt-Menü (rechts, das Spiel läuft weiter und die Kamera zeigt das Auto):
 // 1. Reparatur (nur wenn beschädigt), 2. Upgrades (eigenes Auto: Leistung / Optik) bzw.
 // Klang mit Probehören, Schutz (Karosserieschutz, Vollkasko), Verkaufen (geklautes Auto), immer „Rausfahren“.
+// Geklaute Autos lassen sich genauso umbauen, aber nur auf Zeit (garage.js tempOf): der Umbau verschwindet mit dem Auto.
 // Auswahl = Vorschau am Auto, „Kaufen“ übernimmt sie.
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -21,7 +23,10 @@ const LOOK_TABS = [
   { key: 'lower', name: 'Fahrwerk', view: 'side' },
   { key: 'tint', name: 'Scheiben', view: 'front' },
   { key: 'neon', name: 'Neon', view: 'low' },
+  { key: 'plate', name: 'Kennzeichen', view: 'plate' },
 ];
+/** Tasten für den eigenen Text (eigene Tastatur: keine Systemtastatur, die auf dem iPad das Bild verschiebt). */
+const TASTEN = ['1234567890', 'QWERTZUIOP', 'ASDFGHJKL-', 'YXCVBNM* '];
 
 export class TuningMenu {
   constructor({ garage, traffic, shop, carCtl, survival }) {
@@ -34,6 +39,7 @@ export class TuningMenu {
     this.tab = 'repair';
     this.look = 'paint';
     this.sel = null;   // Auswahl (Vorschau), wartet auf „Kaufen“
+    this.kz = null;    // Kennzeichen in Arbeit: { schild, text }
     this.msg = null;
     this.el = document.getElementById('shop');
     this.el.innerHTML = `
@@ -59,6 +65,7 @@ export class TuningMenu {
     this.g.moneyListeners.add(() => { if (this.isOpen) this.renderHead(); });
     shop.onArrive = (bay, car) => this.open(bay, car);
     window.addEventListener('resize', () => this.updateShift());
+    window.addEventListener('keydown', (e) => this.taste(e), true);
     shop.onLeave = () => this.close();
     shop.onGreet = (bay, car) => this.greeting(bay, car);
   }
@@ -69,8 +76,13 @@ export class TuningMenu {
     return this.shop.car;
   }
 
+  /** Eigenes Auto – oder das geklaute mit seinen Umbauten auf Zeit. */
   get vehicle() {
-    return this.g.vehicleOfCar(this.car);
+    return this.g.vehicleOfCar(this.car) || this.g.tempOf(this.car);
+  }
+
+  get geklaut() {
+    return !!this.vehicle?.temp;
   }
 
   /** Womit der Mechaniker einen begrüßt (Art des Satzes, shopvoice.js). */
@@ -104,12 +116,18 @@ export class TuningMenu {
     this.sel = null;
     this.msg = null;
     this.look = 'paint';
-    this.tab = needsRepair(car.dmg) ? 'repair' : this.vehicle ? 'perf' : 'sale';
+    this.kz = null;
+    this.tab = needsRepair(car.dmg) ? 'repair' : this.start;
     this.el.classList.remove('hidden');
     document.body.classList.add('shop-menu');
     this.render();
     // Bild so verschieben, dass das Auto mittig im freien Bereich steht
     this.updateShift();
+  }
+
+  /** Erster Bereich: eigenes Auto Leistung, geklautes Verkaufen. */
+  get start() {
+    return this.vehicle && !this.geklaut ? 'perf' : 'sale';
   }
 
   close() {
@@ -144,15 +162,16 @@ export class TuningMenu {
   renderHead() {
     const t = this.traffic.types[this.car.type];
     this.q('.sh-title small').textContent = this.bay?.name || 'Werkstatt';
-    this.q('.sh-title b').textContent = this.vehicle ? t.name : `${t.name} · geklaut`;
+    this.q('.sh-title b').textContent = this.geklaut ? `${t.name} · geklaut` : t.name;
     this.q('.sh-wallet b').textContent = formatMoney(this.g.money);
   }
 
   renderTabs() {
     const tabs = [];
     if (needsRepair(this.car.dmg) || this.tab === 'repair') tabs.push(['repair', 'Reparatur']);
+    if (this.geklaut) tabs.push(['sale', 'Verkaufen']);
     if (this.vehicle) tabs.push(['perf', 'Leistung'], ['sound', 'Klang'], ['guard', 'Schutz'], ['look', 'Optik']);
-    else tabs.push(['sale', 'Verkaufen']);
+    this.q('.sh-tabs').classList.toggle('viele', tabs.length > 5);
     this.q('.sh-tabs').innerHTML = tabs.map(([k, n]) => `<button data-tab="${k}" class="${k === this.tab ? 'on' : ''}">${n}</button>`).join('');
   }
 
@@ -163,7 +182,7 @@ export class TuningMenu {
     else if (this.tab === 'perf') body.innerHTML = this.perfHtml();
     else if (this.tab === 'sound') body.innerHTML = this.soundHtml();
     else if (this.tab === 'guard') body.innerHTML = this.guardHtml();
-    else if (this.tab === 'look') body.innerHTML = this.lookHtml();
+    else if (this.tab === 'look') { body.innerHTML = this.lookHtml(); if (this.look === 'plate') this.maleSchilder(); }
     else body.innerHTML = this.saleHtml();
     body.scrollTop = st;
   }
@@ -207,7 +226,7 @@ export class TuningMenu {
       </div>
       <div class="sh-row2">
         <button class="sh-btn primary" data-act="repair" ${cost > this.g.money ? 'disabled' : ''}>Reparieren · ${formatMoney(cost)}</button>
-        <button class="sh-btn" data-act="next">${this.vehicle ? 'Ohne Reparatur weiter' : 'Weiter'}</button>
+        <button class="sh-btn" data-act="next">${this.geklaut ? 'Weiter' : 'Ohne Reparatur weiter'}</button>
       </div>
       ${cost > this.g.money ? `<div class="sh-note">Dir fehlen ${formatMoney(cost - this.g.money)}.</div>` : ''}`;
   }
@@ -223,14 +242,14 @@ export class TuningMenu {
       this.traffic.damage.repair(c);
       c.dmg = null;
       const v = this.vehicle;
-      if (v) {
+      if (v && !v.temp) {
         v.damage = null;
         v.health = 100;
         this.g.refreshCar(v);
         this.g.save();
       }
       this.setMsg(`✓ Repariert für ${formatMoney(cost)}`, true);
-      this.tab = v ? 'perf' : 'sale';
+      this.tab = this.start;
       return { ok: true };
     }, 'repaired');
   }
@@ -243,8 +262,9 @@ export class TuningMenu {
     if (!o || !o.value) btn = `<div class="sh-note">${esc(o?.reason || 'Dieses Auto kauft hier niemand.')}</div>`;
     else if (o.wait > 0) btn = `<button class="sh-btn wide" disabled>Ankäufer beschäftigt · ${o.wait} s</button>`;
     else btn = `<button class="sh-btn primary wide" data-act="sell">Verkaufen · ${formatMoney(o.value)}</button>`;
-    return `<div class="sh-card"><b>Geklautes Auto</b><small>Die Werkstatt kauft es dir ab – je besser der Zustand, desto mehr gibt es.
-      Upgrades gibt es nur für eigene Fahrzeuge.</small></div>${btn}`;
+    return `<div class="sh-card"><b>Geklautes Auto</b><small>Die Werkstatt kauft es dir ab – je besser der Zustand, desto mehr gibt es.</small></div>${btn}
+      <div class="sh-card oder"><b>Oder umbauen</b><small>Leistung, Klang, Schutz, Optik und Kennzeichen gehen auch hier. Das Auto wird aber nicht deins:
+      Fährst du weit weg oder lädst neu, ist es samt Umbau verschwunden. In die Garage kann es nicht.</small></div>`;
   }
 
   doSell() {
@@ -343,7 +363,7 @@ export class TuningMenu {
         <div class="sh-info">${pick
           ? 'Einmal zahlen, gilt dauerhaft für dieses Auto: Jeder Ersatz nach einem Totalschaden ist kostenlos'
           : `Ein Totalschaden kostet dich jedes Mal ${fee}`}</div>`;
-    return `<div class="sh-part">${head}${kasko}</div>
+    return `${v.temp ? '' : `<div class="sh-part">${head}${kasko}</div>`}
       ${PERF_PARTS.filter((P) => P.tab === 'guard').map((P) => this.partHtml(P, normUp(v.up), list)).join('')}`;
   }
 
@@ -390,22 +410,27 @@ export class TuningMenu {
     const have = normUp(v.up);
     const opt = (part, value, label, price, extra = '') => {
       const isHave = (part === 'color' ? v.color : have[part]) === value;
-      const isPick = this.sel?.kind === 'look' && this.sel.part === part && this.sel.value === value;
+      const isPick = this.picked(part) === value;
       return `<button class="sh-opt${isHave ? ' have' : ''}${isPick ? ' pick' : ''}" data-part="${part}" data-val="${value === null ? '' : esc(value)}">
         ${extra}<b>${esc(label)}</b><small>${isHave ? '✓' : price ? formatMoney(price) : 'kostenlos'}</small></button>`;
     };
     const swatch = (part, hex, label, price) => {
       const isHave = (part === 'color' ? v.color : have[part]) === hex;
-      const isPick = this.sel?.kind === 'look' && this.sel.part === part && this.sel.value === hex;
+      const isPick = this.picked(part) === hex;
       return `<button class="sh-sw${isHave ? ' have' : ''}${isPick ? ' pick' : ''}" data-part="${part}" data-val="${hex || ''}" title="${esc(label)}" aria-label="${esc(label)}"
         style="--c:${hex || 'transparent'}">${hex ? '' : '<span>Aus</span>'}</button>`;
     };
     const L = this.look;
     if (L === 'paint') {
-      html += `<div class="sh-sub">Farbe <small>${formatMoney(PAINT_COST)}</small></div>
-        <div class="sh-sws">${this.g.colorsFor(v.model).map((c) => swatch('color', c, colorName(c), PAINT_COST)).join('')}</div>
-        <div class="sh-sub">Lackart</div>
-        <div class="sh-opts">${FINISHES.map((f) => opt('finish', f.key, f.name, f.price)).join('')}</div>
+      // erst die Lackart, dann die Farben in dieser Lackart (beides nur Vorschau, bis gekauft wird)
+      const f = FINISHES.find((x) => x.key === (this.picked('finish') || have.finish));
+      const farben = this.g.colorsFor(v.model);
+      if (!farben.includes(v.color)) farben.unshift(v.color);
+      html += `<div class="sh-sub">1. Lackart</div>
+        <div class="sh-opts lack">${FINISHES.map((x) => opt('finish', x.key, x.name, x.price, `<i class="sh-lack ${x.key}" style="--c:${this.picked('color') || v.color}"></i>`)).join('')}</div>
+        <div class="sh-sub">2. Farbe in ${esc(f.name)} <small>${formatMoney(PAINT_COST)}</small></div>
+        <div class="sh-sws ${f.key}">${farben.map((c) => swatch('color', c, colorName(c), PAINT_COST)).join('')}</div>
+        ${this.sel?.kind === 'look' ? `<div class="sh-info">Vorschau: ${esc(this.sel.label)}</div>` : ''}
         <div class="sh-sub">Dach in Zweitfarbe <small>${formatMoney(ROOF_COST)}</small></div>
         <div class="sh-sws">${swatch('roof', null, 'Aus', 0)}${['#151618', '#f2f2f0', '#a9adb2', '#c1121f', '#1e4fb8', '#f5c400', '#ff7a00'].map((c) => swatch('roof', c, colorName(c), ROOF_COST)).join('')}</div>`;
     } else if (L === 'rims') {
@@ -419,6 +444,8 @@ export class TuningMenu {
       html += `<div class="sh-sub">Tieferlegung</div><div class="sh-opts">${LOWERING.map((s, i) => opt('lower', i, s.name, s.price)).join('')}</div>`;
     } else if (L === 'tint') {
       html += `<div class="sh-sub">Getönte Scheiben</div><div class="sh-opts">${TINTS.map((s, i) => opt('tint', i, s.name, s.price)).join('')}</div>`;
+    } else if (L === 'plate') {
+      html += this.plateHtml();
     } else if (L === 'neon') {
       html += `<div class="sh-sub">Unterbodenbeleuchtung <small>${formatMoney(NEON_COST)} · leuchtet nachts</small></div>
         <div class="sh-sws">${swatch('neon', null, 'Aus', 0)}${NEON_COLORS.map((c) => swatch('neon', c.hex, c.name, NEON_COST)).join('')}</div>`;
@@ -426,33 +453,44 @@ export class TuningMenu {
     return html;
   }
 
-  /** Upgrades mit der aktuellen Auswahl (für die Vorschau). */
-  previewUp() {
-    const up = normUp(this.vehicle?.up);
-    const s = this.sel;
-    if (s && s.kind === 'look' && s.part !== 'color') up[s.part] = s.value;
-    return up;
+  /** Ausgewählter Wert eines Optik-Teils (undefined = nichts gewählt). */
+  picked(part) {
+    return this.sel?.kind === 'look' ? this.sel.patch[part] : undefined;
   }
 
+  /** Preis und Name eines Optik-Teils: [Preis, Name] */
+  lookPrice(part, value) {
+    const t = this.traffic.types[this.car.type];
+    switch (part) {
+      case 'color': return [PAINT_COST, `Lack ${colorName(value)}`];
+      case 'finish': { const f = FINISHES.find((x) => x.key === value); return [f.price, f.name]; }
+      case 'roof': return value ? [ROOF_COST, `Dach ${colorName(value)}`] : [0, 'Dach in Wagenfarbe'];
+      case 'rims': { const R = rimsOf(t)[value]; return [R.price, `Felgen ${R.name}`]; }
+      case 'rimColor': return value ? [RIM_COLOR_COST, `Felgenfarbe ${RIM_COLORS.find((c) => c.hex === value)?.name || ''}`] : [0, 'Felgen in Serienfarbe'];
+      case 'spoiler': { const S = spoilersOf(t)[value]; return [S.price, value ? S.name : 'Serien-Heck']; }
+      case 'lower': return [LOWERING[value].price, value ? `Tieferlegung ${LOWERING[value].name}` : 'Serien-Fahrwerk'];
+      case 'tint': return [TINTS[value].price, value ? `Scheiben ${TINTS[value].name}` : 'Klare Scheiben'];
+      case 'neon': return value ? [NEON_COST, `Neon ${NEON_COLORS.find((c) => c.hex === value)?.name || ''}`] : [0, 'Neon aus'];
+      default: return [0, ''];
+    }
+  }
+
+  /**
+   * Optik-Teil antippen: kommt zur Auswahl dazu (Lackart + Farbe + Dach bzw. Felge + Felgenfarbe lassen sich
+   * zusammen ansehen und kaufen). Was schon am Auto ist, fliegt aus der Auswahl.
+   */
   pickLook(part, raw) {
     const v = this.vehicle;
-    const have = normUp(v.up);
+    const have = { ...normUp(v.up), color: v.color };
     let value = raw === '' ? null : raw;
     if (['rims', 'spoiler', 'lower', 'tint'].includes(part)) value = Number(raw);
-    const cur = part === 'color' ? v.color : have[part];
-    if (value === cur) { this.cancelPreview(); this.sel = null; this.render(); return; }
-    let price = 0;
-    let label = '';
-    if (part === 'color') { price = PAINT_COST; label = `Lack ${colorName(value)}`; }
-    else if (part === 'finish') { const f = FINISHES.find((x) => x.key === value); price = f.price; label = `Lackart ${f.name}`; }
-    else if (part === 'roof') { price = value ? ROOF_COST : 0; label = value ? `Dach ${colorName(value)}` : 'Dach in Wagenfarbe'; }
-    else if (part === 'rims') { const R = rimsOf(this.traffic.types[this.car.type])[value]; price = R.price; label = `Felgen ${R.name}`; }
-    else if (part === 'rimColor') { price = value ? RIM_COLOR_COST : 0; label = value ? `Felgen ${RIM_COLORS.find((c) => c.hex === value)?.name || ''}` : 'Felgen in Serienfarbe'; }
-    else if (part === 'spoiler') { const S = spoilersOf(this.traffic.types[this.car.type])[value]; price = S.price; label = value ? S.name : 'Serien-Heck'; }
-    else if (part === 'lower') { price = LOWERING[value].price; label = value ? `Tieferlegung ${LOWERING[value].name}` : 'Serien-Fahrwerk'; }
-    else if (part === 'tint') { price = TINTS[value].price; label = value ? `Scheiben ${TINTS[value].name}` : 'Klare Scheiben'; }
-    else if (part === 'neon') { price = value ? NEON_COST : 0; label = value ? `Neon ${NEON_COLORS.find((c) => c.hex === value)?.name || ''}` : 'Neon aus'; }
-    this.sel = { kind: 'look', part, value, price, label, verb: price ? 'Kaufen' : 'Übernehmen' };
+    const patch = { ...(this.sel?.kind === 'look' ? this.sel.patch : {}) };
+    if (value === have[part]) delete patch[part];
+    else patch[part] = value;
+    const teile = Object.entries(patch).map(([k, x]) => this.lookPrice(k, x));
+    if (!teile.length) { this.cancelPreview(); this.sel = null; this.render(); return; }
+    const price = teile.reduce((a, [p]) => a + p, 0);
+    this.sel = { kind: 'look', patch, price, label: teile.map(([, n]) => n).join(' + '), verb: price ? 'Kaufen' : 'Übernehmen' };
     this.preview();
     this.broke(price);
     this.render();
@@ -463,14 +501,77 @@ export class TuningMenu {
     const v = this.vehicle;
     const s = this.sel;
     if (!v || !s || s.kind !== 'look') return;
-    const c = this.car;
-    const color = s.part === 'color' ? s.value : v.color;
-    this.traffic.setLook?.(c, this.previewUp(), color);
+    const { color, ...up } = s.patch;
+    this.traffic.setLook?.(this.car, { ...normUp(v.up), ...up }, color || v.color);
   }
 
   cancelPreview() {
     const v = this.vehicle;
-    if (v && this.sel?.kind === 'look') this.g.refreshCar(v);
+    if (v && (this.sel?.kind === 'look' || this.kz)) this.g.refreshCar(v);
+  }
+
+  // ----- Kennzeichen: Design und eigener Text
+
+  /** Stand im Menü (Auswahl oder das, was am Auto ist). */
+  get schild() {
+    const c = this.vehicle.config;
+    return this.kz || { schild: c.schild, text: c.plate };
+  }
+
+  plateHtml() {
+    const K = this.schild;
+    const have = this.vehicle.config;
+    const taste = (z) => `<button data-taste="${z}"${z === ' ' ? ' class="breit"' : ''}>${z === ' ' ? 'Leer' : z === '*' ? '★' : z}</button>`;
+    return `<canvas class="sh-kz gross" width="640" height="320" data-schild-bild="${K.schild}"></canvas>
+      <div class="sh-sub">Eigener Text <small>${formatMoney(PLATE_TEXT_COST)} · bis ${MAX_ZEICHEN} Zeichen</small></div>
+      <div class="sh-tasten">${TASTEN.map((r, i) => `<div>${[...r].map(taste).join('')}${i === 3 ? '<button data-taste="weg" class="breit" aria-label="Zeichen löschen">⌫</button>' : ''}</div>`).join('')}
+        <div><button data-taste="neu">🎲 Zufall</button><button data-taste="leer">Alles löschen</button><button data-taste="alt">Zurücksetzen</button></div></div>
+      <div class="sh-sub">Design <small>${formatMoney(PLATE_COST)}</small></div>
+      <div class="sh-schilder">${SCHILDER.map((s, i) => `<button data-schild="${i}" class="sh-opt${i === have.schild ? ' have' : ''}${this.kz && i === K.schild && i !== have.schild ? ' pick' : ''}">
+        <canvas class="sh-kz" width="240" height="120" data-schild-bild="${i}"></canvas><b>${esc(s.name)}</b><small>${i === have.schild ? '✓' : formatMoney(PLATE_COST)}</small></button>`).join('')}</div>`;
+  }
+
+  maleSchilder() {
+    const { text } = this.schild;
+    for (const c of this.el.querySelectorAll('[data-schild-bild]')) maleSchild(c, Number(c.dataset.schildBild), text);
+  }
+
+  waehleSchild(i) {
+    this.setzeSchild({ ...this.schild, schild: i });
+  }
+
+  /** Taste der eigenen Tastatur. */
+  tippe(z) {
+    const K = this.schild;
+    if (z === 'alt') { this.cancelPreview(); this.kz = null; this.sel = null; this.render(); return; }
+    let text = z === 'leer' ? '' : z === 'neu' ? zufallsNummer(K.schild) : z === 'weg' ? K.text.slice(0, -1) : K.text + z;
+    text = saubereNummer(text);
+    if (text.startsWith(' ')) text = text.slice(1);
+    this.setzeSchild({ ...K, text });
+  }
+
+  /** Echte Tastatur (PC, iPad mit Tastatur): tippt mit, solange das Kennzeichen offen ist. */
+  taste(e) {
+    if (!this.isOpen || this.tab !== 'look' || this.look !== 'plate' || e.ctrlKey || e.metaKey || e.altKey || document.body.classList.contains('shop-work')) return;
+    const z = e.key === 'Backspace' ? 'weg' : e.key.length === 1 ? e.key.toUpperCase() : '';
+    if (!z || (z !== 'weg' && !/[A-Z0-9 *-]/.test(z))) return;
+    e.preventDefault();
+    e.stopPropagation();
+    this.tippe(z);
+  }
+
+  setzeSchild(K) {
+    const have = this.vehicle.config;
+    const text = K.text.trim();
+    this.kz = K;
+    const neu = text !== have.plate;
+    const anders = K.schild !== have.schild;
+    const price = (neu ? PLATE_TEXT_COST : 0) + (anders ? PLATE_COST : 0);
+    this.sel = text && price ? { kind: 'plate', schild: K.schild, text, price, verb: 'Kaufen' } : null;
+    this.car.kz = satz(K.schild, text); // Vorschau am Auto
+    if (!this.sel && text) this.g.refreshCar(this.vehicle);
+    if (price) this.broke(price);
+    this.render();
   }
 
   // ---------- Kaufen ----------
@@ -482,9 +583,11 @@ export class TuningMenu {
     const run = () => {
       const r = s.kind === 'kasko' ? this.g.buyKasko(v)
         : s.kind === 'perf' ? this.g.buyPerf(v, s.part, s.value)
-        : this.g.buyLook(v, s.part === 'color' ? { color: s.value } : { [s.part]: s.value }, s.price, s.label);
+        : s.kind === 'plate' ? this.g.buyPlate(v, s.schild, s.text, s.price)
+        : this.g.buyLook(v, s.patch, s.price, s.label);
       if (r.ok) {
         this.sel = null;
+        this.kz = null;
         if (s.kind === 'perf') this.carCtl.refreshTune?.();
       }
       if (r.ok && s.kind === 'kasko') this.shop.halls.say('insured');
@@ -496,9 +599,10 @@ export class TuningMenu {
     this.carCtl.stopDemo();
     // die Vorschau erst zurücknehmen: der Umbau erscheint mitten in der Szene
     this.cancelPreview();
-    const kind = s.kind === 'perf' ? ({ engine: 'engine', turbo: 'engine', exhaust: 'exhaust', pops: 'software', armor: 'body' }[s.part] || 'wheels')
-      : { color: 'paint', finish: 'paint', roof: 'paint', tint: 'glass', rims: 'wheels', rimColor: 'wheels', lower: 'wheels' }[s.part] || 'body';
-    this.scene(kind, s.part === 'color' || s.part === 'roof' ? s.value : v.color, run, s.part === 'armor' ? 'armor' : s.kind === 'perf' ? 'power' : 'style');
+    const teil = s.part || Object.keys(s.patch || {})[0];
+    const kind = s.kind === 'plate' ? 'body' : s.kind === 'perf' ? ({ engine: 'engine', turbo: 'engine', exhaust: 'exhaust', pops: 'software', armor: 'body' }[s.part] || 'wheels')
+      : { color: 'paint', finish: 'paint', roof: 'paint', tint: 'glass', rims: 'wheels', rimColor: 'wheels', lower: 'wheels' }[teil] || 'body';
+    this.scene(kind, s.patch?.color || s.patch?.roof || v.color, run, s.part === 'armor' ? 'armor' : s.kind === 'perf' ? 'power' : 'style');
   }
 
   /** Zu teuer: der Mechaniker sagt es einmal je Besuch. */
@@ -519,6 +623,7 @@ export class TuningMenu {
         this.cancelPreview();
         this.sel = null;
         this.tab = d.tab;
+        this.kz = null;
         this.carCtl.stopDemo();
         if (d.tab === 'sound') this.shop.look('rear');
         if (d.tab === 'guard') this.shop.look('front');
@@ -531,11 +636,14 @@ export class TuningMenu {
       this.cancelPreview();
       this.sel = null;
       this.look = d.look;
+      this.kz = null;
       this.shop.look(LOOK_TABS.find((l) => l.key === d.look).view);
       this.render();
       return;
     }
     if (d.perf) { this.pickPerf(d.perf, Number(d.lvl)); return; }
+    if (d.schild) { this.waehleSchild(Number(d.schild)); return; }
+    if (d.taste !== undefined) { this.tippe(d.taste); return; }
     if (d.part) { this.pickLook(d.part, d.val); return; }
     switch (d.act) {
       case 'exit':
@@ -549,7 +657,7 @@ export class TuningMenu {
       case 'repair': this.doRepair(); break;
       case 'sell': this.doSell(); break;
       case 'next':
-        this.tab = this.vehicle ? 'perf' : 'sale';
+        this.tab = this.start;
         this.render();
         break;
       default:

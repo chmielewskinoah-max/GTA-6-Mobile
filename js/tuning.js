@@ -80,6 +80,8 @@ export const FINISHES = [
 ];
 export const PAINT_COST = 2500;  // neue Farbe
 export const ROOF_COST = 3500;   // Dach in Zweitfarbe
+export const PLATE_COST = 400;   // anderes Kennzeichen-Design
+export const PLATE_TEXT_COST = 1500; // Wunschtext auf dem Kennzeichen
 
 export const RIMS = [
   { name: 'Serie', price: 0 },

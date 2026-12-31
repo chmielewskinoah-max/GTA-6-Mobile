@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { inTown } from './city/where.js';
 import { normUp, applyTune, perfPrice, PERF_PARTS } from './tuning.js';
+import { SCHILDER, satz, saubereNummer, zufallsDesign, zufallsNummer } from './kennzeichen.js';
 
 // Persönliche Fahrzeuge (Privatfahrzeuge) und Geld.
 //
@@ -52,7 +53,7 @@ export function formatMoney(n) {
 export function colorName(hex) {
   const c = new THREE.Color(hex);
   const hsl = {};
-  c.getHSL(hsl);
+  c.getHSL(hsl, THREE.SRGBColorSpace);
   const { h, s, l } = hsl;
   if (l > 0.88) return 'Weiß';
   if (l < 0.13) return 'Schwarz';
@@ -103,10 +104,14 @@ function uid() {
   return `pv${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
 }
 
-function plate() {
-  const L = 'ABCDEFGHJKLMNPRSTUVWXYZ';
-  const r = (n) => Math.floor(Math.random() * n);
-  return `OC · ${L[r(L.length)]}${L[r(L.length)]} ${100 + r(9900)}`;
+const SEHR_WEIT = 230;          // so weit weg vergisst die Welt ein umgebautes fremdes Auto (m)
+/** Kennzeichen eines eigenen Autos: v.config.plate (Nummer) und v.config.schild (Design, kennzeichen.js). */
+function kennzeichen(v, alt) {
+  const c = (v.config ||= {});
+  if (!SCHILDER[c.schild]) c.schild = zufallsDesign(alt);
+  // Nummern von früher („OC · ZC 9004“) behalten
+  c.plate = saubereNummer(String(c.plate || '').replace(/^OC · /, '')).trim() || zufallsNummer(c.schild);
+  return c;
 }
 
 const _p = new THREE.Vector3();
@@ -158,6 +163,7 @@ export class Garage {
         if (!['garage', 'out', 'destroyed', 'claim'].includes(v.status)) v.status = 'garage';
         if (typeof v.color !== 'string') v.color = '#ffffff';
         v.up = normUp(v.up); // Werkstatt-Upgrades (tuning.js)
+        kennzeichen(v, v.model === 'Harlan Dustcrown');
         v.id ||= uid();
         out.vehicles.push(v);
       }
@@ -284,6 +290,7 @@ export class Garage {
 
   /** Datensatz in traffic.js, der dieses Fahrzeug in der Welt darstellt. */
   carOf(v) {
+    if (v.temp) return v.car;
     const i = this.typeIndex(v.model);
     return i >= 0 ? this.traffic.personal[i] : null;
   }
@@ -425,7 +432,7 @@ export class Garage {
       boughtAt: Date.now(),
       source: where,
       color: hex,
-      config: { color: hex, colorName: colorName(hex), plate: plate() },
+      config: { color: hex, colorName: colorName(hex) },
       status: 'garage',
       pos: null,
       damage: null,
@@ -433,6 +440,7 @@ export class Garage {
       claimUntil: 0,
       up: normUp(null),
     };
+    kennzeichen(v, model === 'Harlan Dustcrown');
     this.data.vehicles.push(v);
     this.data.selected = v.id;
     this.save();
@@ -501,6 +509,35 @@ export class Garage {
   }
 
   /**
+   * Fremdes (geklautes) Auto in der Werkstatt umbauen: ein Eintrag wie bei eigenen Autos, der aber nur am Auto selbst hängt.
+   * Er wird nie gespeichert und verschwindet mit dem Auto (traffic.resetDamage).
+   */
+  tempOf(car) {
+    if (!car || car.personal) return null;
+    if (!car.temp) {
+      const t = this.traffic.types[car.type];
+      const rims = t.felgen ? Math.max(0, t.felgen.findIndex((f) => f.nr === car.felge)) : 0;
+      car.temp = {
+        temp: true, car, model: t.name, name: t.name, color: `#${car.color.getHexString()}`, up: normUp({ rims }), status: 'out',
+        config: { plate: car.kz.text, schild: car.kz.design },
+      };
+    }
+    return car.temp;
+  }
+
+  /** Neues Kennzeichen: Design (Nummer aus SCHILDER) und Text. */
+  buyPlate(v, schild, text, price) {
+    text = saubereNummer(text).trim();
+    if (!v || !SCHILDER[schild] || !text) return { ok: false, msg: 'So ein Kennzeichen gibt es nicht.' };
+    if (price && !this.spend(price)) return { ok: false, msg: `Nicht genug Geld – das Kennzeichen kostet ${formatMoney(price)}.` };
+    v.config = { ...(v.config || {}), schild, plate: text };
+    this.refreshCar(v);
+    this.save();
+    this.changed();
+    return { ok: true, msg: `Neues Kennzeichen: ${text}`, price };
+  }
+
+  /**
    * Leistungs-, Klang- oder Schutzteil einbauen (Stufe 0 bis höchstens 3). Höhere Stufe kostet ihren Preis, eine niedrigere
    * (oder zurück auf Serie) ist kostenlos. Gilt sofort für das Auto in der Welt.
    */
@@ -539,12 +576,13 @@ export class Garage {
   /** Upgrades und Lack auf das Auto in der Welt übertragen (falls es draußen steht). */
   refreshCar(v) {
     const c = this.carOf(v);
-    if (!c || c.pvId !== v.id || !c.parked) return;
+    if (!c || (v.temp ? c.temp !== v : c.pvId !== v.id || !c.parked)) return;
     applyTune(c, this.type(v), v.up);
+    c.kz = satz(v.config.schild, v.config.plate);
     const col = new THREE.Color(v.color);
     if (!c.color.equals(col)) {
       c.color = col;
-      c.baseColor = col;
+      if (!v.temp) c.baseColor = col; // (fremdes Auto: die Serienfarbe kommt zurück, wenn es verschwindet)
       this.traffic.recolor(c);
     }
     this.traffic.setLook?.(c, v.up);
@@ -691,6 +729,7 @@ export class Garage {
     this.traffic.placePersonal(c, spot, v.color);
     v.up = normUp(v.up);
     applyTune(c, this.type(v), v.up); // Upgrades wirken auf das Auto in der Welt
+    c.kz = satz(v.config.schild, v.config.plate);
     this.traffic.setLook(c, v.up);    // und sind zu sehen (Optik)
     v.status = 'out';
     v.pos = { x: spot.x, y: c.y || 0, z: spot.z, heading: spot.heading };
@@ -977,6 +1016,16 @@ export class Garage {
       } else if (v.status === 'claim' && (v.claimUntil || 0) <= Date.now()) {
         this.finishClaim(v);
         dirty = true;
+      }
+    }
+    // umgebaute fremde Autos: weit weg verschwindet der Umbau (Verkehr räumt seine Autos selbst weg)
+    this.fernT = (this.fernT || 0) - dt;
+    if (this.fernT <= 0) {
+      this.fernT = 2;
+      const P = this.player.position;
+      for (const c of this.traffic.parked) {
+        if (!c.temp || c.player || c.sold || Math.hypot(c.x - P.x, c.z - P.z) < SEHR_WEIT) continue;
+        this.traffic.vergiss(c, c.heim && Math.hypot(c.heim.x - P.x, c.heim.z - P.z) > 120);
       }
     }
     // regelmäßig sichern, solange ein Auto draußen steht (Standort, Schaden)

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ladeModelle, teilAus } from './ocm.js';
 import { mitReifen, ohneReifen, reifenRing } from './reifen.js';
+import { ohneLeerschild } from './kennzeichen.js';
 
 // Marke Harlan: Dustcrown, ein altes, langes V8-Coupé (tools/auto/dustcrown.py → export_dust.py → packen.py).
 // Der Rost ist kein Bild, sondern entsteht im Shader: Rauschen plus Zonen, an denen Blech zuerst rostet
@@ -198,7 +199,7 @@ export function harlanTypen() {
     motor: { cyl: 8, idle: 620, red: 5200, launch: 2600, gears: 3, sub: 0.75, rasp: 0.35, bright: 0.5, box: 'auto' },
     // weich: Karosserie wankt und nickt an langen Federn und schwingt nach (traffic.physics, driving.js)
     handling: { grip: 14.5, maxSteer: 0.6, steerRate: 6, yawResp: 5.5, driftYaw: 1.6, driftHold: 0.9, driftLose: 1.7, slideGrip: 1.5, power: 0.25, roll: 0.03, weich: 1 },
-    hi: { paint: g('nah_lack', false), glass: o('nah_glas', false), trim: g('nah_trim'), lights: o('nah_licht') },
+    hi: { paint: g('nah_lack', false), glass: o('nah_glas', false), trim: ohneLeerschild(g('nah_trim'), [0.552, 0.509, 0.402]), lights: o('nah_licht') },
     lo: { paint: g('fern_lack', false), glass: o('fern_glas', false), trim: g('fern_trim'), lights: o('fern_licht') },
     stoffe: { paint: 'harlanLack', trim: 'harlanTrim' }, rost: true,
     wheelHi: rad, radFarbe: (hex) => radFarbe(rad, hex), wheelStyle: { color: '#96979a' },

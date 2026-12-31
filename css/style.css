@@ -1300,6 +1300,8 @@ body.shop-anim #shop-hint, body.shop-work #shop-hint { bottom: auto; top: calc(1
   background: rgba(255,255,255,.06); color: #fff; font-size: 13px; font-weight: 800; touch-action: manipulation;
 }
 .sh-tabs button.on { background: #ffc400; border-color: #ffc400; color: #111; }
+.sh-tabs.viele { gap: 4px; }
+.sh-tabs.viele button { flex: 1 1 auto; min-width: 0; padding: 0 3px; font-size: 11.5px; letter-spacing: -.1px; }
 .sh-body { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 12px; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
 .sh-foot { padding: 8px 12px 10px; border-top: 1px solid rgba(255,255,255,.08); }
 .sh-msg { min-height: 0; font-size: 12px; font-weight: 700; margin-bottom: 6px; }
@@ -1320,6 +1322,7 @@ body.shop-anim #shop-hint, body.shop-work #shop-hint { bottom: auto; top: calc(1
 .sh-actions .sh-buy { flex: 1; }
 .sh-buy.hidden { display: none; }
 .sh-card { padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); }
+.sh-card.oder { margin-top: 10px; }
 .sh-card b { display: block; font-size: 15px; }
 .sh-card small { display: block; font-size: 12px; opacity: .7; margin-top: 3px; line-height: 1.35; }
 .sh-ok b { color: #7fe08a; }
@@ -1374,6 +1377,37 @@ body.shop-anim #shop-hint, body.shop-work #shop-hint { bottom: auto; top: calc(1
 .sh-sw.have { border-color: #7fe08a; }
 .sh-sw.have::after { content: '✓'; position: absolute; right: -4px; top: -6px; font-size: 12px; font-weight: 900; color: #7fe08a; text-shadow: 0 1px 2px #000; }
 .sh-sw.pick { border-color: #ffc400; box-shadow: 0 0 0 3px rgba(255,196,0,.45); }
+/* Lackart: Kugel und Farben sehen so aus wie der Lack (Glanz, Metallic, Matt, Perleffekt) */
+.sh-lack { display: block; width: 26px; height: 26px; margin: 1px auto 3px; border-radius: 50%; background-color: var(--c); }
+.sh-opts.lack { grid-template-columns: repeat(4, 1fr); }
+.sh-opts.lack b { font-size: 11px; }
+.sh-lack.gloss, .sh-sws.gloss .sh-sw { background-image: radial-gradient(circle at 34% 26%, rgba(255,255,255,.95) 0 7%, rgba(255,255,255,.18) 16%, transparent 45%), linear-gradient(transparent 55%, rgba(0,0,0,.35)); }
+.sh-lack.metallic, .sh-sws.metallic .sh-sw { background-image: linear-gradient(135deg, rgba(255,255,255,.1), rgba(255,255,255,.62) 38%, rgba(0,0,0,.28) 52%, rgba(255,255,255,.34) 72%, rgba(0,0,0,.35)); }
+.sh-lack.matte, .sh-sws.matte .sh-sw { background-image: linear-gradient(rgba(255,255,255,.07), rgba(0,0,0,.16)); box-shadow: none; }
+.sh-lack.pearl, .sh-sws.pearl .sh-sw { background-image: radial-gradient(circle at 32% 26%, rgba(255,255,255,.8) 0 6%, transparent 30%), linear-gradient(140deg, rgba(120,255,235,.55), transparent 38%, rgba(255,90,220,.5) 74%, rgba(255,214,90,.4)); }
+.sh-sws.matte .sh-sw.pick { box-shadow: 0 0 0 3px rgba(255,196,0,.45); }
+/* Kennzeichen */
+.sh-kz { display: block; width: 100%; aspect-ratio: 2; border-radius: 4px; }
+.sh-kz.gross { width: min(230px, 76%); margin: 2px auto 4px; border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.5); }
+.sh-schilder { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+.sh-schilder .sh-kz { margin-bottom: 4px; }
+.sh-schilder b { font-size: 10.5px; }
+.sh-schilder .sh-opt { padding: 4px; }
+.sh-tasten { display: grid; gap: 4px; }
+.sh-tasten div { display: flex; gap: 3px; }
+.sh-tasten button {
+  flex: 1 1 0; min-width: 0; min-height: 34px; padding: 0; border: 1px solid rgba(255,255,255,.16); border-radius: 7px;
+  background: rgba(255,255,255,.09); color: #fff; font-size: 14px; font-weight: 800; touch-action: manipulation;
+}
+.sh-tasten button.breit { flex-grow: 1.7; font-size: 12px; }
+.sh-tasten div:last-child button { font-size: 11.5px; background: rgba(255,255,255,.04); }
+.sh-tasten button:active { background: #ffc400; color: #111; }
+/* Handy quer: großes Schild klein neben die Überschrift (am Auto sieht man es ja), dann passt die Tastatur ohne Scrollen */
+@media (max-height: 520px) {
+  .sh-kz.gross { float: right; width: 72px; margin: -4px 0 3px; border-radius: 4px; }
+  .sh-tasten { clear: both; gap: 3px; }
+  .sh-tasten button { min-height: 27px; }
+}
 @media (orientation: portrait) {
   #shop { top: auto; left: calc(8px + env(safe-area-inset-left)); width: auto; height: 52vh; }
 }
@@ -1462,10 +1496,8 @@ body.shop-anim #shop-hint, body.shop-work #shop-hint { bottom: auto; top: calc(1
 .gm-hero img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .gm-plate {
   position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%);
-  padding: 3px 10px; border-radius: 5px; background: #f2f0e6; color: #1a1a1a;
-  font: 800 13px ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .08em; box-shadow: 0 2px 6px rgba(0,0,0,.4);
+  width: min(120px, 34%); aspect-ratio: 2; border-radius: 4px; box-shadow: 0 2px 6px rgba(0,0,0,.5);
 }
-.gm-plate:empty { display: none; }
 .gm-back {
   position: absolute; left: 8px; top: 8px; z-index: 1;
   padding: 7px 12px; border: 0; border-radius: 999px;

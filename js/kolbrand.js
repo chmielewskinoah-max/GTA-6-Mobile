@@ -1,6 +1,7 @@
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ladeGlb, gruppen } from './glb.js';
 import { Radsatz, felgenAuswahl } from './raeder.js';
+import { ohneLeerschild } from './kennzeichen.js';
 
 // Marke Kolbrand (erfunden, Emblem: geschliffener Stein). Turmalin: V10-Mittelmotor-Coupé mit Allradantrieb. Das Modell kommt vom
 // Nutzer als FBX; Logos und Schriftzüge sind entfernt, die Polygone verringert (tools/auto/fbx_glb.py → glb_packen.mjs).
@@ -44,6 +45,7 @@ export function kolbrandTypen(fremd = []) {
   for (const s of [1, -1]) for (const [m, front] of [[V, true], [H, false]]) wheels.push({ x: s * m.mitte[0], z: m.mitte[2], r: m.r, w: m.b, front });
 
   const rumpf = gruppen([o('karosserie')]);
+  rumpf.trim = ohneLeerschild(rumpf.trim, undefined, [0.008, 0.008, 0.009]); // Halter vorn schwarz: dahinter ist der Grill offen
   const fluegel = gruppen([o('fluegel')]).trim;
   const mit = (stufe) => {
     if (stufe === 1) return rumpf;

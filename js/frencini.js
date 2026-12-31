@@ -1,6 +1,7 @@
 import { ladeModelle, teilAus } from './ocm.js';
 import { ohneReifen } from './reifen.js';
 import { Radsatz, felgenAuswahl } from './raeder.js';
+import { ohneLeerschild } from './kennzeichen.js';
 
 // Marke Frencini: am Rechner modellierte Autos (tools/auto/skarn.py → export.py → packen.py), die als kompakte
 // Datei geladen werden. Beide Modelle teilen sich sieben Felgen (Räder und Werkstoff: raeder.js).
@@ -58,7 +59,7 @@ function modell(nr, radsatz, d) {
     body: { zF, zR, rF: RAD_R, rR: RAD_R, gap: 0.05, ws: 1.26 - v, rf: 0.4 - v, belt: 1.14, mirror: { x: 1.09, y: 1.2, z: 0.8 - v, root: 0.95 }, ...d.kabine },
     palette: [GRUEN, GRUEN, GRUEN, '#101113', '#e9e8e3', '#5a5e64', '#4a1015', '#13233f', '#6b4a2c'],
     tips: [[0.62, 0.42, -2.62], [-0.62, 0.42, -2.62]],
-    hi: { paint: g('nah_lack', false), glass: g('nah_glas', false), trim: g('nah_trim'), lights: g('nah_licht') },
+    hi: { paint: g('nah_lack', false), glass: g('nah_glas', false), trim: ohneLeerschild(g('nah_trim')), lights: g('nah_licht') },
     lo: { paint: g('fern_lack', false), glass: g('fern_glas', false), trim: g('fern_trim'), lights: g('fern_licht') },
     klappe: { geo: klappe, y: ky, z: kz, winkel: kw },
     stoffe: { trim: 'frencini' }, radsatz, felgen: felgenAuswahl(FELGEN, d.serie), wheelStyle: { color: '#93683f' },

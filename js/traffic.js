@@ -4,6 +4,8 @@ import { imNebel } from './nebellicht.js';
 import { LICHT } from './nachtlicht.js';
 import { bewegeKlappe, klappenWinkel } from './frencini.js';
 import { RadInstanzen, radDrehung, zufallsFelge } from './raeder.js';
+import { Schilder, ausFeld, zufallsSatz } from './kennzeichen.js';
+import { applyTune } from './tuning.js';
 import { buildCarTypes, carMaterials, driverGeometries, wheelLoGeometry, DRIVER_SCALE } from './cars.js';
 import { beamTexture, glowTexture } from './textures.js';
 import { mulberry32 } from './textures.js';
@@ -271,6 +273,7 @@ export class Traffic {
       c.groll = g.roll;
       this.parked.push(c);
     }
+    for (const c of this.parked) c.heim = { x: c.x, y: c.y, z: c.z, heading: c.heading, pitch: c.pitch, groll: c.groll }; // eigener Parkplatz
 
     // ---------- Privatfahrzeuge (gekaufte Autos des Spielers, verwaltet von garage.js) ----------
     // Je Modell ein fester Platz. Anfangs in der Garage (unsichtbar); draußen gelten sie als geparkt –
@@ -299,6 +302,7 @@ export class Traffic {
         x: 0, y: 0, z: 0, heading: 0, speed: 0, spin: 0, steer: 0, poolIndex: i,
       });
     }
+    for (const c of [...this.parked, ...this.cars]) if (!c.personal) c.kz = zufallsSatz(this.types[c.type]); // Kennzeichen
     // Autos, die sich bewegen können (Verkehr + vom Spieler bewegte Parker)
     this.dynamic = [...this.cars, ...this.personal];
     // Frencini, Nerevo: jedes Auto bekommt eine zufällige Felge (Privatfahrzeuge: Serie bzw. Werkstatt, setLook)
@@ -368,6 +372,7 @@ export class Traffic {
     });
     const fz = this.types.filter((t) => t.felgen);
     this.radNetze = fz.length ? new RadInstanzen(fz, (geo, mat, n, schatten) => passCount(mk(geo, mat, n, schatten, true)), mats.frenciniRad, mats.paint, HI_CAP_MAX) : null;
+    this.schilder = new Schilder(scene); // Kennzeichen aller Autos in der Nähe
     this.wheels = mk(wheelLoGeometry(), mats.wheel, all.length * 4, false, true);
     this.wheels.count = 0;
     this.wheelStore = matrixStore(all.length * 4);
@@ -505,7 +510,26 @@ export class Traffic {
     c.drift = 0;
     c.klappe = 0;
     c.klappeAuf = false;
-    if (this.types[c.type].felgen && !c.personal) c.felge = zufallsFelge(this.types[c.type]);
+    if (c.personal) return;
+    // anderes Auto: neues Kennzeichen, neue Felge, Umbauten aus der Werkstatt weg (nur auf Zeit, garage.js)
+    const t = this.types[c.type];
+    c.kz = zufallsSatz(t);
+    if (c.temp) {
+      c.temp = null;
+      applyTune(c, t, null);
+      c.klappeFest = false;
+      this.damage.setLook(c, null);
+    }
+    if (t.felgen) c.felge = zufallsFelge(t);
+  }
+
+  /** Umgebautes fremdes Auto weit weg: wieder Serie; war es geparkt, steht es wieder an seinem Platz. */
+  vergiss(c, heim) {
+    if (c.player || c.personal) return;
+    this.resetDamage(c);
+    if (heim && c.heim && !this.all.some((o) => o !== c && Traffic.present(o) && Math.hypot(o.x - c.heim.x, o.z - c.heim.z) < 4)) Object.assign(c, c.heim, { speed: 0, slip: 0, yawRate: 0, roll: 0, squat: 0, steer: 0, locked: true, broken: false });
+    this.writeMatrices(c);
+    this.lodTimer = 0;
   }
 
   /** 0 = kein Verkehr, 1 = maximal */
@@ -698,6 +722,8 @@ export class Traffic {
     const cx = camera.position.x;
     const cz = camera.position.z;
     this.radNetze?.beginne();
+    const K = this.schilder;
+    K.beginne();
     for (const t of this.types) {
       const list = t.hiCars;
       const im = t.hiMesh[0].instanceMatrix;
@@ -723,6 +749,7 @@ export class Traffic {
             const a = s * 16;
             for (let i = 0; i < 16; i++) im.array[k * 16 + i] = S.src[a + i];
             list[s].color.toArray(ic.array, k * 3);
+            if (pass === 2 && (list[s].lodDist < 60 || list[s].player)) K.dazu(t, list[s], ausFeld(S.src, a), this.faehrt(list[s]));
             if (!wm) this.radNetze.dazu(t, list[s], s, pass);
             else for (let w = 0; w < 4; w++) {
               const b = (k * 4 + w) * 16;
@@ -756,6 +783,18 @@ export class Traffic {
       }
     }
     this.radNetze?.packe();
+    // beschädigte und umgebaute Autos haben ihr eigenes Modell
+    for (const c of this.damage.visuals) {
+      _sph.center.set(c.x, (c.y || 0) + 0.7, c.z);
+      _sph.radius = 3.5;
+      if (F.intersectsSphere(_sph)) c.vis.schilder(K, this.faehrt(c));
+    }
+    K.packe(camera.position, this.fx?.night ?? 0);
+  }
+
+  /** Licht an? (jemand fährt, Scheinwerfer heil) */
+  faehrt(c) {
+    return !c.indoor && (c.player || (c.active && c.driver)) && !(c.dmg && (c.dmg.dead || (c.dmg.light[2] && c.dmg.light[3])));
   }
 
   /** Fahrer: nur in der Nähe und im Bild (hinter Glas, klein – weiter weg nicht zu erkennen). */
