@@ -96,4 +96,4 @@ const EMBLEM = {
     return s;
   },
 };
-module.exports = { EMBLEM, PAL };
+module.exports = { EMBLEM, PAL, platte, beide, spiegel };

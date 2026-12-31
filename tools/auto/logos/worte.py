@@ -44,5 +44,10 @@ def schrift(datei,text,sperr=0,skew=0,gross={}):
     x0,y0,x1,y1=B.bounds; m=1000/(x1-x0); return {'d':pen.getCommands(),'h':(y1-y0)*m,'t':f'scale({m:.5f}) translate({-x0:.1f} {-y0:.1f})'}
 W['marvento']=schrift('f/michroma-latin-400-normal.woff2','MARVENTO',40,-12)
 W['valmorin']=schrift('f/italiana-latin-400-normal.woff2','VALMORIN',110)
+rund['D']=([[(0,-.01)]+[(.40,0)]+bogen(.40,.5,.50,.5,-90,90)+[(0,1),(0,-.01)]],.90)
+kant['O']=([[(.42,0),(.18,0),(0,.18),(0,.82),(.18,1),(.66,1),(.84,.82),(.84,.18),(.66,0),(.40,0)]],.84); kant['Z']=([[(-.02,0),(.80,0),(.02,1),(.84,1)]],.82); kant['U']=([[(0,-.3),(0,.80),(.20,1),(.62,1),(.82,.80),(.82,-.3)]],.82)
+W['ondaro']=wort(rund,'ONDARO',.125,{'*':.30,'DA':.12,'AR':.20,'ON':.28,'RO':.18},joins='round',extra={'O':affinity.scale(Point(.55,.5).buffer(1,64),.6125,.5625).difference(affinity.scale(Point(.55,.5).buffer(1,64),.4875,.4375))})
+W['nerevo']=wort(kant,'NEREVO',.165,{'*':.24,'EV':.06,'VO':.04,'RE':.20},skew=-14)
+W['azzurano']=schrift('f/marcellus-latin-400-normal.woff2','AZZURANO',160)
 json.dump(W,open(sys.argv[1],'w'))
 print({k:round(v['h']) for k,v in W.items()})
