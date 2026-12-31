@@ -1,21 +1,20 @@
 import * as THREE from 'three';
 
 // Reifen für alle Fahrzeuge: je Fahrzeugart ein eigenes Profil und eine eigene Seitenwand. Beides sind kleine Bilder
-// (Höhe, Helligkeit, weiße Farbe), aus denen das Material Rillen, Blöcke und Schrift macht – die Form bleibt ein
+// (Höhe, Helligkeit, weiße Farbe), aus denen das Material Rillen, Blöcke und Riefen macht – die Form bleibt ein
 // einfacher Ring und kostet kaum Dreiecke. Nur der Geländereifen bekommt echte Stollen an der Schulter.
 // aReifen an jeder Ecke: (rundherum, quer, Bild) – Bild > 0 Lauffläche, < 0 Seitenwand, 0 kein Reifen (Felge, Karosserie).
 
-/** Reihenfolge = Bildnummer. n: Profilstücke je Umdrehung, tief: Rillentiefe (m), groesse und name: Schrift auf der Seite */
+/** Reihenfolge = Bildnummer. n: Profilstücke je Umdrehung, r und felge: übliches Maß (Außenradius in m, Innenradius als Anteil) */
 export const REIFEN = {
-  sport:    { nr: 1, n: 16, titel: 'Sportwagen und Hypercars', name: 'PISTA R', groesse: '325/30 ZR21', r: 0.35, felge: 0.74 },
-  suv:      { nr: 2, n: 18, titel: 'SUV', name: 'STRADA SUV', groesse: '315/40 R21', r: 0.4, felge: 0.74 },
-  gelaende: { nr: 3, n: 18, titel: 'Geländewagen', name: 'TRAILCLAW', groesse: '35x12.5 R17', r: 0.42, felge: 0.6, stollen: true },
-  ami:      { nr: 4, n: 20, titel: 'Ami-Schlitten', name: 'BIG BLOCK', groesse: 'G70-15', r: 0.375, felge: 0.6 },
-  alltag:   { nr: 5, n: 20, titel: 'Alltagsautos', name: 'CITY 5', groesse: '205/55 R16', r: 0.32, felge: 0.66 },
-  lkw:      { nr: 6, n: 24, titel: 'Lkw und Busse', name: 'LONGHAUL', groesse: '315/80 R22.5', r: 0.52, felge: 0.61 },
-  bau:      { nr: 7, n: 14, titel: 'Baumaschinen und Stapler', name: 'LOADER', groesse: '18.00-25', r: 0.6, felge: 0.61 },
+  sport:    { nr: 1, n: 16, titel: 'Sportwagen und Hypercars', r: 0.35, felge: 0.74 },
+  suv:      { nr: 2, n: 18, titel: 'SUV', r: 0.4, felge: 0.74 },
+  gelaende: { nr: 3, n: 18, titel: 'Geländewagen', r: 0.42, felge: 0.6, stollen: true },
+  ami:      { nr: 4, n: 20, titel: 'Ami-Schlitten', r: 0.375, felge: 0.6 },
+  alltag:   { nr: 5, n: 20, titel: 'Alltagsautos', r: 0.32, felge: 0.66 },
+  lkw:      { nr: 6, n: 24, titel: 'Lkw und Busse', r: 0.52, felge: 0.61 },
+  bau:      { nr: 7, n: 14, titel: 'Baumaschinen und Stapler', r: 0.6, felge: 0.61 },
 };
-const MARKE = 'KELVARO';
 const ARTEN = Object.values(REIFEN);
 const LB = 128; const LH = 256;  // Lauffläche: rundherum × quer
 const SB = 1024; const SH = 64;  // Seitenwand (halber Umfang): rundherum × Schulter (oben) bis Felge
@@ -96,9 +95,8 @@ const PROFIL = {
   },
 };
 
-/** Seitenwand: Riefen, Felgenschutz, Schriftzüge. Weiß nur beim Ami-Schlitten. */
+/** Seitenwand: Riefen, Felgenschutz und ein schraffiertes Band mit glatten Feldern, keine Schrift. Weiß nur beim Ami-Schlitten. */
 function seite(g, R) {
-  const breit = (Math.PI * R.r) / SB; const hoch = ((1 - R.felge) * R.r) / SH; // Meter je Bildpunkt
   const ami = R === REIFEN.ami;
   g.fillStyle = farbe(0.35, 0.42); g.fillRect(0, 0, SB, SH);
   const ring = (y, h, c) => { g.fillStyle = c; g.fillRect(0, y, SB, h); };
@@ -108,25 +106,14 @@ function seite(g, R) {
     const m = R.n / 2; const b = SB / m;
     for (let i = 0; i < m; i++) { const x = i * b; g.fillStyle = farbe(1, 0.7); if (R.stollen) { g.fillRect(x + b * 0.06, 0, b * 0.37, 17); g.fillRect(x + b * 0.57, 0, b * 0.33, 11); } else g.fillRect(x + b * 0.03, 0, b * 0.48, 15); }
   } else if (R === REIFEN.lkw) for (let i = 0; i < R.n; i++) { g.fillStyle = farbe(0, 0.12); g.fillRect(((i + 0.25) * SB) / R.n - 5, 0, 10, 6); }
-  if (ami) ring(47, 5, farbe(0.6, 0.6, 0.72)); // dünner Weißring, leicht vergilbt
-  const y0 = R.stollen ? 34 : ami ? 27 : 31;
-  const text = (s, mitte, px, c) => {
-    g.save(); g.translate(mitte * SB, y0); g.scale(hoch / breit, 1);
-    g.font = `900 ${px}px Arial, Helvetica, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-    const w = (g.measureText(s).width * hoch) / breit / SB;
-    g.fillStyle = c; g.fillText(s, 0, 1); g.restore();
-    return w;
-  };
-  const px = R === REIFEN.sport ? 27 : 25;
-  const c = ami ? farbe(1, 0.7, 0.85) : farbe(1, 0.95);
-  const a = text(MARKE, 0.24, px, c); const b = text(R.name, 0.7, px * 0.86, c);
-  // schraffiertes Band zwischen den Schriften, darin klein die Größe
-  const luecken = [[0.24 + a / 2 + 0.02, 0.7 - b / 2 - 0.02], [0.7 + b / 2 + 0.02, 1.24 - a / 2 - 0.02]];
-  luecken.forEach(([v, h], i) => {
-    const s = i ? '' : R.groesse; const m = (v + h) / 2;
-    const w = s ? text(s, m, px * 0.48, farbe(0.8, 0.7)) + 0.015 : 0;
-    for (let x = v * SB; x < h * SB; x += 7) if (Math.abs(x / SB - m) > w / 2) { g.fillStyle = farbe(0.9, 0.52); for (const o of [0, -SB]) g.fillRect(x + o, y0 - 8, 3.5, 16); }
-  });
+  if (ami) ring(44, 8, farbe(0.6, 0.6, 0.72)); // Weißring, leicht vergilbt
+  const y0 = R.stollen ? 34 : ami ? 26 : 31;
+  for (let k = 0; k < 4; k++) { // je Viertel: lange Schraffur, dazwischen ein schmales, glattes Feld mit Rand
+    const a = (k * SB) / 4;
+    for (let x = 0; x < 196; x += 7) { g.fillStyle = farbe(0.9, 0.52); g.fillRect(a + x, y0 - 8, 3.5, 16); }
+    g.fillStyle = farbe(0.05, 0.24); g.fillRect(a + 206, y0 - 9, 40, 18);
+    g.fillStyle = farbe(0.7, 0.5); g.fillRect(a + 208.5, y0 - 7, 35, 14);
+  }
 }
 
 let bilder = null;

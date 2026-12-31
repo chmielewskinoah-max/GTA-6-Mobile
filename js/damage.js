@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { lookActive, lookKey, lowerDrop, rimStyle, roofMask, spoilerGeometry, neonGroup } from './carlook.js';
 import { wheelGeometry } from './cars.js';
 import { altLack, neuLack, altTeile, rostAttribut, vinylFarbe } from './harlan.js';
-import { frenciniStoff, radStoff, radFarbig, radDrehung, radGruppe, kappeZu, sattelZu, klappenWinkel } from './frencini.js';
+import { klappenWinkel } from './frencini.js';
+import { teileStoff, radStoff, radDrehung } from './raeder.js';
 
 // Schadensmodell für Autos.
 //
@@ -372,7 +373,7 @@ class DamageVisual {
     this.car = c;
     const t = mgr.traffic.types[c.type];
     this.t = t;
-    this.info = analyseType(t);
+    this.info = analyseType(t.mitSpoiler?.(c.look?.spoiler) || t); // Nerevo: jeder Heckflügel gehört zur Karosserie
     this.group = new THREE.Group();
     this.group.matrixAutoUpdate = false;
     this.wheelGroup = new THREE.Group();
@@ -429,7 +430,7 @@ class DamageVisual {
         disp: new Float32Array(n * 3), hide: new Uint8Array(n), info: this.info.layers[kind],
       };
     }
-    const wheelGeo = t.felgen ? radFarbig(c.felge || 0, look?.rimColor, t.reifen) : look && (look.rims || look.rimColor) ? mgr.rimGeo(t, look) : t.wheelHi;
+    const wheelGeo = t.felgen ? t.radsatz.rad(c.felge || 0, t.reifen, look?.rimColor) : look && (look.rims || look.rimColor) ? mgr.rimGeo(t, look) : t.wheelHi;
     this.radMat = t.felgen ? mgr.mats.frenciniRad : mgr.mats.wheel;
     this.wheels = t.wheels.map(() => {
       const m = new THREE.Mesh(wheelGeo, this.radMat);
@@ -438,15 +439,17 @@ class DamageVisual {
       this.wheelGroup.add(m);
       return m;
     });
-    // Frencini: Nabenkappe und Bremssattel drehen sich nicht mit; Heckspoiler als eigenes, bewegliches Teil
+    // Eigener Radsatz: Nabenkappe und Bremssattel drehen sich nicht mit; Heckspoiler als eigenes, bewegliches Teil
     this.fest = [];
     if (t.felgen) {
-      this.fest = t.wheels.map((wh, i) => [kappeZu(c.felge || 0), sattelZu(i)].map((geo) => {
+      this.fest = t.wheels.map((wh, i) => [t.radsatz.kappe(c.felge || 0), t.radsatz.sattel(i)].map((geo) => {
         const m = new THREE.Mesh(geo, this.radMat);
         m.matrixAutoUpdate = false;
         this.wheelGroup.add(m);
         return m;
       }));
+    }
+    if (t.klappe) {
       const g = t.klappe.geo.clone();
       const n = g.attributes.position.count;
       g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
@@ -459,7 +462,7 @@ class DamageVisual {
     this.pivots = [];
     // Spoiler (fährt mit der Karosserie) und Neon (unter dem Auto, ohne Seitenneigung)
     this.extra = [];
-    if (look && look.spoiler) {
+    if (look && look.spoiler && !t.mitSpoiler) {
       const sp = spoilerGeometry(t, look.spoiler, (lz) => mgr.traffic.carTopAt(t, lz), c.color);
       if (sp?.paint) this.addExtra(this.group, t.rost ? rostAttribut(sp.paint) : sp.paint, this.paintMat);
       if (sp?.trim) this.addExtra(this.group, sp.trim, mgr.mats.trim);
@@ -873,7 +876,7 @@ export class CarDamage {
       trim: darkBackfaces(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.25, side: THREE.DoubleSide }), 'dmg-trim'),
       glass: crackedGlass(new THREE.MeshStandardMaterial({ color: 0x7d90a0, roughness: 0.05, metalness: 1, transparent: true, opacity: 0.68, depthWrite: false })),
       lights: traffic.lightsMat,
-      frencini: frenciniStoff(true),
+      frencini: teileStoff(true),
       frenciniRad: radStoff(true),
       harlanLack: altLack(true),
       harlanTrim: altTeile(true),
@@ -1207,7 +1210,7 @@ export class CarDamage {
       this.fx.dust(w.x, c.y || 0, w.z, 4, 0.6);
     } else if (st === 2) {
       // Rad rollt davon
-      const mesh = t.felgen ? radGruppe(wh, i, c.felge || 0, this.mats.frenciniRad, t.reifen) : new THREE.Mesh(t.wheelHi, this.mats.wheel);
+      const mesh = t.felgen ? t.radsatz.gruppe(wh, i, c.felge || 0, this.mats.frenciniRad, t.reifen) : new THREE.Mesh(t.wheelHi, this.mats.wheel);
       mesh.castShadow = true;
       const holder = new THREE.Group();
       if (!t.felgen) mesh.scale.set(wh.w, wh.r, wh.r);

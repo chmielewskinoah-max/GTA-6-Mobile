@@ -72,6 +72,7 @@ if FORM == 2:                                  # GT: feineres Ausgangsnetz (Tür
         for k in tab:
             if k.startswith(('haut', 'wand')): tab[k] *= 0.68
     FEIN['haut0'], GROB['haut0'] = 0.110, 0.0090
+    FEIN['haut26'], FEIN['haut18'] = 1, 0.5     # Einlassboden und Fugen: sonst entstehen Löcher, durch die Licht scheint
 def anteil(tab, name, m, sonst): return 1 if name in RUND and tab is not GROB else tab.get(f'{name}|{m}', tab.get(name, sonst))
 teile = [o for o in SZ.collection.objects if o.type == 'MESH']; X, XH = G['lx'](1.47), G['lx'](-1.47)
 if WAS == 'karosserie':

@@ -25,6 +25,7 @@ export const PRICES = {
   'Ashcombe Apex R': 320000,
   'Ardenza Saetta': 450000,
   'Lamarque Orage': 1250000,
+  'Nerevo Abisso': 1650000,
 };
 const SALE_SHARE = 0.1;         // geklautes Auto bringt bis zu 10 % vom Listenpreis
 const SALE_COOLDOWN = 60;       // Sekunden zwischen zwei Verkäufen

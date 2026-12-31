@@ -89,7 +89,7 @@ export const RIMS = [
   { name: 'Y-Speichen', price: 6000, style: { type: 'y', spokes: 5 } },
   { name: 'Tiefbett', price: 7500, style: { type: 'double', spokes: 6, rim: 0.8, lip: '#e2e4e8' } },
 ];
-/** Felgen, die zu einem Modell passen (Frencini hat seine eigenen sieben). */
+/** Felgen, die zu einem Modell passen (Frencini und Nerevo haben je sieben eigene). */
 export const rimsOf = (t) => t?.felgen || RIMS;
 const MAX_RIM = 6;
 export const RIM_COLORS = [
@@ -109,6 +109,8 @@ export const SPOILERS = [
   { name: 'Heckflügel', price: 5000 },
   { name: 'GT-Flügel', price: 9000 },
 ];
+/** Heckflügel, die zu einem Modell passen (der Nerevo hat eigene, gleich viele). */
+export const spoilersOf = (t) => t?.spoiler || SPOILERS;
 export const LOWERING = [
   { name: 'Serie', price: 0, drop: 0 },
   { name: '−3 cm', price: 2000, drop: 0.03 },

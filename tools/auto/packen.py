@@ -1,5 +1,6 @@
 # Packt die Zwischendateien von export.py in eine Datei fürs Spiel: python packen.py <ordner mit k1,k2,r0..r6.npz> <ziel.bin>
 # Dustcrown: python packen.py <ordner mit dust.npz> <ziel.bin> dustcrown
+# Nerevo: python packen.py <ordner mit nerevo-k.npz, nerevo-r.npz> <ziel.bin> nerevo
 # Aufbau: "OCM1", Länge des Kopfes (u32), Kopf (JSON), dann je Teil Lage (i16 ×3, 0,1 mm), Normale (i8 ×3), Farbe (u8 ×3, sRGB), Dreiecke (u16/u32)
 import sys, json, struct
 import numpy as np
@@ -22,6 +23,10 @@ AUTO = sys.argv[3] if len(sys.argv) > 3 else 'frencini'
 if AUTO == 'dustcrown':
     d = np.load(f'{O}/dust.npz')
     for g in sorted(k[:-2] for k in d.files if k.endswith('_p')): dazu(g, d, g)
+if AUTO == 'nerevo':
+    for datei in ('k', 'r'):
+        d = np.load(f'{O}/nerevo-{datei}.npz'); kopf['info'] = {**kopf.get('info', {}), **json.loads(str(d['info']))}
+        for g in sorted(k[:-2] for k in d.files if k.endswith('_p')): dazu(g, d, g)
 for f in (1, 2) if AUTO == 'frencini' else ():
     d = np.load(f'{O}/k{f}.npz'); kopf[f'info{f}'] = json.loads(str(d['info']))
     for g in ('nah_lack','nah_trim','nah_glas','nah_licht','fern_lack','fern_trim','fern_glas','fern_licht','klappe'): dazu(f'{f}_{g}', d, g)

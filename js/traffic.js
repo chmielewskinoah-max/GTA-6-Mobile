@@ -2,7 +2,8 @@ import { passCount } from './instpool.js';
 import * as THREE from 'three';
 import { imNebel } from './nebellicht.js';
 import { LICHT } from './nachtlicht.js';
-import { FrenciniRaeder, radDrehung, zufallsFelge, bewegeKlappe, klappenWinkel } from './frencini.js';
+import { bewegeKlappe, klappenWinkel } from './frencini.js';
+import { RadInstanzen, radDrehung, zufallsFelge } from './raeder.js';
 import { buildCarTypes, carMaterials, driverGeometries, wheelLoGeometry, DRIVER_SCALE } from './cars.js';
 import { beamTexture, glowTexture } from './textures.js';
 import { mulberry32 } from './textures.js';
@@ -300,8 +301,8 @@ export class Traffic {
     }
     // Autos, die sich bewegen können (Verkehr + vom Spieler bewegte Parker)
     this.dynamic = [...this.cars, ...this.personal];
-    // Frencini: jedes Auto bekommt eine zufällige Felge (Privatfahrzeuge: Serie bzw. Werkstatt, setLook)
-    for (const c of [...this.parked, ...this.cars]) if (this.types[c.type].felgen) c.felge = c.personal ? this.types[c.type].serie : zufallsFelge();
+    // Frencini, Nerevo: jedes Auto bekommt eine zufällige Felge (Privatfahrzeuge: Serie bzw. Werkstatt, setLook)
+    for (const c of [...this.parked, ...this.cars]) { const t = this.types[c.type]; if (t.felgen) c.felge = c.personal ? t.serie : zufallsFelge(t); }
     this.playerCar = null;
 
     // ---------- Instanced Meshes ----------
@@ -366,7 +367,7 @@ export class Traffic {
       t.hiCars = [];
     });
     const fz = this.types.filter((t) => t.felgen);
-    this.frencini = fz.length ? new FrenciniRaeder(fz, (geo, mat, n, schatten) => passCount(mk(geo, mat, n, schatten, true)), mats.frenciniRad, mats.paint, HI_CAP_MAX) : null;
+    this.radNetze = fz.length ? new RadInstanzen(fz, (geo, mat, n, schatten) => passCount(mk(geo, mat, n, schatten, true)), mats.frenciniRad, mats.paint, HI_CAP_MAX) : null;
     this.wheels = mk(wheelLoGeometry(), mats.wheel, all.length * 4, false, true);
     this.wheels.count = 0;
     this.wheelStore = matrixStore(all.length * 4);
@@ -504,7 +505,7 @@ export class Traffic {
     c.drift = 0;
     c.klappe = 0;
     c.klappeAuf = false;
-    if (this.types[c.type].felgen && !c.personal) c.felge = zufallsFelge();
+    if (this.types[c.type].felgen && !c.personal) c.felge = zufallsFelge(this.types[c.type]);
   }
 
   /** 0 = kein Verkehr, 1 = maximal */
@@ -583,7 +584,7 @@ export class Traffic {
       const wheelSlot = hi ? c.hiSlot * 4 : c.wheelSlot;
       (hi ? t.hiStore : t.loStore).setMatrixAt(slot, _mb);
       if (hi && t.felgen) {
-        // Frencini: drehendes Rad, dazu Nabenkappe und Sattel nur mit Lenkeinschlag; Heckspoiler je nach Tempo
+        // Eigener Radsatz: drehendes Rad, dazu Nabenkappe und Sattel nur mit Lenkeinschlag; Heckspoiler je nach Tempo
         t.wheels.forEach((wh, i) => {
           const k = slot * 4 + i;
           t.radAus[k] = D && D.tire[i] === 2 ? 1 : 0;
@@ -591,7 +592,7 @@ export class Traffic {
           _w.compose(_p.set(wh.x, wh.r, wh.z), radDrehung(_q, wh, dreh, c.steer, true), _s.set(wh.w, wh.r, wh.r)).premultiply(_m).toArray(t.radS, k * 16);
           _w.compose(_p, radDrehung(_q, wh, 0, c.steer, false), _s).premultiply(_m).toArray(t.festS, k * 16);
         });
-        _w.makeRotationX(klappenWinkel(t, c)).setPosition(0, t.klappe.y, t.klappe.z).premultiply(_mb).toArray(t.klappeS, slot * 16);
+        if (t.klappe) _w.makeRotationX(klappenWinkel(t, c)).setPosition(0, t.klappe.y, t.klappe.z).premultiply(_mb).toArray(t.klappeS, slot * 16);
       }
       // Räder: Geometrie hat Radius 1 und Breite 1 → pro Rad skalieren (vorne/hinten verschieden)
       t.wheels.forEach((wh, i) => {
@@ -696,7 +697,7 @@ export class Traffic {
   cullHi(camera, F, H) {
     const cx = camera.position.x;
     const cz = camera.position.z;
-    this.frencini?.beginne();
+    this.radNetze?.beginne();
     for (const t of this.types) {
       const list = t.hiCars;
       const im = t.hiMesh[0].instanceMatrix;
@@ -722,7 +723,7 @@ export class Traffic {
             const a = s * 16;
             for (let i = 0; i < 16; i++) im.array[k * 16 + i] = S.src[a + i];
             list[s].color.toArray(ic.array, k * 3);
-            if (!wm) this.frencini.dazu(t, list[s], s, pass);
+            if (!wm) this.radNetze.dazu(t, list[s], s, pass);
             else for (let w = 0; w < 4; w++) {
               const b = (k * 4 + w) * 16;
               const wa = (s * 4 + w) * 16;
@@ -754,7 +755,7 @@ export class Traffic {
         a.needsUpdate = true;
       }
     }
-    this.frencini?.packe();
+    this.radNetze?.packe();
   }
 
   /** Fahrer: nur in der Nähe und im Bild (hinter Glas, klein – weiter weg nicht zu erkennen). */

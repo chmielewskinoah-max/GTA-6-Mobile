@@ -1,7 +1,7 @@
 import { TACHO } from './traffic.js';
 import { formatMoney, colorName } from './garage.js';
 import {
-  PERF_PARTS, FINISHES, rimsOf, RIM_COLORS, SPOILERS, LOWERING, TINTS, NEON_COLORS,
+  PERF_PARTS, FINISHES, rimsOf, RIM_COLORS, spoilersOf, LOWERING, TINTS, NEON_COLORS,
   PAINT_COST, ROOF_COST, RIM_COLOR_COST, NEON_COST,
   normUp, perfPrice, tuneFor, turboOf, sprintTimes, repairCost, needsRepair, damageList,
 } from './tuning.js';
@@ -414,7 +414,7 @@ export class TuningMenu {
         <div class="sh-sub">Farbe <small>${formatMoney(RIM_COLOR_COST)}</small></div>
         <div class="sh-sws">${swatch('rimColor', null, 'Serie', 0)}${RIM_COLORS.map((c) => swatch('rimColor', c.hex, c.name, RIM_COLOR_COST)).join('')}</div>`;
     } else if (L === 'spoiler') {
-      html += `<div class="sh-opts">${SPOILERS.map((s, i) => opt('spoiler', i, s.name, s.price)).join('')}</div>`;
+      html += `<div class="sh-opts">${spoilersOf(this.traffic.types[this.car.type]).map((s, i) => opt('spoiler', i, s.name, s.price)).join('')}</div>`;
     } else if (L === 'lower') {
       html += `<div class="sh-sub">Tieferlegung</div><div class="sh-opts">${LOWERING.map((s, i) => opt('lower', i, s.name, s.price)).join('')}</div>`;
     } else if (L === 'tint') {
@@ -448,7 +448,7 @@ export class TuningMenu {
     else if (part === 'roof') { price = value ? ROOF_COST : 0; label = value ? `Dach ${colorName(value)}` : 'Dach in Wagenfarbe'; }
     else if (part === 'rims') { const R = rimsOf(this.traffic.types[this.car.type])[value]; price = R.price; label = `Felgen ${R.name}`; }
     else if (part === 'rimColor') { price = value ? RIM_COLOR_COST : 0; label = value ? `Felgen ${RIM_COLORS.find((c) => c.hex === value)?.name || ''}` : 'Felgen in Serienfarbe'; }
-    else if (part === 'spoiler') { price = SPOILERS[value].price; label = value ? SPOILERS[value].name : 'Serien-Heck'; }
+    else if (part === 'spoiler') { const S = spoilersOf(this.traffic.types[this.car.type])[value]; price = S.price; label = value ? S.name : 'Serien-Heck'; }
     else if (part === 'lower') { price = LOWERING[value].price; label = value ? `Tieferlegung ${LOWERING[value].name}` : 'Serien-Fahrwerk'; }
     else if (part === 'tint') { price = TINTS[value].price; label = value ? `Scheiben ${TINTS[value].name}` : 'Klare Scheiben'; }
     else if (part === 'neon') { price = value ? NEON_COST : 0; label = value ? `Neon ${NEON_COLORS.find((c) => c.hex === value)?.name || ''}` : 'Neon aus'; }

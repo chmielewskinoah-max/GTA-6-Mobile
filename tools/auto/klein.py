@@ -1,5 +1,5 @@
 # Gemeinsames für den Export der Automodelle: ein Blender-Teil kleinrechnen und die glatten Normalen vom Original übernehmen.
-import bpy
+import bpy, bmesh
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
@@ -13,6 +13,8 @@ def teil(o, anteil):
     cn = np.array([c.vector for c in me.corner_normals]); P = co[tr]; N = cn[lo]
     if anteil >= 1: return P, N
     baum = BVHTree.FromPolygons([tuple(c) for c in co], [tuple(int(i) for i in t) for t in tr])
+    # Lose Vierecke (Kanten der Ausschnitte) erst zu Bändern verbinden, sonst fehlen nach dem Verkleinern einzelne ganz
+    b = bmesh.new(); b.from_mesh(me); bmesh.ops.remove_doubles(b, verts=b.verts, dist=2e-5); b.to_mesh(me); b.free()
     k = bpy.data.objects.new('k', me); bpy.context.scene.collection.objects.link(k); d = k.modifiers.new('d', 'DECIMATE'); d.ratio = anteil; d.use_collapse_triangulate = True
     dg.update(); m2 = bpy.data.meshes.new_from_object(k.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(k)
     m2.calc_loop_triangles(); c2 = np.array([v.co for v in m2.vertices]); t2 = np.array([t.vertices for t in m2.loop_triangles])
