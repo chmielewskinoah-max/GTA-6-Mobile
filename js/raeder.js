@@ -52,6 +52,9 @@ export function teileStoff(rueckseite = false) {
 /** Werkstoffe der Räder: wie die Anbauteile, dazu Profil und Seitenwand der Reifen. */
 export const radStoff = (rueckseite = false) => reifenStoff(teileStoff(rueckseite), rueckseite ? 'frencini-rad-r' : 'frencini-rad');
 
+/** So hell sind tief liegende Flächen einer Felge gegenüber der Serienfarbe: sie werden beim Umfärben mitgenommen. */
+const SCHATTEN = 0.45;
+
 /** Alle Räder einer Marke. felgen: Geometrien ohne Reifen, kappen: Nabenkappen, kappeVon: Felge → Nummer der Kappe, ring: Sitz des Reifens, farbton: Serienfarbe (Rot und Grün linear), die sich umfärben lässt. */
 export class Radsatz {
   constructor({ felgen, kappen, kappeVon = () => 0, sattelV, sattelH, ring, farbton = [0.3, 0.145] }) {
@@ -80,7 +83,11 @@ export class Radsatz {
       const c = new THREE.Color(hex);
       const a = g.attributes.color.array;
       const [fr, fg] = this.farbton;
-      for (let i = 0; i < a.length; i += 3) if (Math.abs(a[i] - fr) < 0.02 && Math.abs(a[i + 1] - fg) < 0.02) c.toArray(a, i);
+      for (let i = 0; i < a.length; i += 3) {
+        const f = a[i] < fr * 0.6 ? SCHATTEN : 1;
+        if (Math.abs(a[i] - fr * f) >= 0.02 * f || Math.abs(a[i + 1] - fg * f) >= 0.02 * f) continue;
+        a[i] = c.r * f; a[i + 1] = c.g * f; a[i + 2] = c.b * f;
+      }
       this.gefaerbt.set(key, g);
     }
     return g;

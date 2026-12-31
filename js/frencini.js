@@ -4,12 +4,12 @@ import { Radsatz, felgenAuswahl } from './raeder.js';
 import { ohneLeerschild } from './kennzeichen.js';
 
 // Marke Frencini: am Rechner modellierte Autos (tools/auto/skarn.py → export.py → packen.py), die als kompakte
-// Datei geladen werden. Beide Modelle teilen sich sieben Felgen (Räder und Werkstoff: raeder.js).
+// Datei geladen werden. Beide Modelle teilen sich acht Felgen (Räder und Werkstoff: raeder.js).
 // Der untere Heckspoiler ist ein eigenes Teil und stellt sich ab 100 km/h auf.
 
 const DATEI = 'modelle/frencini.ocm';
 
-/** Die sieben Felgen (Nummer = Reihenfolge der Entwürfe). */
+/** Die acht Felgen (Nummer = Reihenfolge der Entwürfe). */
 const FELGEN = [
   { nr: 0, name: 'Gabelspeiche', price: 5000 },
   { nr: 1, name: 'Fünfstern', price: 5500 },
@@ -18,6 +18,7 @@ const FELGEN = [
   { nr: 4, name: 'Klinge', price: 7500 },
   { nr: 5, name: 'Aero', price: 7000 },
   { nr: 6, name: 'Vielspeiche', price: 8000 },
+  { nr: 7, name: 'Bronzewabe', price: 12000 }, // aus einer GLB (tools/auto/felge_glb.py), mit eigener Nabenkappe
 ];
 const KLAPPE_AUF = 100;  // km/h (Anzeige): Heckspoiler stellt sich auf …
 const KLAPPE_ZU = 75;    // … und legt sich erst darunter wieder an
@@ -33,10 +34,10 @@ const teil = (name, farbe, skal) => teilAus(D, name, farbe, skal);
 const RAD_B = 0.343;
 const RAD_R = 0.41;
 const SK = [1 / RAD_B, 1 / RAD_R, 1 / RAD_R];
-/** Räder und Reifen der Marke (die Modelldatei enthält noch glatte Reifen: weg damit). kappe6 ist größer und gehört zur Vielspeiche. */
+/** Räder und Reifen der Marke (die Modelldatei enthält noch glatte Reifen: weg damit). kappe6 ist größer und gehört zur Vielspeiche, kappe7 sitzt in der Krone der Bronzewabe. */
 const radsatz = () => new Radsatz({
   felgen: FELGEN.map((f) => ohneReifen(teil(`rad${f.nr}`, true, SK), ([r, g, b], q) => (r === 27 && g === 27 && b === 27) || q > 0.95)),
-  kappen: ['kappe', 'kappe6'].map((n) => teil(n, true, SK)), kappeVon: (f) => (f === 6 ? 1 : 0),
+  kappen: ['kappe', 'kappe6', 'kappe7'].map((n) => teil(n, true, SK)), kappeVon: (f) => Math.max(0, f - 5),
   sattelV: teil('sattelV', true, SK), sattelH: teil('sattelH', true, SK), ring: { felge: 0.735, w: 1.01 },
 });
 

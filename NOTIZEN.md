@@ -1464,6 +1464,14 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - `js/spoiler.js` tastet das Heck von oben ab (`heck`, einmal je Modell) und setzt Heckkante, Stützen und Flügelhöhe danach. Vorher kam die Höhe aus `carTopAt`, das auch Scheibe und Serienflügel mitzählt
 - Die schmale Dachkante der beiden Astados gehört zur Karosserie und bleibt auch mit Heckflügel dran
 
+## 0.99.0: Felge Bronzewabe
+
+- Vorlage: vom Nutzer hochgeladene GLB (ein Netz, 27.800 Dreiecke, 15 MB Bilder, Herkunft und Lizenz unbekannt). Das fremde Wappen steckte nur im Bild der Nabenkappe: die Kappe ist weg, Bild und Modellname sind nicht im Spiel
+- `tools/auto/felge_glb.py <felge.glb> <modell.ocm> <ziel.ocm> [nummer]` hängt `rad7` und `kappe7` an `modelle/frencini.ocm` an (rund 45 KB, 7.400 Dreiecke): Farben aus dem Bild auf fünf Werkstoffe, ebene Flächen zusammengefasst, Felgenbett und Schrauben neu, Tiefe auf 65 % gestaucht (sonst steckt der Bremssattel in den Waben), Bremsscheibe von `rad0`. **Achtung:** `packen.py` allein erzeugt die Datei ohne Bronzewabe, danach `felge_glb.py` laufen lassen
+- `kappe7`: Stier auf 86 % verkleinert, ohne Bronzering, sitzt in der Krone. Dreht wie alle Nabenkappen nicht mit
+- Umfärben (`Radsatz.rad`): neben der Serienfarbe wird jetzt auch ihr dunkler Ton (× `SCHATTEN` = 0,45) mitgefärbt, für tief liegende Flächen
+- Neue Felgen immer hinten an `FELGEN` anhängen: `up.rims` in Spielständen ist der Platz in der Liste. `normUp` begrenzt ihn mit `MAX_RIM` (stand auf 6 und hätte die achte Felge nach dem Kauf verworfen, jetzt 15)
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

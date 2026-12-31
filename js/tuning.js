@@ -91,9 +91,9 @@ export const RIMS = [
   { name: 'Y-Speichen', price: 6000, style: { type: 'y', spokes: 5 } },
   { name: 'Tiefbett', price: 7500, style: { type: 'double', spokes: 6, rim: 0.8, lip: '#e2e4e8' } },
 ];
-/** Felgen, die zu einem Modell passen (Frencini und Nerevo haben je sieben eigene). */
+/** Felgen, die zu einem Modell passen (die am Rechner modellierten Autos haben eigene). */
 export const rimsOf = (t) => t?.felgen || RIMS;
-const MAX_RIM = 6;
+const MAX_RIM = 15; // höchster Platz, den ein Spielstand haben darf (die längste Liste hat 8 Felgen)
 export const RIM_COLORS = [
   { name: 'Silber', hex: '#c9ccd1' },
   { name: 'Schwarz', hex: '#1b1c1f' },
