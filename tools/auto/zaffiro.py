@@ -1,7 +1,7 @@
 # Eigenes Fahrzeug "Orvanti Zaffiro" (Marke und Name erfunden): Mittelmotor-Hypercar mit Tropfenkabine, freistehenden hinteren
 # Kotflügeln, Dachhutze und Rückenfinne. Nachtblau, Sichtcarbon, bronzene Räder. Aus Entwurf 3 von sportentwurf.py.
 # Aufruf: python zaffiro.py <ausgabeordner> [samples] [ansichten] [größe 0..1]     (Ansichten spoiler1 bis spoiler4 zeigen die Flügel im Vergleich)
-# Umgebung: FELGE=1..7 (raeder.py), FLUEGEL=1..4 (heckfluegel.py), EINLASS=0 schließt den großen Seiteneinlass     Achsen: +x vorne, +y links, +z oben, Meter
+# Umgebung: FELGE=1..7 (raeder.py), FLUEGEL=1..4 (heckfluegel.py)     Achsen: +x vorne, +y links, +z oben, Meter
 import bpy, sys, os
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -10,7 +10,7 @@ from marke import falke, orvanti, schriftzug
 import raeder, heckfluegel
 AUS = sys.argv[1]; SAMPLES = int(sys.argv[2]) if len(sys.argv) > 2 else 16
 ANSICHTEN = sys.argv[3].split(',') if len(sys.argv) > 3 else ['vorn', 'seite', 'heck']; MASS = float(sys.argv[4]) if len(sys.argv) > 4 else 1.0
-FELGE, FLUEGEL, EINLASS = (int(os.environ.get(k, v)) for k, v in (('FELGE', 7), ('FLUEGEL', 1), ('EINLASS', 1)))
+FELGE, FLUEGEL = (int(os.environ.get(k, v)) for k, v in (('FELGE', 7), ('FLUEGEL', 1)))
 
 # ---------------------------------------------------------------- Form: Linien über die Länge
 V, H = 2.36, -2.24; FR, HR = 1.42, -1.34; RADEIN = (0.046, 0.046); RV, RH = 0.350, 0.385; XF, XD = 1.34, 0.50        # Bug, Heck, Achsen, Radradien, Scheibenfuß, Dachanfang
@@ -116,7 +116,6 @@ KRALLEN = ((0.470,0.570,2.105),(0.600,0.700,2.035),(0.730,0.830,1.930)); LAMPE =
 for y0, y1, xa in KRALLEN: T.schnitt([(xa,y0),(xa-0.055,y1),(xa-0.330,y1+0.022),(xa-0.265,y0+0.022)], 'z', LV, LAMPE)
 for k in range(5): x = 1.585-0.075*k; T.schnitt([(x,0.770),(x-0.030,0.885),(x-0.068,0.885),(x-0.038,0.770)], 'z', SCHL, OBEN)      # Entlüftung über dem Vorderrad
 # ---- Flanke: Pfeil-Einlass, Motorhaube mit Lamellen, Fugen
-if EINLASS: T.schnitt([(-0.36,0.36),(-0.30,0.72),(-0.93,0.84),(-0.93,0.36)], 'y', TIEF, SEITE, (0, UNT))
 for k in range(6):
     x = -0.66-0.125*k; g = lambda x, t: G(x, t); T.schnitt([g(x,0.62),g(x-0.055,0.62),g(x-0.105,1.72),g(x-0.050,1.72)], 'z', SCHL, lambda c, n: c.z > 0.7, (0,))
 fuge = lambda p, ach, wo, auf=(0,), br=0.0055: T.linie(p, ach, FU, br, wo, auf)
@@ -201,8 +200,6 @@ for s in (1, -1):                    # Splitterwinglets und Canards
 p = Vector(T.oben(2.215, 0.0)); falke(p+T.normale(p)*0.0010, T.normale(p), 0.000230, STOFFE)
 
 # ---------------------------------------------------------------- Flanke
-for z, x0 in ((0.50,-0.41),(0.615,-0.39)) if EINLASS else (): leiste(SE, [(x0-0.02,z),(-0.92,z+0.055)], klinge(0.016, 0.090, 0.022), CARBON, 'lamelle', 10)
-if EINLASS: leiste(SE, [(-0.352,0.365),(-0.292,0.727),(-0.60,0.787)], [(-.004,.003),(-.004,-.005),(.004,-.005),(.004,.003)], BRONZE, 'zierlinie', 12)
 X = reihe(FR-RV-0.075, HR+RH+0.075, 26)
 for prof, m, name in (([(0,0.150),(0.030,0.120),(0.072,0.104),(0.076,0.092),(0.070,0.084),(-0.05,0.090)], CARBON, 'schweller'),):
     k = len(prof); E = [(x, k_('y3', x)-0.022+o*(0.55+0.45*glatt(1.0, 0.6, x)), z+0.012*glatt(0.2, -0.9, x)) for x in X for o, z in prof]

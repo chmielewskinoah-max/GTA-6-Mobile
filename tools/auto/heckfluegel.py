@@ -2,16 +2,16 @@
 # wird dort breit wie ein Rochen und geht in das Flügelblatt über. Dicke Profile, runde Nase, breite Abrisskante mit Lichtband.
 # bau(nr, T, M): T = Haut des Autos, M = Werkstoffe {lack, carbon, klavier, licht, bronze}
 from kit import *
-NAMEN = {1: 'Bogen', 2: 'Schwinge', 3: 'Bürzel', 4: 'Ringflügel'}
+NAMEN = {1: 'Kreuz', 2: 'Schwinge', 3: 'Bürzel', 4: 'Ringflügel'}
 XA = -0.42                                                             # hier beginnt der Rücken, noch unter der Dachhutze
 reihe = lambda a, b, n: [a+(b-a)*k/n for k in range(n+1)]
 
-def ruecken(T, M, Zk, xe, licht=True):
-    """schmaler Grat mit ausgerundetem Fuß, Oberkante Zk(x), Ende bei xe"""
-    X = reihe(XA, xe, 70); V = [0, .02, .05, .09, .14, .21, .30, .42, .56, .70, .82, .91, .97, 1.0]; E = []
+def ruecken(T, M, Zk, xe, licht=True, kante=4, dicker=0):
+    """schmaler Grat mit ausgerundetem Fuß, Oberkante Zk(x), Ende bei xe; kante: je höher, desto eckiger die Oberkante"""
+    X = reihe(XA, xe, 70); V = [0, .02, .05, .09, .14, .21, .30, .42, .56, .70, .82, .91, .95, .975, .99, 1.0]; E = []
     for x in X:
-        b = kurve([(-2.3,.019),(-1.7,.024),(-1.15,.036),(-0.7,.058),(-0.4,.066)], x); zo = Zk(x); H = zo-T.oben(x, 0)[2]; R = []
-        for v in V: y = b*math.sqrt(1-v**4)+0.034*max(0, 1-v*H/0.055)**2.6; zb = T.oben(x, y)[2]-0.006*(v == 0); R.append((x, y, zb+(zo-zb)*v))
+        b = kurve([(-2.3,.019),(-1.7,.024),(-1.15,.036),(-0.7,.058),(-0.4,.066)], x)+dicker*glatt(-1.0, -1.8, x); zo = Zk(x); H = zo-T.oben(x, 0)[2]; R = []
+        for v in V: y = b*math.sqrt(1-v**kante)+0.034*max(0, 1-v*H/0.055)**2.6; zb = T.oben(x, y)[2]-0.006*(v == 0); R.append((x, y, zb+(zo-zb)*v))
         E += R+[(x_, -y, z) for x_, y, z in R[-2::-1]]
     k = 2*len(V)-1; netz('ruecken', E, [(i*k+j, i*k+j+1, i*k+k+j+1, i*k+k+j) for i in range(len(X)-1) for j in range(k-1)]+[tuple(range((len(X)-1)*k, len(X)*k))], M['lack'], 50)
     if licht: z0 = T.oben(xe, 0)[2]; z1 = Zk(xe); rohr([(xe-0.003, 0, z0+(z1-z0)*t) for t in reihe(0.18, 0.60, 6)], 0.0075, M['licht'], 'bremslicht')
@@ -63,10 +63,22 @@ def linie(p, x0, z0, an, c):
     p = sorted(p+[(x0, z0)]); return lambda x: kurve(p, x) if x > x0 else z0+an*min(1, (x0-x)/c)**2
 GRAT = [(-0.42,1.118),(-0.80,1.082),(-1.10,1.052),(-1.40,1.024),(-1.70,1.001)]
 
-def bogen(T, M):          # 1: Blatt senkt sich außen als Bogen in die Kotflügel, daneben zwei offene Tunnel
-    x0, z0, b, zf = -1.915, 0.990, 0.862, 0.775; Zk = linie(GRAT, x0, z0, 0.020, 0.31); su = lambda w: max(0, w)**0.46
-    P = [(b*su(math.sin(w)), zf+(z0-zf)*su(math.cos(w))) for w in reihe(0, math.pi/2, 400)]; g = lambda u: glatt(0.50, 0.96, u)
-    ruecken(T, M, lambda x: Zk(x)-0.0015, -2.13); blatt(M, P, lambda u: x0+0.300*g(u), lambda u: 0.315+0.105*g(u), lambda u: 0.052+0.008*g(u), lambda u: 0.020*(1-g(u)), Zk, licht=0.60)
+def kreuz(T, M):          # 1: gerader Querflügel von Kotflügel zu Kotflügel, die Rückenfinne läuft höher durch: Licht als Kreuz
+    x0, z0, tief, an, xe, zt = -1.815, 0.890, 0.345, 0.024, -2.172, 1.004; ye, R, w1 = 0.800, 0.075, math.radians(74)
+    Zk = lambda x: kurve([(xe,zt),(-1.75,1.020),(-1.40,1.038),(-1.10,1.059),(-0.80,1.084),(-0.42,1.118)], x); ruecken(T, M, Zk, xe, False, 9, 0.0035)
+    P = [(y, z0) for y in reihe(0, ye, 80)]+[(ye+R*math.sin(w), z0-R+R*math.cos(w)) for w in reihe(0.05, w1, 24)]; q = P[-1]; P += [(q[0]+math.cos(w1)*l, q[1]-math.sin(w1)*l) for l in reihe(0.01, 0.075, 6)]
+    ges = sum(math.dist(a, b) for a, b in zip(P, P[1:])); g = lambda u: (min(1, u*ges/0.88))**2.2
+    xv = lambda u: x0+0.055*g(u); t_ = lambda u: tief-0.020*g(u); dk = lambda u: 0.054+0.004*g(u); blatt(M, P, xv, t_, dk, lambda u: an*(1-glatt(0.80, 0.93, u)), licht=0.60)
+    oben = lambda x: z0+an*max(0, (x0-x)/tief)**2-0.32*dk(0)*(1-math.sqrt(max(0, 1-(1-min(1, max(0, x0-x)/0.115))**2)))     # Oberseite des Blatts in der Mitte
+    for s_ in (1, -1):                                                 # Hohlkehle zwischen Finne und Blatt
+        E = []; m = 9; n = 26
+        for k in range(n+1):
+            x = x0-0.012-(tief-0.014)*k/n; r = 0.030*glatt(0, 0.35, k/n)+0.002; b = kurve([(-2.3,.019),(-1.7,.024),(-1.15,.036)], x)+0.0020
+            for j_ in range(m): a = math.pi/2*j_/(m-1); E.append((x, s_*(b+r-r*math.cos(a)), oben(x)+0.0006+r-r*math.sin(a)))
+        netz('hohlkehle', E, [(k*m+j_, k*m+j_+1, k*m+m+j_+1, k*m+m+j_) for k in range(n) for j_ in range(m-1)], M['lack'], 60)
+    za = T.oben(xe+0.02, 0)[2]; unten = za+0.030                       # senkrechtes Lichtband, bündig in einem schwarzen Rahmen
+    for b, a, e, dx, m_, n_ in ((0.0125, unten-0.007, zt-0.012, 0.0015, 'klavier', 'lichtrahmen'), (0.0070, unten, zt-0.019, 0.0040, 'licht', 'bremslicht')):
+        Q = [(xe-d, y, z) for d in (0, dx) for y, z in ((-b,a),(b,a),(b,e),(-b,e))]; netz(n_, Q, [(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)], M[m_], 20)
 def schwinge(T, M):       # 2: freie, außen hochgezogene Schwingen auf zwei Stützen
     x0, z0 = -1.905, 0.978; Zk = linie([(x, z-0.006) for x, z in GRAT], x0, z0, 0.022, 0.32); R = 0.115; ye = 0.735; P = [(y, z0+0.016*(y/ye)**2) for y in reihe(0, ye, 60)]; ze = P[-1][1]
     P += [(ye+R*math.sin(w), ze+R*(1-math.cos(w))) for w in reihe(0.04, 1.22, 30)]; e = (math.cos(1.22), math.sin(1.22)); q = P[-1]; P += [(q[0]+e[0]*l, q[1]+e[1]*l) for l in reihe(0.01, 0.075, 6)]
@@ -98,4 +110,4 @@ def buerzel(T, M):        # 3: Heckdeckel wächst zu einer hohen Abrisskante, da
                 for y in reihe(y0, y1, 14): zr = T.oben(xk(y)+0.075, y)[2]-0.022; zo = zl(y)-hs-0.010; z = zr+(zo-zr)*t; f = math.sin(math.pi*(y-y0)/(y1-y0))**0.3; Q += [(xk(y)+dx, s*y, z+dz) for dx, dz in ((0.030,0.006),(-0.022*f+0.012,0.001),(-0.022*f+0.012,-0.004),(0.030,-0.004))]
                 netz('lamelle', Q, [(i*4+j, i*4+(j+1) % 4, i*4+4+(j+1) % 4, i*4+4+j) for i in range(14) for j in range(4)]+[(0,1,2,3), (56,57,58,59)], M['klavier'], 30)
 
-def bau(nr, T, M): (bogen, schwinge, buerzel, ring)[nr-1](T, M)
+def bau(nr, T, M): (kreuz, schwinge, buerzel, ring)[nr-1](T, M)
