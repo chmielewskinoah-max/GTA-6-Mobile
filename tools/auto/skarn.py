@@ -495,22 +495,30 @@ def luftfluegel():
     """GT: durchströmter Dachflügel (alle Maße fertig). Umgedrehtes Tragflächenprofil, Hinterkante höher als die Vorderkante;
     vorn steht er auf drei Füßchen über der Dachkante, seitlich läuft er in die Karosserie, hinten ist der Kanal offen und wird immer weiter."""
     hf = lambda x, y: hz(haut_z(lxi(x), abs(y))); fertig = lambda E: [(lxi(x), y, hzi(z)) for x, y, z in E]
-    XV, TIEF, KN, W = -1.385, 0.170, 0.570, 0.688             # Vorderkante, Flügeltiefe, Knick (halbe Breite des geraden Mittelteils), halbe Gesamtbreite
-    z0 = hf(XV, 0)+0.027; vorn_ = lambda y: XV; hinten_ = lambda y: XV-TIEF      # Kanten gerade quer zum Wagen
-    mitte = lambda y, u: z0-0.024*(abs(y)/KN)**1.5+0.010*u+0.018*(u*u-u)      # fast ebene Platte, hinten 1 cm höher
+    XV, TIEF, KN, W, XA = -1.404, 0.140, 0.570, 0.728, -1.150      # Vorderkante, Tiefe, halbe Breite des Flügels, Außenkante; ab XA wächst das Seitenteil aus der Dachkante
+    neig = lambda x: -0.10-0.05*glatt(XA, -1.24, x)+0.12*glatt(-1.25, -1.42, x)+0.08*glatt(-1.42, XV-TIEF, x)
+    TAB_ = [0.0]
+    for k in range(400): TAB_.append(TAB_[-1]+0.001*neig(XA-0.001*(k+0.5)))
+    lauf = lambda x: TAB_[min(400, max(0, round((XA-x)/0.001)))]      # Höhenverlauf: setzt die Dachlinie fort, wird flach, hinten leicht nach oben
+    kn_z = hf(XA, KN); vorn_ = lambda y: XV; hinten_ = lambda y: XV-TIEF
     dicke = lambda u: 0.0066*(1.55*math.sqrt(max(0, u))*(1-u)**0.9+0.10+0.10*(1-u))
+    mitte = lambda y, u: kn_z+lauf(XV-TIEF*u)-0.008+0.036*(1-(min(abs(y), KN)/KN)**1.5)      # fast gerade Platte, außen bündig mit dem Seitenteil
     US = [0.5-0.5*math.cos(math.pi*k/12) for k in range(13)]; profil = [(u, 1) for u in US]+[(u, -1) for u in US[::-1]]; nr = len(profil)
-    def bahn(v, u):               # Mittellinie eines Querschnitts: v 0..1 gerades Mittelteil, 1..2 gerade Schräge hinunter zur Dachkante
-        kn = (XV-TIEF*u, KN, mitte(KN, u)); xu = XV+0.026-0.092*u; fu = (xu, W, hf(xu, W-0.004)-0.010)
-        if v <= 1: return (kn[0], KN*v, mitte(KN*v, u))
-        return tuple(a+(b-a)*(v-1) for a, b in zip(kn, fu))
-    vs = [k/12*0.93 for k in range(13)]+[0.955, 0.98, 1.02, 1.06, 1.10, 1.16]+[1.16+0.84*k/8 for k in range(1, 9)]
-    def punkt(v, u, t):           # Knick leicht gerundet: Mittel über ein kurzes Stück der Bahn
-        w_ = 0.055 if 0.90 < v < 1.13 else 0.004; p = [bahn(max(0, min(2, v+w_*q)), u) for q in (-1, -0.5, 0, 0.5, 1)]; m = [sum(a)/5 for a in zip(*p)]
-        dy, dz_ = p[4][1]-p[0][1], p[4][2]-p[0][2]; l = math.hypot(dy, dz_); return (m[0], m[1]-dz_/l*t, m[2]+dy/l*t)
-    reihen = []
-    for sg, liste in ((-1, vs[:0:-1]), (1, vs)):
-        for v in liste: reihen.append([(x, sg*y, z) for x, y, z in (punkt(v, u, seite_*dicke(u)) for u, seite_ in profil)])
+    reihen = [[(XV-TIEF*u, (KN+0.006)*k/16, mitte((KN+0.006)*k/16, u)+q*dicke(u)) for u, q in profil] for k in range(-16, 17)]
+    # Seitenteile in Wagenfarbe: Verlängerung der Dachkante, ohne Lücke mit der Karosserie verschmolzen, hinten schräg geschnitten
+    ny, ne, ns_ = 6, 7, 28; ya_ = lambda x: 0.697+0.036*glatt(-1.35, -1.455, x)      # untere Außenkante läuft genau über dem Fensterrahmen
+    for sg in (1, -1):
+        E = []; F = []
+        for i_ in range(ns_+1):
+            v = (i_/ns_)**1.15; xo = XA+(XV-TIEF-XA)*v; xb = XA+(-1.440-XA)*v; h = lauf(xo); mi = glatt(0.0, 0.42, v); ya = ya_(xb)
+            oben = lambda y: (1-mi)*(hf(xo, y)-0.0006)+mi*(hf(XA, y)+h)      # beginnt genau in der Dachfläche und löst sich stufenlos von ihr
+            hoch = max(0.0, oben(ya)-hf(xb, ya)); r = min(0.034, 0.45*hoch); yo = ya-0.16*hoch; di = 0.013; yi = ya-0.040-0.06*(1-glatt(0.0, 0.06, hoch)); q_ = min(1.0, (di+0.012)/max(0.02, hoch)); zi = oben(yo-r-0.012)-di-0.010
+            ring = [(xb, yi, hf(xb, yi)-0.012), (xo+(xb-xo)*q_, min(yo-r-0.012, yi), zi), (xo, KN+0.02, oben(KN+0.02)-di), (xo, KN, oben(KN)-0.006)]
+            ring += [(xo, KN+(yo-r-KN)*k/ny, oben(KN+(yo-r-KN)*k/ny)) for k in range(ny)]; za = oben(yo-r)
+            for k in range(ne+1): a = math.radians(80)*k/ne; t = r*(1-math.cos(a)); x = xo+(xb-xo)*t/max(0.02, hoch); ring.append((x, yo-r+r*math.sin(a), za-t))
+            ring.append((xb, ya+0.001, hf(xb, ya+0.001)-0.008)); E += ring; m_ = len(ring)
+        for i_ in range(ns_): F += [(i_*m_+k, i_*m_+(k+1) % m_, i_*m_+m_+(k+1) % m_, i_*m_+m_+k) for k in range(m_)]
+        F.append(tuple(range(ns_*m_, ns_*m_+m_))); netz('spoilerseite', fertig([(x, sg*y, z) for x, y, z in E]), F, LACK, 35)
     n = len(reihen); E = [p for r in reihen for p in r]; F = [(k*nr+j_, k*nr+(j_+1) % nr, (k+1)*nr+(j_+1) % nr, (k+1)*nr+j_) for k in range(n-1) for j_ in range(nr)]
     netz('dachspoiler', fertig(E), F+[tuple(range(nr)), tuple(range((n-1)*nr, n*nr))], CARBONM, 40)
     for yf in (-0.34, 0.0, 0.34):                      # drei Füßchen: schlanke Stege auf kleinen Sockeln, nach hinten geneigt
@@ -784,7 +792,7 @@ buehne(AUS, SAMPLES, ANSICHTEN, {
     'oben':  ((2.4, 5.6, 5.6), (0.0, 0, 0.6), 62, (1400, 800)),
     'rad':   ((2.9, 3.6, 0.8), (1.55, 0.9, 0.44), 95, (900, 700)),
     'felge': ((2.35, 6.0, 0.80), (1.63, 0.95, 0.455), 158, (900, 800)),
-    'fluegel': ((-4.6, 2.1, 2.05), (-1.40, 0.0, 1.50), 110, (1300, 800)), 'fluegelvorn': ((2.6, 2.4, 2.75), (-1.38, 0.12, 1.55), 150, (1300, 800)), 'fluegelseite': ((-1.45, 7.0, 1.72), (-1.45, 0, 1.50), 190, (1300, 800)),
+    'fluegel': ((-4.6, 2.1, 2.05), (-1.40, 0.0, 1.50), 110, (1300, 800)), 'fluegelvorn': ((2.6, 2.4, 2.75), (-1.38, 0.12, 1.55), 150, (1300, 800)), 'fluegelschraeg': ((-3.6, 4.6, 2.0), (-1.36, 0.45, 1.46), 170, (1300, 800)), 'fluegelseite': ((-1.45, 7.0, 1.72), (-1.45, 0, 1.50), 190, (1300, 800)),
     'hinterrad': ((-1.05, 6.0, 0.62), (lx(-1.47), 0.95, 0.47), 175, (1200, 800)),
     'bremse': ((1.85, 5.2, 0.62), (1.52, 0.95, 0.50), 330, (1100, 850)),
     'fenster': ((-1.2, 9.0, 1.45), (-1.05, 0, 1.18), 150, (1000, 500)),
