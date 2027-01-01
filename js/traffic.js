@@ -595,6 +595,7 @@ export class Traffic {
     // Licht an, wenn jemand fährt (Verkehr oder Spieler) – nicht bei zerstörten Scheinwerfern / Wracks
     const lit = !c.indoor && (c.player || (c.active && c.driver)) && !(D && (D.dead || (D.light[0] && D.light[1])));
     this.beams.setMatrixAt(c.beamSlot, lit ? _w.copy(_m).setPosition(c.x + Math.sin(c.heading) * (t.length / 2 - 0.1), (c.y || 0) + Math.sin(c.pitch || 0) * (t.length / 2), c.z + Math.cos(c.heading) * (t.length / 2 - 0.1)) : HIDDEN);
+    (c.mbody ||= new THREE.Matrix4()).copy(_mb); // Lage der Karosserie (autolicht.js)
     if (c.vis) {
       // beschädigt in der Nähe: eigenes, verformtes Modell statt der Instanzen
       if (c.hiSlot >= 0) this.releaseHi(c);
@@ -1221,11 +1222,15 @@ export class Traffic {
       const fx = Math.sin(o.heading); const fz = Math.cos(o.heading);
       const y = o.y || 0; const st = Math.sin(o.pitch || 0);
       const vorn = d > 0.1 ? (dx * fx + dz * fz) / d : 0; // 1 = die Kamera schaut genau in die Scheinwerfer
+      const E = N.stufe === 'ultra' ? N.extra : null; // zusätzliche Ultra-Effekte (Einstellungen „Licht & Scheinwerfer“)
       const an = (bl[0] ? 0 : 0.5) + (bl[1] ? 0 : 0.5);
       if (an) {
-        const v = t.length / 2 + 20;
-        N.boden(o.x + fx * v, y + st * 8, o.z + fz * v, o.heading, 'auto', 8.5, 20, LICHT.auto, (o.player ? 2.5 : 2.0) * an);
+        const lang = E?.weit ? 29 : 20;
+        const v = t.length / 2 + lang;
+        N.boden(o.x + fx * v, y + st * 8, o.z + fz * v, o.heading, 'auto', E?.weit ? 10.5 : 8.5, lang, LICHT.auto, (o.player ? 2.5 : 2.0) * an * (E?.weit ? 1.45 : 1));
       }
+      // Bremslicht auf Ultra: roter Schein auf Straße und Wänden hinter dem Auto
+      if (E?.brems && o.braking && (!bl[2] || !bl[3])) N.boden(o.x - fx * (t.length / 2 + 2.4), y, o.z - fz * (t.length / 2 + 2.4), o.heading, 'weich', 5, 5.5, LICHT.rueck, 0.62);
       const hell = o.braking ? 1 : 0.32;
       if (!bl[2] || !bl[3]) N.boden(o.x - fx * (t.length / 2 + 1.2), y, o.z - fz * (t.length / 2 + 1.2), o.heading, 'weich', o.braking ? 3.2 : 2.4, o.braking ? 3.8 : 2.6, LICHT.rueck, hell * 0.3);
       for (const s of [1, -1]) {
@@ -1234,7 +1239,11 @@ export class Traffic {
           const k = vorn > 0 ? 0.3 + 0.8 * vorn * vorn : 0.3 + 0.3 * vorn;
           if (k > 0.03) N.schein(p.x, y + L.hy + L.hz * st, p.z, 1.1 + 1.5 * Math.max(0, vorn) ** 3, LICHT.auto, k);
           if (vorn > 0.15) N.streif(p.x, y, p.z, L.hy, LICHT.auto, 1.25 * vorn, 0.2);
-          if (N.dunst > 0.12 && d < 80) N.strahl(p.x, y + L.hy + L.hz * st, p.z, fx, fz, 7, 1.75, LICHT.auto, 0.5);
+          if (d < 80 && (N.dunst > 0.12 || E?.strahl)) {
+            // bei klarem Wetter (nur Ultra) dezent: die gemeinsame Kegelstärke ist dann sehr klein
+            const ks = N.dunst > 0.12 ? 0.5 : Math.min(3, 0.11 / Math.max(N.kegel, 0.03));
+            N.strahl(p.x, y + L.hy + L.hz * st, p.z, fx, fz, 7, 1.75, LICHT.auto, ks);
+          }
         }
         if (!bl[s > 0 ? 2 : 3]) {
           this.toWorld(o, s * L.tx, L.tz, p);

@@ -60,6 +60,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 - **Tiefgarage unter der Wohnung** (seit 0.94.0): sechs Stellplätze für die eigenen Autos, Einfahrt mit Rolltor, Aufzug zu Straße und Wohnung
 - **Kennzeichen** (seit 0.98.0): jedes Auto fährt mit eigenem Schild des erfundenen Staats „Solmara“ und eigener Nummer (hinten, der alte Dustcrown auch vorn, die Lkw am Hafen mit Truck-Schild). Neun Designs in Schwarz, Dunkelblau und Gelb; alte Autos tragen öfter alte, rostige Schilder. Nachts leuchtet die Kennzeichenlampe, bei Unfällen verbeult das Blech darunter und mit dem Teil fällt auch das Schild ab. In der Werkstatt gibt es unter „Optik → Kennzeichen“ ein anderes Design ($400) oder eigenen Text bis 8 Zeichen ($1.500)
 - **Geklaute Autos umbauen** (seit 0.98.0): Die Werkstatt baut auch fremde Autos um (Leistung, Klang, Schutz, Optik, Kennzeichen). Das Auto wird dadurch nicht deins, kommt nicht in die Garage und verschwindet samt Umbau, sobald du weit weg bist oder neu lädst
+- **Autolichter** (seit 0.103.0): ganze Rückleuchte beim Bremsen; auf Ultra Glühen, weitere Scheinwerfer, Blendglanz und Lichtstrahlen, einzeln abschaltbar
 - **Testmodus** (seit 0.102.0, Menü → Grafik): Fahrten aufzeichnen und einzelne Stellen mit verschiedenen Grafikeinstellungen durchmessen, alles zum Kopieren
 - **Perihel Komet GT und GT RS** (seit 0.100.0, seit 0.101.0 zwei Fassungen): Heckmotor-Sportwagen der erfundenen Marke Perihel. Wappen mit galoppierendem Pferd als Relief auf Haube, Heck und Naben, vier waagerechte LED-Projektoren je Scheinwerfer, durchgehendes Leuchtband am Heck. Im Verkehr und am Straßenrand, sechs Felgen in der Werkstatt, der Flügel ist bei beiden fest
   - **Komet GT** ($235.000): 320 km/h, Schwanenhals-Flügel
@@ -215,6 +216,9 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Glut (0.103.0)**:
+  - Beim Bremsen leuchtet jetzt die **ganze Rückleuchte** heller (Leuchtstreifen, Kreuz oder einzelne Leuchten), auf allen Grafikstufen und auch am Tag
+  - Mit Nachtlicht „Ultra“ zusätzlich, je Effekt abschaltbar unter Menü → Grafik → **Licht & Scheinwerfer**: rotes Bremslicht-Glühen mit Schein auf Straße und Wänden, hellere und weitere Scheinwerfer, Blendglanz beim Hineinschauen, Lichtstrahlen auch bei klarem Wetter
 - **Messfahrt (0.102.1)**:
   - Fehler behoben: Bei Regen, Nebel und Schnee stand der Lichtstrahl der Scheinwerfer von hinten oben gesehen neben dem Auto und sprang beim Drehen der Kamera auf die andere Seite
 - **Messfahrt (0.102.0)**:
@@ -1053,6 +1057,7 @@ js/tiefgarage.js     Tiefgarage: Rolltor und Ampel, Hinein- und Hinausfahren, St
 js/tiefgaragenraum.js Tiefgarage: Bau und Einrichtung des Raums, Licht
 js/protokoll.js     Ruckel-Protokoll zum Kopieren (nur während einer Messfahrt)
 js/messfahrt.js     Testmodus: Feld am Rand, Fahrten und Stellentests
+js/autolicht.js     Bremsleuchten (ganze Leuchte), Ultra-Glühen und Blendglanz
 js/wahltafel.js      Kleine Auswahltafel unten im Bild (Aufzug, Stellplätze)
 js/hallrooms.js     Die drei Hallen (Stadt, Flugplatz, Tankstelle): Raum, Lampen, Einrichtung
 js/hallprops.js     Werkstatt-Einrichtung als Bausteine (Werkzeugwand, Reifenregal, Motorständer, Kompressor …)

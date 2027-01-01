@@ -13,6 +13,7 @@ const TABS = [
     ['Alles auf einmal', ['gfxPreset']],
     ['Bild', ['renderScale', 'frameCap', 'autoScale', 'antialias']],
     ['Details', ['shadows', 'detail', 'groundCover', 'effects', 'viewDistance', 'nachtlicht', 'wasser', 'verdeckt']],
+    ['Licht & Scheinwerfer (nur mit Nachtlicht „Ultra“)', ['lichtBrems', 'lichtWeit', 'lichtGlanz', 'lichtStrahl']],
     ['Betrieb in der Stadt', ['trafficDensity', 'npcDensity']],
   ] },
   { id: 'controls', label: 'Steuerung', groups: [

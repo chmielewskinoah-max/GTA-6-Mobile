@@ -50,6 +50,7 @@ import { TuningMenu } from './tuningui.js';
 import { Fader } from './fader.js';
 import { Protokoll } from './protokoll.js';
 import { Messfahrt } from './messfahrt.js';
+import { AutoLicht } from './autolicht.js';
 import { Ambience } from './ambience.js';
 import { LiftKlang } from './liftklang.js';
 import { Nature } from './nature.js';
@@ -77,7 +78,7 @@ import { abbruch, breathe, fuelle, geladen, merke, schritt } from './ladebalken.
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.102.1 · Messfahrt';
+const VERSION = '0.103.0 · Glut';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}${abbruch ? ` · Neustart nach Abbruch bei ${Math.round(abbruch.p * 100)} %` : ''}`;
 
@@ -253,6 +254,10 @@ settings.watch('detail', (v) => gfx.setDetail(v));
 settings.watch('effects', (v) => gfx.setEffects(v));
 settings.watch('nachtlicht', (v) => gfx.setNachtlicht(v));
 settings.watch('wasser', (v) => world.wasser.setStufe(v));
+// zusätzliche Ultra-Lichter der Autos, je Effekt abschaltbar
+world.nachtlicht.extra = {};
+for (const [id, k] of [['lichtBrems', 'brems'], ['lichtWeit', 'weit'], ['lichtGlanz', 'glanz'], ['lichtStrahl', 'strahl']]) settings.watch(id, (v) => { world.nachtlicht.extra[k] = v !== false; });
+const autoLicht = new AutoLicht({ scene, traffic, nachtlicht: world.nachtlicht });
 settings.watch('groundCover', (v) => gfx.setGroundCover(v));
 settings.watch('verdeckt', (v) => { world.sicht.an = v === 'on'; world.instPools.force = true; });
 settings.watch('frameCap', (v) => gfx.setFrameCap(v === '30' ? 30 : v === '60' ? 60 : 0));
@@ -512,7 +517,7 @@ const protokoll = new Protokoll({
     `Gerät: ${navigator.userAgent}`,
     `Bildschirm ${window.innerWidth}×${window.innerHeight} @${window.devicePixelRatio}`,
   ],
-  einst: () => ['renderScale', 'frameCap', 'autoScale', 'antialias', 'shadows', 'detail', 'groundCover', 'effects', 'viewDistance', 'nachtlicht', 'wasser', 'verdeckt', 'trafficDensity', 'npcDensity'].map((k) => `${k}=${settings.get(k)}`).join(', '),
+  einst: () => ['renderScale', 'frameCap', 'autoScale', 'antialias', 'shadows', 'detail', 'groundCover', 'effects', 'viewDistance', 'nachtlicht', 'lichtBrems', 'lichtWeit', 'lichtGlanz', 'lichtStrahl', 'wasser', 'verdeckt', 'trafficDensity', 'npcDensity'].map((k) => `${k}=${settings.get(k)}`).join(', '),
 });
 // Testmodus: Feld am Rand für Messfahrten und „Stelle testen“ (messfahrt.js)
 const messfahrt = new Messfahrt({
@@ -915,6 +920,7 @@ function drawScene() {
   const own = world.rooms.inside;
   if (own?.hall) traffic.cull(camera, halls.frustum(camera)); // Werkstatt-Halle: nur das Auto auf der Bühne
   else if (!own?.detached) traffic.cull(camera, narrow); // in der Wohnung ist die Karte ganz weg
+  autoLicht.update(camera);
   renderer.render(scene, camera);
   apartment.afterDraw();
   world.postRender();
