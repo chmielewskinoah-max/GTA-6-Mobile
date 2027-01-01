@@ -158,6 +158,9 @@ export function ohneLeerschild(geo, farbe = [0.597, 0.604, 0.565], neu = null) {
   return I ? geo : geo.toNonIndexed(); // mit Index bleibt mit Index (Teile werden später zusammengefügt)
 }
 
+/** Kennzeichenleuchte: 1 = LED-Leiste (neutralweiß), 2 = zwei warme Lämpchen wie bei alten Autos. 0 = aus. */
+export const lampenArt = (t) => (t.name === 'Harlan Dustcrown' ? 2 : 1);
+
 // ---------------------------------------------------------------- Netz mit allen Schildern
 
 const PLATZ = 110;   // Schilder gleichzeitig im Bild
@@ -236,9 +239,27 @@ varying vec4 kzS; varying vec4 kzZ1; varying vec4 kzZ2; varying vec4 kzX1; varyi
   }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   normal = normalize(normal * sqrt(max(0.05, 1.0 - dot(kzB, kzB))) + (kzTx * kzB.x + kzTy * kzB.y));`)
-      // Kennzeichenleuchte: von oben, warmweiß
+      // Kennzeichenleuchte: versteckt über der Oberkante, Licht fällt schräg auf Blech und geprägte Zeichen (kzS.z: 1 LED, 2 warm)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-  totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.92, 0.78) * (kzNacht * kzS.z * mix(0.62, 0.2, smoothstep(0.0, 1.0, kzP.y)));`);
+  if (kzS.z > 0.5) {
+    bool warm = kzS.z > 1.5;
+    float h = warm ? 0.42 : 0.27;
+    vec3 n = normalize(vec3(kzB.x, kzB.y, 0.8));
+    float l = 0.0;
+    if (warm) {
+      for (int i = 0; i < 2; i++) {
+        vec3 d = vec3((i == 0 ? 0.52 : 1.48) - kzP.x, kzP.y + 0.07, h);
+        float r = length(d);
+        l += pow(h / r, 2.2) * max(0.0, dot(n, d / r)) * 1.25;
+      }
+    } else {
+      vec3 d = vec3(clamp(kzP.x, 0.3, 1.7) - kzP.x, kzP.y + 0.07, h);
+      float r = length(d);
+      l = pow(h / r, 1.7) * max(0.0, dot(n, d / r)) * 1.35;
+    }
+    vec3 f = warm ? vec3(1.0, 0.80, 0.52) : vec3(1.0, 0.95, 0.86);
+    totalEmissiveRadiance += (diffuseColor.rgb + 0.02) * f * (l * 4.6 + 0.10) * kzNacht;
+  }`);
   };
   m.customProgramCacheKey = () => 'kennzeichen';
   return m;
@@ -247,6 +268,36 @@ varying vec4 kzS; varying vec4 kzZ1; varying vec4 kzZ2; varying vec4 kzX1; varyi
 const _m = new THREE.Matrix4();
 const _w = new THREE.Matrix4();
 const _k = new THREE.Vector3();
+
+/** Streulicht auf dem Blech rund ums Schild: hellt auf, was dort ist. Nach oben nichts – dort verdeckt die Kante die Leuchte. */
+function streulicht(form, uNacht) {
+  const q = new THREE.PlaneGeometry(4.4, 3.2).translate(0, -0.25, 0.02);
+  q.setAttribute('aS', form.attributes.aS);
+  const m = new THREE.ShaderMaterial({
+    uniforms: { kzNacht: uNacht }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+    vertexShader: `attribute vec4 aS; varying vec2 vP; varying float vArt;
+void main() {
+  vP = position.xy; vArt = aS.z;
+  vec4 p = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+  p.xyz *= 1.0 - 0.06 / max(0.3, length(p.xyz)); // ein Stück zur Kamera, damit das Blech nicht hindurchsticht
+  gl_Position = aS.z > 0.5 ? projectionMatrix * p : vec4(2.0, 2.0, 2.0, 1.0);
+}`,
+    fragmentShader: `uniform float kzNacht; varying vec2 vP; varying float vArt;
+void main() {
+  if (abs(vP.x) < 1.0 && abs(vP.y) < 0.5) discard; // das Schild selbst leuchtet schon richtig
+  bool warm = vArt > 1.5;
+  vec2 a = max(abs(vP) - vec2(1.0, 0.5), 0.0);
+  float d = length(a * vec2(1.0, vP.y > 0.0 ? 1.6 : 1.5));
+  vec2 p = vec2(vP.x + 1.0, 0.5 - vP.y);
+  float h = warm ? 0.42 : 0.27; float e = 0.0;
+  if (warm) { for (int i = 0; i < 2; i++) { float r = length(vec3((i == 0 ? 0.52 : 1.48) - p.x, p.y + 0.07, h)); e += pow(h / r, 3.0); } }
+  else { float r = length(vec3(clamp(p.x, 0.3, 1.7) - p.x, p.y + 0.07, h)); e = pow(h / r, 2.4); }
+  float k = e * smoothstep(-0.12, 0.1, p.y) * smoothstep(1.1, 0.1, d) * 0.55;
+  gl_FragColor = vec4((warm ? vec3(1.0, 0.72, 0.42) : vec3(1.0, 0.95, 0.88)) * (k * kzNacht), 1.0);
+}`,
+  });
+  return { q, m };
+}
 
 export class Schilder {
   constructor(scene) {
@@ -264,6 +315,12 @@ export class Schilder {
     m.userData.vehicle = true; // auch in den Werkstatt-Hallen zeichnen
     m.count = 0;
     scene.add(m);
+    const S = streulicht(g, this.nacht);
+    const o = this.streu = new THREE.InstancedMesh(S.q, S.m, PLATZ);
+    o.instanceMatrix = m.instanceMatrix;
+    o.frustumCulled = false; o.matrixAutoUpdate = false; o.renderOrder = 1; o.visible = false;
+    o.userData.vehicle = true;
+    scene.add(o);
     this.n = 0;
     this.feste = []; // Schilder stehender Lkw: { m: Matrix, d: Satz }
   }
@@ -278,14 +335,14 @@ export class Schilder {
     m.toArray(this.netz.instanceMatrix.array, this.n * 16);
     const o = this.n * 20;
     this.daten.array.set(d.d, o);
-    this.daten.array[o + 2] = licht ? 1 : 0;
+    this.daten.array[o + 2] = licht; // Leuchtenart, 0 = aus
     this.n++;
   }
 
   /** Alle Schilder eines Autos; wagen = Matrix der Karosserie. */
   dazu(t, c, wagen, licht) {
     if (!c.kz) return;
-    for (const s of sitzVon(t)) this.setze(_w.multiplyMatrices(wagen, s), c.kz, licht);
+    sitzVon(t).forEach((s, i) => this.setze(_w.multiplyMatrices(wagen, s), c.kz, licht && i === 0 ? lampenArt(t) : 0)); // Leuchte nur hinten
   }
 
   /** Stehendes Fahrzeug (Lkw): Schild fest in der Welt. */
@@ -299,6 +356,8 @@ export class Schilder {
     const M = this.netz;
     M.count = this.n;
     M.visible = this.n > 0;
+    this.streu.count = this.n;
+    this.streu.visible = this.n > 0 && nacht > 0.02;
     if (!this.n) return;
     for (const [a, n] of [[M.instanceMatrix, 16], [this.daten, 20]]) {
       a.clearUpdateRanges();

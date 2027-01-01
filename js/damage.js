@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { lookActive, lookKey, lowerDrop, rimStyle, roofMask, neonGroup } from './carlook.js';
 import { spoilerGeometry } from './spoiler.js';
-import { sitzVon } from './kennzeichen.js';
+import { sitzVon, lampenArt } from './kennzeichen.js';
 import { wheelGeometry } from './cars.js';
 import { altLack, neuLack, altTeile, rostAttribut, vinylFarbe } from './harlan.js';
 import { klappenWinkel } from './frencini.js';
@@ -511,7 +511,7 @@ class DamageVisual {
       let z = L.disp[v * 3 + 2];
       for (const q of um) z = s * Math.max(s * z, s * L.disp[q * 3 + 2]);
       _m2.multiply(_m3.makeTranslation(L.disp[v * 3], L.disp[v * 3 + 1], z)).multiply(m);
-      K.setze(_m2, c.kz, licht);
+      K.setze(_m2, c.kz, licht && i === 0 ? lampenArt(this.t) : 0);
     });
   }
 

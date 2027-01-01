@@ -58,7 +58,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 - Tag-Nacht-Zyklus (24 h = 10 min, abschaltbar, 4 Tageszeiten wählbar): Wolkenhimmel, pink-lila Sonnenuntergang, Sterne, beleuchtete Fenster, Laternen und echte Scheinwerfer bei Nacht (Lichtkegel beleuchtet Straße und Umgebung, Rücklichter, Bremslichter)
 - Autos: parkende Wagen am Straßenrand und fließender Verkehr (Rechtsverkehr, Abbiegen an Kreuzungen, Bremsen vor Hindernissen); angerempelte Autos fahren nach ein paar Sekunden weiter
 - **Tiefgarage unter der Wohnung** (seit 0.94.0): sechs Stellplätze für die eigenen Autos, Einfahrt mit Rolltor, Aufzug zu Straße und Wohnung
-- **Kennzeichen** (seit 0.98.0): jedes Auto fährt mit eigenem Schild des erfundenen Staats „Solmara“ und eigener Nummer (hinten, der alte Dustcrown auch vorn, die Lkw am Hafen mit Truck-Schild). Neun Designs in Schwarz, Dunkelblau und Gelb; alte Autos tragen öfter alte, rostige Schilder. Nachts leuchtet die Kennzeichenlampe, bei Unfällen verbeult das Blech darunter und mit dem Teil fällt auch das Schild ab. In der Werkstatt gibt es unter „Optik → Kennzeichen“ ein anderes Design ($400) oder eigenen Text bis 8 Zeichen ($1.500)
+- **Kennzeichen** (seit 0.98.0): jedes Auto fährt mit eigenem Schild des erfundenen Staats „Solmara“ und eigener Nummer (hinten, der alte Dustcrown auch vorn, die Lkw am Hafen mit Truck-Schild). Neun Designs in Schwarz, Dunkelblau und Gelb; alte Autos tragen öfter alte, rostige Schilder. Nachts leuchtet eine verdeckte Lampe über der Oberkante das hintere Schild an (seit 0.103.1: LED-Leiste, beim alten Dustcrown zwei warme Lämpchen), bei Unfällen verbeult das Blech darunter und mit dem Teil fällt auch das Schild ab. In der Werkstatt gibt es unter „Optik → Kennzeichen“ ein anderes Design ($400) oder eigenen Text bis 8 Zeichen ($1.500)
 - **Geklaute Autos umbauen** (seit 0.98.0): Die Werkstatt baut auch fremde Autos um (Leistung, Klang, Schutz, Optik, Kennzeichen). Das Auto wird dadurch nicht deins, kommt nicht in die Garage und verschwindet samt Umbau, sobald du weit weg bist oder neu lädst
 - **Autolichter** (seit 0.103.0): ganze Rückleuchte beim Bremsen; auf Ultra Glühen, weitere Scheinwerfer, Blendglanz und Lichtstrahlen, einzeln abschaltbar
 - **Testmodus** (seit 0.102.0, Menü → Grafik): Fahrten aufzeichnen und einzelne Stellen mit verschiedenen Grafikeinstellungen durchmessen, alles zum Kopieren
@@ -216,6 +216,10 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Kennzeichenlicht (0.103.1)**:
+  - Das hintere Schild wird nachts von oben angeleuchtet: hell an der Oberkante, nach unten auslaufend, mit leichtem Schein auf dem Blech. Die Lampe selbst sieht man nicht
+  - Moderne Autos: neutralweiße LED-Leiste. Harlan Dustcrown: zwei warme Lämpchen
+  - Gilt für alle fahrenden Autos auf allen Grafikstufen; bei zwei zerstörten Rücklichtern geht es mit aus
 - **Glut (0.103.0)**:
   - Beim Bremsen leuchtet jetzt die **ganze Rückleuchte** heller (Leuchtstreifen, Kreuz oder einzelne Leuchten), auf allen Grafikstufen und auch am Tag
   - Mit Nachtlicht „Ultra“ zusätzlich, je Effekt abschaltbar unter Menü → Grafik → **Licht & Scheinwerfer**: rotes Bremslicht-Glühen mit Schein auf Straße und Wänden, hellere und weitere Scheinwerfer, Blendglanz beim Hineinschauen, Lichtstrahlen auch bei klarem Wetter

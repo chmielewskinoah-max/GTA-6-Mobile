@@ -1510,6 +1510,11 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - Ultra-Extras nur bei `nachtlicht === 'ultra'`, Schalter `lichtBrems/Weit/Glanz/Strahl` (→ `world.nachtlicht.extra`). Die Nutzerin bzw. der Nutzer will sie ausprobieren und danach entscheiden, welche bleiben.
 - Bei verbeultem Heck folgt die Bremsfläche der Beule nicht (liegt auf der Originalform).
 
+## 0.103.1: Kennzeichenlicht
+
+- `js/kennzeichen.js`: `lampenArt(t)` (1 LED, 2 warm) steht pro Schild in `aS.z`; Licht auf dem Schild im Schild-Shader, Streulicht aufs Blech als zweites InstancedMesh (`streulicht`, additiv, teilt sich die Matrizen, nur nachts sichtbar).
+- Nur das hintere Schild leuchtet. Kein sichtbarer Leuchtpunkt, nach oben kein Licht.
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.
