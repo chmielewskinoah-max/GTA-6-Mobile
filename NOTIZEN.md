@@ -1491,6 +1491,15 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - Vom Nutzer abgenommen: vier waagerechte Projektoren je Lampe, flachere Kuppel, runde Schale darunter (`komet_lampe.py`), matter Flügel mit RS an den Seiten, dunkles Carbon
 - Reihenfolge beim Bauen: `perihel_wappen.py` → `komet_glb.py` → `komet_lampe.py` (GT) und `komet_rs.py` (aus der GLB vor `komet_lampe.py`) → je `glb_packen.mjs`
 
+## 0.102.0: Testmodus
+
+- `js/messfahrt.js`: Feld `#messfeld`, nur im Testmodus (gespeichert in `opencity-protokoll`: `testmodus`, `d.fahrten`, `d.stellen`).
+- Stellentest schaltet mit `settings.probe()` um (wirkt sofort, wird nicht gespeichert). Bei Neuladen mitten im Test gelten also die alten Werte.
+- Während des Tests: autoScale aus, Bildrate „Max“, Uhr steht, keine Eingaben. Menü öffnen oder Sterben bricht ab.
+- „Ohne Verkehr und Leute“ läuft absichtlich zuletzt (nach der Kontrolle), weil Autos erst nach und nach wiederkommen.
+- Neue Variante: Eintrag in `VARIANTEN`.
+- Auf 60-Hz-Geräten deckelt das Display bei 60 FPS: dann sagen „schlechte Bilder“, Aufrufe und Dreiecke mehr als die FPS.
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

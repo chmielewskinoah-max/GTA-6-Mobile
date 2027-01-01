@@ -60,6 +60,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
 - **Tiefgarage unter der Wohnung** (seit 0.94.0): sechs Stellplätze für die eigenen Autos, Einfahrt mit Rolltor, Aufzug zu Straße und Wohnung
 - **Kennzeichen** (seit 0.98.0): jedes Auto fährt mit eigenem Schild des erfundenen Staats „Solmara“ und eigener Nummer (hinten, der alte Dustcrown auch vorn, die Lkw am Hafen mit Truck-Schild). Neun Designs in Schwarz, Dunkelblau und Gelb; alte Autos tragen öfter alte, rostige Schilder. Nachts leuchtet die Kennzeichenlampe, bei Unfällen verbeult das Blech darunter und mit dem Teil fällt auch das Schild ab. In der Werkstatt gibt es unter „Optik → Kennzeichen“ ein anderes Design ($400) oder eigenen Text bis 8 Zeichen ($1.500)
 - **Geklaute Autos umbauen** (seit 0.98.0): Die Werkstatt baut auch fremde Autos um (Leistung, Klang, Schutz, Optik, Kennzeichen). Das Auto wird dadurch nicht deins, kommt nicht in die Garage und verschwindet samt Umbau, sobald du weit weg bist oder neu lädst
+- **Testmodus** (seit 0.102.0, Menü → Grafik): Fahrten aufzeichnen und einzelne Stellen mit verschiedenen Grafikeinstellungen durchmessen, alles zum Kopieren
 - **Perihel Komet GT und GT RS** (seit 0.100.0, seit 0.101.0 zwei Fassungen): Heckmotor-Sportwagen der erfundenen Marke Perihel. Wappen mit galoppierendem Pferd als Relief auf Haube, Heck und Naben, vier waagerechte LED-Projektoren je Scheinwerfer, durchgehendes Leuchtband am Heck. Im Verkehr und am Straßenrand, sechs Felgen in der Werkstatt, der Flügel ist bei beiden fest
   - **Komet GT** ($235.000): 320 km/h, Schwanenhals-Flügel
   - **Komet GT RS** ($340.000): etwas stärker, viel mehr Grip, 300 km/h, zweistufiger mattschwarzer Flügel mit rotem RS, Carbon an Haube, Dach und Schwellern, Luftein- und -auslässe
@@ -214,6 +215,11 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Messfahrt (0.102.0)**:
+  - Menü → Grafik → **Testmodus einschalten**: am Rand erscheint ein kleines Feld
+  - **Fahrt starten / stoppen**: zeichnet beim Fahren alle Ruckler auf; jede Fahrt wird einzeln mit ihren Einstellungen gespeichert
+  - **Stelle: Blick halten / Rundblick**: misst dieselbe Stelle nacheinander mit Schatten aus, Wasser einfach, Nachtlicht aus, weniger Details und Effekten, ohne Gras, kürzerer Sicht, kleinerer Auflösung und ohne Verkehr (etwa 40 bzw. 70 Sekunden). Danach gilt wieder alles wie vorher
+  - **Alles kopieren**: Fahrten, Stellentests und Ruckler als ein Text
 - **Perihel (0.101.0)**:
   - Der Komet gehört jetzt zur Marke **Perihel** mit eigenem Wappen (galoppierendes Pferd) auf Haube, Heck und Naben
   - Zwei Fassungen: **Komet GT** (der bisherige Komet RS, $235.000) und neu **Komet GT RS** ($340.000) mit großem RS-Flügel, Carbon, Luftöffnungen und viel mehr Grip
@@ -244,7 +250,7 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - Sportwagen mit drei Rillen und fast glatten Schultern, SUV mit versetzten Blöcken, Dustcrown mit Weißring, Lkw mit breiten Rippen, Stapler und Containerheber mit tiefen, schrägen Stollen
   - Gleich viele Dreiecke und Zeichenaufrufe wie vorher
 - **Ruckel-Protokoll (0.94.1)**:
-  - Menü → Grafik → Ruckel-Protokoll: **Starten**, normal spielen, **Kopieren**. Ist aus, bis man es startet
+  - Seit 0.102.0 im **Testmodus** (siehe oben): Fahrt starten, normal spielen, alles kopieren. Ist aus, bis man es startet
   - Merkt sich bei jedem Ruckler Ort, Situation, Einstellungen, Dauer und womit das Bild beschäftigt war; solange es läuft, steht oben klein „● Protokoll“
 - **Tiefgarage (0.94.0)**:
   - Neben dem Hauseingang der eigenen Wohnung führt eine kurze Rampe zu einem **Rolltor mit Ampel und Leuchtschild**. Für eigene Autos geht es auf und die Ampel wird grün, dann wird es schwarz und man steht zu Fuß in der Garage neben dem Auto. Für fremde Autos bleibt es zu
@@ -1043,7 +1049,8 @@ js/shopfronts.js    Werkstätten von außen: Fassaden, Schilder, Rolltor-Bilder,
 js/halls.js         Werkstatt-Hallen: Aufbau in Schritten, Licht, Hebebühne, Umbau-Szene, Untertitel
 js/tiefgarage.js     Tiefgarage: Rolltor und Ampel, Hinein- und Hinausfahren, Stellplätze, Aufzug
 js/tiefgaragenraum.js Tiefgarage: Bau und Einrichtung des Raums, Licht
-js/protokoll.js     Ruckel-Protokoll zum Kopieren (nur wenn gestartet)
+js/protokoll.js     Ruckel-Protokoll zum Kopieren (nur während einer Messfahrt)
+js/messfahrt.js     Testmodus: Feld am Rand, Fahrten und Stellentests
 js/wahltafel.js      Kleine Auswahltafel unten im Bild (Aufzug, Stellplätze)
 js/hallrooms.js     Die drei Hallen (Stadt, Flugplatz, Tankstelle): Raum, Lampen, Einrichtung
 js/hallprops.js     Werkstatt-Einrichtung als Bausteine (Werkzeugwand, Reifenregal, Motorständer, Kompressor …)

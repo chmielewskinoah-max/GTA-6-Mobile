@@ -89,7 +89,7 @@ export class Menu {
     settings.onAny(() => { for (const r of this.refreshers) r(); });
   }
 
-  /** Ruckel-Protokoll: starten/anhalten, als Text kopieren, leeren (protokoll.js) */
+  /** Ruckel-Protokoll: Testmodus ein/aus, als Text kopieren, leeren (protokoll.js, messfahrt.js) */
   protokollFeld(P, page) {
     const box = el('div', 'protokoll');
     const status = el('div', 'protokoll-status');
@@ -101,10 +101,10 @@ export class Menu {
     feld.readOnly = true;
     feld.hidden = true;
     const zeigen = (hinweis) => {
-      lauf.textContent = P.an ? 'Pausieren' : P.d.sek ? 'Weiter aufzeichnen' : 'Starten';
-      status.textContent = hinweis || `Status: ${P.status}`;
+      lauf.textContent = P.testmodus ? 'Testmodus ausschalten' : 'Testmodus einschalten';
+      status.textContent = hinweis || (P.testmodus ? `Testmodus an: Menü schließen, das Feld steht rechts. ${P.status}` : `Status: ${P.status}`);
     };
-    lauf.addEventListener('click', () => { feld.hidden = true; P.schalte(!P.an); zeigen(); });
+    lauf.addEventListener('click', () => { feld.hidden = true; P.setTestmodus(!P.testmodus); zeigen(); });
     weg.addEventListener('click', () => { feld.hidden = true; P.loeschen(); zeigen(); });
     kopie.addEventListener('click', async () => {
       const text = P.text();
@@ -121,7 +121,7 @@ export class Menu {
     });
     knoepfe.append(lauf, kopie, weg);
     box.append(status, knoepfe, feld);
-    page.append(el('div', 'menu-section', 'Ruckel-Protokoll'), box);
+    page.append(el('div', 'menu-section', 'Testmodus (Leistung messen)'), box);
     this.protokollZeigen = zeigen;
     zeigen();
   }

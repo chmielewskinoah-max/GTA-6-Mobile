@@ -442,6 +442,12 @@ export class Settings {
     (this.listeners['*'] || []).forEach((fn) => fn(id, value));
   }
 
+  /** Nur vorübergehend umschalten (Messfahrt): wirkt sofort, wird weder gespeichert noch im Menü vermerkt. */
+  probe(id, value) {
+    this.values[id] = value;
+    (this.listeners[id] || []).forEach((fn) => fn(value));
+  }
+
   /** fn(id, value) bei jeder Änderung irgendeiner Einstellung. */
   onAny(fn) {
     (this.listeners['*'] ||= []).push(fn);

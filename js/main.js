@@ -49,6 +49,7 @@ import { Tiefgarage } from './tiefgarage.js';
 import { TuningMenu } from './tuningui.js';
 import { Fader } from './fader.js';
 import { Protokoll } from './protokoll.js';
+import { Messfahrt } from './messfahrt.js';
 import { Ambience } from './ambience.js';
 import { LiftKlang } from './liftklang.js';
 import { Nature } from './nature.js';
@@ -76,7 +77,7 @@ import { abbruch, breathe, fuelle, geladen, merke, schritt } from './ladebalken.
 
 // Versionsanzeige im Menü und auf dem Ladebildschirm – bei jedem Update hochzählen,
 // damit man sieht, ob es angekommen ist
-const VERSION = '0.101.0 · Perihel';
+const VERSION = '0.102.0 · Messfahrt';
 document.getElementById('game-version').textContent = `Version ${VERSION}`;
 document.getElementById('load-version').textContent = `Version ${VERSION}${abbruch ? ` · Neustart nach Abbruch bei ${Math.round(abbruch.p * 100)} %` : ''}`;
 
@@ -510,8 +511,23 @@ const protokoll = new Protokoll({
     `Version ${VERSION}`,
     `Gerät: ${navigator.userAgent}`,
     `Bildschirm ${window.innerWidth}×${window.innerHeight} @${window.devicePixelRatio}`,
-    `Einstellungen: ${['gfxPreset', 'renderScale', 'frameCap', 'autoScale', 'antialias', 'shadows', 'detail', 'groundCover', 'effects', 'viewDistance', 'nachtlicht', 'wasser', 'verdeckt', 'trafficDensity', 'npcDensity'].map((k) => `${k}=${settings.get(k)}`).join(', ')}`,
   ],
+  einst: () => ['renderScale', 'frameCap', 'autoScale', 'antialias', 'shadows', 'detail', 'groundCover', 'effects', 'viewDistance', 'nachtlicht', 'wasser', 'verdeckt', 'trafficDensity', 'npcDensity'].map((k) => `${k}=${settings.get(k)}`).join(', '),
+});
+// Testmodus: Feld am Rand für Messfahrten und „Stelle testen“ (messfahrt.js)
+const messfahrt = new Messfahrt({
+  protokoll, settings, renderer, tpCam, dayNight,
+  lage: () => protokoll.ctx.lage(),
+  pos: () => player.position,
+  // '' = Test kann starten bzw. weiterlaufen
+  bereit(laeuft) {
+    const st = carCtl.state;
+    if (survival.dead || survival.ragdolled) return 'Das geht erst wieder, wenn du stehst.';
+    if (st !== 'foot' && st !== 'drive' && st !== 'ride') return 'Stellentest nur zu Fuß oder im stehenden Fahrzeug.';
+    const v = st === 'drive' ? carCtl.car?.speed : st === 'ride' ? carCtl.ride?.speed : 0;
+    if (!laeuft && Math.abs(v || 0) > 1) return 'Bitte zuerst anhalten.';
+    return '';
+  },
 });
 { const r = fpsMeter.reset.bind(fpsMeter); fpsMeter.reset = () => { r(); protokoll.reset(); }; }
 // Erkundung (für die große Karte; bleibt beim Neuladen erhalten)
@@ -911,18 +927,20 @@ function frame(now) {
   if (gfx.skip(now)) return;
   const realDt = Math.min(clock.getDelta(), 0.05);
   // pausiert: nichts berechnen und nichts zeichnen (das letzte Bild bleibt stehen)
-  if (paused || photo.isOpen || studio.isOpen) protokoll.reset();
+  if (paused || photo.isOpen || studio.isOpen) { protokoll.reset(); messfahrt.abbruch('Test abgebrochen (Menü geöffnet).'); }
   if (photo.isOpen) { player.fig?.ohneKopf(false); photo.frame(realDt); return; } // (das Spiel steht, nur die Kamera bewegt sich)
   if (studio.isOpen) { player.fig?.ohneKopf(false); studio.frame(realDt); return; } // (Handy-App „Charakter“)
   if (paused) return;
   gfx.takt(now);
   const frameStart = performance.now();
   protokoll.beginn();
+  messfahrt.beginn();
   // beim Tod kurz Zeitlupe
   const dt = realDt * survival.timeScale * guns.timeScale; // (Waffenrad offen: Zeitlupe)
   const input = survival.filter(controls.read());
   fader.update(realDt);
-  if (fader.active || essen.fest) { input.moveX = input.moveY = 0; input.jump = input.sprint = false; }
+  if (fader.active || essen.fest || messfahrt.laeuft) { input.moveX = input.moveY = 0; input.jump = input.sprint = false; }
+  if (messfahrt.laeuft) input.lookX = input.lookY = 0;
 
   // beim Zielen / im Zielfernrohr feiner umsehen
   { const k = guns.lookMul * fernrohr.lookMul; tpCam.rotate(input.lookX * k, input.lookY * k); }
@@ -1117,6 +1135,7 @@ function frame(now) {
   protokoll.marke('Zeichnen');
   fpsMeter.frame(frameStart);
   protokoll.bild();
+  messfahrt.bild();
 }
 
 // ---------- Aufwärmen (hinter dem Ladebildschirm) ----------
