@@ -1500,6 +1500,10 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - Neue Variante: Eintrag in `VARIANTEN`.
 - Auf 60-Hz-Geräten deckelt das Display bei 60 FPS: dann sagen „schlechte Bilder“, Aufrufe und Dreiecke mehr als die FPS.
 
+## 0.102.1: Scheinwerferstrahl mittig
+
+- `KEGEL_F` rechnet den Autokegel (Muster 6) selbst. Im Bild `img/licht.webp` liegt seine Spitze nicht in der Mitte; dadurch stand er bis ca. 1 m neben der Achse und klappte beim Drehen um. Das Bildfeld 6 wird nicht mehr benutzt.
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.

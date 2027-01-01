@@ -215,6 +215,8 @@ Kein Build-Schritt nötig – reine HTML/JS-Dateien.
   - **Schneller rückwärts**: Alle Autos fahren rückwärts jetzt bis etwa 68 km/h (vorher 43 km/h)
 - **Skidorf neu (0.24.0)**: Die Häuser standen bisher einzeln und ohne Verbindung im Schnee. Jetzt ist es ein zusammenhängendes Dorf: Dorfstraße mit Schneewällen und Wendeplatz, Häuser dicht an der Straße mit Einfahrten, Vorgärten und Zäunen, gepflasterter Dorfplatz mit Brunnen und Christbaum, Kapelle mit Zwiebelturm, Café, Bäckerei, Dorfladen und Sportgeschäft, Fußwege zu allen Liften, zur Hütte und zum Hotel (Details oben unter „Skigebiet“). Hotel und Pistenraupen-Garage zeigen jetzt zum Dorf
 
+- **Messfahrt (0.102.1)**:
+  - Fehler behoben: Bei Regen, Nebel und Schnee stand der Lichtstrahl der Scheinwerfer von hinten oben gesehen neben dem Auto und sprang beim Drehen der Kamera auf die andere Seite
 - **Messfahrt (0.102.0)**:
   - Menü → Grafik → **Testmodus einschalten**: am Rand erscheint ein kleines Feld
   - **Fahrt starten / stoppen**: zeichnet beim Fahren alle Ruckler auf; jede Fahrt wird einzeln mit ihren Einstellungen gespeichert

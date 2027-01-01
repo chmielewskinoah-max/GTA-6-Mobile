@@ -230,8 +230,12 @@ varying vec2 vU; varying vec3 vC; varying float vT;
 ${KACHEL}
 #include <fog_pars_fragment>
 void main() {
-  float l = texture2D(uB, kachel(floor(vT + 0.5), vU)).r;
-  l *= l;
+  float l;
+  if (vT > 5.5 && vT < 6.5) { // Auto: gerechnet statt aus dem Bild – der Kegel muss genau mittig auf der Achse liegen,
+    // sonst steht er (von hinten oben gesehen) neben dem Auto und springt beim Drehen auf die andere Seite
+    float t = (vU.y * 2.0 - 1.0) / (0.07 + 0.55 * vU.x);
+    l = exp(-2.5 * t * t) * pow(1.0 - vU.x, 1.6) / (1.0 + 2.0 * vU.x) * smoothstep(0.0, 0.03, vU.x);
+  } else { l = texture2D(uB, kachel(floor(vT + 0.5), vU)).r; l *= l; }
   gl_FragColor = vec4(vC * (l * 1.5 / (1.0 + 0.8 * l)), 1.0); // dicht an der Lampe gedämpft
   #include <fog_fragment>
 }`;
