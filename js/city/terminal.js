@@ -1,0 +1,120 @@
+import { rgb } from './builder.js';
+import { dichtKasten } from '../horizont.js';
+import { wagenKit } from './fahrzeuge.js';
+import { FARBE } from './hafenteile.js';
+import { CDX, CDZ, TOR, ZAUN } from './hafenplan.js';
+
+// Containerterminal: Lagerblöcke mit Stellplätzen, Reachstacker, Sattelzug, Stapler,
+// Lichtmasten, Zaun und Einfahrt mit Pförtnerhaus. Fahrzeuge stehen (achsparallel, Fahrtrichtung f).
+
+const SCHWARZ = rgb('#1b1d1e'); const LACK = rgb('#d9a21a'); const ROTL = rgb('#b93a24'); const GRAU2 = rgb('#5d6468');
+
+export function buildTerminal(kit, T, Y) {
+  const { B, tone, rnd, live } = kit;
+  const { hit, lokal, melde, stapler, palette } = wagenKit(kit, T, Y);
+
+  // ---------------------------------------------------------- Containerlager
+  const slot = (x, z, n) => { for (let i = 0; i < n; i++) T.container(x, z, true, Y + i * 2.6); if (n) hit(x - 1.22, x + 1.22, z - 6.05, z + 6.05, Y - 1, Y + n * 2.6 - 0.02); if (n) dichtKasten(x - 1.22, x + 1.22, z - 6.09, z + 6.09, Y + n * 2.6 - 0.02); };
+  const strich = (x0, z0, x1, z1, w = 0.12) => { B.at((x0 + x1) / 2, (z0 + z1) / 2); const v = Math.abs(z1 - z0) > Math.abs(x1 - x0); T.flat('beton', v ? [[x0 - w / 2, z0], [x0 + w / 2, z0], [x1 + w / 2, z1], [x1 - w / 2, z1]] : [[x0, z0 - w / 2], [x1, z0 - w / 2], [x1, z0 + w / 2], [x0, z0 + w / 2]], Y + 0.015, FARBE.weiss, { key: 'hB', turn: v }); };
+  // je zwei Reihen nördlich und südlich der Quergasse zum Containerpier
+  const HOCH = { A: [[2, 3, 1], [3, 3, 2], [3, 2, 1], [2, 2, 1]], B: [[1, 2], [2, 3], [2, 1], null] };
+  for (let k = 0; k < 4; k++) {
+    const z = [447, 460.2, 483.4, 496.6][k];
+    [571.2, 573.8, 576.4].forEach((x, i) => slot(x, z, HOCH.A[k][i])); if (HOCH.B[k]) [588.4, 591].forEach((x, i) => slot(x, z, HOCH.B[k][i]));
+    for (const [a, b, n] of [[569.9, 577.7, 3], [587.1, 592.3, 2]]) {
+      if (n === 2 && !HOCH.B[k]) continue;
+      for (const e of [-6.3, 6.3]) strich(a, z + e, b, z + e); for (let i = 0; i <= n; i++) strich(a + (i * (b - a)) / n, z - 6.3, a + (i * (b - a)) / n, z + 6.3);
+    }
+    B.at(580, z); T.decal('zA', [578.6, Y + 0.02, z - 0.5], [0, 0, 1], [1, 0, 0], 0.72, 1.1, FARBE.weiss); T.number(k + 1, [578.6, Y + 0.02, z + 0.35], [0, 0, 1], [1, 0, 0], 1.1, FARBE.weiss);
+    if (!HOCH.B[k]) continue;
+    B.at(586, z); T.decal('zB', [585.5, Y + 0.02, z + 0.5], [0, 0, -1], [-1, 0, 0], 0.72, 1.1, FARBE.weiss); T.number(k + 1, [585.5, Y + 0.02, z - 0.35], [0, 0, -1], [-1, 0, 0], 1.1, FARBE.weiss);
+  }
+  // Containerpier: zwei Reihen zwischen den Kranschienen
+  [[612, 2, 3], [625, 1, 2], [650.4, 2, 1], [663.4, 1, 2], [681.4, 2, 2]].map(([x, a, b]) => [x + CDX, a, b]).forEach(([x, a, b]) => [[410.2 + CDZ, a], [412.8 + CDZ, b]].forEach(([z, n]) => { for (let i = 0; i < n; i++) T.container(x, z, false, Y + i * 2.6); hit(x - 6.05, x + 6.05, z - 1.22, z + 1.22, Y - 1, Y + n * 2.6 - 0.02); dichtKasten(x - 6.09, x + 6.09, z - 1.22, z + 1.22, Y + n * 2.6 - 0.02); }));
+
+  heber(496.6); // arbeitet zwischen A4 und dem freien Platz B4, die Quergasse bleibt offen
+  sattelzug(629.6 + CDX, 401.4 + CDZ, [1, 0]);
+  stapler(566.4, 402.4, [0, 1]);
+  for (const [x, z, a] of [[573.4, 388.4, 0], [566.4, 471.4, 0], [664, 399, 0.5], [690.5, 487.2, 0.5]]) mast(x, z, a);
+  gelaende();
+
+  /**
+   * Containerheber (js/heber.js): fährt auf der Geraden z quer über die Gasse und setzt einen Container um.
+   * Plätze: ganz oben auf Reihe A4 und auf dem freien Platz B4 (h = Boden des Containers über dem Kai).
+   */
+  function heber(z) {
+    B.at(0, 0);
+    live.heber = {
+      z, y: Y, plaetze: [{ x: 591, h: 0 }, { x: 576.4, h: 2.6 }, { x: 588.4, h: 0 }, { x: 573.8, h: 5.2 }],
+      container: B.lose(() => T.container(0, 0, true, 0, 3, true)),
+      schrift: B.lose(() => {
+        for (const s of [-1, 1]) { T.decal('terminal', [s * 0.452, 0.02, 2.62], [0, 0, -s], [0, 1, 0], 2.9, 0.36, FARBE.weiss); T.number(45, [s * 0.452, 0, 6.95], [0, 0, -s], [0, 1, 0], 0.42, FARBE.weiss); }
+      }),
+    };
+  }
+
+  /** Sattelzug mit Container unter der Containerbrücke; x = Mitte des Containers */
+  function sattelzug(x, z, f) {
+    B.at(x, z); const F = lokal(x, z, f); const q = F.p(5.18, 0, 0); melde('sattelzug', q[0], q[2], f);
+    for (const s of [-1, 1]) T.decal('l3', F.p(5.18 + 3.24, s * 1.236, 1.62), [s, 0, 0], [0, 1, 0], 0.95, 0.19, rgb('#1f6b57'));
+    T.container(x, z, false, Y + 1.42); hit(x - 6.2, x + 6.2, z - 1.25, z + 1.25, Y + 0.55, Y + 4.02);
+    F.stop(6.95, 9.7, 1.25, -1, 3.7); F.stop(3.4, 6.95, 1.2, -1, 1.1); F.stop(-6.2, -1.5, 1.2, -1, 1.42);
+  }
+
+  /** Lichtmast, 24 m, mit Kranz aus sechs Flutern. Key 'hHN': wirft nur Schatten, solange die Lampen aus sind */
+  function mast(x, z, a0) {
+    B.at(x, z); const h = 24; const N = { key: 'hHN' };
+    T.block('beton', x, z, 1, 0, 1.3, 1.3, Y, Y + 0.45, FARBE.beton); T.drum('stahl', x, z, [[0.34, Y + 0.45], [0.3, Y + 6], [0.22, Y + 15], [0.15, Y + h]], 12, FARBE.zink, N);
+    T.block('stahl', x, z - 0.3, 1, 0, 0.34, 0.06, Y + 1.0, Y + 1.9, tone(FARBE.zink, 0.8), { key: 'hDH' }); T.number(Math.round(x) % 9, [x, Y + 2.5, z + 0.335], [1, 0, 0], [0, 1, 0], 0.5, [0.15, 0.15, 0.16]);
+    T.ring('stahl', [x, Y + h - 0.2, z], [0, 1, 0], 1.15, 0.05, 18, 6, FARBE.zink, N);
+    for (let i = 0; i < 6; i++) {
+      const w = a0 + (i / 6) * Math.PI * 2; const c = Math.cos(w); const s = Math.sin(w);
+      T.pipe('stahl', [x, Y + h - 0.2, z], [x + c * 1.15, Y + h - 0.2, z + s * 1.15], 0.035, 5, FARBE.zink, N);
+      const a = [x + c * 1.15, Y + h - 0.05, z + s * 1.15]; const b = [x + c * 1.5, Y + h - 0.4, z + s * 1.5]; T.balken('stahl', a, b, 0.62, 0.42, FARBE.eisen, N);
+      const n = [c * 0.71, -0.71, s * 0.71]; const r = [-s, 0, c]; const o = [c * 0.71, 0.71, s * 0.71]; const m = [0, 1, 2].map((k) => b[k] + n[k] * 0.015); const q = (e, t) => [0, 1, 2].map((k) => m[k] + r[k] * e * 0.27 + o[k] * t * 0.17); B.quad('hG', q(1, -1), q(-1, -1), q(-1, 1), q(1, 1), [1, 0.97, 0.88]);
+    }
+    hit(x - 0.65, x + 0.65, z - 0.65, z + 0.65, Y - 1, Y + 0.45); hit(x - 0.3, x + 0.3, z - 0.3, z + 0.3, Y, Y + h, { cam: false });
+    (live.pools ||= []).push([x, z, 46, Y]);
+  }
+
+  /** Zaun, Schiebetor, Einfahrt mit Pförtnerhaus und Schranken */
+  function gelaende() {
+    const Z = FARBE.zink;
+    // Drahtzaun, Tore und Schranken lassen sich umfahren (zaun.js)
+    const Q = live.zaeune ||= [];
+    const zaun = (a, b, o = {}) => Q.push({ a, b, y: Y, ...o });
+    // Grenze nach Norden mit offenem Schiebetor auf der Hauptachse, Westseite bis hinter die letzte Containerreihe
+    const zn = ZAUN;
+    zaun([558, zn], [577.2, zn]); zaun([588.6, zn], [602.8, zn]); zaun([590.2, zn + 0.4], [600.2, zn + 0.4], { tor: true });
+    for (const x of [577.2, 588.6]) { B.at(x, zn); T.block('stahl', x, zn, 1, 0, 0.24, 0.24, Y, Y + 2.8, LACK); hit(x - 0.14, x + 0.14, zn - 0.14, zn + 0.14, Y - 1, Y + 2.8, { cam: false }); }
+    T.block('stahl', 583, zn + 0.3, 1, 0, 11.4, 0.08, Y + 0.002, Y + 0.02, Z, { key: 'hB' }); T.tafel('zutritt', [575.6, Y + 1.55, zn - 0.05], [-1, 0, 0], 1.0, 0.68); T.tafel('lasten', [591, Y + 1.55, zn - 0.05], [-1, 0, 0], 1.0, 0.68);
+    zaun([557.4, TOR.z + 7], [557.4, 503.6]); zaun([557.4, 503.6], [562, 503.6]);
+    // Einfahrt zwischen den Hallen
+    const gx = TOR.x; const gz = TOR.z; const y0 = Y;
+    B.at(gx, gz);
+    for (const z of [gz - 6.5, gz + 6.5]) { T.block('stahl', gx, z, 1, 0, 0.5, 0.5, y0, y0 + 6.6, FARBE.blau); T.block('streif', gx, z, 1, 0, 0.56, 0.56, y0 + 0.1, y0 + 1.1, [1, 1, 1]); hit(gx - 0.28, gx + 0.28, z - 0.28, z + 0.28, y0 - 1, y0 + 6.6, { cam: false }); }
+    for (const h of [5.0, 6.5]) T.block('stahl', gx, gz, 0, 1, 13.4, 0.22, y0 + h, y0 + h + 0.2, FARBE.blau, { bottom: true });
+    T.block('blech', gx, gz, 0, 1, 12.6, 0.14, y0 + 5.2, y0 + 6.5, FARBE.blau, { bottom: true }); T.decal('terminal', [gx - 0.09, y0 + 5.85, gz], [0, 0, 1], [0, 1, 0], 8.6, 1.06, FARBE.weiss); T.decal('terminal', [gx + 0.09, y0 + 5.85, gz], [0, 0, -1], [0, 1, 0], 8.6, 1.06, FARBE.weiss);
+    // Insel und Pförtnerhaus
+    const hx = 561.2; const hz = gz; T.block('beton', hx, hz, 1, 0, 8.6, 3.0, y0, y0 + 0.16, FARBE.kante); hit(hx - 4.3, hx + 4.3, hz - 1.5, hz + 1.5, y0 - 1, y0 + 0.16, { cam: false });
+    const F = lokal(hx, hz, [1, 0]); const W = 3.6; const D = 2.3; const o = 0.16;
+    F.box('blech', 0, 0, W, D, o, o + 1.02, FARBE.weiss); F.box('stahl', 0, 0, W + 0.02, D + 0.02, o, o + 0.18, FARBE.blau); F.box('stahl', 0, 0, W + 0.7, D + 0.7, o + 2.62, o + 2.84, FARBE.blau); F.box('stahl', 0, 0, W + 0.5, D + 0.5, o + 2.84, o + 2.88, GRAU2);
+    for (const u of [-W / 2 + 0.05, -0.55, 0.6, W / 2 - 0.05]) for (const v of [-1, 1]) F.box('stahl', u, v * (D / 2 - 0.05), 0.1, 0.1, o + 1.0, o + 2.62, FARBE.weiss);
+    for (const v of [-1, 1]) F.glas([-v * W / 2, -v * D / 2], [v * W / 2, -v * D / 2], o + 1.02, o + 2.62); for (const u of [-1, 1]) F.glas([u * W / 2, -D / 2], [u * W / 2, D / 2], o + 1.02, o + 2.62);
+    F.box('holz', -0.4, 0.62, 2.2, 0.6, o + 0.98, o + 1.03, FARBE.holz, { key: 'hDH' }); { const q = F.p(-0.4, 0.75, 0); B.box(q[0], q[2], 1, 0, 0.5, 0.06, Y + o + 1.12, Y + o + 1.44, [0.08, 0.09, 0.1], 'hD', true); B.box(q[0], q[2] - 0.034, 1, 0, 0.46, 0.004, Y + o + 1.14, Y + o + 1.42, [0.2, 0.45, 0.55], 'hG', true); }
+    B.box(hx, hz, 1, 0, 2.4, 0.14, Y + o + 2.58, Y + o + 2.62, [1, 0.95, 0.82], 'hG', true);
+    T.decal('pfoertner', [hx, Y + o + 2.73, hz + 1.515], [1, 0, 0], [0, 1, 0], 1.0, 0.2); T.decal('pfoertner', [hx, Y + o + 2.73, hz - 1.515], [-1, 0, 0], [0, 1, 0], 1.0, 0.2); hit(hx - W / 2, hx + W / 2, hz - D / 2, hz + D / 2, y0, y0 + 3);
+    // Schranken (offen) auf beiden Spuren
+    for (const s of [-1, 1]) {
+      const x = hx - 3.6 * s; const z = hz + s * 1.1; F.box('stahl', -3.6 * s, s * 1.1, 0.4, 0.36, o, o + 1.05, LACK);
+      Q.push({ schranke: [x, z + s * 0.24], hin: [0, s], y: Y + o, l: 4.1, hoch: true }); hit(x - 0.2, x + 0.2, z - 0.18, z + 0.18, y0, Y + 1.2, { cam: false });
+    }
+    const schild = (x, z, w) => { T.pipe('stahl', [x, Y + o, z], [x, Y + 2.9, z], 0.035, 7, Z); for (const [n, h] of [['halt', 2.45], ['tempo', 1.78]]) { T.block('stahl', x, z, 0, 1, n === 'halt' ? 0.76 : 0.02, 0.02, Y + h - 0.02, Y + h + 0.02, Z, { key: 'hDH' }); T.decal(n, [x + w * 0.045, Y + h, z], [0, 0, -w], [0, 1, 0], n === 'halt' ? 0.76 : 0.52, n === 'halt' ? 0.76 : 0.52); } };
+    schild(hx - 4.1, hz + 0.1, -1);
+    zaun([558, zn + 0.6], [562, zn + 0.6], { tor: true });
+    // Paletten, Fässer, Leitkegel
+    for (const [x, z, n] of [[565.4, 383.2, 2], [565.4, 384.8, 3], [566.8, 383.7, 1], [565.4, 337, 2], [606.4 + CDX, 407.5 + CDZ, 2], [606.4 + CDX, 409 + CDZ, 1]]) palette(x, z, 0, n);
+    for (const [x, z, c] of [[704.6, 491.8, 0], [705.3, 492, 1], [704.9, 492.6, 0], [564.4, 387.6, 1], [565.1, 387.9, 2], [564.6, 388.4, 0]]) { B.at(x, z); T.drum('stahl', x, z, [[0.29, Y], [0.3, Y + 0.03], [0.285, Y + 0.05], [0.285, Y + 0.29], [0.3, Y + 0.31], [0.285, Y + 0.33], [0.285, Y + 0.57], [0.3, Y + 0.59], [0.285, Y + 0.61], [0.285, Y + 0.85], [0.3, Y + 0.88], [0.27, Y + 0.86], [0, Y + 0.86]], 14, [FARBE.blau, ROTL, rgb('#3c6b4a')][c]); hit(x - 0.27, x + 0.27, z - 0.27, z + 0.27, Y - 1, Y + 0.87, { cam: false }); }
+    for (const [x, z] of [[583.2, 489.8], [583.2, 503.4], [586, 489.6], [586, 503.6], ...[[622, 399.4], [622, 403.4], [640.6, 399.2], [640.6, 403]].map(([x, z]) => [x + CDX, z + CDZ])]) { B.at(x, z); T.block('stahl', x, z, 1, 0, 0.4, 0.4, Y, Y + 0.04, SCHWARZ, { key: 'hDH' }); T.drum('stahl', x, z, [[0.15, Y + 0.04], [0.115, Y + 0.24]], 10, FARBE.orange, { key: 'hDH' }); T.drum('stahl', x, z, [[0.115, Y + 0.24], [0.09, Y + 0.38]], 10, FARBE.weiss, { key: 'hDH' }); T.drum('stahl', x, z, [[0.09, Y + 0.38], [0.035, Y + 0.68], [0, Y + 0.69]], 10, FARBE.orange, { key: 'hDH' }); }
+  }
+}

@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="de" style="background:#0d0f14">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0d0f14">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <title>Open City</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/phone.css">
+  <link rel="preload" as="image" href="img/loading-1.jpg">
+  <link rel="preload" as="image" href="img/loading-2.jpg">
+  <link rel="preload" as="fetch" href="modelle/frencini.ocm" crossorigin>
+  <link rel="preload" as="fetch" href="modelle/dustcrown.ocm" crossorigin>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <!-- Lift überspringen: Abblenden (unter allen Anzeigen) -->
+  <div id="lift-fade"></div>
+
+  <!-- Fängt Touches für Joystick (links) und Kamera (rechts) ab -->
+  <div id="touch-layer"></div>
+
+  <!-- Waffen: Zielfernrohr, Fadenkreuz, Treffer-Anzeige, eingerastetes Ziel -->
+  <div id="scope" aria-hidden="true"><i class="sc-ring"></i><i class="sc-dot"></i></div>
+  <div id="crosshair" aria-hidden="true"><i class="ch-t"></i><i class="ch-r"></i><i class="ch-b"></i><i class="ch-l"></i><b></b></div>
+  <div id="hitmark" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <div id="lockmark" aria-hidden="true"></div>
+
+  <!-- Virtueller Joystick -->
+  <div id="joy-base"><div id="joy-knob"></div></div>
+
+  <!-- Aktionsbuttons -->
+  <button id="btn-jump" class="btn" aria-label="Springen">
+    <svg viewBox="0 0 24 24" width="30" height="30"><path d="M12 4l7 8h-4v8H9v-8H5z" fill="currentColor"/></svg>
+  </button>
+  <button id="btn-sprint" class="btn btn-small" aria-label="Sprinten">
+    <svg viewBox="0 0 24 24" width="24" height="24"><path d="M13 2L4 14h6l-1 8 9-12h-6z" fill="currentColor"/></svg>
+  </button>
+
+  <!-- Waffen: Feuern (halten, Finger verschieben = fein zielen), Zielen, Nachladen, Zoom -->
+  <button id="btn-fire" class="btn btn-fire" aria-label="Schießen">
+    <svg viewBox="0 0 24 24" width="30" height="30"><path d="M9.2 20.5h5.6v-8.6c0-2.9-1-6-2.8-8.7-1.8 2.7-2.8 5.8-2.8 8.7z" fill="currentColor"/><rect x="8.4" y="21.2" width="7.2" height="1.6" rx=".8" fill="currentColor"/></svg>
+  </button>
+  <button id="btn-aim" class="btn btn-small btn-aim" aria-label="Zielen">
+    <svg viewBox="0 0 24 24" width="26" height="26"><circle cx="12" cy="12" r="6.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg>
+  </button>
+  <button id="btn-reload" class="btn btn-small btn-reload" aria-label="Nachladen">
+    <svg viewBox="0 0 24 24" width="22" height="22"><path d="M19.5 12.5a7.5 7.5 0 1 1-2.2-5.8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M19.6 3.4v4.8h-4.8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
+  <button id="btn-zoom" class="btn btn-small btn-zoom" aria-label="Zoom">
+    <svg viewBox="0 0 24 24" width="24" height="24"><circle cx="10.5" cy="10.5" r="6.3" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.2 15.2l5.6 5.6M10.5 7.6v5.8M7.6 10.5h5.8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+  </button>
+
+  <!-- Kontext-Aktion (Scheibe einschlagen, Rausziehen, Einsteigen, Aussteigen) -->
+  <button id="btn-action" class="btn-action hidden"><svg class="ico-use" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="3.6" fill="currentColor"/><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2.2"/></svg><svg class="ico-car" viewBox="0 0 24 24" width="18" height="18"><path d="M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11v6a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H8v1a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1zm2.2 0h9.6l-1-3.2a1 1 0 0 0-1-.8H9.2a1 1 0 0 0-1 .8zM7.5 14a1 1 0 1 0 0-2 1 1 0 0 0 0 2zm9 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2z" fill="currentColor"/></svg><span></span></button>
+
+  <!-- Zwischen zwei Autos: je ein kleiner Button für das linke und das rechte Auto -->
+  <div id="enter-pair" class="enter-pair hidden">
+    <button class="btn-enter" data-dir="l" aria-label="Linkes Auto"><svg class="chev" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><svg viewBox="0 0 24 24"><path d="M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11v6a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H8v1a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1zm2.2 0h9.6l-1-3.2a1 1 0 0 0-1-.8H9.2a1 1 0 0 0-1 .8zM7.5 14a1 1 0 1 0 0-2 1 1 0 0 0 0 2zm9 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2z" fill="currentColor"/></svg><span></span></button>
+    <button class="btn-enter" data-dir="r" aria-label="Rechtes Auto"><svg class="chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><svg viewBox="0 0 24 24"><path d="M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11v6a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H8v1a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1zm2.2 0h9.6l-1-3.2a1 1 0 0 0-1-.8H9.2a1 1 0 0 0-1 .8zM7.5 14a1 1 0 1 0 0-2 1 1 0 0 0 0 2zm9 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2z" fill="currentColor"/></svg><span></span></button>
+  </div>
+
+  <!-- Fahrsteuerung (nur im Auto sichtbar) -->
+  <div id="drive-ui">
+    <button id="btn-brake" class="pedal pedal-brake" aria-label="Bremse / Rückwärts">
+      <svg viewBox="0 0 24 24"><rect x="5" y="9" width="14" height="6" rx="1.5" fill="currentColor"/></svg>
+      <span>BREMSE</span>
+    </button>
+    <button id="btn-gas" class="pedal pedal-gas" aria-label="Gas">
+      <svg viewBox="0 0 24 24"><path d="M12 5l7 8h-4.5v6h-5v-6H5z" fill="currentColor"/></svg>
+      <span>GAS</span>
+    </button>
+    <button id="btn-left" class="steer steer-left" aria-label="Links lenken">
+      <svg viewBox="0 0 24 24"><path d="M15.5 4.5L7.5 12l8 7.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <div class="hb-hint hb-hint-buttons">▲ hochziehen: Handbremse</div>
+    <button id="btn-right" class="steer steer-right" aria-label="Rechts lenken">
+      <svg viewBox="0 0 24 24"><path d="M8.5 4.5l8 7.5-8 7.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+  </div>
+
+  <!-- Launch Control: im Stand halten, Gas geben, loslassen = Start -->
+  <button id="btn-launch" class="btn-launch" aria-label="Launch Control"><b>LAUNCH</b><small>halten + Gas</small></button>
+
+  <!-- Alternative Fahrsteuerung: Schieberegler -->
+  <div id="drive-sliders">
+    <div id="slider-throttle" class="slider slider-v" aria-label="Gas / Bremse">
+      <span class="slider-label top">GAS</span>
+      <span class="slider-label bottom">BREMSE</span>
+      <div class="slider-thumb"></div>
+    </div>
+    <div class="hb-hint hb-hint-slider">▲ hochziehen: Handbremse</div>
+    <div id="slider-steer" class="slider slider-h" aria-label="Lenkung">
+      <svg class="slider-label left" viewBox="0 0 24 24"><path d="M15.5 4.5L7.5 12l8 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <svg class="slider-label right" viewBox="0 0 24 24"><path d="M8.5 4.5l8 7.5-8 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div class="slider-thumb"></div>
+    </div>
+  </div>
+
+  <!-- Lift: Tempo (1× / 2× / 4× / 8×) und Überspringen – erscheinen kurz nach der Abfahrt -->
+  <div id="lift-ui">
+    <button id="btn-lskip" class="lift-btn lift-skip" aria-label="Fahrt überspringen"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 5.5v13l9-6.5zM13 5.5v13l7-6.5z" fill="currentColor"/><rect x="19.2" y="5.5" width="2.2" height="13" rx="1" fill="currentColor"/></svg><b>ÜBERSPRINGEN</b></button>
+    <button id="btn-lcam" class="lift-btn lift-cam" aria-label="Ansicht wechseln"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.4" fill="currentColor"/></svg><b>ANSICHT</b></button>
+    <button id="btn-lplus" class="lift-btn lift-plus" aria-label="Weitere Aktion"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M8 5v14l11-7z" fill="currentColor"/></svg><b>FERNSEHER</b></button>
+    <button id="btn-lspeed" class="lift-btn lift-speed" aria-label="Tempo"><span class="lift-mul">1×</span><b>TEMPO</b></button>
+  </div>
+
+  <!-- Flugzeug: Gas-Schieber (bleibt stehen), Bremse, Fahrwerk, Kamera -->
+  <div id="fly-ui">
+    <div id="fly-thr" aria-label="Gas"><span class="fly-lbl">GAS</span><div class="fly-fill"></div><div class="fly-thumb"></div><span class="fly-val">0 %</span></div>
+    <button id="btn-fbrake" class="fly-btn fly-brake" aria-label="Bremse"><b>BREMSE</b><small>halten</small></button>
+    <button id="btn-gear" class="fly-btn fly-gear" aria-label="Fahrwerk"><b>FAHRWERK</b><small>ausgefahren</small></button>
+    <button id="btn-fcam" class="fly-btn fly-cam" aria-label="Kamera"><b>KAMERA</b><small>Cockpit / außen</small></button>
+  </div>
+  <div id="fly-hud" class="hidden">
+    <div class="fh-spd"><b>0</b><span>km/h</span></div>
+    <div class="fh-col"><div class="fh-alt">Höhe <b>0</b> m</div><div class="fh-agl">am Boden</div></div>
+    <div class="fh-col"><div class="fh-vs">• 0.0 m/s</div><div class="fh-thr">GAS 0 %</div></div>
+    <div class="fh-gear" data-state="down">FAHRWERK ▼</div>
+  </div>
+  <div id="fly-warn" class="hidden"></div>
+  <canvas id="fly-panel" class="hidden"></canvas>
+
+  <!-- Uhrzeit im Spiel -->
+  <div id="clock">--:--</div>
+  <!-- Minimap (Form und Größe in den Einstellungen) -->
+  <div id="minimap" role="button" aria-label="Große Karte öffnen" title="Karte öffnen (M)"><canvas></canvas></div>
+
+  <!-- Lebensbalken und Fahrzeugzustand -->
+  <div id="hud-bars">
+    <div class="bar bar-health" id="bar-health"><i class="bar-icon">
+      <svg viewBox="0 0 24 24" width="13" height="13"><path d="M12 21s-7.5-4.6-9.6-9.2C.8 8.2 3 4.5 6.6 4.5c2.1 0 3.6 1.1 5.4 3.1 1.8-2 3.3-3.1 5.4-3.1 3.6 0 5.8 3.7 4.2 7.3C19.5 16.4 12 21 12 21z" fill="currentColor"/></svg>
+    </i><div class="bar-track"><div class="bar-lag"></div><div class="bar-fill"></div></div></div>
+    <div class="bar bar-car hidden" id="bar-car"><i class="bar-icon">
+      <svg viewBox="0 0 24 24" width="14" height="14"><path d="M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11v6a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H8v1a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1zm2.2 0h9.6l-1-3.2a1 1 0 0 0-1-.8H9.2a1 1 0 0 0-1 .8z" fill="currentColor"/></svg>
+    </i><div class="bar-track"><div class="bar-lag"></div><div class="bar-fill"></div></div></div>
+    <div class="bar bar-navi hidden" id="bar-navi"><i class="bar-icon">
+      <svg viewBox="0 0 24 24" width="14" height="14"><path d="M6 22V3h1.6v1.2L19 7.5l-11.4 4.4V22z" fill="currentColor"/></svg>
+    </i><span class="navi-text"></span></div>
+  </div>
+  <div id="hud-toast" class="hidden"></div>
+  <div id="hurt-vignette"></div>
+
+  <!-- Tod -->
+  <div id="death" class="hidden" role="dialog" aria-label="Gestorben">
+    <div class="death-panel">
+      <div class="death-kicker" id="death-kicker">Unfall</div>
+      <div class="death-title" id="death-title">Du bist gestorben</div>
+      <div class="death-cause" id="death-cause"></div>
+      <div class="death-label">Wo willst du weitermachen?</div>
+      <div class="death-choices">
+        <button class="death-btn" data-spawn="city"><b>Stadt</b><small>Im Zentrum</small></button>
+        <button class="death-btn" data-spawn="near"><b>Unfallort</b><small>In der Nähe</small></button>
+        <button class="death-btn" data-spawn="spawn"><b>Spawnpunkt</b><small>Skidorf</small></button>
+      </div>
+      <div class="death-auto" id="death-auto"></div>
+    </div>
+  </div>
+
+  <!-- Tacho -->
+  <div id="speedo" class="hidden"><b>0</b><span>km/h</span><i id="gear">1</i><div class="rev"><div id="rev-fill"></div></div><div class="boost"><small>BOOST</small><div><div id="boost-fill"></div></div></div></div>
+
+  <!-- Modellname beim Einsteigen -->
+  <div id="car-name" class="hidden"></div>
+
+  <!-- Große Karte (Minimap antippen oder Taste M) -->
+  <div id="bigmap" class="hidden" role="dialog" aria-label="Karte">
+    <canvas></canvas>
+    <div class="bm-top">
+      <div class="bm-title">Karte<small id="bm-explored"></small></div>
+      <div class="bm-route"><span class="bm-route-text">Tippe auf die Karte, um ein Ziel zu setzen</span><button class="bm-route-x hidden" aria-label="Ziel entfernen">Entfernen</button></div>
+      <button class="bm-btn bm-close" aria-label="Karte schließen">✕</button>
+    </div>
+    <div class="bm-side">
+      <div class="bm-north" aria-hidden="true">N</div>
+      <button class="bm-btn" data-bm="in" aria-label="Hineinzoomen">+</button>
+      <button class="bm-btn" data-bm="out" aria-label="Herauszoomen">−</button>
+      <button class="bm-btn" data-bm="me" aria-label="Zu mir">
+        <svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="bm-legend"></div>
+    <!-- Auswahl nach dem Antippen: Ziel oder Spawnpunkt -->
+    <div class="bm-pick hidden" role="dialog" aria-label="Auswahl">
+      <div class="bm-pick-name"></div>
+      <div class="bm-pick-btns">
+        <button class="bm-pick-btn" data-pick="target">Ziel hierhin</button>
+        <button class="bm-pick-btn bm-pick-spawn" data-pick="spawn">Spawnpunkt hier</button>
+      </div>
+      <div class="bm-pick-note"></div>
+    </div>
+    <div class="bm-toast hidden"></div>
+  </div>
+
+  <!-- Pause / Optionen -->
+  <button id="btn-menu" class="btn btn-menu" aria-label="Pause und Optionen">
+    <svg viewBox="0 0 24 24" width="20" height="20"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg>
+  </button>
+
+  <!-- Eigene Fahrzeuge (Taste V) und Kontostand -->
+  <button id="btn-garage" class="btn btn-menu btn-garage" aria-label="Fahrzeuge">
+    <svg viewBox="0 0 24 24" width="22" height="22"><path d="M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11v6a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H8v1a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1zm2.2 0h9.6l-1-3.2a1 1 0 0 0-1-.8H9.2a1 1 0 0 0-1 .8zM7.5 14a1 1 0 1 0 0-2 1 1 0 0 0 0 2zm9 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2z" fill="currentColor"/></svg>
+  </button>
+  <!-- Handy (Taste H): Nachrichten, Statistik, Erfolge, Wetter, Kamera (phone.js) -->
+  <button id="btn-phone" class="btn btn-menu btn-phone" aria-label="Handy">
+    <svg viewBox="0 0 24 24" width="22" height="22"><rect x="6.5" y="2.5" width="11" height="19" rx="2.4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.5 18.6h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    <span class="ph-badge hidden"></span>
+  </button>
+  <div id="hud-money"><span class="m-val">$0</span><!-- FPS-Anzeige (Einstellungen → Grafik / Performance) --><div id="fps" class="hidden" aria-hidden="true"><b>–</b> FPS<span class="fps-detail"></span></div><!-- Waffe und Munition (antippen: Waffenrad) --><button id="hud-weapon" type="button" aria-label="Waffe wechseln"><span class="hw-icon"></span><span class="hw-info"><span class="hw-name"></span><span class="hw-ammo"><b class="hw-mag"></b><small class="hw-res"></small></span></span><span class="hw-bar"><i></i></span></button></div>
+  <!-- Werkstatt: Reparatur, Upgrades, Verkauf (tuningui.js) -->
+  <div id="shop" class="hidden" role="dialog" aria-label="Werkstatt"></div>
+  <div id="shop-hint">Tippen = schneller</div>
+  <!-- Markierung über dem eigenen Auto -->
+  <div id="pv-marker" class="hidden"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11v6a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H8v1a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1zm2.2 0h9.6l-1-3.2a1 1 0 0 0-1-.8H9.2a1 1 0 0 0-1 .8z" fill="currentColor"/></svg><span></span></div>
+  <div id="garage" class="hidden" role="dialog" aria-label="Fahrzeuge"></div>
+  <div id="gunshop" class="hidden" role="dialog" aria-label="Waffenladen"></div>
+  <!-- Waffenrad (Zeitlupe, solange offen) -->
+  <div id="wheel" class="hidden" role="dialog" aria-label="Waffenrad"><div class="wheel-ring"></div><div class="wheel-center"></div></div>
+
+  <!-- Menü: Reiter oben, darunter nur die Einstellungen des gewählten Reiters (js/menu.js) -->
+  <div id="menu" class="hidden" role="dialog" aria-label="Menü">
+    <div class="menu-panel" data-tab="start">
+      <div class="menu-top">
+        <div class="menu-tabs" role="tablist"></div>
+        <button id="btn-menu-close" class="menu-close" aria-label="Menü schließen"></button>
+      </div>
+      <div id="settings-list"></div>
+      <div class="menu-footer">
+        <div class="menu-actions">
+          <button id="btn-resume" class="menu-btn main">Weiterspielen</button>
+          <button id="btn-pagereload" class="menu-btn">Spiel neu starten</button>
+          <button id="btn-install" class="menu-btn js-install hidden">App installieren</button>
+        </div>
+        <div class="menu-info"><span id="game-version"></span><span id="view-info" class="view-info"></span></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="hint">Links ziehen: laufen &middot; Rechts wischen: umsehen &middot; Neben ein Auto stellen: einsteigen</div>
+
+  <!-- Ladebildschirm: Bilder aus dem Spiel wandern langsam durch, während im Hintergrund geladen wird -->
+  <div id="overlay">
+    <div class="ls-slides" aria-hidden="true">
+      <div class="ls-slide s1"></div>
+      <div class="ls-slide s2"></div>
+    </div>
+    <div class="ls-shade"></div>
+    <div class="ls-content">
+      <div class="title">OPEN CITY</div>
+      <div class="ls-bar"><div id="load-fill"></div></div>
+      <div class="ls-row">
+        <span id="load-text" class="sub">Lädt …</span>
+        <span id="load-version"></span>
+      </div>
+    </div>
+    <!-- Android/Chrome: als App auf den Startbildschirm (erscheint nur, wenn der Browser es anbietet) -->
+    <button id="btn-install-ls" class="ls-install js-install hidden" type="button">
+      <svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 3v11m0 0l-4.5-4.5M12 14l4.5-4.5M5 16v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Als App installieren
+    </button>
+  </div>
+
+  <div id="safe-probe"></div>
+
+  <script>
+    // Fehler beim Laden sichtbar machen statt endlos "Lädt …" (z. B. keine Verbindung zum Server)
+    (function () {
+      function fail(e) {
+        var el = e && e.target;
+        if (el && (el.tagName === 'LINK' || el.tagName === 'IMG')) return;
+        var t = document.getElementById('load-text');
+        if (t && !window.__game) { t.textContent = 'Fehler beim Laden – bitte neu laden'; t.classList.add('err'); }
+      }
+      window.addEventListener('error', fail, true);
+      window.addEventListener('unhandledrejection', fail);
+    })();
+  </script>
+  <script src="js/pwa.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
