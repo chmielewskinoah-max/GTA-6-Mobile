@@ -1524,7 +1524,8 @@ Gilt für alles, was neu in die Welt kommt (Gebäude, Innenräume, Karte, Fahrze
 - Verdeckte Flächen weglassen statt übereinanderlegen (z. B. nur ein Boden je Stelle).
 - Vor dem Abgeben aus der Nähe und aus der Ferne ansehen, mit leicht bewegter Kamera.
 - Bestehende Stellen nur ändern, wenn das ausdrücklich gewünscht ist.
-- Ein automatisches Prüfprogramm dafür gibt es noch nicht (vorerst bewusst nicht gebaut).
+- Prüfprogramm `tools/flackern/pruefe.js` bei jeder Neuerung in der Welt nutzen: vor dem Umbau `node tools/flackern/pruefe.js --merken "x,z,Radius"`, danach ohne `--merken`; neue Fundstellen beheben oder begründen. `tools/flackern/bekannt.json` ist nur der Zwischenstand, nicht einchecken.
+- Grenzen: findet keine durchsichtigen Flächen, eigenen Shader, Figuren und Fahrzeuge; Flächen mit gleicher Farbe und gleichem Bild werden nicht gemeldet. Das Ansehen bleibt nötig.
 
 ## Bekannte Probleme
 
