@@ -1515,6 +1515,17 @@ Menü-Dinge (Handy, Statistik, Fotomodus, Datums-Ereignisse) → Gesamttest.
 - `js/kennzeichen.js`: `lampenArt(t)` (1 LED, 2 warm) steht pro Schild in `aS.z`; Licht auf dem Schild im Schild-Shader, Streulicht aufs Blech als zweites InstancedMesh (`streulicht`, additiv, teilt sich die Matrizen, nur nachts sichtbar).
 - Nur das hintere Schild leuchtet. Kein sichtbarer Leuchtpunkt, nach oben kein Licht.
 
+## Regel: kein Flackern (Z-Fighting) bei neuen Bauteilen
+
+Gilt für alles, was neu in die Welt kommt (Gebäude, Innenräume, Karte, Fahrzeuge, Einrichtung):
+
+- Nie zwei verschiedenfarbige Flächen an derselben Stelle auf gleicher Höhe.
+- Aufgesetzte Teile (Markierungen, Schilder, Beläge, Fensterrahmen) bekommen sichtbar Abstand (aus der Nähe mind. 1 cm, auf weit sichtbaren Flächen mehr) oder `polygonOffset`.
+- Verdeckte Flächen weglassen statt übereinanderlegen (z. B. nur ein Boden je Stelle).
+- Vor dem Abgeben aus der Nähe und aus der Ferne ansehen, mit leicht bewegter Kamera.
+- Bestehende Stellen nur ändern, wenn das ausdrücklich gewünscht ist.
+- Ein automatisches Prüfprogramm dafür gibt es noch nicht (vorerst bewusst nicht gebaut).
+
 ## Bekannte Probleme
 
 - Im Waffenladen kann man hinter die Theke laufen (keine Absperrung). Das Menü öffnet nur vor der Theke.
